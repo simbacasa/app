@@ -37,7 +37,7 @@ it("always has the number well inside the circle, and never in its middle", () =
 });
 
 it("gives a host the same circle for the same street every time, and every host another one", async () => {
-  answer(street("Weserstraße", 52.485, 13.435, { housenumber: "40" }));
+  answer(street("Weserstraße", 52.485, 13.435, { housenumber: "40", result_type: "building" }));
   const picked = { name: "Weserstraße", lat: 52.485, lng: 13.435, places: [] };
   const circle = async (host = "host") => {
     const lookup = await lookupStreetNumber(picked, "40", berlin, host);
@@ -72,13 +72,18 @@ it("finds a number on the picked street only", async () => {
     const lookup = await lookupStreetNumber(picked, number, berlin, "host");
     return lookup.ok && lookup.area ? sphericalDistanceM(lookup.area, { lat: 52.481, lng: 13.446 }) : null;
   };
-  answer(street("Weserstraße", 52.511, 13.463, { housenumber: "150", suburb: "Friedrichshain" }),
-    street("Weserweg", 52.489, 13.425, { housenumber: "150", suburb: "Neukölln" }),
-    street("Weserstraße", 52.481, 13.446, { housenumber: "150a", suburb: "Neukölln" }));
+  answer(street("Weserstraße", 52.511, 13.463, { housenumber: "150", result_type: "building", suburb: "Friedrichshain" }),
+    street("Weserweg", 52.489, 13.425, { housenumber: "150", result_type: "building", suburb: "Neukölln" }),
+    street("Weserstraße", 52.481, 13.446, { housenumber: "150a", result_type: "building", suburb: "Neukölln" }));
   expect(await near("150")).toBeLessThan(410);
   // Without that number the search answers with the street as a whole, or the other street.
-  answer(street("Weserstraße", 52.489, 13.425), street("Weserstraße", 52.511, 13.463, { housenumber: "999", suburb: "Friedrichshain" }));
+  answer(street("Weserstraße", 52.489, 13.425), street("Weserstraße", 52.511, 13.463, { housenumber: "999", result_type: "building", suburb: "Friedrichshain" }));
   expect(await near("999")).toBeNull();
+  // It may repeat the number it didn't find.
+  for (const unsure of [{ result_type: "street" }, { result_type: "building", rank: { confidence_building_level: 0 } }, { result_type: "building", rank: { match_type: "match_by_street" } }]) {
+    answer(street("Weserstraße", 52.481, 13.446, { housenumber: "999", suburb: "Neukölln", ...unsure }));
+    expect(await near("999")).toBeNull();
+  }
 });
 
 it("reads a number typed after the street, but not one in its name", () => {

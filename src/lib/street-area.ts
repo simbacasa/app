@@ -15,6 +15,8 @@ interface FoundStreet {
   postcode?: string;
   city?: string;
   country_code?: string;
+  result_type?: string;
+  rank?: { match_type?: string; confidence_building_level?: number };
   lat: number;
   lon: number;
 }
@@ -54,6 +56,9 @@ export function streetArea(point: StreetArea, hostId: string, street: City & { s
 const pointOf = ({ lat, lon }: FoundStreet) => ({ lat, lng: lon });
 
 const placeOf = (street: FoundStreet) => street.suburb ?? street.quarter ?? street.district;
+/** For a number it doesn't know, Geoapify answers with the street but repeats the number. */
+const foundNumber = ({ housenumber, result_type, rank }: FoundStreet) => Boolean(housenumber) && result_type !== "street"
+  && rank?.match_type !== "match_by_street" && rank?.confidence_building_level !== 0;
 const sameName = (a: string, b: string) => words(a) === words(b);
 
 /** Which of the neighbourhoods we offer a street is in, as far as we can tell. */
@@ -125,7 +130,7 @@ export async function lookupStreetNumber(street: PickedStreet, number: string, c
   const digits = (text: string) => text.match(/\d+/)?.[0];
   // Berlin has two streets called Weserstraße, 3 km apart: the number has to be on the one that was picked.
   const [home] = lookup.streets
-    .filter(result => result.housenumber && digits(result.housenumber) === digits(number) && sameName(result.street!, street.name))
+    .filter(result => foundNumber(result) && digits(result.housenumber!) === digits(number) && sameName(result.street!, street.name))
     .map(result => ({ point: pointOf(result), here: street.places.includes(placeOf(result) ?? ""), distance: sphericalDistanceM(street, pointOf(result)) }))
     .filter(({ here, distance }) => here || distance < SAME_STREET_M)
     .sort((a, b) => Number(b.here) - Number(a.here) || a.distance - b.distance);
