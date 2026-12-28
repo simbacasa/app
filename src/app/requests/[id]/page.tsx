@@ -21,6 +21,7 @@ import { listingDateRange, listingDetailCopy, listingDetailRate } from "@/lib/li
 import { MembershipEndedNotice } from "@/components/membership-ended-notice";
 import { NavTab } from "@/components/v6/nav-tab";
 import { canSeeNames } from "@/lib/access";
+import { PostUnavailable } from "@/components/post-unavailable";
 import { BackLink } from "@/components/v6/back-link";
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
@@ -65,7 +66,7 @@ export default async function RequestPage({ params, searchParams }: {
   const isOwner = existing !== null && existing.seekerId === viewer?.id;
   const showMemberDetails = Boolean(viewer);
   const request = isOwner ? existing : await getActiveSearchForDetail(id);
-  if (!request) notFound();
+  if (!request) return <PostUnavailable kind="search" />;
   const shareable = !isOwner && Boolean(await activeSharedPostOwner("search", id));
   const ownSharing = isOwner ? (await shareablePosts([], [id])).search.get(id) : undefined;
 

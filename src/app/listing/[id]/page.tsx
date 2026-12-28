@@ -1,4 +1,5 @@
 import { amenityFactIcons, ListingInfoIcon } from "@/components/listing-info-icon";
+import { PostUnavailable } from "@/components/post-unavailable";
 import { OfferPhotoEditor } from "@/components/offer-photo-editor";
 import { PostEditLink } from "@/components/post-edit-link";
 import { postEditorHref } from "@/lib/my-posts-navigation";
@@ -76,17 +77,17 @@ export default async function ListingPage({ params, searchParams }: {
   requireNotBlocked(viewer, withMyPostsOrigin(`/listing/${id}`, from), de);
   requireVerifiedMarketplace(viewer, withMyPostsOrigin(`/listing/${id}`, from), locale === "de");
   const listing = await getListing(id);
-  if (!listing || listing.status === "draft") notFound();
+  if (!listing || listing.status === "draft") return <PostUnavailable kind="offer" />;
 
   const isOwner = viewer?.id === listing.hostId;
-  if (!isOwner && listing.status === "hidden") notFound();
+  if (!isOwner && listing.status === "hidden") return <PostUnavailable kind="offer" />;
   const [eligibleOwner] = await getDb().select({ availableOnTelegram: contactAvailableSql(), profileSticker: users.profileSticker }).from(users)
     .where(and(eq(users.id, listing.hostId), approvedPostOwner())).limit(1);
-  if (!eligibleOwner && !isOwner) notFound();
+  if (!eligibleOwner && !isOwner) return <PostUnavailable kind="offer" />;
   const [live] = !isOwner ? await getDb().select({ id: listings.id }).from(listings)
     .innerJoin(users, eq(listings.hostId, users.id)).where(and(eq(listings.id, id), liveOfferFilter())).limit(1) : [];
   // Paused (availability not confirmed, or membership ran out): only its owner sees it.
-  if (!isOwner && !live) notFound();
+  if (!isOwner && !live) return <PostUnavailable kind="offer" />;
   // Signed-in people see the whole post (never the street address); who's
   // hosting, contacting them and their member page are for members.
   const member = isOwner || canSeeNames(viewer);

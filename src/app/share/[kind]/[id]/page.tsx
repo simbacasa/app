@@ -2,6 +2,7 @@ import { IllustratedHomeOffer } from "@/components/illustrated-home-offer";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { PostUnavailable } from "@/components/post-unavailable";
 import { RequestPostInvitation, SharePost } from "@/components/post-sharing";
 import { sharingIllustration } from "@/lib/sharing-artwork";
 import { sharingImagePath, sharingFormats } from "@/lib/sharing-paths";
@@ -38,11 +39,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function SharedPostPage({ params }: Props) {
   const { kind, id, post } = await read(params);
   const offers = kind === "offer";
-  if (!post) return <main className="mx-auto max-w-3xl space-y-3 px-4 py-8">
-    <h1 className="v6-h1">This post is no longer available.</h1>
-    <p>It may have been taken, found or taken down.</p>
-    <Link href={offers ? "/explore" : "/explore?tab=people"} className="btn btn-secondary">{offers ? "Explore home offers" : "Explore home seekers"}</Link>
-  </main>;
+  if (!post) return <PostUnavailable kind={kind} />;
 
   const viewer = await currentUser();
   const memberHref = memberPostPath(kind, id);
