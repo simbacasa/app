@@ -2,7 +2,8 @@
  * The one wording of the free launch period, used everywhere it appears so the
  * pages can't drift apart. The date always comes from CHARGING_STARTS, so moving
  * it is a change of setting and never of text. Don't write a date or a number of
- * weeks anywhere else.
+ * weeks anywhere else. Only the About page says "six weeks" (freeLaunchWeeksText),
+ * so CHARGING_STARTS has to be launch day plus six weeks.
  * Rules: src/lib/publishing-rights.ts.
  */
 import { chargingStartDay } from "./publishing-rights";
@@ -24,6 +25,12 @@ export function freePostingText(locale: "en" | "de" = "en", now?: Date, startDay
   const day = lastFreeDay(locale, now, startDay);
   if (!day) return null;
   return locale === "de" ? `Bis zum ${day} kannst du kostenlos veröffentlichen.` : `Posting is free until ${day}.`;
+}
+
+/** The About page's sentence without a date. It disappears with the free launch, like freePostingText. */
+export function freeLaunchWeeksText(locale: "en" | "de" = "en", now?: Date, startDay?: number | null): string | null {
+  if (!lastFreeDay(locale, now, startDay)) return null;
+  return locale === "de" ? "In den ersten sechs Wochen nach dem Start kannst du kostenlos veröffentlichen." : "Posting is free for the first six weeks after launch.";
 }
 
 /**

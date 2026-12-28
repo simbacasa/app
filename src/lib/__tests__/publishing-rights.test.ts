@@ -33,7 +33,7 @@ describe("charging start", () => {
   });
 });
 
-import { freePostingText, launchTerms } from "../launch-copy";
+import { freeLaunchWeeksText, freePostingText, launchTerms } from "../launch-copy";
 import { termsDocuments } from "../legal-documents";
 import { membershipTermsAnnual } from "../membership-terms-monthly";
 import { publishingEmailPayload } from "../transactional-email/publishing";
@@ -50,6 +50,11 @@ describe("free posting sentence", () => {
   });
   it("disappears from 00:00 Berlin on the charging day", () => {
     expect(freePostingText("en", new Date("2027-02-25T23:00:00Z"), start)).toBeNull();
+  });
+  it("has a version without a date that disappears at the same moment", () => {
+    expect(freeLaunchWeeksText("en", new Date("2027-02-25T22:59:00Z"), start)).toBe("Posting is free for the first six weeks after launch.");
+    expect(freeLaunchWeeksText("en", new Date("2027-02-25T23:00:00Z"), start)).toBeNull();
+    expect(freeLaunchWeeksText("en", new Date("2027-02-01T12:00:00Z"), null)).toBeNull();
   });
 });
 

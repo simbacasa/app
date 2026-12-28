@@ -3,7 +3,7 @@ import { HistoryBack } from "@/components/v6/history-back";
 import Link from "next/link";
 import Image from "next/image";
 import { LionSeal } from "@/components/v6/lion-seal";
-import { freePostingText } from "@/lib/launch-copy";
+import { freeLaunchWeeksText } from "@/lib/launch-copy";
 import { ANNUAL_CONTRIBUTION_EUROS } from "@/lib/membership-contribution";
 
 export const dynamic = "force-dynamic";
@@ -42,7 +42,7 @@ const editorialSubheading = "display text-xl leading-snug text-petrol";
 export default async function AboutPage({ searchParams }: { searchParams: Promise<{ lang?: string }> }) {
   const de = (await searchParams).lang === "de";
   const language = de ? 1 : 0;
-  const freePosting = freePostingText(de ? "de" : "en");
+  const freePosting = freeLaunchWeeksText(de ? "de" : "en");
   const annualAmount = new Intl.NumberFormat(de ? "de-DE" : "en-IE", {
     style: "currency", currency: "EUR", maximumFractionDigits: 0,
   }).format(ANNUAL_CONTRIBUTION_EUROS.happy);
