@@ -64,8 +64,8 @@ it("shows the chosen sky in the link preview and ignores unknown ones", async ()
   const params = Promise.resolve({ kind: "offer", id: "12" });
   const picture = async (sky?: string) => JSON.stringify((await generateMetadata({ params, searchParams: Promise.resolve({ sky }) })).openGraph?.images);
   expect(await picture("sunrise")).toContain("sky=sunrise");
-  expect(await picture("night")).toContain("sky=sunset");
-  expect(await picture()).toContain("sky=sunset");
+  expect(await picture("night")).toContain("sky=day");
+  expect(await picture()).toContain("sky=day");
 });
 
 it.each(["offer", "search"])("withholds the shared %s page, metadata and branded image when sharing is off", async kind => {

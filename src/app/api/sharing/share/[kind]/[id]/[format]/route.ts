@@ -30,7 +30,7 @@ export async function GET(request: Request, context: Context) {
   }
   if (!Object.hasOwn(sharingFormats, format)) return unavailable();
   const imageFormat = format as SharingFormat;
-  const sky = sharingSky(new URL(request.url).searchParams.get("sky"), kind);
+  const sky = sharingSky(new URL(request.url).searchParams.get("sky"));
   const post = await loadSharedPost(kind, id);
   if (!post) return unavailable();
   // Chat apps give up quickly and the share window shows every sky, so pictures are kept ready. The post was checked above,
@@ -76,7 +76,7 @@ export async function POST(request: Request, context: Context) {
   try {
     const [post, source] = await Promise.all([loadSharedPost(kind, id), readPersonalArtwork(viewer.image, selection)]);
     if (!post || !source) return unavailable();
-    return await renderSharingImage({ kind, format, sky: sharingSky(new URL(request.url).searchParams.get("sky"), kind), post, source, treatment: "portrait" });
+    return await renderSharingImage({ kind, format, sky: sharingSky(new URL(request.url).searchParams.get("sky")), post, source, treatment: "portrait" });
   } catch {
     return unavailable();
   }

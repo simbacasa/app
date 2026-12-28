@@ -26,7 +26,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   const title = post ? [sharingSentence[kind][0], post.city, sharingSentence[kind][1]].filter(Boolean).join(" ") : "This post is no longer available";
   const description = post ? post.dates : undefined;
   const base = new URL(process.env.BETTER_AUTH_URL || "http://localhost:4000");
-  const image = new URL(post ? sharingImagePath(sharedPostPath(kind, id), "landscape", sharingSky((await searchParams).sky, kind), post.version) : brand, base);
+  const image = new URL(post ? sharingImagePath(sharedPostPath(kind, id), "landscape", sharingSky((await searchParams).sky), post.version) : brand, base);
   // No og:url: a shared link carries its own ?v=, and chat apps would look up the old address instead.
   return {
     title: `${title} · SimbaCasa`, description, robots: { index: false, follow: false }, referrer: "no-referrer",
@@ -52,7 +52,7 @@ export default async function SharedPostPage({ params, searchParams }: Props) {
     <article className="grid items-center gap-6 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] md:gap-10">
       {/* Served directly, so Next's image cache cannot keep a withdrawn photo. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={sharingImagePath(sharedPostPath(kind, id), "page", sharingSky((await searchParams).sky, kind), post.version)} width={width} height={height}
+      <img src={sharingImagePath(sharedPostPath(kind, id), "page", sharingSky((await searchParams).sky), post.version)} width={width} height={height}
         alt={post.cover ? "Photo of the home" : "SimbaCasa illustration of a home"} className="block h-auto w-full" />
       <div className="min-w-0 space-y-5">
         <h1 className="v6-h1 break-words">

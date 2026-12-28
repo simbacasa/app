@@ -107,8 +107,8 @@ function ShareOptions({ kind, path, title, detail, audience, membersOnly = false
 }) {
   // WhatsApp and Telegram remember the preview of an address. A fresh ending shows the post as it is now.
   const [version] = useState(() => Math.floor(Date.now() / 60_000).toString(36));
-  const [sky, setSky] = useState(() => sharingSky(null, kind));
-  const chosenSky = sky === sharingSky(null, kind) ? "" : `&sky=${sky}`;
+  const [sky, setSky] = useState(() => sharingSky(null));
+  const chosenSky = sky === sharingSky(null) ? "" : `&sky=${sky}`;
   const url = new URL(membersOnly ? path : `${path}?v=${version}${chosenSky}`, window.location.origin).href;
   const [message, setMessage] = useState("");
   const [options, setOptions] = useState<PersonalArtwork[]>([]);

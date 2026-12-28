@@ -14,8 +14,8 @@ export const sharingDesign = 6;
 export type SharingFormat = keyof typeof sharingFormats;
 export type PersonalArtwork = "photo" | "lion";
 
-/** The skies people can choose for a shared post. */
-export const sharingSkies = ["sunrise", "day", "sunset"] as const;
+/** The skies people can choose for a shared post. The first is our teal and the one to start with. */
+export const sharingSkies = ["day", "sunrise", "sunset"] as const;
 export type SharingSky = typeof sharingSkies[number];
 
 /** What a shared post says about itself, before and after its city. */
@@ -28,9 +28,9 @@ export const sharingSkyColours = {
   sunrise: ["#f7dda6", "#f3ad6c", "#fff0d2"], day: skyPalettes.day, sunset: skyPalettes.sunset,
 } as const satisfies Record<SharingSky, readonly [string, string, string]>;
 
-/** The sky travels in the link itself. Homes start with a sunset and searches with a clear day. */
-export function sharingSky(value: unknown, kind: "offer" | "search"): SharingSky {
-  return sharingSkies.find(sky => sky === value) ?? (kind === "offer" ? "sunset" : "day");
+/** The sky travels in the link itself. Without one it is our teal. */
+export function sharingSky(value: unknown): SharingSky {
+  return sharingSkies.find(sky => sky === value) ?? sharingSkies[0];
 }
 
 export function sharingImagePath(post: string, format: SharingFormat, sky: SharingSky, version?: number) {
