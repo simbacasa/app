@@ -675,15 +675,16 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       </>}
       {showDeclarations && <section className="mt-4">
         {declarations.length === 0 && <p>No membership declarations recorded.</p>}
-        <ul className="mt-3 space-y-3">
-          {declarations.map((entry) => <li key={entry.id} id={`declaration-${entry.id}`} className="card break-words p-4">
-            <p className="font-medium">{entry.kind === "withdraw" ? "Withdrawal" : "Cancellation"} · {entry.name}</p>
+        <ul className={declarations.length ? "mt-3 divide-y divide-line-strong border-y border-line-strong" : ""}>
+          {declarations.map((entry) => <li key={entry.id} id={`declaration-${entry.id}`} className="scroll-mt-6 break-words py-5">
+            <h2 className="v6-h3 flex flex-wrap items-center gap-x-3 text-petrol">{entry.kind === "withdraw" ? "Withdrawal" : "Cancellation"} · {entry.name}
+              {entry.kind === "withdraw" && !entry.reviewedAt && <span className="bg-gold px-1.5 font-retro text-lg leading-tight text-petrol-deep">To look at</span>}</h2>
             <p>{entry.email}{entry.contractRef && (!entry.accountUserId || !entry.contractRef.startsWith("sub_")) ? ` · Contract ${entry.contractRef}` : ""}</p>
             {entry.accountUserId && <Link className="v6-link" href={`/admin/membership?member=${encodeURIComponent(entry.accountUserId)}`}>Open membership record</Link>}
             <p>Received {dateTime(entry.submittedAt)} · {entry.confirmedAt ? "Receipt sent" : "Receipt pending"}</p>
             <p>{entry.effectiveAt ? `Effective ${dateTime(entry.effectiveAt)}` : entry.reviewedAt ? `Reviewed ${dateTime(entry.reviewedAt)}` : "Needs review"}</p>
             {entry.desiredDate && <p>Requested end {entry.desiredDate}</p>}
-            {entry.reason && <p className="whitespace-pre-wrap">{entry.reason}</p>}
+            {entry.reason && <p className="my-2 max-w-prose whitespace-pre-wrap font-display leading-relaxed">{entry.reason}</p>}
             {canWrite && withdrawalReviewsEnabled && entry.kind === "withdraw" && !entry.reviewedAt && <WithdrawalReview id={entry.id} />}
           </li>)}
         </ul>
