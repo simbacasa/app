@@ -282,9 +282,130 @@ function search(c, w, t, sprite) {
     if (lens)
         floatingLens(c, X(Math.round(lens.x)), Math.round(lens.y), lens.scale);
 }
+const heartRows = ['.##.##.', '#######', '#######', '.#####.', '..###..', '...#...'];
+function heart(c, x, y, color) { heartRows.forEach((row, dy) => { for (let dx = 0; dx < row.length; dx++)
+    if (row[dx] === '#')
+        rect(c, x + dx, y + dy, 1, 1, color); }); rect(c, x + 1, y + 1, 2, 1, '#f4c9a0'); }
+function mug(c, x, y, color, t) {
+    rect(c, x, y, 6, 6, color);
+    rect(c, x, y, 6, 1, '#f4e3ba');
+    rect(c, x + 6, y + 1, 2, 3, color);
+    const drift = Math.floor(t * 3) % 4;
+    rect(c, x + 1 + (drift % 2), y - 3 - drift, 1, 2, '#f4ecd6');
+    rect(c, x + 4 - (drift % 2), y - 5 - drift, 1, 2, '#f4ecd6');
+}
+function cityWindow(c, x) {
+    rect(c, x, 7, 46, 33, '#e6dcc0');
+    rect(c, x + 2, 9, 42, 29, P.dark);
+    for (let y = 11; y < 36; y += 5)
+        rect(c, x + 4, y, 38, 5, blend('#8f9fbd', '#efc09a', (y - 11) / 20));
+    rect(c, x + 6, 27, 11, 9, '#6f8791');
+    rect(c, x + 17, 23, 9, 13, '#7d939a');
+    rect(c, x + 29, 26, 12, 10, '#6f8791');
+    for (const [dx, y] of [[106, 30], [116, 26], [119, 30], [129, 29], [134, 32]])
+        rect(c, x + dx - 97, y, 2, 2, '#f3c269');
+    rect(c, x + 22, 9, 2, 29, P.dark);
+    rect(c, x - 2, 39, 50, 3, '#e6dcc0');
+    rect(c, x - 1, 42, 48, 1, '#a9b397');
+}
+function experience(c, w, t, sprite) {
+    const o = Math.round((w - W) / 2), X = x => o + x;
+    // An evening indoors: sage wall, wooden floor and a dusky window.
+    rect(c, 0, 0, w, 62, '#c3cdb4');
+    for (let x = X(120) % 24 - 24; x < w; x += 24)
+        rect(c, x, 0, 1, 58, '#b9c5aa');
+    rect(c, 0, 57, w, 5, '#e6dcc0');
+    rect(c, 0, 57, w, 1, '#a9b397');
+    rect(c, 0, 62, w, 20, '#c99b6d');
+    for (let y = 62, i = 0; y < 82; y += 5, i++) {
+        rect(c, 0, y, w, 1, '#b48658');
+        for (let x = X(120 + i * 19) % 52 - 52; x < w; x += 52)
+            rect(c, x, y, 1, 5, '#b48658');
+    }
+    cityWindow(c, X(97));
+    // Wide screens also show a second window and the way in.
+    cityWindow(c, X(-96));
+    rect(c, X(253), 10, 36, 52, '#e6dcc0');
+    rect(c, X(256), 13, 30, 49, '#6d7f6c');
+    rect(c, X(256), 13, 30, 2, '#5b6c5b');
+    rect(c, X(256), 57, 30, 5, '#b48658');
+    // Bookshelf and floor lamp frame the pair.
+    rect(c, X(4), 22, 34, 42, '#7d553a');
+    for (const y of [25, 38, 51]) {
+        rect(c, X(7), y, 28, 10, '#5f4030');
+        for (const [x, bw, h, col] of [[8, 4, 8, '#72968d'], [13, 3, 7, '#f3c269'], [17, 5, 9, '#c0694a'], [23, 3, 6, '#f1e7c9'], [27, 4, 8, '#a9c2bd']])
+            rect(c, X(7 + (x - 7 + y) % 24), y + 10 - h, bw, h, col);
+    }
+    rect(c, X(217), 24, 2, 40, P.dark);
+    rect(c, X(211), 63, 14, 2, P.dark);
+    poly(c, [[X(212), 13], [X(224), 13], [X(229), 26], [X(207), 26]], P.gold);
+    rect(c, X(207), 25, 22, 1, '#d59b45');
+    plant(c, X(-32), 66);
+    plant(c, X(298), 66);
+    // Framed memories: the last one joins the wall during each visit.
+    const hung = t >= 6.4 && t < 12.2;
+    for (const [x, y, shown, col] of [[56, 12, true, '#a9c2bd'], [76, 19, true, '#e7bfa1'], [168, 12, hung, '#f7d68a']]) {
+        if (!shown)
+            continue;
+        rect(c, X(x + 1), y + 1, 15, 18, '#a3ae93');
+        rect(c, X(x), y, 15, 18, '#f9f3e3');
+        rect(c, X(x + 2), y + 2, 11, 10, col);
+        rect(c, X(x + 6), y - 1, 3, 2, '#d59b45');
+        if (x === 168)
+            heart(c, X(x + 4), y + 4, '#c0694a');
+        else {
+            rect(c, X(x + 4), y + 7, 3, 5, P.gold);
+            rect(c, X(x + 8), y + 7, 3, 5, '#c9824a');
+        }
+    }
+    // Rug and a low table with two mugs.
+    rect(c, X(58), 69, 124, 9, '#72968d');
+    rect(c, X(61), 70, 118, 7, '#a9c2bd');
+    rect(c, X(64), 72, 112, 1, '#f4e3ba');
+    rect(c, X(64), 75, 112, 1, '#f4e3ba');
+    rect(c, X(105), 56, 30, 3, '#986c48');
+    rect(c, X(105), 56, 30, 1, '#c28c57');
+    rect(c, X(108), 59, 2, 13, '#7d553a');
+    rect(c, X(130), 59, 2, 13, '#7d553a');
+    mug(c, X(110), 50, '#c0694a', t);
+    if (t >= 3.4 && t < 11)
+        mug(c, X(122), 50, P.dark, t + .6);
+    // The host waits at home. A guest walks in, stays for tea and heads off again.
+    const together = t >= 3.8 && t < 10;
+    rect(c, X(72), 71, 26, 2, '#7f9f95');
+    lion(c, sprite, X(64), together ? 47 : 45, together ? 5 : 0, Math.floor(t * 4) % 6, 1);
+    // Comes in through the door, which sits just outside a narrow picture.
+    const seat = 136, away = 286;
+    let gx = seat, row = 5, frame = Math.floor(t * 4 + 3) % 6, face = -1;
+    if (t < 3.4) {
+        gx = away + (seat - away) * t / 3.4;
+        row = 1;
+        frame = Math.floor(t * 9) % 6;
+    }
+    else if (!together) {
+        row = t < 10.4 ? 0 : 1;
+        if (t >= 10.4) {
+            gx = seat + (away - seat) * (t - 10.4) / 2.6;
+            face = 1;
+            frame = Math.floor(t * 9) % 6;
+        }
+    }
+    gx = Math.round(gx);
+    c.save();
+    c.beginPath();
+    c.rect(0, 0, X(286), sceneHeight);
+    c.clip();
+    rect(c, X(gx + 6), 71, 26, 2, gx > 150 ? '#a97b50' : '#7f9f95');
+    lion(c, sprite, X(gx), row === 5 ? 47 : 45, row, frame, face);
+    c.restore();
+    if (t >= 5 && t < 6.4) {
+        const rise = ease((t - 5) / 1.4);
+        heart(c, X(Math.round(117 + 55 * rise)), Math.round(42 - 26 * rise), '#c0694a');
+    }
+}
 /**
  * @param {CanvasRenderingContext2D} context
- * @param {"offer" | "search"} kind
+ * @param {"offer" | "search" | "experience"} kind
  * @param {number} width
  * @param {number} time
  * @param {HTMLImageElement} sprite
@@ -294,6 +415,8 @@ export function drawPostScene(context, kind, width, time, sprite) {
     context.clearRect(0, 0, width, sceneHeight);
     if (kind === "offer")
         offer(context, width, elapsed, sprite);
-    else
+    else if (kind === "search")
         search(context, width, elapsed, sprite);
+    else
+        experience(context, width, elapsed, sprite);
 }

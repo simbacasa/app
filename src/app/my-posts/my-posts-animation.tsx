@@ -5,9 +5,9 @@ import { drawPostScene, sceneHeight } from "./post-scenes";
 import styles from "./my-posts-scene.module.css";
 
 const framesPerSecond = 24;
-const stillTime = { offer: 6.8, search: 8.85 };
+const stillTime = { offer: 6.8, search: 8.85, experience: 8 };
 
-export function MyPostsAnimation({ kind, compact }: { kind: "offer" | "search"; compact: boolean }) {
+export function MyPostsAnimation({ kind, compact }: { kind: keyof typeof stillTime; compact: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const elapsed = useRef(0);
   const [paused, setPaused] = useState(false);
