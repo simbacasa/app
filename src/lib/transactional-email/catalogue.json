@@ -839,6 +839,126 @@
       "preheader": "Tell us whose home it was."
     }
   },
+  "review-invite": {
+    "en": {
+      "label": "Stay review invitation",
+      "subject": "How was it?",
+      "heading": "How was it?",
+      "intro": "Every shared home has a little story. We’d love to hear yours.",
+      "action": "Share your experience",
+      "window": "Your stay",
+      "preheader": "A few words are enough."
+    },
+    "de": {
+      "label": "Stay review invitation",
+      "subject": "How was it?",
+      "heading": "How was it?",
+      "intro": "Every shared home has a little story. We’d love to hear yours.",
+      "action": "Share your experience",
+      "window": "Your stay",
+      "preheader": "A few words are enough."
+    }
+  },
+  "review-reminder": {
+    "en": {
+      "label": "Stay review reminder",
+      "subject": "Still have a story to tell?",
+      "heading": "Still have a story to tell?",
+      "intro": "You can still write your review. A few words are enough.",
+      "action": "Share your experience",
+      "window": "Your stay",
+      "preheader": "Your review is open for a few more days."
+    },
+    "de": {
+      "label": "Stay review reminder",
+      "subject": "Still have a story to tell?",
+      "heading": "Still have a story to tell?",
+      "intro": "You can still write your review. A few words are enough.",
+      "action": "Share your experience",
+      "window": "Your stay",
+      "preheader": "Your review is open for a few more days."
+    }
+  },
+  "review-written": {
+    "en": {
+      "label": "The other member wrote a review",
+      "subject": "A review is waiting for you",
+      "heading": "A review is waiting for you.",
+      "intro": "The other member has written a review. Write yours too and you can both read them straight away.",
+      "action": "Write your review",
+      "window": "Your stay",
+      "preheader": "Write yours and you can both read them."
+    },
+    "de": {
+      "label": "The other member wrote a review",
+      "subject": "A review is waiting for you",
+      "heading": "A review is waiting for you.",
+      "intro": "The other member has written a review. Write yours too and you can both read them straight away.",
+      "action": "Write your review",
+      "window": "Your stay",
+      "preheader": "Write yours and you can both read them."
+    }
+  },
+  "review-out": {
+    "en": {
+      "label": "Stay review published",
+      "subject": "You have a new review",
+      "heading": "You have a new review.",
+      "intro": "The review of your stay is on your profile now. You can reply to it if you like.",
+      "action": "Read the review",
+      "window": "Your stay",
+      "preheader": "See what they wrote."
+    },
+    "de": {
+      "label": "Stay review published",
+      "subject": "You have a new review",
+      "heading": "You have a new review.",
+      "intro": "The review of your stay is on your profile now. You can reply to it if you like.",
+      "action": "Read the review",
+      "window": "Your stay",
+      "preheader": "See what they wrote."
+    }
+  },
+  "review-question": {
+    "en": {
+      "label": "Question about a reported review",
+      "subject": "We’d like to hear your side",
+      "heading": "We’d like to hear your side.",
+      "intro": "Someone reported a review you wrote. Before we decide, please tell us your side.",
+      "action": "Tell us your side",
+      "window": "Your review",
+      "preheader": "Our team is looking into your review."
+    },
+    "de": {
+      "label": "Question about a reported review",
+      "subject": "We’d like to hear your side",
+      "heading": "We’d like to hear your side.",
+      "intro": "Someone reported a review you wrote. Before we decide, please tell us your side.",
+      "action": "Tell us your side",
+      "window": "Your review",
+      "preheader": "Our team is looking into your review."
+    }
+  },
+  "review-decision": {
+    "en": {
+      "label": "Decision about a reported review",
+      "subject": "What we decided about a review",
+      "heading": "What we decided about a review.",
+      "intro": "Our team looked into a reported review.",
+      "action": "Your profile",
+      "window": "Your review",
+      "preheader": "Our team looked into a reported review."
+    },
+    "de": {
+      "label": "Decision about a reported review",
+      "subject": "What we decided about a review",
+      "heading": "What we decided about a review.",
+      "intro": "Our team looked into a reported review.",
+      "action": "Your profile",
+      "window": "Your review",
+      "preheader": "Our team looked into a reported review."
+    }
+  },
   "membership-continued": {
     "en": {
       "label": "Cancellation withdrawn",

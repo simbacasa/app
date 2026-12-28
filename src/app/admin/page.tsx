@@ -27,16 +27,17 @@ import { and, desc, eq, isNull, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { hqPageAdmin, hqCanReadConcerns, hqCanReadIdentity, hqCanWrite, recordHqAudit } from "@/lib/hq-session";
 import { getDb, getSql } from "@/db";
-import { billingEmailDispatches, reports, listings, housingRequests, users, membershipDeclarations, supportRequests } from "@/db/schema";
+import { billingEmailDispatches, reports, reviews, listings, housingRequests, users, membershipDeclarations, supportRequests } from "@/db/schema";
 import { allMembers, pendingJoinRequests } from "@/lib/members";
 import { AdminActions, HqActions } from "@/components/admin-actions";
+import { ReviewReport } from "@/components/hq-review-report";
 import { ConcernActions } from "@/components/concern-actions";
 import { HOLD_MAX_DAYS } from "@/lib/concern-policy";
 import { identityLimitsReached } from "@/lib/identity-check-limits";
 import { aiFillLimitReached } from "@/lib/publishing-extraction-limit";
 import { recentReturnedPayments } from "@/lib/membership-returned-payment";
 import { claimsForTeam } from "@/lib/stay-claims";
-import { disputedStayCount } from "@/lib/home-sharing-experiences";
+import { disputedStayCount, unseenNoCount } from "@/lib/home-sharing-experiences";
 import { feedbackForAdmin, MOOD_LABEL, openSupportCounts } from "@/lib/stay-feedback";
 import { formatDay, formatRange, fromDayNumber, toDayNumber, todayInBerlin } from "@/lib/dates";
 import { JoinReviewActions, IdIdentityForm, IdReviewActions, HqIdPhotos, UnavailableApplicationApproval } from "@/components/join-review-actions";
@@ -135,6 +136,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         dispatch: { state: billingEmailDispatches.state, attemptedAt: billingEmailDispatches.attemptedAt, retryAt: billingEmailDispatches.retryAt },
         listing: { id: listings.id, title: listings.title, status: listings.status, hostId: listings.hostId },
         search: { id: housingRequests.id, city: housingRequests.city, status: housingRequests.status },
+        review: { arrangementId: reviews.arrangementId, authorId: reviews.authorId, body: reviews.body, reply: reviews.reply, recommendation: reviews.recommendation, hiddenAt: reviews.hiddenAt },
         reporter: { name: users.name, telegramHandle: users.telegramHandle, email: users.accountEmail },
         host: { id: host.id, name: host.name, telegramHandle: host.telegramHandle, isBanned: host.isBanned },
         hostInviter: { name: hostInviter.name, telegramHandle: hostInviter.telegramHandle },
@@ -143,6 +145,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       .leftJoin(billingEmailDispatches, eq(billingEmailDispatches.key, reportEmailKey))
       .leftJoin(listings, eq(reports.listingId, listings.id))
       .leftJoin(housingRequests, eq(reports.requestId, housingRequests.id))
+      .leftJoin(reviews, eq(reports.reviewId, reviews.id))
       .leftJoin(users, eq(reports.reporterId, users.id)) // null: reporter deleted their account
       .leftJoin(host, eq(sql`coalesce(${reports.reportedMemberId}, ${listings.hostId}, ${housingRequests.seekerId})`, host.id))
       .leftJoin(hostInviter, eq(host.invitedById, hostInviter.id))
@@ -195,6 +198,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const openSupport = owner && showReports ? await openSupportCounts() : null;
   const unconfirmedStays = owner && area === "overview" ? (await claimsForTeam()).length : 0;
   const disputedStays = owner && area === "overview" ? await disputedStayCount() : 0;
+  const unseenNo = owner && area === "overview" ? await unseenNoCount() : 0;
   const returnedPayments = owner && area === "overview" ? await recentReturnedPayments() : [];
   const identityLimits = canReadIdentity && area === "overview" ? await identityLimitsReached() : [];
   const aiFillLimit = owner && area === "overview" ? await aiFillLimitReached() : null;
@@ -327,6 +331,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       {disputedStays > 0 && <p role="status" className="mt-3 border border-line bg-paper p-3">
         {disputedStays === 1 ? "Two members disagree on whether a stay took place." : `For ${disputedStays} stays, the two members disagree on whether they took place.`}{" "}
         <Link className="v6-link" href="/admin/operations?tab=experiences&status=disputed">Have a look</Link>
+      </p>}
+      {unseenNo > 0 && <p role="status" className="mt-3 border border-line bg-paper p-3">
+        {unseenNo === 1 ? "A member answered “No” to sharing a home with someone again." : `${unseenNo} times, members answered “No” to sharing a home with someone again.`}{" "}
+        <Link className="v6-link" href="/admin/operations?tab=experiences&status=no">Have a look</Link>
       </p>}
       {identityLimits.map(({ provider, day, limit, today: stillToday }) => <p key={provider} role="status" className="mt-3 border border-line bg-paper p-3">
         <strong>All {limit} {provider === "all" ? "automatic ID checks" : "ID checks at Stripe"} for {stillToday ? "today are" : `${formatDay(day)} were`} used up.</strong>{" "}
@@ -527,10 +535,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           <Link key={key} href={`/admin?view=reports&supportTab=${key}`} aria-current={tab === key ? "page" : undefined}
             className={`btn ${tab === key ? "btn-primary" : "btn-secondary"}`}>{label}{openSupport && openSupport[key] > 0 ? ` (${openSupport[key]})` : ""}</Link>)}
       </nav>
-      {(tab === "support" || tab === "feedback") && <div className="mt-4 space-y-3">
-        {!contacts.length && <p className="text-ink-muted">No entries yet.</p>}
-        {contacts.map(({ request, sender, dispatch }) => <article key={request.id} className="card p-4">
-          <h3 className="font-medium">{supportTopics[request.topic]}</h3>
+      {(tab === "support" || tab === "feedback") && <div className="mt-6 divide-y divide-line-strong border-y border-line-strong">
+        {!contacts.length && <p className="py-5 text-ink-muted">No entries yet.</p>}
+        {contacts.map(({ request, sender, dispatch }) => <article key={request.id} className="py-5">
+          <h3 className="v6-h3 text-petrol">{supportTopics[request.topic]}</h3>
           <p className="text-xs text-ink-muted break-all">Reference {request.id}</p>
           <p className="text-sm text-ink-muted">{date(request.createdAt)} · {sender ?? (request.accountId ? "Member" : "Visitor")}
             {request.context ? ` · ${request.context}` : ""}</p>
@@ -561,24 +569,26 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         </label>
         <button type="submit" className="btn btn-secondary">{deReports ? "Filtern" : "Filter"}</button>
       </form>
-      {open.length ? <div className="mt-6 space-y-3">
-        {open.map(({ report, listing, search, reporter, host, hostInviter, dispatch }) => (
-          <article key={report.id} className="card p-4">
+      {open.length ? <div className="mt-6 divide-y divide-line-strong border-y border-line-strong">
+        {open.map(({ report, listing, search, review, reporter, host, hostInviter, dispatch }) => (
+          <article key={report.id} className="py-5">
             {report.memberReport
-              ? <p className="font-medium">{report.reportedMemberId
-                ? <Link className="v6-link" href={`/admin?view=members&member=${encodeURIComponent(report.reportedMemberId)}#members`}>Member report</Link>
-                : "Member report · deleted account"}</p>
-              : !listing && !search ? <p className="font-medium">Report about a deleted post</p>
-              : <Link href={listing ? `/admin/operations?tab=offers&offer=${listing.id}` : `/admin/operations?tab=searches&search=${search?.id}`}
-                  className="font-medium hover:underline">
+              ? <h3 className="v6-h3 text-petrol">{report.reportedMemberId
+                ? <Link className="hover:underline" href={`/admin?view=members&member=${encodeURIComponent(report.reportedMemberId)}#members`}>Member report</Link>
+                : "Member report · deleted account"}</h3>
+              : review ? <h3 className="v6-h3 text-petrol"><Link className="hover:underline" href={`/admin/operations?tab=experiences&arrangement=${review.arrangementId}`}>Report about a stay review</Link></h3>
+              : !listing && !search ? <h3 className="v6-h3 text-petrol">Report about a deleted post or review</h3>
+              : <h3 className="v6-h3 text-petrol"><Link href={listing ? `/admin/operations?tab=offers&offer=${listing.id}` : `/admin/operations?tab=searches&search=${search?.id}`}
+                  className="hover:underline">
                   {listing?.title ?? `Home search in ${search?.city ?? ""}`}
-                </Link>}
+                </Link></h3>}
             {host && <p className="mt-0.5 text-xs text-ink-soft">
-              {host.isBanned && <strong>Already suspended. </strong>}{report.memberReport ? (deReports ? "Gemeldetes Mitglied:" : "Reported member:") : deReports ? "Veröffentlicht von" : "Posted by"} {who(host)}
+              {host.isBanned && <strong>Already suspended. </strong>}{report.memberReport || review ? (deReports ? "Gemeldetes Mitglied:" : "Reported member:") : deReports ? "Veröffentlicht von" : "Posted by"} {who(host)}
               {hostInviter?.name || hostInviter?.telegramHandle ? ` · ${deReports ? "Eingeladen von" : "Invited by"} ${who(hostInviter)}` : ""}
             </p>}
             {report.category && <p className="mt-1 text-sm font-medium">{reportCategoryLabel(report.category, reportLocale, listing ? "offer" : "search")}</p>}
             {report.reason && <p className="mt-1 text-sm text-ink-soft whitespace-pre-wrap break-words">{report.reason}</p>}
+            {review && <ReviewReport report={report} review={review} canDecide={canWrite} />}
             <p className="mt-1.5 text-xs text-ink-faint">
               {deReports ? "Gemeldet von" : "Reported by"} {reporter ? who(reporter) : (deReports ? "Gelöschtes Konto" : "Deleted account")} · {date(new Date(report.createdAt))}
             </p>
@@ -586,24 +596,24 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             {report.notificationQueued && <InboxNotification dispatch={dispatch} notifiedAt={report.notifiedAt} />}
             <HqSupportControls kind="report" id={report.id} status={report.inProgress ? "in-progress" : "new"}
               notes={report.internalNotes} email={reporter?.email} canWrite={canWrite} />
-            {canDoRoutineWork && <details className="mt-4">
+            {canDoRoutineWork && (!review || (canWrite && host && !host.isBanned)) && <details className="mt-4">
               <summary className="cursor-pointer font-medium">Moderation actions</summary>
-              <AdminActions recentMfa={canWrite} reportId={report.id} listingId={listing?.id ?? search?.id} postKind={listing ? "offer" : "search"}
+              <AdminActions decidedAbove={Boolean(review)} recentMfa={canWrite} reportId={report.id} listingId={listing?.id ?? search?.id} postKind={listing ? "offer" : "search"}
                 hostId={host && !host.isBanned ? host.id : undefined} hidden={(listing?.status ?? search?.status) === "hidden"} />
             </details>}
           </article>
         ))}
-      </div> : <p className="card p-8 mt-6 text-center text-ink-soft">{deReports ? "Keine offenen Meldungen." : "No open reports."}</p>}
+      </div> : <p className="mt-6 text-ink-soft">{deReports ? "Keine offenen Meldungen." : "No open reports."}</p>}
 
       {closed.length > 0 && (
         <details className="mt-6" open={Boolean(postReportFilter)}>
           <summary className="text-sm text-ink-soft cursor-pointer">
             {closed.length} {deReports ? "bearbeitet" : "resolved"}
           </summary>
-          <div className="mt-3 space-y-2">
-            {closed.map(({ report, listing, search, reporter, host, dispatch }) => (
-              <article key={report.id} className="card p-4">
-                <h3 className="font-medium">{listing?.title ?? search?.city ?? (report.memberReport ? "Member report" : "Report about a deleted post")}</h3>
+          <div className="mt-3 divide-y divide-line-strong border-y border-line-strong">
+            {closed.map(({ report, listing, search, review, reporter, host, dispatch }) => (
+              <article key={report.id} className="py-5">
+                <h3 className="v6-h3 text-petrol">{listing?.title ?? search?.city ?? (report.memberReport ? "Member report" : review ? "Report about a stay review" : "Report about a deleted post or review")}</h3>
                 <p className="text-sm text-ink-muted">{date(new Date(report.createdAt))} · {reporter ? who(reporter) : "Deleted account"}
                   {host ? ` · Reported member: ${who(host)}` : ""}</p>
                 <p className="text-sm">{report.status === "dismissed" ? "Dismissed" : "Action recorded"}
@@ -624,19 +634,18 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       <h2 id="stay-feedback" className="v6-h2 mt-12 scroll-mt-6">After stays</h2>
       <p className="mt-1 text-sm text-ink-soft">
         Private check-ins from both members. Each response is visible only to the team.
-        {openFlags > 0 && <span className="font-medium text-delete"> {openFlags} to look at.</span>}
+        {openFlags > 0 && <span className="font-medium text-petrol"> {openFlags} to look at.</span>}
       </p>
       {feedback.length === 0 ? (
-        <p className="card p-8 mt-6 text-center text-ink-soft">No answers yet.</p>
+        <p className="mt-6 text-ink-soft">No answers yet.</p>
       ) : (
-        <div className="mt-6 space-y-3">
+        <div className="mt-6 divide-y divide-line-strong border-y border-line-strong">
           {feedback.map((f) => (
-            <article key={f.id} id={`feedback-${f.id}`}
-                     className={`card scroll-mt-6 p-4 ${f.flagOpen || f.hold?.due ? "border-l-4 border-l-delete" : ""}`}>
-              <p className={`font-medium ${f.mood === "not_right" ? "text-delete" : "text-ink"}`}>
+            <article key={f.id} id={`feedback-${f.id}`} className="scroll-mt-6 py-5">
+              <h3 className="v6-h3 flex flex-wrap items-center gap-x-3 text-petrol">
                 {MOOD_LABEL[f.mood]}
-                {f.flagOpen && <span className="text-sm font-normal"> · open</span>}
-              </p>
+                {(f.flagOpen || f.hold?.due) && <span className="bg-gold px-1.5 font-retro text-lg leading-tight text-petrol-deep">To look at</span>}
+              </h3>
               <p className="mt-1 text-sm">
                 {f.author
                   ? <Link href={hqMemberUrl(f.author.id)} className="font-medium hover:underline">{f.author.name ?? "A member"}</Link>
@@ -646,8 +655,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                   ? <Link href={hqMemberUrl(f.other.id)} className="font-medium hover:underline">{f.other.name ?? "a member"}</Link>
                   : <span className="text-ink-soft">{f.other.name ? `${f.other.name} (account deleted)` : "a deleted account"}</span>}
               </p>
-              {f.note && <p className="mt-2 text-sm text-ink whitespace-pre-wrap">{f.note}</p>}
-              <p className="mt-1.5 text-xs text-ink-faint">
+              {f.note && <p className="my-3 max-w-prose whitespace-pre-wrap break-words font-display leading-relaxed text-ink">{f.note}</p>}
+              <p className="text-sm text-ink-muted">
                 {f.listingId !== null
                   ? <Link href={`/admin/operations?tab=offers&offer=${f.listingId}`} className="underline underline-offset-2">{f.listingTitle}</Link>
                   : f.listingTitle}
@@ -658,7 +667,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 {f.updatedAt.getTime() - f.createdAt.getTime() > 60_000 && `, changed ${date(f.updatedAt)}`}
                 {f.handledAt && ` · closed ${date(f.handledAt)}${f.handledByName ? ` by ${f.handledByName}` : ""}`}
               </p>
-              {f.hold && <p className={`mt-2 text-sm whitespace-pre-wrap ${f.hold.due ? "font-medium text-delete" : ""}`}>
+              {f.hold && <p className={`mt-2 text-sm whitespace-pre-wrap ${f.hold.due ? "font-medium" : ""}`}>
                 {f.hold.due ? "Time to look at this again" : "Kept for a legal claim"} · review on {formatDay(toDayNumber(f.hold.until))} · {f.hold.reason}
               </p>}
               {canDoRoutineWork && f.mood === "not_right" && <div className="mt-4"><ConcernActions feedbackId={f.id} open={f.flagOpen}

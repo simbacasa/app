@@ -27,6 +27,7 @@ import { getDb, getSql } from "@/db";
 import { stayFeedback, stays, users } from "@/db/schema";
 import { concernOutcomes, HOLD_MAX_DAYS, HOLD_REASON_MAX, type ConcernOutcome } from "./concern-policy";
 import { fromDayNumber, toDayNumber, todayInBerlin } from "./dates";
+import { concernTopics, type ConcernTopic } from "./experience-questions";
 import { stayForReview, type Person } from "./stays";
 
 export const FEEDBACK_NOTE_MAX = 1000;
@@ -159,6 +160,22 @@ async function saveConcern(stayId: number, authorId: string, role: "host" | "gue
     }).returning({ id: stayFeedback.id });
     return { ok: true, id: row.id, flagOpened: true };
   });
+}
+
+export interface ReviewConcern { topics: ConcernTopic[]; details: string; contact: boolean }
+
+/** What someone tells only the team when they answer "No" in a review. It's a concern like any other. Null when there's nothing to send. */
+export async function saveReviewConcern(arrangementId: string, userId: string, { topics, details, contact }: ReviewConcern, now: Date = new Date()): Promise<SaveResult | null> {
+  if (!topics.length && !details && !contact) return null;
+  const [stay] = await getDb().select({ id: stays.id, hostId: stays.hostId }).from(stays)
+    .where(and(eq(stays.arrangementId, arrangementId), isNull(stays.cancelledAt), or(eq(stays.hostId, userId), eq(stays.guestId, userId))))
+    .orderBy(stays.id).limit(1);
+  if (!stay) return { ok: false, reason: "not_found" };
+  const role = stay.hostId === userId ? "host" : "guest";
+  const note = [
+    topics.map(topic => concernTopics[topic][role]).join(" · "), details, contact && "Please get in touch with me.",
+  ].filter(Boolean).join("\n\n");
+  return saveConcern(stay.id, userId, role, note, now);
 }
 
 /** Save (or change) this person's check-in, or send a concern. */

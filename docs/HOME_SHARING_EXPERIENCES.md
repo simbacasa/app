@@ -17,7 +17,7 @@ remain subject to moderation.
 
 Approved community members can see published reflections, recommendations,
 the reviewer's first name and profile photograph, the reviewer's role and the
-month and year. The completed experience count measures arrangements separately
+month and year. Replies are public too. The completed experience count measures arrangements separately
 from reviews received. The four structured answers, confidential reports and
 moderation history are restricted to authorised staff. Profiles use the same
 visibility rules for positive, uncertain and negative recommendations.
@@ -28,6 +28,28 @@ stable home identifier across separate offers. A newly published offer
 therefore starts without stories unless it retains the original listing ID.
 The contact sidebar links to the member's experience section, which includes
 completed arrangements across their host and guest roles.
+
+## Reviews: decided by Boris on 28 Dec 2026
+
+The code is in `src/lib/home-sharing-experiences.ts`, `src/lib/review-reports.ts` and `src/lib/stay-news.ts` (migration 0095).
+
+- **The answer names the person:** "Would stay with Cleo again", "Would host Finn again". All three answers are public and have the
+  same neutral colour. "Maybe" and "No" need a few words. Totals only appear from three reviews on.
+- **The form** starts with the review. The four questions for our team come second and are optional.
+- **News:** the invitation and the reminder, a message when the other person has written and one when reviews are out. By Telegram, or
+  by email when Telegram can't reach someone. Whoever writes second sees both reviews on screen and gets no message.
+- **One public reply** by the person the review is about. They can reword it or take it back.
+- **Reporting** is for the person the review is about. HQ can ask the writer for their side, then removes the review with a reason or
+  keeps it. Both hear what was decided. Reasons: fake, insulting, discriminatory, private details, used as pressure. Seeing it
+  differently isn't one. If the report says that the stay never took place, the review is hidden until HQ has decided. That works once per report.
+- **After a "No"** the form asks privately what went wrong: what fits, what happened and whether we should get in touch. It's optional and
+  never holds up the review. It becomes a concern about the stay, with the same alert, readers and deletion rules (docs/STAY_FEEDBACK.md).
+- **"No" in HQ:** the overview shows every "No" until someone has looked at it.
+- **Deleted accounts:** reviews that person wrote stay, signed "Former member", without photo, link or their answers for our team. Their name,
+  handle and contact details are taken out of the text and the reply. What the text describes can still point to them.
+  Reviews by a suspended or removed member go with the account, and so do reviews about the person who deletes theirs.
+  Bringing those back when someone rejoins waits for the lawyer.
+- **Terms and Privacy Notice** mention all of this. The wording is open for the lawyer.
 
 ## Migration and activation
 

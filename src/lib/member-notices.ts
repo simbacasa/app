@@ -1,5 +1,4 @@
 import { publishingEmailPayload } from "./transactional-email/publishing";
-import { experienceNotices, reviewWindowDays } from "./home-sharing-experiences";
 import { and, eq, gt, inArray, isNotNull, isNull, lte, ne, notExists, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { getDb, getSql } from "@/db";
@@ -20,7 +19,7 @@ const DAY_MS = 86_400_000;
 
 /* ---------------------------------------------------------------- sending */
 
-interface Outgoing { userId: string; telegramId: number; key: string; text?: string; link?: string; kind?: MembershipNotice; details?: NoticeDetails }
+interface Outgoing { userId: string; telegramId: number; key: string; kind: MembershipNotice; details?: NoticeDetails }
 
 type SendResult = "sent" | "blocked" | "retry" | "skipped";
 
@@ -40,12 +39,7 @@ async function sendOnce(message: Outgoing, now: Date): Promise<SendResult> {
 
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      await botCall("sendMessage", message.kind
-        ? englishCommunityMessage(message.telegramId, message.kind, message.details)
-        : { chat_id: message.telegramId, text: message.text, parse_mode: "HTML",
-          link_preview_options: { is_disabled: true },
-          ...(message.link ? { reply_markup: { inline_keyboard: [[{ text: "Share your experience ›", url: message.link }]] } } : {}),
-        });
+      await botCall("sendMessage", englishCommunityMessage(message.telegramId, message.kind, message.details));
       await record("sent");
       await db.update(users).set({ botDmStatus: "ok" }).where(eq(users.id, message.userId));
       return "sent";
@@ -229,19 +223,6 @@ export async function sendMemberNotices(now: Date = new Date()): Promise<NoticeR
 
   // Stay feedback doesn't depend on paid publishing: it goes out either way.
   const due = await stayFeedbackMessages(now, MAX_SENDS_PER_RUN);
-  for (const row of await experienceNotices(todayInBerlin(now), MAX_SENDS_PER_RUN)) {
-    due.push({
-      userId: row.user_id, telegramId: Number(row.telegram_id), key: `experience:${row.id}:${row.kind}`,
-      text: (row.kind === "reminder" ? [
-        row.as_host ? "Still have a story to tell about sharing your home?" : "Still have a story to tell about your stay?",
-        `You can write your review until ${formatDay(row.end_day + reviewWindowDays - 1)}. A few words are enough.`,
-      ] : [
-        row.as_host ? "How was sharing your home?" : "How was your stay?",
-        "Every shared home has a little story. We'd love to hear yours.",
-      ]).join("\n\n"),
-      link: siteUrl(`/experiences/${row.id}`),
-    });
-  }
   due.push(...await launchMessages(now, MAX_SENDS_PER_RUN));
   due.push(...await membershipMessages(now, MAX_SENDS_PER_RUN));
   for (const message of due.slice(0, MAX_SENDS_PER_RUN)) {

@@ -47,10 +47,10 @@ export async function notifySupport(kind: "contact" | "report", id: number | str
     return;
   }
   const [report] = await db.select({
-    key: reportEmailKey, category: reports.category, member: reports.memberReport, search: reports.requestId, again: dbSql<boolean>`position(${REPORTED_AGAIN}::text in ${reports.reason}) > 0`,
+    key: reportEmailKey, category: reports.category, member: reports.memberReport, review: reports.reviewId, search: reports.requestId, again: dbSql<boolean>`position(${REPORTED_AGAIN}::text in ${reports.reason}) > 0`,
   }).from(reports).where(eq(reports.id, Number(id)));
   if (!report) return;
-  const about = report.member ? "About a member" : report.category ? reportCategoryLabel(report.category, "en", report.search ? "search" : "offer") : "Something else";
+  const about = report.member ? "About a member" : report.review ? "About a stay review" : report.category ? reportCategoryLabel(report.category, "en", report.search ? "search" : "offer") : "Something else";
   if (!await sendAccountEmail(report.key, to, `${report.again ? "Reported again" : "New report"}: ${about}`,
     `${report.again ? "Someone added to a report" : "A new report is available"} in HQ under Support & Reports.\n\nReason: ${about}\nReference: ${id}`)) return;
   await db.update(reports).set({ notifiedAt: new Date() }).where(eq(reports.id, Number(id)));
