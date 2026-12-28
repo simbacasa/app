@@ -13,7 +13,9 @@ export function communityMessagePayload(chatId: number, kind: CommunityMessage |
   return directMessagePayload(chatId, copy, de);
 }
 
-export type DirectCopy = { heading: string; body: string; button: string; path: string; second?: { button: string; path: string } };
+export type DirectCopy = { heading: string; body: string; button: string; path: string; second?: { button: string; path: string };
+  /** Shown first. The only button that leaves our site. */
+  groupLink?: string };
 
 export function directMessagePayload(chatId: number, copy: DirectCopy, de = false) {
   const escape = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -24,7 +26,7 @@ export function directMessagePayload(chatId: number, copy: DirectCopy, de = fals
     chat_id: chatId, parse_mode: "HTML",
     text: [`<b>${escape(copy.heading)}</b>`, escape(copy.body)].filter(Boolean).join("\n\n"),
     link_preview_options: { is_disabled: true },
-    reply_markup: { inline_keyboard: [button(copy), ...(copy.second ? [button(copy.second)] : [])] },
+    reply_markup: { inline_keyboard: [...(copy.groupLink ? [[{ text: "Join the Telegram group", url: copy.groupLink }]] : []), button(copy), ...(copy.second ? [button(copy.second)] : [])] },
   };
 }
 

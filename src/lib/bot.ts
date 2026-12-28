@@ -6,10 +6,12 @@ import { formatOpenEnded } from "./open-ended-availability";
 import { formatAdvertisedPrice } from "@/lib/accommodation-cost";
 import { communityEmailLanguage } from "./transactional-email/language";
 import { emailCatalogue } from "./transactional-email/render";
-import { englishCommunityMessage, sendCommunityMessage } from "./telegram-direct";
+import { directMessagePayload, englishCommunityMessage, sendCommunityMessage, sendDirect } from "./telegram-direct";
+import { groupInviteLink } from "./telegram-community";
+import { telegramCommunityCopy } from "./telegram-community-copy";
 import { createHash } from "node:crypto";
 import { dueEmailRetries, emailWaiting, sendAccountEmail } from "./billing-email";
-import { sendMemberNews } from "./member-news";
+import { sendMemberNews, sendNewsEmail } from "./member-news";
 import { eligibleForActivation } from "./community-activation-policy";
 import { approvedAwaitingEmail, onboardingReady } from "./onboarding-progress";
 import { homeTypeCopy, publishedSearchHomeTypes } from "@/lib/home-type-copy";
@@ -36,7 +38,7 @@ import { liveOfferFilter } from "./post-discovery";
  */
 import { and, eq, gt, isNotNull, isNull, or } from "drizzle-orm";
 import { getDb } from "@/db";
-import { listings, reviews, stayFeedback, stays, users, type User } from "@/db/schema";
+import { botNotices, listings, reviews, stayFeedback, stays, users, type User } from "@/db/schema";
 import { staysDueForReviewRequest, markReviewRequested } from "./stays";
 import { getListing } from "./listings";
 import type { Executor } from "./post-limits";
@@ -131,6 +133,23 @@ export async function sendWaitingReadyToJoinEmails(deadline: number) {
   return sent;
 }
 
+/** The welcome, once, with the way into the group for members who aren't in it. By email if the bot can't write to them. */
+async function welcomeMember(person: User) {
+  const key = "community-admission-welcome";
+  const [welcomed] = await getDb().select({ outcome: botNotices.outcome }).from(botNotices)
+    .where(and(eq(botNotices.userId, person.id), eq(botNotices.noticeKey, key)));
+  if (welcomed && welcomed.outcome !== "blocked") return;
+  const groupLink = await groupInviteLink(person);
+  if (!groupLink) return sendCommunityMessage(person.id, key, "welcome");
+  const copy = { ...telegramCommunityCopy("welcomeToGroup", false), groupLink };
+  const delivery = await sendDirect(person.id, key, chatId => directMessagePayload(chatId, copy),
+    { sticker: process.env.TELEGRAM_WELCOME_STICKER_ID });
+  if (delivery === "unreachable") {
+    await sendNewsEmail(person.id, "telegram-group", "telegram-group",
+      emailCatalogue["telegram-group"][communityEmailLanguage].intro, "/telegram-group");
+  }
+}
+
 export async function onMemberApproved(userId: string) {
   try {
     const [person] = await getDb().select().from(users).where(eq(users.id, userId));
@@ -142,8 +161,9 @@ export async function onMemberApproved(userId: string) {
     } else if (approvedAwaitingEmail(person)) {
       await sendCommunityMessage(userId, "community-confirm-email", "confirmEmail");
     } else if (isBotConfigured() && onboardingReady(person)) {
-      await sendCommunityMessage(userId, "community-admission-welcome", "welcome");
+      // First, so someone we just let in isn't invited as well.
       await approveWaitingGroupRequest(userId);
+      await welcomeMember(person);
     }
   } catch {
     console.warn("Could not check the current onboarding notification state.");
@@ -214,7 +234,7 @@ export async function retryApplicationNews(now = new Date()) {
     } else if (eligibleForActivation(person) || approvedAwaitingEmail(person)) {
       if (recent(person.communityApprovedAt)) await onMemberApproved(person.id);
     } else if (recent(person.communityActivatedAt) && onboardingReady(person)) {
-      await sendCommunityMessage(person.id, "community-admission-welcome", "welcome");
+      await welcomeMember(person);
     }
   }
 }

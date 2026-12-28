@@ -1,3 +1,4 @@
+import { TelegramGroupInvite } from "@/components/telegram-group-invite";
 import { TelegramUsernamePrompt } from "@/components/telegram-username-prompt";
 import { normaliseTelegramUsername } from "@/lib/telegram-username";
 import { loadPersonalMembership, losesPaidDays } from "@/lib/personal-membership";
@@ -169,6 +170,7 @@ export async function MemberProfile({ id, lang, owner, next, editProfile }: {
         </div>
       </section>
       {owner && onboardingReady(owner) && !normaliseTelegramUsername(owner.telegramHandle) && <TelegramUsernamePrompt profile />}
+      {owner && <TelegramGroupInvite user={owner} />}
       {(connections.invitedBy || connections.invited.length > 0) && (
         <section className={styles.connections} aria-labelledby="profile-connections">
           <h2 id="profile-connections" className="v6-h2">

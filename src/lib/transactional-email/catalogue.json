@@ -59,6 +59,26 @@
       "preheader": "Aktiviere dein Profil, um der Community beizutreten."
     }
   },
+  "telegram-group": {
+    "en": {
+      "label": "Telegram group",
+      "subject": "Join our Telegram group",
+      "heading": "Come and join us on Telegram.",
+      "intro": "New homes and searches are posted in our Telegram group as they come in.\n\nJust send a request to join and we’ll let you in right away.",
+      "action": "Join the Telegram group",
+      "window": "Telegram group",
+      "preheader": "See new homes and searches as they come in."
+    },
+    "de": {
+      "label": "Telegram group",
+      "subject": "Join our Telegram group",
+      "heading": "Come and join us on Telegram.",
+      "intro": "New homes and searches are posted in our Telegram group as they come in.\n\nJust send a request to join and we’ll let you in right away.",
+      "action": "Join the Telegram group",
+      "window": "Telegram group",
+      "preheader": "See new homes and searches as they come in."
+    }
+  },
   "membership-contract": {
     "en": {
       "label": "Membership confirmation",

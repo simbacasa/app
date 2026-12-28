@@ -37,6 +37,10 @@ const messages = {
     ["Welcome to SimbaCasa! 🦁", "You're officially part of our community. You can now discover, find and share homes.", "Explore SimbaCasa", "/sign-in?welcome=1"],
     ["Willkommen bei SimbaCasa! 🦁", "Du bist jetzt offiziell Teil unserer Gemeinschaft. Entdecke SimbaCasa, finde ein Zuhause oder teile dein eigenes.", "SimbaCasa entdecken", "/sign-in?welcome=1"],
   ],
+  welcomeToGroup: [
+    ["Welcome to SimbaCasa! 🦁", "You're officially part of our community. You can now discover, find and share homes.\n\nCome and join our Telegram group too. New homes and searches are posted there as they come in. Just send a request to join and we'll let you in right away.", "Explore SimbaCasa", "/sign-in?welcome=1"],
+    ["Willkommen bei SimbaCasa! 🦁", "Du bist jetzt offiziell Teil unserer Gemeinschaft. Entdecke SimbaCasa, finde ein Zuhause oder teile dein eigenes.\n\nKomm auch in unsere Telegram-Gruppe. Dort erscheinen neue Angebote und Gesuche. Schick einfach eine Beitrittsanfrage und wir lassen dich gleich rein.", "SimbaCasa entdecken", "/sign-in?welcome=1"],
+  ],
   rejected: [
     ["Thanks for your interest in SimbaCasa.", "Unfortunately, we can't welcome you into the community at this time.", "My application", "/join"],
     ["Danke für dein Interesse an SimbaCasa.", "Leider können wir dich zurzeit nicht in die Community aufnehmen.", "Meine Bewerbung", "/join"],

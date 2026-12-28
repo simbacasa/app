@@ -33,6 +33,7 @@ export const emailArtwork: Partial<Record<EmailScenario, Artwork>> = {
   "launch-ended": openDoor,
   "shared-invitation": { path: "brand/application-journey/invitation-poster.png", width: 300, inline: true },
   "ready-to-join": { path: "brand/activation/berlin-key-poster.png", width: 300, inline: true },
+  "telegram-group": openDoor,
   "search-alert": { path: "brand/email/search-alert-noticeglobe.png", width: 320 },
   "membership-reactivated": openDoor,
   "renewal-reminder-30": seal,

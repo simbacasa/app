@@ -139,6 +139,49 @@ describe.skipIf(!hasTestDatabase)("news a person has to hear", () => {
     expect(bodies()[0]).not.toContain("Kim");
   });
 
+  it("welcomes a new member once, with the way into the group only if they aren't in it", async () => {
+    const { onCommunityActivated, retryApplicationNews } = await import("@/lib/bot");
+    const link = "https://t.me/+itest";
+    vi.stubEnv("TELEGRAM_GROUP_ID", "-100900");
+    vi.stubEnv("TELEGRAM_GROUP_INVITE_LINK", link);
+    const activate = () => db`update users set community_activation_required=true, community_entry_source='invitation', join_requested_at=now(),
+      community_approved_at=now(), community_activated_at=now(), bot_dm_status='unknown' where id=${person}`;
+    const restart = async () => { await db`delete from bot_notices where user_id=${person}`; await activate(); };
+    const buttons = () => (bot.sends().at(-1)!.params.reply_markup as { inline_keyboard: { text: string; url: string }[][] }).inline_keyboard.flat();
+    let place = "left";
+    let blocked = false;
+    bot.script(call => call.method === "sendMessage" && blocked
+      ? { ok: false, description: "Forbidden: bot was blocked by the user", error_code: 403 } : undefined);
+    bot.answer(call => call.method === "getMe" ? { id: 1 } : call.method === "editChatInviteLink" ? { creates_join_request: true }
+      : call.method === "getChatMember" ? { status: call.params.user_id === 1 ? "administrator" : place } : undefined);
+
+    await activate();
+    await onCommunityActivated(person);
+    await onCommunityActivated(person);
+    await retryApplicationNews();
+    expect(bodies()).toEqual([expect.stringContaining("Telegram group")]);
+    expect(buttons()).toEqual([{ text: "Join the Telegram group", url: link }, { text: "Explore SimbaCasa", url: expect.stringContaining("/sign-in") }]);
+
+    place = "member";
+    await restart();
+    await onCommunityActivated(person);
+    expect(bodies()).toHaveLength(2);
+    expect(bodies()[1]).not.toContain("Telegram group");
+    expect(buttons()).toHaveLength(1);
+    expect(mail.account).not.toHaveBeenCalled();
+
+    place = "left";
+    blocked = true;
+    await restart();
+    await onCommunityActivated(person);
+    expect(scenarios()).toEqual(["telegram-group"]);
+    expect(mail.account.mock.calls[0]).toEqual([expect.any(String), inbox, "Join our Telegram group",
+      expect.stringMatching(/\/telegram-group$/), expect.objectContaining({ actionUrl: expect.stringMatching(/\/telegram-group$/) })]);
+    expect(JSON.stringify(mail.account.mock.calls)).not.toContain(link);
+    await retryApplicationNews();
+    expect(new Set(mail.account.mock.calls.map(call => call[0])).size).toBe(1);
+  });
+
   it("answers questions, a declined applicant and an approved one honestly", async () => {
     const { handleUpdate } = await import("@/lib/bot");
     vi.stubEnv("TELEGRAM_GROUP_ID", "-100900");

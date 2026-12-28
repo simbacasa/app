@@ -1,4 +1,5 @@
 import { ContactUs } from "@/components/contact-us";
+import { TelegramGroupInvite } from "@/components/telegram-group-invite";
 import { joiningTaxNote } from "@/lib/membership-tax";
 import { joiningWelcomeCookie, onboardingReturnPath } from "@/lib/onboarding-return";
 import { onboardingEntryPath, onboardingReady } from "@/lib/onboarding-progress";
@@ -32,6 +33,7 @@ export default async function ActivateCommunity({ searchParams }: { searchParams
     return <CommunityActivationWindow de={de} active>
       <ConsumeJoiningWelcome />
       <CommunityActivationActions de={de} next={next} />
+      <TelegramGroupInvite user={user} />
     </CommunityActivationWindow>;
   }
   if (!eligibleForActivation(user)) redirect(onboardingEntryPath(user, next, de));

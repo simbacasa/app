@@ -19,6 +19,7 @@ export function fakeTelegram() {
     return id;
   }
   let script: Script = () => undefined;
+  let answer: (call: FakeCall) => unknown = () => undefined;
   const r2Deletes: string[] = [];
   let r2Fails = false;
   const fetchMock = vi.fn(async (url: string | URL, init?: RequestInit) => {
@@ -41,6 +42,8 @@ export function fakeTelegram() {
       throw new DOMException("The operation was aborted due to timeout", "TimeoutError");
     }
     if (scripted) return Response.json(scripted, { status: scripted.error_code ?? 400 });
+    const result = answer(call);
+    if (result !== undefined) return Response.json({ ok: true, result });
     switch (method) {
       case "sendMessage": { const id = addMessage(params); return Response.json({ ok: true, result: { message_id: id } }); }
       case "editMessageText": {
@@ -61,6 +64,8 @@ export function fakeTelegram() {
     failR2: (fail: boolean) => { r2Fails = fail; },
     sends: () => calls.filter((c) => c.method === "sendMessage"),
     script: (s: Script) => { script = s; },
+    /** What a successful call returns, for methods where it matters. */
+    answer: (a: typeof answer) => { answer = a; },
     /** The bot's messages to the group (excludes DMs). */
     groupMessages: (chatId: string) => calls.filter((c) => c.method === "sendMessage" && String(c.params.chat_id) === chatId),
   };
