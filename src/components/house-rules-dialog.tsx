@@ -12,13 +12,15 @@ export function HouseRulesDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
-export function HouseRulesTrigger({ label = "Explore our House Rules" }: { label?: string }) {
+export function HouseRulesTrigger({ label = "Explore our House Rules", className = "font-retro text-lg text-petrol" }: {
+  label?: string; className?: string;
+}) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   return (
     <>
       <button ref={trigger} type="button" aria-haspopup="dialog" onClick={() => setOpen(true)}
-              className="v6-link inline-flex min-h-11 cursor-pointer items-center font-retro text-lg text-petrol">
+              className={`v6-link inline-flex min-h-11 cursor-pointer items-center ${className}`}>
         {label}
       </button>
       {open && <HouseRulesDialog onClose={() => {

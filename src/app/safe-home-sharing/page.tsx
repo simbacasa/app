@@ -1,6 +1,6 @@
-import Link from "next/link";
 import { ContactUs } from "@/components/contact-us";
 import Image from "next/image";
+import { HouseRulesTrigger } from "@/components/house-rules-dialog";
 import { AccordionSummary } from "@/components/v6/accordion-summary";
 import { safety, safetySources } from "./safety";
 import { generalInterfaceLanguage } from "@/lib/interface-language";
@@ -61,7 +61,7 @@ export default function SafeHomeSharingPage() {
       </ul>
       <p className={styles.verificationNote}>{safe.limitation}</p>
       <div className="flex flex-wrap gap-x-4">
-        <Link className="v6-link inline-flex min-h-11 items-center text-sm" href="/house-rules">{safe.rules}</Link>
+        <HouseRulesTrigger label={safe.rules} className="text-sm" />
         <a className="v6-link inline-flex min-h-11 items-center text-sm" href="#report-a-concern">{safe.reportingLink}</a>
       </div>
     </section>
