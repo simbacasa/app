@@ -97,7 +97,7 @@ function ContactWindow({ email, topic, context, onClose }: {
           <label className="block"><span className="label">Your message</span>
             <textarea className="field resize-y" name="message" rows={3} maxLength={3000} required />
           </label>
-          <label className="block"><span className="label">Email address</span>
+          <label className="block"><span className="label">Your email address</span>
             <input className="field" name="email" type="email" value={replyEmail} onChange={(event) => setReplyEmail(event.target.value)} autoComplete="email" maxLength={254} required />
           </label>
           <label hidden>Website<input name="website" tabIndex={-1} autoComplete="off" /></label>
