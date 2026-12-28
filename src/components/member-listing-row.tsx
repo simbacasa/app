@@ -5,8 +5,9 @@ import Link from "next/link";
 import { compactDateRange } from "@/lib/dates";
 import { photoUrl } from "@/lib/photos";
 import type { Block } from "@/lib/matching";
+import type { ReactNode } from "react";
 
-export function MemberListingRow({ href, title, location, periods, price, preferences, locale, cover, city, country }: {
+export function MemberListingRow({ href, title, location, periods, price, preferences, locale, cover, city, country, actions }: {
   href: string;
   title: string;
   location: string;
@@ -17,6 +18,8 @@ export function MemberListingRow({ href, title, location, periods, price, prefer
   cover?: string | null;
   city?: string;
   country?: string;
+  /** The owner's own buttons, outside the link to the post. */
+  actions?: ReactNode;
 }) {
   const first = periods[0];
   const more = periods.length - 1;
@@ -47,6 +50,7 @@ export function MemberListingRow({ href, title, location, periods, price, prefer
         </span>
         <span aria-hidden="true" className="shrink-0 text-xl text-petrol">›</span>
       </Link>
+      {actions && <div className="flex max-w-xl flex-wrap gap-2 px-2 pb-3">{actions}</div>}
     </li>
   );
 }

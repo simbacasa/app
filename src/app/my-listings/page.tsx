@@ -10,8 +10,8 @@ import type { CoverFraming, PhotoFramings } from "@/lib/property-details";
 import { IllustratedHomeOffer } from "@/components/illustrated-home-offer";
 import { ManageSearchAlerts } from "@/components/search-alert-settings";
 import { searchAlertOptions } from "@/lib/search-alert-settings";
-import { SharePost } from "@/components/post-sharing";
-import { shareablePosts, sharedPostPath } from "@/lib/shared-posts";
+import { ShareOwnPost } from "@/components/post-sharing";
+import { shareablePosts } from "@/lib/shared-posts";
 import { formatOpenEnded } from "@/lib/open-ended-availability";
 import { formatAdvertisedPrice } from "@/lib/accommodation-cost";
 import { ProfileSticker } from "@/components/profile-sticker";
@@ -180,10 +180,10 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
                   photoEdit={l.status !== "hidden" ? { id: l.id, keepPhoto: l.status === "published", keys: (photosFor.get(l.id) ?? []).map(photo => photo.key), framing: l.propertyDetails?.coverFraming, framings: l.propertyDetails?.photoFramings } : undefined} position={coverPosition(l.propertyDetails?.coverFraming)} status={grace ?? status} attention={Boolean(grace || l.status === "paused" && !l.expired)}
                   details={[publicPlace(l.city, [l.neighbourhood]), homeTypeCopy[language].options[l.roomType]]}
                   price={l.pausedReason === "pricing_review" ? "Price review needed" : formatAdvertisedPrice(l, l.currency, language, true)}
-                  dates={dates} extra={shareable.offer.has(l.id) && <SharePost path={sharedPostPath("offer", l.id)} title={l.title} detail={l.city} />}>
+                  dates={dates}>
                   {l.status === "hidden" ? null : l.pausedReason === "pricing_review" && !l.expired ? (
                     <PostEditLink href={postEditorHref(`/listing/${l.id}`, from, "posts", language === "de")} className="btn btn-primary">Review price</PostEditLink>
-                  ) : <MyListingActions from={from} id={l.id} status={l.status} fixedPrice={Boolean(l.fixedStayPrice)}
+                  ) : <MyListingActions share={shareable.offer.has(l.id) && <ShareOwnPost kind="offer" id={l.id} title={l.title} detail={l.city} isPublic={shareable.offer.get(l.id)!} />} from={from} id={l.id} status={l.status} fixedPrice={Boolean(l.fixedStayPrice)}
                     language={language} suggestedGuests={suggestedGuests.get(l.id)} blocks={l.blocks} openEnded={l.openEndedStartDay !== null} expired={l.expired} />}
                 </ManagedPost>;
               })}
@@ -212,12 +212,11 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
                   attention={Boolean(grace || status === "paused")} price={budget} dates={formatRequestedPeriods(r, language)}
                   details={[publicPlace(r.city, r.areas), homeTypeCopy[language].options[r.roomType], `${r.guests} ${r.guests === 1 ? "person" : "people"}`]}
                   extra={<>
-                    {shareable.search.has(r.id) && <SharePost path={sharedPostPath("search", r.id)} title={`Looking for a home in ${r.city}`} detail={r.city} />}
                     <ManageSearchAlerts id={r.id} options={alerts}
                       linkMode={linkedId ? linkedId === String(r.id) ? linkMode : undefined : r.matchNotificationTransport ? linkMode : undefined} initial={{ mode: r.matchNotificationMode, transport: r.matchNotificationTransport }} />
                     {live && <Link href={`/explore?${ownSearchQuery(r)}`} className="v6-link inline-flex min-h-11 items-center">See matching homes</Link>}
                   </>}>
-                  {status !== "hidden" && <RequestActions management from={from} language={language} id={r.id} status={status}
+                  {status !== "hidden" && <RequestActions management share={shareable.search.has(r.id) && <ShareOwnPost kind="search" id={r.id} title={`Looking for a home in ${r.city}`} detail={r.city} isPublic={shareable.search.get(r.id)!} />} from={from} language={language} id={r.id} status={status}
                     openEnded={r.checkOut === null} flexible={Boolean(r.flexibleDuration)} coveredPeriods={r.coveredPeriods?.filter(period => period.endDay > today)} datesPassed={r.checkOut !== null && r.checkOut <= today} />}
                 </ManagedPost>;
               })}

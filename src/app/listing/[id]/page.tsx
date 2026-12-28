@@ -3,8 +3,8 @@ import { OfferPhotoEditor } from "@/components/offer-photo-editor";
 import { PostEditLink } from "@/components/post-edit-link";
 import { postEditorHref } from "@/lib/my-posts-navigation";
 import { IllustratedHomeOffer } from "@/components/illustrated-home-offer";
-import { SharePost } from "@/components/post-sharing";
-import { activeSharedPostOwner, sharedPostPath } from "@/lib/shared-posts";
+import { ShareOwnPost, SharePost } from "@/components/post-sharing";
+import { activeSharedPostOwner, shareablePosts, sharedPostPath } from "@/lib/shared-posts";
 import { advertisedPrice, approximatePrices } from "@/lib/accommodation-cost";
 import { convertIndicative, searchCurrencyFor, type SearchCurrency } from "@/lib/exchange-rates";
 import { todayInBerlin as rateDate } from "@/lib/dates";
@@ -101,7 +101,8 @@ export default async function ListingPage({ params, searchParams }: {
       <ExperienceStories reviews={reviews} hostName={listing.host.name?.trim().split(/\s+/)[0] || "this member"} showAll />
     </OfferExperiences>
   );
-  const shareable = Boolean(await activeSharedPostOwner("offer", id));
+  const shareable = !isOwner && Boolean(await activeSharedPostOwner("offer", id));
+  const ownSharing = isOwner ? (await shareablePosts([id], [])).offer.get(id) : undefined;
   const photos = viewer ? listing.photoKeys : listing.photoKeys.slice(0, 1);
 
   // How well it fits the search you came from, or else your own search post here.
@@ -284,6 +285,10 @@ export default async function ListingPage({ params, searchParams }: {
             <span className="inline-flex min-w-0 items-center gap-1.5"><ListingInfoIcon name="location" />{place}</span>
             <span className="inline-flex min-w-0 items-center gap-1.5"><ListingInfoIcon name="home-type" />{homeType}</span>
           </div>
+          {isOwner && <div className="mt-3 flex flex-wrap gap-2">
+            <PostEditLink href={postEditorHref(`/listing/${listing.id}`, from, "detail", de)} className="btn btn-primary">{de ? "Beitrag bearbeiten" : "Edit post"}</PostEditLink>
+            {ownSharing !== undefined && <ShareOwnPost kind="offer" id={id} title={listing.title} detail={listing.city} isPublic={ownSharing} />}
+          </div>}
         </header>
 
         <div className={`${styles.media} ${styles.frame}`}>
@@ -333,9 +338,7 @@ export default async function ListingPage({ params, searchParams }: {
           <ListingContactSection locale={locale} member={member ? { ...listing.host, profileSticker: isOwner ? viewer.profileSticker : eligibleOwner?.profileSticker } : null}
             experienceCount={experienceCount}
             contact={!isOwner && live && <ContactReveal {...contactProps} available={hasTelegram} fullWidth welcomeStyle />}>
-            {isOwner ? (
-              <PostEditLink href={postEditorHref(`/listing/${listing.id}`, from, "detail", de)} className="btn btn-primary w-full">{de ? "Beitrag bearbeiten" : "Edit your post"}</PostEditLink>
-            ) : !live && <p className="text-sm text-ink-muted">{de ? "Dieses Zuhause ist nicht mehr verfügbar." : "This home is no longer available."}</p>}
+            {!isOwner && !live && <p className="text-sm text-ink-muted">{de ? "Dieses Zuhause ist nicht mehr verfügbar." : "This home is no longer available."}</p>}
             {shareable && <SharePost path={sharedPostPath("offer", id)} title={listing.title} detail={listing.city} />}
           </ListingContactSection>
         </OfferStickySidebar>

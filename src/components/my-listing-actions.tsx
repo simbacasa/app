@@ -13,7 +13,7 @@ import { RetroDialog } from "./v6/retro-dialog";
 import { PostEditLink } from "./post-edit-link";
 import { postEditorHref } from "@/lib/my-posts-navigation";
 import { useRouter } from "next/navigation";
-import { useId, useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { Avatar } from "./avatar";
 import { formatRange, fromDayNumber, orderDateInputs, todayInBerlin, toDayNumber } from "@/lib/dates";
 import { mergeBlocks, removeBookedNights } from "@/lib/blocks";
@@ -26,7 +26,8 @@ interface Candidate { id: string; name: string | null; image: string | null }
  * most want people to take, so what's on the board stays true. It asks who's
  * staying, so host and guest can review each other after the stay.
  */
-export function MyListingActions({ id, from, status, blocks, expired, openEnded = false, fixedPrice = false, language = "en", suggestedGuests = [] }: {
+export function MyListingActions({ id, share, from, status, blocks, expired, openEnded = false, fixedPrice = false, language = "en", suggestedGuests = [] }: {
+  share?: ReactNode;
   from?: string | null;
   id: number;
   status: string;
@@ -74,6 +75,7 @@ export function MyListingActions({ id, from, status, blocks, expired, openEnded 
     <>
       <div className="flex flex-wrap gap-2">
         {hasDates && <PostEditLink href={postEditorHref(`/listing/${id}`, from, "posts", language === "de")} className="btn btn-secondary">Edit post</PostEditLink>}
+        {share}
         {(expired || !hasDates) && (
           <PublishingQuickStart kind="offer" className="btn btn-secondary">Post new dates</PublishingQuickStart>
         )}

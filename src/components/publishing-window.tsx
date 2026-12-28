@@ -1,7 +1,7 @@
 "use client";
 
 import { TelegramUsernamePrompt } from "./telegram-username-prompt";
-import { SharePost } from "./post-sharing";
+import { ShareOwnPost } from "./post-sharing";
 
 import { useAccountDraft } from "./use-account-draft";
 import { useRouter } from "next/navigation";
@@ -237,9 +237,9 @@ export function PublishingSuccess({ kind, postId, publicSharing, launchPost, onN
       <p>{offer ? "Your home is now on the NoticeGlobe." : "The community can now see what kind of home you're looking for."}</p>
       {launchPost && <p>It stays free, even after our free launch.</p>}
     </CompletionBody>
-    {publicSharing && <div className="flex justify-center px-4 pb-4">
-      <SharePost path={`/share/${kind}/${postId}`} title={offer ? "Share your home offer" : "Share your home search"} />
-    </div>}
+    <div className="flex justify-center px-4 pb-4">
+      <ShareOwnPost kind={kind} id={postId} title={offer ? "Share your home offer" : "Share your home search"} isPublic={Boolean(publicSharing)} />
+    </div>
   </section>;
 }
 

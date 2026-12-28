@@ -1,5 +1,5 @@
-import { SharePost } from "@/components/post-sharing";
-import { activeSharedPostOwner, sharedPostPath } from "@/lib/shared-posts";
+import { ShareOwnPost, SharePost } from "@/components/post-sharing";
+import { activeSharedPostOwner, shareablePosts, sharedPostPath } from "@/lib/shared-posts";
 import { neighbourhoodFitReason } from "@/lib/neighbourhood-fit";
 import { matchConfirmationReasons } from "@/lib/match-certainty";
 import { exchangeRateSnapshot } from "@/lib/frankfurter-rates";
@@ -66,7 +66,8 @@ export default async function RequestPage({ params, searchParams }: {
   const showMemberDetails = Boolean(viewer);
   const request = isOwner ? existing : await getActiveSearchForDetail(id);
   if (!request) notFound();
-  const shareable = Boolean(await activeSharedPostOwner("search", id));
+  const shareable = !isOwner && Boolean(await activeSharedPostOwner("search", id));
+  const ownSharing = isOwner ? (await shareablePosts([], [id])).search.get(id) : undefined;
 
   let match: { fit: DetailFit; home: { id: string | number; title: string } } | null = null;
   if (!isOwner && viewer.idCheckStatus === "verified" && await getActiveMemberSearch(id)) {
@@ -219,6 +220,12 @@ export default async function RequestPage({ params, searchParams }: {
           )}
           </section>
 
+          {isOwner && status !== "hidden" && (
+            <div className="mt-4">
+              <RequestActions share={ownSharing !== undefined && <ShareOwnPost kind="search" id={id} title={`Looking for a home in ${request.city}`} detail={request.city} isPublic={ownSharing} />} from={typeof from === "string" ? from : null} id={request.id} status={status} openEnded={request.checkOut === null} flexible={Boolean(request.flexibleDuration)} coveredPeriods={request.coveredPeriods?.filter(period => period.endDay > todayInBerlin())} datesPassed={request.checkOut !== null && request.checkOut <= todayInBerlin()} />
+            </div>
+          )}
+
           {showMemberDetails && request.note && <ListingStory kind="search" locale={locale}>{request.note}</ListingStory>}
 
           {seeker && (biography || answers.length > 0 || experienceCount > 0) && (
@@ -236,11 +243,6 @@ export default async function RequestPage({ params, searchParams }: {
 
 
           {swap && <p className="mt-4 text-sm font-medium text-petrol"><HomeSwapIndicator locale={locale} /></p>}
-          {isOwner && status !== "hidden" && (
-            <div className="mt-4 border-t border-line pt-4">
-              <RequestActions from={typeof from === "string" ? from : null} id={request.id} status={status} openEnded={request.checkOut === null} flexible={Boolean(request.flexibleDuration)} coveredPeriods={request.coveredPeriods?.filter(period => period.endDay > todayInBerlin())} datesPassed={request.checkOut !== null && request.checkOut <= todayInBerlin()} />
-            </div>
-          )}
         </div>
 
         {!isOwner && <div className={styles.report}><ReportButton listingId={request.id} kind="search" locale={locale} /></div>}

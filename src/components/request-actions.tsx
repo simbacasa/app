@@ -16,15 +16,15 @@ import { trackLaunchEvent } from "@/lib/launch-analytics";
 import { PostEditLink } from "./post-edit-link";
 import { postEditorHref } from "@/lib/my-posts-navigation";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 /**
  * A seeker's own request: Edit (where it can also be deleted) and its status.
  * Once its dates have passed there is nothing to reopen: the way forward is a
  * new request with new dates.
  */
-export function RequestActions({ id, from, management = false, status, datesPassed, coveredPeriods = [], openEnded = false, flexible = false, language = "en" }:
-  { from?: string | null; management?: boolean; id: number; status: string; datesPassed: boolean; coveredPeriods?: Block[]; flexible?: boolean; openEnded?: boolean; language?: ConnectionLanguage }) {
+export function RequestActions({ id, share, from, management = false, status, datesPassed, coveredPeriods = [], openEnded = false, flexible = false, language = "en" }:
+  { share?: ReactNode; from?: string | null; management?: boolean; id: number; status: string; datesPassed: boolean; coveredPeriods?: Block[]; flexible?: boolean; openEnded?: boolean; language?: ConnectionLanguage }) {
   const copy = connectionCopy[language];
   const [confirming, setConfirming] = useState(false);
   const [partial, setPartial] = useState(false);
@@ -70,7 +70,7 @@ export function RequestActions({ id, from, management = false, status, datesPass
 
   // Like a place's card: Edit on the left (deleting is inside it), the one
   // action that matters on the right, in gold.
-  const actionsClass = management ? "flex flex-wrap gap-2" : "btn-row";
+  const actionsClass = management || share ? "flex flex-wrap gap-2" : "btn-row";
   const editLink = <PostEditLink href={postEditorHref(`/requests/${id}`, from, management ? "posts" : "detail", language === "de")} className="btn btn-secondary">{management ? "Edit post" : "Edit"}</PostEditLink>;
 
   const restore = coveredPeriods.length > 0 && <div className="space-y-2 py-2">
@@ -99,6 +99,7 @@ export function RequestActions({ id, from, management = false, status, datesPass
         {restore}
         <div className={actionsClass}>
           {editLink}
+          {share}
           {openEnded && <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => updateStatus({ status: "paused" })}>Pause search</button>}
           <button type="button" onClick={() => setConfirming(true)} className={management ? "btn btn-butter" : "btn btn-gold"}>
             {language === "de" ? "Ich habe ein Zuhause gefunden" : "I've found a home"}

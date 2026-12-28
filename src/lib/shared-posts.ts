@@ -51,15 +51,27 @@ export async function activeSharedPostOwner(kind: SharedPostKind, id: number, db
   return row?.id ?? null;
 }
 
+/** The live posts among these, each with whether its owner turned the public link on. */
 export async function shareablePosts(offers: number[], searches: number[]) {
   const db = getDb();
   const [home, people] = await Promise.all([
-    offers.length ? db.select({ id: listings.id }).from(listings).innerJoin(users, eq(listings.hostId, users.id))
-      .where(and(inArray(listings.id, offers), eq(listings.allowPublicSharing, true), liveOfferFilter())) : [],
-    searches.length ? db.select({ id: housingRequests.id }).from(housingRequests).innerJoin(users, eq(housingRequests.seekerId, users.id))
-      .where(and(inArray(housingRequests.id, searches), eq(housingRequests.allowPublicSharing, true), liveSearchFilter())) : [],
+    offers.length ? db.select({ id: listings.id, isPublic: listings.allowPublicSharing }).from(listings).innerJoin(users, eq(listings.hostId, users.id))
+      .where(and(inArray(listings.id, offers), liveOfferFilter())) : [],
+    searches.length ? db.select({ id: housingRequests.id, isPublic: housingRequests.allowPublicSharing }).from(housingRequests).innerJoin(users, eq(housingRequests.seekerId, users.id))
+      .where(and(inArray(housingRequests.id, searches), liveSearchFilter())) : [],
   ]);
-  return { offer: new Set(home.map(row => row.id)), search: new Set(people.map(row => row.id)) };
+  return { offer: new Map(home.map(row => [row.id, row.isPublic])), search: new Map(people.map(row => [row.id, row.isPublic])) };
+}
+
+/** Turn the public link of one's own post on or off. Nothing else about the post changes. */
+export async function setPublicSharing(kind: SharedPostKind, id: number, ownerId: string, isPublic: boolean) {
+  const db = getDb();
+  const rows = kind === "offer"
+    ? await db.update(listings).set({ allowPublicSharing: isPublic })
+      .where(and(eq(listings.id, id), eq(listings.hostId, ownerId))).returning({ id: listings.id })
+    : await db.update(housingRequests).set({ allowPublicSharing: isPublic })
+      .where(and(eq(housingRequests.id, id), eq(housingRequests.seekerId, ownerId))).returning({ id: housingRequests.id });
+  return rows.length > 0;
 }
 
 /** Resolve the current active cover by post ID. Never accept a storage key from a public caller. */
