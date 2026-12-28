@@ -12,11 +12,11 @@
  *    falls back to sending a new post; the next sync retries the edit.
  *  - A send that got no answer is marked "unknown" and is never re-sent
  *    automatically, since it may already be in the group. An admin reconciles
- *    it (see docs/FIRST_PRIDE_SPRINT_1_HANDOVER.md).
+ *    it in HQ under Telegram (src/lib/telegram-post-check.ts).
  *  - A send that Telegram refused is "failed" and is retried by the daily cron.
  */
 import { createHash } from "node:crypto";
-import { eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { getDb, withIndependentDb, getServiceDb } from "@/db";
 import { housingRequests, listings, telegramPosts, users } from "@/db/schema";
 import {
@@ -232,12 +232,14 @@ export async function postsWithDeferredEdits() {
     .where(sql`${telegramPosts.state} = 'sent' AND ${telegramPosts.lastError} IS NOT NULL`);
 }
 
-/** An admin checked the group by hand: the "unknown" send did (or didn't) arrive. */
+/** An admin checked the group by hand: the send did (or didn't) arrive. False when it was settled in the meantime. */
 export async function resolveUnknownPost(key: PostKey, messageId: number | null) {
-  await getDb().update(telegramPosts).set(messageId
+  const settled = await getDb().update(telegramPosts).set(messageId
     ? { state: "sent", messageId, contentHash: null, lastError: null, updatedAt: new Date() }
     : { state: "failed", lastError: "resolved by admin: not in the group", updatedAt: new Date() })
-    .where(eq(telegramPosts.postKey, key));
+    .where(and(eq(telegramPosts.postKey, key), inArray(telegramPosts.state, ["unknown", "failed"])))
+    .returning({ key: telegramPosts.postKey });
+  return settled.length > 0;
 }
 
 async function save(tx: Executor, key: PostKey, values: Partial<typeof telegramPosts.$inferInsert>) {

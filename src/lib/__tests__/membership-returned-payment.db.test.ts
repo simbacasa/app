@@ -66,7 +66,10 @@ describe.skipIf(!hasTestDatabase)("a membership payment the bank takes back", ()
     expect(await state()).toMatchObject({ status: "canceled", ended: true, is_banned: false, member_status: "member", mails: 1, events: 1 });
     expect(api.subscriptions.cancel).toHaveBeenCalledExactlyOnceWith(sub, { invoice_now: false, prorate: false });
     expect(api.refunds.create).not.toHaveBeenCalled();
-    expect(await recentReturnedPayments()).toMatchObject([{ userId: member, cents: 2000, endedNow: true }]);
+    expect(await recentReturnedPayments()).toMatchObject([{ userId: member, cents: 2000, endedNow: true, activeAgain: false }]);
+    await sql`insert into publishing_memberships (user_id, starts_at, ends_at, source, external_ref) values (${member}, now(), now() + interval '1 year', 'payment', 'renewal:sub_new:in_new')`;
+    expect(await recentReturnedPayments()).toMatchObject([{ activeAgain: true }]);
+    await sql`delete from publishing_memberships where external_ref = 'renewal:sub_new:in_new'`;
     expect(await recentReturnedPayments(new Date(Date.now() + 15 * day))).toEqual([]);
     const [mail] = await sql`select payload from membership_billing_mail where user_id = ${member}`;
     expect(mail.payload).toMatchObject({ recipient: "returned@example.com", design: { scenario: "payment-returned" } });

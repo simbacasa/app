@@ -347,10 +347,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const clear = tasks.filter(task => task.count === 0).map(task => task.short);
   const waitingForThem = work ? requests.filter(({ person }) => !checks.has(person.id)).length - work.applications : 0;
   const notes: { key: string; text: string; href?: string }[] = area === "overview" ? [
-    ...returnedPayments.map(({ key, userId, name, cents, endedNow }) => ({
+    ...returnedPayments.map(({ key, userId, name, cents, endedNow, activeAgain }) => ({
       key, href: `/admin/membership?${new URLSearchParams({ member: userId })}`,
       text: `${name ?? "A member"}’s bank took back their membership payment of ${contribution(cents, "en")}.${endedNow
-        ? " Their paid membership has ended and won’t renew." : " It was for an earlier period that had already ended, so nothing else changed."}`,
+        ? activeAgain ? " That membership ended. They have since started a new one." : " Their paid membership has ended and won’t renew." : " It was for an earlier period that had already ended, so nothing else changed."}`,
     })),
     ...identityLimits.map(({ provider, day, limit, today: stillToday }) => ({
       key: `limit-${provider}`, href: "/admin?view=verification#manual-id-checks",

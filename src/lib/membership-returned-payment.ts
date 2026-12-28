@@ -77,6 +77,9 @@ export async function recentReturnedPayments(now = new Date()) {
     key: membershipBillingEvents.key, userId: users.id, name: users.name,
     cents: sql<number>`(${membershipBillingEvents.details}->>'cents')::int`,
     endedNow: sql<boolean>`(${membershipBillingEvents.details}->>'endedNow')::boolean`,
+    /** They have joined again since. */
+    activeAgain: sql<boolean>`exists (select 1 from publishing_memberships p where p.user_id = ${users.id}
+      and p.source = 'payment' and p.starts_at <= now() and p.ends_at > now())`,
   }).from(membershipBillingEvents).innerJoin(users, eq(users.id, membershipBillingEvents.userId))
     .where(and(eq(membershipBillingEvents.kind, RETURNED),
       gte(membershipBillingEvents.createdAt, new Date(now.getTime() - SHOWN_DAYS * 86_400_000))))

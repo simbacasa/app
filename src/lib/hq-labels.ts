@@ -12,6 +12,7 @@ const actions: Record<string, string> = {
   "telegram-group-blocked": "Taken out of the Telegram group", "telegram-group-unblocked": "Can join the Telegram group again",
   "telegram-group-needs-review": "Telegram group: couldn’t change access, trying again daily",
   "telegram-group-remove-by-hand": "Telegram group: couldn’t take a deleted member out, remove them by hand",
+  "telegram-post-in-group": "Checked that a post is in the Telegram group", "telegram-post-posted": "Posted again in the Telegram group",
   "stay-claim-confirm": "Recorded a guest’s stay", "stay-claim-close": "Couldn’t confirm a guest’s stay",
   "listing-hide": "Hid post", "listing-restore": "Restored post", "experience-hide": "Hid review", "experience-restore": "Restored review", "review-writer-asked": "Asked the writer of a reported review", "review-removed": "Removed a reported review", "review-kept": "Kept a reported review", "experience-seen": "Looked at a “No”", "experience-remove-reply": "Removed a reply", "stay-counts": "Confirmed a stay took place", "stay-not-counted": "Left out a stay that didn’t take place",
 };
