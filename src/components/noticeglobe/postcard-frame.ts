@@ -30,6 +30,15 @@ export function paintPostcardMotion(box: PixelBox, city: Destination, world: (ty
   }
 }
 
+/** The row of a full postcard on which the lion's paws stand. */
+export function pathHeight(city: Destination, x: number) {
+  if (!city.landmark) return 79;
+  const surface = dedicatedWalkingSurface(city.art, x);
+  if (surface !== undefined) return surface;
+  const position = x / 1.5;
+  return nativePixel(isReferenceScene(city.art) ? referencePathHeight(city.art, position) : postcardPathHeight(city.art, position)) + 2;
+}
+
 export function postcardLionPose(city: Destination, elapsed: number, {
   sit = false, staticPose = false, celebrating = false, size = lionSize,
 }: { sit?: boolean; staticPose?: boolean; celebrating?: boolean; size?: typeof lionSize } = {}) {
