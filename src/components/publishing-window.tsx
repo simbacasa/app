@@ -149,7 +149,7 @@ export function PublishingWindow({ kind, entry, error, onClose, onNavigate = onC
   const showChoices = !kind || (pending && !showTuning);
   const sizeEntry = showTuning && !ready;
   return (
-    <><RetroDialog title={!showChoices && kind ? titles[kind] : "Create a post"} onClose={close} busy={busy || uploading || closingBusy || draft.status === "saving"} framed={!showChoices} compactFrame={!showForm} centerCompact compactFooter lockScroll softBackdrop={showChoices} bodyClassName={showChoices ? undefined : published ? "p-0" : entryVisible ? "px-4 pt-3 pb-4 sm:px-5" : "scroll-py-5 p-4 pb-6 sm:px-5 sm:pt-5"}
+    <><RetroDialog title={!showChoices && kind ? titles[kind] : "Create a post"} onClose={close} busy={busy || uploading || closingBusy || draft.status === "saving"} framed={!showChoices} writing={Boolean(ready && !published && !requirement && !usernamePrompt)} compactFrame={!showForm} centerCompact compactFooter lockScroll softBackdrop={showChoices} bodyClassName={showChoices ? undefined : published ? "p-0" : entryVisible ? "px-4 pt-3 pb-4 sm:px-5" : "scroll-py-5 p-4 pb-6 sm:px-5 sm:pt-5"}
       bodyHeight={sizeEntry ? "var(--publishing-entry-height)" : undefined}
       subheader={showForm && (
         <PublishingProgress focusRef={stepLabel} step={step} />

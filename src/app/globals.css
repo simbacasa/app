@@ -2219,6 +2219,60 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
   --publishing-entry-height: min(35rem, max(0px, calc(var(--compact-available-height) - 7rem)));
 }
 
+/* Longer forms fill a phone's screen. While its keyboard is open, only the
+   title bar stays and the rest of the space goes to the field. */
+@media (width < 640px), (max-height: 480px) and (orientation: landscape) {
+  dialog[data-writing-window].member-window {
+    inset: 0;
+    margin: 0;
+    inline-size: 100%;
+    max-inline-size: none;
+    block-size: 100dvh;
+    max-block-size: none;
+    padding-block-start: env(safe-area-inset-top);
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+    border: 0;
+    box-shadow: none;
+  }
+
+  /* Phones leave a strip uncovered between the window and the keyboard. */
+  dialog[data-writing-window].member-window::backdrop { background: var(--color-background); }
+
+  dialog[data-writing-window] > .member-window-interior {
+    block-size: 100%;
+    max-block-size: none;
+    border: 0;
+  }
+
+  dialog[data-writing-window] [data-dialog-body] { flex: 1; }
+  dialog[data-writing-window] [data-dialog-body] > div { block-size: auto !important; }
+
+  dialog[data-writing-window] [data-dialog-footer] {
+    padding-block-end: max(0.5rem, env(safe-area-inset-bottom));
+  }
+
+  @supports (field-sizing: content) {
+    dialog[data-writing-window] textarea.field:not([class*="field-sizing"]) {
+      field-sizing: content;
+      block-size: auto;
+      min-block-size: 7rem;
+    }
+  }
+
+  dialog[data-typing].member-window {
+    inset-block: var(--dialog-top, 0px) auto;
+    block-size: var(--dialog-viewport-height, 100dvh);
+  }
+
+  dialog[data-typing] :is([data-dialog-subheader], [data-dialog-footer]) { display: none; }
+  dialog[data-typing] .window-title-bar { padding-block: 0; }
+
+  /* The text grows until it fills the free space below its label, then scrolls. */
+  dialog[data-typing] textarea.field {
+    max-block-size: max(6.625rem, calc(var(--dialog-viewport-height, 100dvh) - 7rem));
+  }
+}
+
 /* Special member screens share their window treatment even in the current palette. */
 :root {
   --special-petrol: #005253;
