@@ -145,7 +145,7 @@ export function HandoverRecord({ language }: { language: Language }) {
       </div>
     </fieldset>)}
     <div className={`${styles.recordActions} mt-5 flex flex-wrap gap-2`}>
-      <a className="btn btn-primary" download href={`/safe-home-sharing/SimbaCasa-Handover-Record-${language.toUpperCase()}.pdf`}>{guide.blank}</a>
+      <a className="btn btn-primary" download href={`/api/safe-home-sharing/handover-record?language=${language}`}>{guide.blank}</a>
       <button type="button" className="btn btn-secondary" onClick={() => window.print()}>{guide.print}</button>
     </div>
   </div>;
