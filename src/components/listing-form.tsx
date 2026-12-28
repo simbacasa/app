@@ -794,8 +794,9 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
           </label>
           {offerSwap && <div>
             <label className="label" htmlFor="swap-destination">{de ? "Wo würdest du gerne wohnen?" : "Where would you like to stay?"}</label>
-            <input suppressHydrationWarning id="swap-destination" className="field" placeholder={de ? "Stadt oder Region" : "City or area"}
-              required maxLength={120} value={swapDestination} onChange={event => setSwapDestination(event.target.value)} />
+            <PlaceInput key={String(draftRestored)} id="swap-destination" place={null} initialText={swapDestination}
+              destinationSearch freeText required placeholder={de ? "Stadt oder Region" : "City or area"}
+              onTextChange={setSwapDestination} onChange={place => { if (place) setSwapDestination(place.label); }} />
           </div>}
         </div>
       </Section>

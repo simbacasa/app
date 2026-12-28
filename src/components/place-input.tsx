@@ -11,12 +11,14 @@ import type { PlaceSuggestion } from "@/lib/geo";
  * picking clears the pick, so the name and its location never drift apart.
  */
 export function PlaceInput({
-  id, place, onChange, initialText, inlineSuggestions, destinationSearch, onTextChange, onEdit, onSubmitText, onClear, inputClassName = "field", required = false, localPlaces, placeholder = "Any city, e.g. Lisbon",
+  id, place, onChange, initialText, inlineSuggestions, destinationSearch, freeText, onTextChange, onEdit, onSubmitText, onClear, inputClassName = "field", required = false, localPlaces, placeholder = "Any city, e.g. Lisbon",
 }: {
   id: string;
   initialText?: string;
   inlineSuggestions?: boolean;
   destinationSearch?: boolean;
+  /** Suggestions only help here: any text counts, so nothing is picked or reported as missing by itself. */
+  freeText?: boolean;
   onTextChange?: (text: string) => void;
   onEdit?: () => void;
   onClear?: () => void;
@@ -39,7 +41,7 @@ export function PlaceInput({
   // Keep the keyboard choice with the same place when results arrive in a new order.
   const choiceIndex = keyboardChoice ? suggestions.findIndex(candidate =>
     candidate.label === keyboardChoice.label && candidate.lat === keyboardChoice.lat && candidate.lng === keyboardChoice.lng) : -1;
-  const highlighted = suggestions.length ? Math.max(0, choiceIndex) : -1;
+  const highlighted = suggestions.length && !freeText ? Math.max(0, choiceIndex) : choiceIndex;
   const boxRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
@@ -70,16 +72,16 @@ export function PlaceInput({
         if (!response.ok) throw new Error("City lookup failed");
         const body = (await response.json()) as { places?: PlaceSuggestion[] };
         if (controller.signal.aborted) return;
-        const places = addPlaces(popular, body.places ?? []);
+        const places = addPlaces(popular, freeText ? startingWith(body.places ?? [], query) : body.places ?? []);
         setLookupFailed(false);
         setSuggestions(places);
         setOpen(places.length > 0);
-        setNotFound(places.length === 0 && !destinationSearch);
+        setNotFound(places.length === 0 && !destinationSearch && !freeText);
       } catch {
         if (!controller.signal.aborted && !popular.length) {
           setSuggestions([]);
           setOpen(false);
-          setLookupFailed(true);
+          setLookupFailed(!freeText);
         }
       } finally {
         if (!controller.signal.aborted) setSearching(false);
@@ -90,7 +92,7 @@ export function PlaceInput({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [query, localPlaces, popularCities, destinationSearch]);
+  }, [query, localPlaces, popularCities, destinationSearch, freeText]);
 
   useEffect(() => {
     const onDown = (e: MouseEvent) => {
@@ -156,10 +158,11 @@ export function PlaceInput({
       setKeyboardChoice(suggestions[(highlighted + 1) % suggestions.length]);
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
-      setKeyboardChoice(suggestions[(highlighted + suggestions.length - 1) % suggestions.length]);
+      setKeyboardChoice(suggestions[(Math.max(0, highlighted) + suggestions.length - 1) % suggestions.length]);
     } else if (e.key === "Enter") {
       e.preventDefault();
-      choose(suggestions[highlighted]);
+      if (highlighted < 0) closeSuggestions();
+      else choose(suggestions[highlighted]);
     }
   }
 
@@ -169,7 +172,7 @@ export function PlaceInput({
       <input suppressHydrationWarning
         id={id}
         required={required}
-        maxLength={80}
+        maxLength={freeText ? 120 : 80}
         className={`${inputClassName} w-full !pl-9 ${clear ? "!pr-11" : ""}`}
         value={text}
         autoComplete="off"
@@ -214,7 +217,7 @@ export function PlaceInput({
         clear();
         boxRef.current?.querySelector("input")?.focus();
       }} className="absolute right-0 top-0 grid min-h-11 w-11 place-items-center text-xl text-petrol hover:bg-petrol-tint">×</button>}
-      {searching && !open && <p role="status" className="mt-1 text-sm text-ink-muted">Looking for cities…</p>}
+      {searching && !open && !freeText && <p role="status" className="mt-1 text-sm text-ink-muted">Looking for cities…</p>}
       {lookupFailed && <p role="status" className="mt-1 text-sm text-ink-muted">City suggestions are temporarily unavailable. Please try again.</p>}
       {notFound && !place && <p role="status" className="mt-1 text-sm text-ink-muted">We couldn’t find that city. Check the spelling or try a bigger city nearby.</p>}
       {open && suggestions.length > 0 && (
