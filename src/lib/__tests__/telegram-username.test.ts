@@ -49,8 +49,16 @@ it("does not accept a mismatched identity or return the stale username on failur
   lookup.mockResolvedValueOnce({ id: 987654, type: "private", username: "new_handle" });
   expect(await refreshTelegramUsername(user, update)).toEqual({ status: "unavailable" });
   lookup.mockRejectedValueOnce(new Error("network timeout"));
-  const result = await requirePublishingTelegram(user, update).catch(publishingTelegramErrorResponse);
+  expect(await refreshTelegramUsername(user, update)).toEqual({ status: "unavailable" });
+  expect(changes).not.toHaveBeenCalled();
+});
+
+it("publishes with the username saved at sign-in when Telegram can't confirm it", async () => {
+  lookup.mockRejectedValue(new TelegramError("getChat", "chat not found", 400));
+  await expect(requirePublishingTelegram(user, update)).resolves.toBeUndefined();
+  const result = await requirePublishingTelegram({ ...user, telegramHandle: null }, update).catch(publishingTelegramErrorResponse);
   expect(result?.status).toBe(503);
+  expect(await result?.json()).toMatchObject({ needsTelegramUsername: "unavailable" });
   expect(changes).not.toHaveBeenCalled();
 });
 
