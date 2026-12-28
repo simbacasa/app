@@ -341,19 +341,19 @@
   },
   "posts-paused": {
     "en": {
-      "label": "Posts paused",
-      "subject": "Your posts are paused",
-      "heading": "Your posts are paused",
-      "intro": "We paused 2 of your posts. They’re saved. They can go back online when you renew your membership, as long as the dates still work.",
+      "label": "Posts hidden",
+      "subject": "Your posts are hidden",
+      "heading": "Your posts are hidden",
+      "intro": "We’ve hidden 2 of your posts and saved them for you. They can go back online when you renew your membership, as long as the dates still work.",
       "action": "My posts",
       "window": "Your posts",
       "preheader": "You’ll find your saved posts in My Posts."
     },
     "de": {
-      "label": "Posts paused",
-      "subject": "Deine Beiträge sind pausiert",
-      "heading": "Deine Beiträge sind pausiert",
-      "intro": "Wir haben zwei deiner Beiträge pausiert. Sie bleiben gespeichert. Sobald deine Mitgliedschaft zum Veröffentlichen wieder aktiv ist, können sie wieder online gehen, sofern die Termine noch passen. Du bleibst Teil unserer Community.",
+      "label": "Posts hidden",
+      "subject": "Deine Beiträge sind ausgeblendet",
+      "heading": "Deine Beiträge sind ausgeblendet",
+      "intro": "Wir haben zwei deiner Beiträge ausgeblendet. Sie bleiben gespeichert. Sobald deine Mitgliedschaft zum Veröffentlichen wieder aktiv ist, können sie wieder online gehen, sofern die Termine noch passen. Du bleibst Teil unserer Community.",
       "action": "Meine Beiträge ansehen",
       "window": "Deine Beiträge",
       "preheader": "Du findest deine gespeicherten Beiträge unter „Meine Beiträge“."

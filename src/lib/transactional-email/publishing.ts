@@ -63,8 +63,8 @@ export function publishingEmailBody(kind: MembershipNotice, de: boolean, details
     case "ended": return join(de ? "Für neue Beiträge brauchst du eine aktive Mitgliedschaft." : "New posts need an active membership.", visible, community);
     case "graceReminder": return join(visible, renew, community);
     case "hidden": return join(
-      de ? (count === 1 ? "Wir haben einen deiner Beiträge pausiert. Er bleibt gespeichert." : `Wir haben ${count} deiner Beiträge pausiert. Sie bleiben gespeichert.`)
-        : (count === 1 ? "We paused one of your posts. It’s saved." : `We paused ${count} of your posts. They’re saved.`),
+      de ? (count === 1 ? "Wir haben einen deiner Beiträge ausgeblendet. Er bleibt gespeichert." : `Wir haben ${count} deiner Beiträge ausgeblendet. Sie bleiben gespeichert.`)
+        : (count === 1 ? "We’ve hidden one of your posts and saved it for you." : `We’ve hidden ${count} of your posts and saved them for you.`),
       de ? `Mit einer aktiven Mitgliedschaft ${count === 1 ? "kann er" : "können sie"} wieder online gehen, wenn die Termine noch passen.`
         : `${count === 1 ? "It" : "They"} can go back online when you renew your membership, as long as the dates still work.`,
       community);
