@@ -79,7 +79,7 @@ export function sceneLayout(format: SharingFormat, textEnd: number, caption: boo
   const story = format === "story";
   const pixel = 4;
   const height = story ? 480 : 338;
-  const ground = story ? 44 : 0;
+  const ground = story ? 72 : 0;
   // It hangs in front of the sky and the roofs, and leaves the street free.
   const captionHeight = caption ? 14 : border;
   const bottom = height - ground - (story ? 88 : 66) - captionHeight;
@@ -102,19 +102,24 @@ export async function drawSharingScene(sky: SharingSky, post: { city: string; co
     back.box(x + 6, y - 3, 11, 3, city.sky.cloud);
   }
 
-  // Beside a wide picture there is only room for the landmark. Past its sides the city is mirrored,
-  // and in a story its lowest row runs on, which keeps the space for a link sticker calm.
+  // Beside a wide picture there is only room for the landmark. Past its sides the city is mirrored.
   const shift = wide ? 336 - city.landmark : 0;
   const mirror = (value: number, size: number) => {
     const turn = ((value % (2 * size)) + 2 * size) % (2 * size);
     return turn < size ? turn : 2 * size - 1 - turn;
   };
-  for (let y = cityTop; y < height; y++) {
-    const row = Math.min(y - cityTop, postcardHeight - 1);
+  for (let row = 0; row < postcardHeight; row++) {
+    const y = cityTop + row;
     for (let x = 0; x < width; x++) {
       const from = (row * postcardWidth + mirror(x - shift, postcardWidth)) * 4;
       if (city.data[from + 3]) city.data.copy(back.data, (y * width + x) * 4, from, from + 4);
     }
+  }
+
+  // Under a story's street the sky's colours run back to where they began, like a reflection. The wordmark stands there.
+  const bands = 6;
+  for (let band = 0; band < (ground ? bands : 0); band++) {
+    back.box(0, height - ground + band * ground / bands, width, ground / bands, mixSkyColour(city.sky.horizon, city.sky.upper, (band + 0.5) / bands));
   }
 
   const paper = { x: picture.x - border, y: picture.y - border, width: picture.width + 2 * border, height: picture.height + border + captionHeight };

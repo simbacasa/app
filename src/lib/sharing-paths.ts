@@ -9,7 +9,7 @@ export const sharingFormats = {
 } as const;
 
 /** Raise this when the design changes, so chats fetch the new picture and prepared ones aren't reused. */
-export const sharingDesign = 5;
+export const sharingDesign = 6;
 
 export type SharingFormat = keyof typeof sharingFormats;
 export type PersonalArtwork = "photo" | "lion";
