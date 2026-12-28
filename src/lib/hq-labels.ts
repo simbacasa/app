@@ -12,7 +12,7 @@ const actions: Record<string, string> = {
   "telegram-group-blocked": "Taken out of the Telegram group", "telegram-group-unblocked": "Can join the Telegram group again",
   "telegram-group-needs-review": "Telegram group: couldn’t change access, trying again daily",
   "telegram-group-remove-by-hand": "Telegram group: couldn’t take a deleted member out, remove them by hand",
-  "listing-hide": "Hid post", "listing-restore": "Restored post", "experience-hide": "Hid review", "experience-restore": "Restored review", "stay-counts": "Confirmed a stay took place",
+  "listing-hide": "Hid post", "listing-restore": "Restored post", "experience-hide": "Hid review", "experience-restore": "Restored review", "review-writer-asked": "Asked the writer of a reported review", "review-removed": "Removed a reported review", "review-kept": "Kept a reported review", "experience-seen": "Looked at a “No”", "experience-remove-reply": "Removed a reply", "stay-counts": "Confirmed a stay took place",
 };
 
 const plain = (value: string) => {
@@ -42,7 +42,7 @@ const notices: [RegExp, string][] = [
   [/^post-moderation:/, "Post hidden or restored"], [/^member-moderation:/, "Account suspended or restored"],
   [/^stay-guest:/, "Stay recorded, to the guest"], [/^stay-host:/, "Stay recorded, to the host"], [/^stay-cancelled:/, "Stay cancelled"],
   [/^stay-dates:/, "Stay dates changed"], [/^stay-denied:/, "Stay didn’t take place"],
-  [/^stay-feedback:/, "Private stay feedback"], [/^experience:/, "Stay review reminder"],
+  [/^stay-feedback:/, "Private stay feedback"], [/^experience:/, "Stay review reminder"], [/^review-written:/, "The other person wrote a review"], [/^review-out:/, "Stay review published"], [/^review-question:/, "Asked the writer of a review"], [/^review-decision:/, "Decision about a review"],
 ];
 export const hqNoticeLabel = (key: string) => notices.find(([pattern]) => pattern.test(key))?.[1] ?? plain(key.replace(/:.*$/, ""));
 

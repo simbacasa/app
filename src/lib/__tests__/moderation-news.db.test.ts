@@ -93,11 +93,11 @@ describe.skipIf(!hasTestDatabase)("telling members what the team decided", () =>
     const arrangement = randomUUID();
     await db`insert into stays (listing_id, listing_title, host_id, guest_id, arrangement_id, starts_on, ends_on)
       values (${offer}, 'Synthetic flat', ${member}, ${guest}, ${arrangement}, ${today - 20}, ${today})`;
-    const { sendMemberNotices } = await import("@/lib/member-notices");
+    const { sendReviewNews } = await import("@/lib/stay-news");
     const at = (days: number) => new Date(Date.now() + days * 86_400_000);
-    await sendMemberNotices(at(0));
-    await sendMemberNotices(at(11));
-    await sendMemberNotices(at(12));
+    await sendReviewNews(at(0));
+    await sendReviewNews(at(11));
+    await sendReviewNews(at(12));
     const { formatDay } = await import("@/lib/dates");
     const asked = direct().filter(text => /story/.test(text));
     expect(asked).toHaveLength(2);

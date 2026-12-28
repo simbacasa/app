@@ -45,7 +45,8 @@ describe.skipIf(!hasTestDatabase)("mutual reviews", () => {
     expect(await publishedPair(id, guest, host)).toEqual({ own: null, theirs: null });
     expect(await submitExperience(id, guest, draft)).toBe("published");
     expect(await publishedPair(id, guest, host)).toEqual({
-      own: { body: draft.body, recommendation: "no" }, theirs: { body: "Edited", recommendation: "no" },
+      own: { id: expect.any(Number), body: draft.body, recommendation: "no", reply: null },
+      theirs: { id: expect.any(Number), body: "Edited", recommendation: "no", reply: null },
     });
     expect(await publishedPair(randomUUID(), guest, host)).toEqual({ own: null, theirs: null });
     expect(await submitExperience(id, guest, draft)).toBe("closed");
@@ -69,7 +70,7 @@ describe.skipIf(!hasTestDatabase)("mutual reviews", () => {
     expect(notices.filter(row => row.id === full)).toHaveLength(0);
     await db`INSERT INTO bot_notices (user_id,notice_key,outcome) VALUES (${host},${`experience:${partial}:invite`},'sent')`;
     expect((await experienceNotices(today, 100)).filter(row => row.id === partial)).toHaveLength(1);
-    expect((await experienceNotices(today + 9, 100)).filter(row => row.id === partial && row.kind === "reminder")).toHaveLength(1);
+    expect((await experienceNotices(today + 9, 100)).filter(row => row.id === partial).map(row => row.kind)).toEqual(["reminder", "reminder"]);
   });
 
   it("lists only participant arrangements and limits sensitive card details to eligible viewers", async () => {

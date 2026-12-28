@@ -447,6 +447,14 @@ export const reports = pgTable("reports", {
   listingId: integer("listing_id").references(() => listings.id, { onDelete: "set null" }),
   requestId: integer("request_id").references((): AnyPgColumn => housingRequests.id, { onDelete: "set null" }),
   reportedMemberId: text("reported_member_id").references(() => users.id, { onDelete: "set null" }),
+  /** A report about a stay review. Null once that review is deleted. */
+  reviewId: integer("review_id").references((): AnyPgColumn => reviews.id, { onDelete: "set null" }),
+  /** They say the stay never took place, so the review is hidden until HQ has decided. */
+  stayDenied: boolean("stay_denied").notNull().default(false),
+  /** What HQ asked the person who wrote the review, and their answer. */
+  writerQuestion: text("writer_question"),
+  writerAskedAt: timestamp("writer_asked_at", { withTimezone: true }),
+  writerSide: text("writer_side"),
   memberReport: boolean("member_report").notNull().default(false),
   inProgress: boolean("in_progress").notNull().default(false),
   internalNotes: text("internal_notes").notNull().default(""),
@@ -463,6 +471,7 @@ export const reports = pgTable("reports", {
   index("idx_reports_status").on(t.status, t.createdAt),
   uniqueIndex("uq_reports_reporter_listing").on(t.reporterId, t.listingId),
   uniqueIndex("uq_reports_reporter_request").on(t.reporterId, t.requestId),
+  uniqueIndex("uq_reports_reporter_review").on(t.reporterId, t.reviewId),
   index("idx_reports_category_date").on(t.category, t.createdAt),
   uniqueIndex("uq_reports_member_reporter").on(t.reporterId, t.reportedMemberId).where(sql`${t.memberReport}`),
   check("report_one_target", sql`num_nonnulls(${t.listingId}, ${t.requestId}) <= CASE WHEN ${t.memberReport} THEN 0 ELSE 1 END`),
@@ -659,20 +668,32 @@ export const stayOfferNights = pgTable("stay_offer_nights", {
 /** Written only: with so few stays per person, a star rating says little. */
 export const reviews = pgTable("reviews", {
   id: serial("id").primaryKey(),
-  stayId: integer("stay_id").notNull().references(() => stays.id, { onDelete: "cascade" }),
-  authorId: text("author_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  /** Null, like the author, once the host who wrote it deleted their account. */
+  stayId: integer("stay_id").references(() => stays.id, { onDelete: "cascade" }),
+  /** Null: a former member. What the review still needs is in the three kept fields. */
+  authorId: text("author_id").references(() => users.id, { onDelete: "cascade" }),
   subjectId: text("subject_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   body: text("body").notNull(),
   arrangementId: uuid("arrangement_id"),
-  answers: jsonb("answers").$type<("yes" | "partly" | "no")[]>(),
+  /** For the team only. An unanswered question is null. */
+  answers: jsonb("answers").$type<("yes" | "partly" | "no" | null)[]>(),
   recommendation: text("recommendation", { enum: ["absolutely", "maybe", "no"] }),
   publishedAt: timestamp("published_at", { withTimezone: true }),
   hiddenAt: timestamp("hidden_at", { withTimezone: true }),
+  /** The one public reply, by the person the review is about. */
+  reply: text("reply"),
+  repliedAt: timestamp("replied_at", { withTimezone: true }),
+  /** HQ has looked at a "No". */
+  hqSeenAt: timestamp("hq_seen_at", { withTimezone: true }),
+  keptEndDay: integer("kept_end_day"),
+  keptByHost: boolean("kept_by_host"),
+  keptListingId: integer("kept_listing_id"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   uniqueIndex("uq_reviews_stay_author").on(t.stayId, t.authorId),
   uniqueIndex("uq_reviews_arrangement_author").on(t.arrangementId, t.authorId),
   check("reviews_arrangement_payload", sql`${t.arrangementId} IS NULL OR (${t.answers} IS NOT NULL AND jsonb_typeof(${t.answers}) = 'array' AND jsonb_array_length(${t.answers}) = 4 AND ${t.recommendation} IS NOT NULL AND ${t.recommendation} IN ('absolutely', 'maybe', 'no'))`),
+  check("reviews_author_or_kept", sql`${t.authorId} IS NOT NULL OR (${t.keptEndDay} IS NOT NULL AND ${t.keptByHost} IS NOT NULL)`),
   index("idx_reviews_subject").on(t.subjectId, t.createdAt),
 ]);
 
