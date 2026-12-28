@@ -147,21 +147,21 @@ export default async function HqOperationsPage({ searchParams }: { searchParams:
     body = <>{claims.length > 0 && <section className="mb-8 space-y-3" aria-labelledby="unconfirmed-stays">
         <h2 id="unconfirmed-stays" className="v6-h2">Stays to look into</h2>
         <p className="text-sm text-ink-muted">A guest told us about these stays and the host didn’t confirm them. Ask both before you decide. Once recorded, a stay counts and both can write a review.</p>
-        {claims.map(claim => <article key={claim.id} className="space-y-2 border border-petrol bg-paper p-4">
-          <h3 className="font-medium">{claim.listing_id === null ? claim.title : <Link className="v6-link" href={operationsUrl("offers", { offer: String(claim.listing_id) })}>{claim.title}</Link>}</h3>
-          <p className="text-sm">{formatClaimPeriods(claim.periods)}</p>
-          <p className="text-sm">Guest: {memberLink(claim.guest_id, claim.guest)} · Host: {memberLink(claim.host_id, claim.host)}</p>
-          <p className="text-sm">{claim.declined ? "The host said this isn’t right." : "The host hasn’t answered."} {claim.contacted ? "The guest opened the host’s contact on SimbaCasa." : "The guest never opened the host’s contact on SimbaCasa."} Asked us on {date(claim.asked_at)}.</p>
-          {claim.note && <p className="whitespace-pre-wrap break-words border border-line p-3 text-sm">{claim.note}</p>}
+        <div className="divide-y divide-line-strong border-y border-line-strong">{claims.map(claim => <article key={claim.id} className="max-w-prose space-y-2 py-5 text-sm">
+          <h3 className="font-display text-xl text-petrol">{claim.listing_id === null ? claim.title : <Link className="v6-link" href={operationsUrl("offers", { offer: String(claim.listing_id) })}>{claim.title}</Link>}</h3>
+          <p>{formatClaimPeriods(claim.periods)}</p>
+          <p>Guest: {memberLink(claim.guest_id, claim.guest)} · Host: {memberLink(claim.host_id, claim.host)}</p>
+          <p>{claim.declined ? "The host said this isn’t right." : "The host hasn’t answered."} {claim.contacted ? "The guest opened the host’s contact on SimbaCasa." : "The guest never opened the host’s contact on SimbaCasa."} Asked us on {date(claim.asked_at)}.</p>
+          {claim.note && <div><p className="font-medium">The guest’s note</p><p className="whitespace-pre-wrap break-words">{claim.note}</p></div>}
           {hqCanWrite(admin) && <form method="post" action="/api/admin/stay-claims">
             <input type="hidden" name="id" value={claim.id} />
-            <label className="block text-sm">Reason<input name="reason" className="field" maxLength={500} required /></label>
+            <label className="block">Reason<input name="reason" className="field" maxLength={500} required /></label>
             <div className="mt-2 flex flex-wrap gap-2">
               <button name="action" value="confirm" className="btn btn-primary">Record this stay</button>
               <button name="action" value="close" className="btn btn-secondary">Can’t confirm it</button>
             </div>
           </form>}
-        </article>)}
+        </article>)}</div>
       </section>}
       <h2 className="v6-h2">Successful home connections per month.</h2>
       <p className="my-2 text-sm text-ink-muted">Confirmed arrangements between members. Each new arrangement counts once. Older stay records are counted individually where their relationship is unknown.</p>
