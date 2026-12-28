@@ -25,17 +25,18 @@ import { socialMetadata } from "@/lib/social-metadata";
 
 /*
  * The three brand typefaces, self-hosted by next/font: no request reaches
- * Google from a visitor's browser.
+ * Google from a visitor's browser. "subsets" only says what every page loads
+ * up front; letters such as ł or ş still load by themselves when a page has them.
  */
 const fraunces = Fraunces({
-  subsets: ["latin", "latin-ext"],
+  subsets: ["latin"],
   style: ["normal", "italic"],
   axes: ["SOFT", "WONK", "opsz"],
   variable: "--font-fraunces",
   display: "swap",
 });
 const inter = Inter({
-  subsets: ["latin", "latin-ext"],
+  subsets: ["latin"],
   axes: ["opsz"],
   variable: "--font-inter",
   display: "swap",

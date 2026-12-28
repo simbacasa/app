@@ -3,6 +3,7 @@
 import { WindowTitleBar } from "@/components/v6/window-title-bar";
 import { PageLink as Link } from "@/components/v6/page-navigation-loading";
 import Image from "next/image";
+import wordmark from "../../../public/brand/simbacasa-wordmark.webp";
 import { useParams, usePathname, useSearchParams } from "next/navigation";
 import { generalInterfaceLanguage } from "@/lib/interface-language";
 import { useEffect, useRef, useState } from "react";
@@ -129,7 +130,7 @@ export function HeaderBar({ viewer }: { viewer: HeaderViewer }) {
         {!home && !onboarding && (
           <Link href="/" aria-label="SimbaCasa"
                 onNavigate={closeMenu} className="site-header-wordmark absolute left-1/2 top-[56px] sm:top-[60px] flex min-h-11 -translate-x-1/2 -translate-y-1/2 items-center">
-            <Image src="/brand/simbacasa-golden-brush.webp" alt="" width={2172} height={724}
+            <Image src={wordmark} alt=""
                    sizes="(max-width: 22rem) 128px, (max-width: 39.99rem) 160px, 240px"
                    className="h-auto w-40 min-w-0 object-contain max-[22rem]:w-32 sm:w-60" />
           </Link>

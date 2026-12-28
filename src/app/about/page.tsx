@@ -115,7 +115,7 @@ export default async function AboutPage({ searchParams }: { searchParams: Promis
         </section>
 
         <section aria-labelledby="about-membership" className="text-center">
-          <Image src="/about/friends-building-together.webp" width={1536} height={1024}
+          <Image src="/about/friends-building-together.webp" width={750} height={500}
             sizes="(max-width: 767px) 200px, 250px" alt=""
             className="mx-auto mb-1 h-auto w-[200px] md:w-[250px]" />
           <h2 id="about-membership" className="v6-h1 mx-auto text-balance text-petrol !text-[clamp(1.65rem,1.4rem+1.05vw,2.2rem)]">
@@ -131,7 +131,7 @@ export default async function AboutPage({ searchParams }: { searchParams: Promis
             <p>{de ? "Wir verlangen keine Provision auf eure Miete. Eure Beiträge helfen uns, SimbaCasa zu betreuen und weiterzuentwickeln." : "We don't take a commission on your rent. Your contributions help us look after and continue developing SimbaCasa."}</p>
           </div>
           <Link href={de ? "/membership?lang=de" : "/membership"} className="btn mt-5 min-h-11 !rounded-none !border-petrol bg-[var(--pastel-seafoam,#a8cdc0)] text-petrol hover:bg-petrol-tint">{de ? "So funktioniert die Mitgliedschaft" : "How membership works"}</Link>
-          <Image src="/about/shared-home-shoes.webp" width={1774} height={887}
+          <Image src="/about/shared-home-shoes.webp" width={600} height={300}
             sizes="(max-width: 767px) 168px, 200px" alt=""
             className="mx-auto mt-7 block h-auto w-[168px] md:w-[200px]" />
         </section>

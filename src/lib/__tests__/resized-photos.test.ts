@@ -47,14 +47,16 @@ it("makes a smaller photo once and serves the same one afterwards", async () => 
   const second = await view();
   expect(new Uint8Array(await second.arrayBuffer())).toEqual(first);
   expect(second.headers.get("content-type")).toBe("image/webp");
-  expect(second.headers.get("cache-control")).toBe("private, no-store");
+  expect(second.headers.get("cache-control")).toBe("private, max-age=3600");
   expect(calls).toEqual([`GET ${copy}`]);
 });
 
 it("checks access before a stored copy is served", async () => {
   await view(); await finish(); calls.length = 0;
   mocks.user.mockResolvedValue({ id: "u_other", isBanned: true });
-  expect((await view()).status).toBe(403);
+  const refused = await view();
+  expect(refused.status).toBe(403);
+  expect(refused.headers.get("cache-control")).toBe("private, no-store");
   mocks.user.mockResolvedValue({ id: "u_other", isBanned: false });
   expect((await view()).status).toBe(404);
   expect(calls).toEqual([]);
