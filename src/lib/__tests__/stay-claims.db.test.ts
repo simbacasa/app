@@ -194,6 +194,32 @@ describe.skipIf(!hasTestDatabase)("stays a guest tells us about (database, fake 
     expect((await claim(25, 30, other)).status).toBe(400);
   });
 
+  it("tells the guest when their search still shows dates as found that nobody confirmed", async () => {
+    let search = await createRequest(sql, guest, "open");
+    const cover = async () => {
+      currentUserId = guest;
+      const { PATCH } = await import("@/app/api/requests/[id]/route");
+      const response = await settled(await PATCH(json("PATCH", { operation: "cover", start: day(12), end: day(20), home: { listing: String(listing) } }), at(search)));
+      return (await response.json()).claim.id as string;
+    };
+    const first = await cover();
+    await answer(host, first, { action: "confirm", startsOn: day(11), endsOn: day(14) });
+    expect(messagesTo(882002).at(-1)).toMatch(/is confirmed[\s\S]*still shows[\s\S]*Restore dates/);
+
+    await sql`DELETE FROM stays WHERE host_id=${host}`;
+    await sql`DELETE FROM stay_claims`;
+    await sql`DELETE FROM housing_requests WHERE id=${search}`;
+    await sql`UPDATE availability_blocks SET start_day=${today + 10}, end_day=${today + 40} WHERE listing_id=${listing}`;
+    search = await createRequest(sql, guest, "open");
+    const second = await cover();
+    await answer(host, second, { action: "decline" });
+    expect(messagesTo(882002).at(-1)).toMatch(/isn’t confirmed[\s\S]*Restore dates/);
+
+    await answer(host, second, { action: "confirm" });
+    expect(messagesTo(882002).at(-1)).toMatch(/is confirmed/);
+    expect(messagesTo(882002).at(-1)).not.toContain("Restore dates");
+  });
+
   it("asks whose home it was together with the found dates of a search", async () => {
     const search = await createRequest(sql, guest, "open");
     currentUserId = guest;

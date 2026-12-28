@@ -1,7 +1,7 @@
 /** Messages about stays a guest told us about, and "Did you find someone?" By Telegram, or by email when that didn't arrive. */
 import { getSql } from "@/db";
 import { billingEmailAccepted } from "./billing-email";
-import { formatRange } from "./dates";
+import { formatRange, todayInBerlin } from "./dates";
 import { newsEmailKey, sendNewsEmail } from "./member-news";
 import { outcomesToAsk } from "./post-outcomes";
 import { claimIsOver, claimState, formatClaimPeriods, HOST_ANSWER_DAYS, type ClaimPeriod } from "./stay-claims";
@@ -9,7 +9,8 @@ import { directMessagePayload, sendDirect, type DirectCopy } from "./telegram-di
 import type { EmailScenario } from "./transactional-email/render";
 
 type Copy = DirectCopy & { scenario: EmailScenario };
-type ClaimNews = { id: string; guest: string | null; host: string | null; title: string; periods: ClaimPeriod[]; arrangement: string | null };
+type ClaimNews = { id: string; guest: string | null; host: string | null; title: string; periods: ClaimPeriod[]; arrangement: string | null;
+  /** What the guest's searches still show as found although this stay doesn't cover it. */ found?: { startDay: number; endDay: number }[] };
 const first = (name: string | null, otherwise: string) => name?.trim().split(/\s+/)[0] || otherwise;
 
 export const claimNewsCopy = {
@@ -23,17 +24,17 @@ export const claimNewsCopy = {
   },
   /** To the guest. */
   confirmed: (claim: ClaimNews): Copy => ({ scenario: "stay-recorded", heading: "Your stay is confirmed. ☀️",
-    body: `${first(claim.host, "Your host")} confirmed your stay: ${stay(claim)}.`, button: "See the stay", path: `/experiences/${claim.arrangement}` }),
+    body: `${first(claim.host, "Your host")} confirmed your stay: ${stay(claim)}.${stillFound(claim)}`, button: "See the stay", path: `/experiences/${claim.arrangement}` }),
   declined: (claim: ClaimNews): Copy => ({ scenario: "stay-answer", heading: "Your stay isn’t confirmed.",
-    body: `${first(claim.host, "Your host")} told us this one isn’t right: ${stay(claim)}.\n\nIf you did agree on it, our team can have a look.`,
+    body: `${first(claim.host, "Your host")} told us this one isn’t right: ${stay(claim)}.\n\nIf you did agree on it, our team can have a look.${stillFound(claim)}`,
     button: "Ask our team", path: `/stay-claims/${claim.id}` }),
   quiet: (claim: ClaimNews): Copy => ({ scenario: "stay-answer", heading: "Still waiting for an answer.",
     body: `${first(claim.host, "Your host")} hasn’t confirmed your stay yet: ${stay(claim)}.\n\nIt may help to send them a message. Our team can also have a look.`,
     button: "Ask our team", path: `/stay-claims/${claim.id}` }),
   teamConfirmed: (claim: ClaimNews): Copy => ({ scenario: "stay-recorded", heading: "Your stay is confirmed. ☀️",
-    body: `Our team had a look and recorded your stay: ${stay(claim)}.`, button: "See the stay", path: `/experiences/${claim.arrangement}` }),
+    body: `Our team had a look and recorded your stay: ${stay(claim)}.${stillFound(claim)}`, button: "See the stay", path: `/experiences/${claim.arrangement}` }),
   teamClosed: (claim: ClaimNews): Copy => ({ scenario: "stay-answer", heading: "We couldn’t confirm your stay.",
-    body: `Our team had a look at this one and couldn’t confirm it: ${stay(claim)}.\n\nIf there’s something we should know, write to us.`,
+    body: `Our team had a look at this one and couldn’t confirm it: ${stay(claim)}.\n\nIf there’s something we should know, write to us.${stillFound(claim)}`,
     button: "Contact us", path: "/contact" }),
   /** To the host, once our team has decided. */
   teamTellsHost: (claim: ClaimNews): Copy => ({ scenario: "stay-added", heading: "We recorded a stay at your home.",
@@ -42,6 +43,9 @@ export const claimNewsCopy = {
 };
 
 function stay({ title, periods }: ClaimNews) { return `“${title}”, ${formatClaimPeriods(periods)}`; }
+function stillFound({ found }: ClaimNews) {
+  return found?.length ? `\n\nYour search still shows ${formatClaimPeriods(found)} as found. Still need a home then? Tap “Restore dates” on My Posts.` : "";
+}
 
 export function outcomeCopy({ id, kind, title, city, startDay, endDay }: { id: string; kind: "offer" | "search"; title: string; city: string; startDay: number; endDay: number }): Copy {
   const path = `/found/${id}`;
@@ -68,7 +72,14 @@ export async function tellAboutClaim(id: string) {
       team_asked_at: Date | null; created_at: Date | string; stay_id: number | null; guest_active: boolean })[]>`
       SELECT c.id,c.guest_id,c.host_id,g.name AS guest,h.name AS host,c.listing_title AS title,c.periods,c.arrangement_id AS arrangement,
         c.answer,c.answered_by,c.team_asked_at,c.created_at,(SELECT min(s.id) FROM stays s WHERE s.arrangement_id=c.arrangement_id) AS stay_id,
-        g.member_status='member' AND NOT g.is_banned AS guest_active
+        g.member_status='member' AND NOT g.is_banned AS guest_active,
+        (SELECT jsonb_agg(jsonb_build_object('startDay',f.start_day,'endDay',f.end_day) ORDER BY f.start_day)
+          FROM housing_request_periods f JOIN housing_requests q ON q.id=f.request_id
+          WHERE q.seeker_id=c.guest_id AND q.status IN ('open','paused','found') AND f.kind='covered' AND f.end_day>${todayInBerlin()}
+            AND EXISTS (SELECT 1 FROM jsonb_to_recordset(c.periods) AS p("startDay" integer,"endDay" integer)
+              WHERE p."startDay"<f.end_day AND coalesce(p."endDay",2147483647)>f.start_day)
+            AND (c.answer IS DISTINCT FROM 'confirmed' OR NOT EXISTS (SELECT 1 FROM jsonb_to_recordset(c.periods) AS p("startDay" integer,"endDay" integer)
+              WHERE p."startDay"<=f.start_day AND coalesce(p."endDay",2147483647)>=f.end_day))) AS found
       FROM stay_claims c JOIN users g ON g.id=c.guest_id JOIN users h ON h.id=c.host_id WHERE c.id=${id}`;
     if (!row || !row.guest_active) return;
     const byTeam = row.answered_by === "team";
