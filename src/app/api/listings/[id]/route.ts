@@ -229,7 +229,7 @@ export async function PATCH(
           .where(and(eq(listings.id, id), eq(listings.hostId, user.id))).for("update").limit(1);
         if (!current || current.status === "hidden") return false;
         if (status === "paused") {
-          if (current.openEndedStartDay === null || current.status !== "published") return false;
+          if (current.status !== "published") return false;
           await setListingStatus(id, user.id, status, tx);
           return null;
         }

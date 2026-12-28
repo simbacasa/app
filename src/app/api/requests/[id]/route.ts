@@ -58,7 +58,7 @@ export async function PATCH(
       return Response.json({ error: "Not found." }, { status: 404 });
     }
 
-    if (status === "paused" && (existing.checkOut !== null || existing.status !== "open")) {
+    if (status === "paused" && existing.status !== "open") {
       return Response.json({ error: "This search cannot be paused." }, { status: 409 });
     }
     // Reopening a request whose dates have passed would only make it expire

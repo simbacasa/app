@@ -1,6 +1,6 @@
 "use client";
 
-import { Notification } from "@/components/v6/notification";
+import { PutBackRefusal, type PutBackFailure } from "./post-limit-notice";
 import { ConnectionConfirmation } from "./v6/connection-confirmation";
 
 
@@ -34,17 +34,17 @@ export function RequestActions({ id, share, from, management = false, status, da
   const [busy, setBusy] = useState(false);
 
   const [connection, setConnection] = useState<{ partial: boolean } | null>(null);
-  const [error, setError] = useState("");
+  const [failure, setFailure] = useState<PutBackFailure | null>(null);
 
   function closeConfirmation() {
     setConfirming(false);
-    setError("");
+    setFailure(null);
   }
 
   async function updateStatus(change: { status: "open" | "found" | "paused" } |
     { operation: "cover" | "restore"; start: string; end: string } | { operation: "cover_all" }) {
     setBusy(true);
-    setError("");
+    setFailure(null);
     try {
       const response = await fetch(`/api/requests/${id}`, {
         method: "PATCH",
@@ -53,7 +53,7 @@ export function RequestActions({ id, share, from, management = false, status, da
       });
       const result = await response.json().catch(() => null);
       if (!response.ok) {
-        setError(result?.error ?? "Couldn’t update your post.");
+        setFailure({ ...result, error: result?.error ?? "Couldn’t update your post." });
         return;
       }
       setConfirming(false);
@@ -62,7 +62,7 @@ export function RequestActions({ id, share, from, management = false, status, da
         setConnection({ partial: !result.complete });
       }
       router.refresh();
-    } catch { setError("Couldn’t update your post."); }
+    } catch { setFailure({ error: "Couldn’t update your post." }); }
     finally { setBusy(false); }
   }
 
@@ -73,6 +73,7 @@ export function RequestActions({ id, share, from, management = false, status, da
   const actionsClass = management || share ? "flex flex-wrap gap-2" : "btn-row";
   const editLink = <PostEditLink href={postEditorHref(`/requests/${id}`, from, management ? "posts" : "detail", language === "de")} className="btn btn-secondary">{management ? "Edit post" : "Edit"}</PostEditLink>;
 
+  const refusal = failure && <PutBackRefusal kind="search" failure={failure} linkToPosts={!management} className="mt-2" />;
   const restore = coveredPeriods.length > 0 && <div className="space-y-2 py-2">
     {coveredPeriods.map(period => (
       <div key={period.startDay} className="flex flex-wrap items-center justify-between gap-2">
@@ -82,7 +83,7 @@ export function RequestActions({ id, share, from, management = false, status, da
         })}>Restore dates</button>
       </div>
     ))}
-    {error && !confirming && <Notification tone="error">{error}</Notification>}
+    {!confirming && refusal}
   </div>;
 
   if (datesPassed && !coveredPeriods.length) {
@@ -100,11 +101,12 @@ export function RequestActions({ id, share, from, management = false, status, da
         <div className={actionsClass}>
           {editLink}
           {share}
-          {openEnded && <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => updateStatus({ status: "paused" })}>Pause search</button>}
+          <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => updateStatus({ status: "paused" })}>Pause search</button>
           <button type="button" onClick={() => setConfirming(true)} className={management ? "btn btn-butter" : "btn btn-gold"}>
             {language === "de" ? "Ich habe ein Zuhause gefunden" : "I've found a home"}
           </button>
         </div>
+        {!coveredPeriods.length && !confirming && refusal}
         {confirming && (
           <RetroDialog title={copy.seekerTitle} busy={busy} onClose={closeConfirmation} footer={
             <div className="btn-row">
@@ -134,7 +136,7 @@ export function RequestActions({ id, share, from, management = false, status, da
               </div>}
             </fieldset>}
             <p className="mt-3 text-sm text-ink-muted">{copy.paymentNote}</p>
-            {error && <RetroError className="mt-3">{error}</RetroError>}
+            {failure && <RetroError className="mt-3">{failure.error}</RetroError>}
           </RetroDialog>
         )}
       </>
@@ -145,13 +147,13 @@ export function RequestActions({ id, share, from, management = false, status, da
       {restore}
       <div className={actionsClass}>
         {editLink}
-        {!coveredPeriods.length && <>
-          {error && <Notification tone="error">{error}</Notification>}
-          <button onClick={() => updateStatus({ status: "open" })} disabled={busy} className="btn btn-secondary">
-            Still looking
+        {(status === "paused" || !coveredPeriods.length) && <>
+          <button onClick={() => updateStatus({ status: "open" })} disabled={busy} className={status === "paused" ? "btn btn-primary" : "btn btn-secondary"}>
+            {status === "paused" ? "Put it back up" : "Still looking"}
           </button>
         </>}
       </div>
+      {!coveredPeriods.length && refusal}
     </div>
   );
 }

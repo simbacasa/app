@@ -8,6 +8,7 @@ import { connectionCopy, type ConnectionLanguage } from "@/lib/connection-copy";
 import { DateRangeCalendar } from "./date-range-calendar";
 import { PublishingQuickStart } from "@/components/publishing-quick-start";
 
+import { PutBackRefusal, type PutBackFailure } from "./post-limit-notice";
 import { RetroError } from "@/components/v6/retro-error";
 import { RetroDialog } from "./v6/retro-dialog";
 import { PostEditLink } from "./post-edit-link";
@@ -40,13 +41,13 @@ export function MyListingActions({ id, share, from, status, blocks, expired, ope
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<PutBackFailure | null>(null);
   const [connection, setConnection] = useState<{ partial: boolean } | null>(null);
   const [asking, setAsking] = useState(false);
 
   async function setStatus(next: "taken" | "published" | "paused", extra: Record<string, unknown> = {}) {
     setBusy(true);
-    setError(null);
+    setFailure(null);
     try {
       const response = await fetch(`/api/listings/${id}`, {
         method: "PATCH",
@@ -54,8 +55,8 @@ export function MyListingActions({ id, share, from, status, blocks, expired, ope
         body: JSON.stringify({ status: next, ...extra }),
       });
       if (!response.ok) {
-        const body = (await response.json().catch(() => ({}))) as { error?: string };
-        setError(body.error ?? "Couldn't change that. Try again.");
+        const body = (await response.json().catch(() => ({}))) as Partial<PutBackFailure>;
+        setFailure({ ...body, error: body.error ?? "Couldn't change that. Try again." });
       } else {
         const result = await response.json();
         setAsking(false);
@@ -63,7 +64,7 @@ export function MyListingActions({ id, share, from, status, blocks, expired, ope
       }
       router.refresh();
     } catch {
-      setError("Couldn't change that. Try again.");
+      setFailure({ error: "Couldn't change that. Try again." });
     } finally {
       setBusy(false);
     }
@@ -79,7 +80,7 @@ export function MyListingActions({ id, share, from, status, blocks, expired, ope
         {(expired || !hasDates) && (
           <PublishingQuickStart kind="offer" className="btn btn-secondary">Post new dates</PublishingQuickStart>
         )}
-        {openEnded && status === "published" && <button type="button" className="btn btn-secondary" disabled={busy}
+        {status === "published" && !expired && <button type="button" className="btn btn-secondary" disabled={busy}
           onClick={() => void setStatus("paused")}>Pause post</button>}
         {status === "published" && !expired ? (
           <button onClick={() => setAsking(true)} disabled={busy} className="btn btn-butter">
@@ -95,7 +96,7 @@ export function MyListingActions({ id, share, from, status, blocks, expired, ope
           </button>
         ) : null}
       </div>
-      {error && !asking && <RetroError className="mt-2">{error}</RetroError>}
+      {failure && !asking && <PutBackRefusal kind="offer" failure={failure} className="mt-2" />}
 
       {connection && <ConnectionConfirmation host partial={connection.partial} language={language} onClose={() => setConnection(null)} />}
       {asking && (
@@ -107,8 +108,8 @@ export function MyListingActions({ id, share, from, status, blocks, expired, ope
           suggestedGuests={suggestedGuests}
           blocks={blocks}
           busy={busy}
-          error={error}
-          onCancel={() => { setAsking(false); setError(null); }}
+          error={failure?.error ?? null}
+          onCancel={() => { setAsking(false); setFailure(null); }}
           onConfirm={(guest, dates) => setStatus("taken", { guest, ...dates })}
         />
       )}

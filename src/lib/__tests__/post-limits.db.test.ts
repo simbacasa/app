@@ -163,6 +163,36 @@ describe.skipIf(!hasTestDatabase)("post limits (database)", () => {
     expect(r.status).toBe(200);
   });
 
+  it("pausing a post with fixed dates makes room, and putting it back up respects the limit and the membership", async () => {
+    const offers = await import("@/app/api/listings/[id]/route");
+    const searches = await import("@/app/api/requests/[id]/route");
+    const listings = await Promise.all([1, 2, 3].map(() => createListing(sql, currentUserId, "archived")));
+    await sql`UPDATE listings SET status = 'published', city = 'Test city ' || id WHERE id IN ${sql(listings.slice(0, 2))}`;
+    await sql`UPDATE listings SET city = 'Hamburg' WHERE id = ${listings[2]}`;
+    await addCoverPhotos(listings);
+    const requests = await Promise.all(["open", "open", "closed"].map(status => createRequest(sql, currentUserId, status)));
+    for (const { route, ids, live, limit } of [
+      { route: offers, ids: listings, live: "published", limit: /two homes online/ },
+      { route: searches, ids: requests, live: "open", limit: /two searches online/ },
+    ]) {
+      const change = (id: number, status: string) =>
+        route.PATCH(jsonReq("PATCH", { status }), { params: Promise.resolve({ id: String(id) }) });
+      expect((await change(ids[0], "paused")).status).toBe(200);
+      expect((await change(ids[2], live)).status).toBe(200);
+      const refused = await change(ids[0], live);
+      expect(refused.status).toBe(409);
+      expect((await refused.json()).error).toMatch(limit);
+
+      expect((await change(ids[1], "paused")).status).toBe(200);
+      vi.stubEnv("CHARGING_STARTS", fromDayNumber(todayInBerlin() - 1));
+      const unpaid = await change(ids[0], live);
+      expect(unpaid.status).toBe(402);
+      expect(await unpaid.json()).toMatchObject({ needsPublishingMembership: true });
+      vi.stubEnv("CHARGING_STARTS", fromDayNumber(todayInBerlin() + 32));
+      expect((await change(ids[0], live)).status).toBe(200);
+    }
+  });
+
   it("another member's limit is independent", async () => {
     await createUser(sql, "itest_other");
     await Promise.all([1, 2].map(() => createRequest(sql, "itest_other", "open")));
