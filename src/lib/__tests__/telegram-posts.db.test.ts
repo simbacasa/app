@@ -135,6 +135,51 @@ describe.skipIf(!hasTestDatabase)("telegram posts (database, mocked Telegram)", 
     expect(result.heldUnknown).toBe(1);
   });
 
+  describe("once someone looked in the group", () => {
+    const unsure = async () => {
+      const { syncListingPost } = await bot();
+      tg.script((c) => c.method === "sendMessage" ? "timeout" : undefined);
+      await syncListingPost(listingId);
+      tg.script(() => undefined);
+      return (await import("@/lib/telegram-post-check")).settleTelegramPost;
+    };
+    const link = (id: number) => `https://t.me/c/999/7/${id}`;
+
+    it("keeps the post that is there, so it can still be taken down", async () => {
+      const settle = await unsure();
+      const [id] = tg.messages.keys();
+      tg.messages.set(id, "arrived");
+      expect(await settle(`offer:${listingId}`, link(id))).toBe("in-group");
+      expect(tg.sends()).toHaveLength(1);
+      expect(await row()).toMatchObject({ state: "sent", message_id: String(id) });
+      expect(await settle(`offer:${listingId}`, null)).toBe("changed");
+      await sql`UPDATE listings SET status = 'taken' WHERE id = ${listingId}`;
+      await (await bot()).syncListingPost(listingId);
+      expect(tg.messages.size).toBe(0);
+    });
+
+    it("posts it once when it isn't there", async () => {
+      const settle = await unsure();
+      tg.messages.clear();
+      expect(await settle(`offer:${listingId}`, null)).toBe("posted");
+      expect(tg.messages.size).toBe(1);
+      expect((await row()).state).toBe("sent");
+    });
+
+    it("refuses a link to another group or another home's post, and forgets one Telegram didn't confirm", async () => {
+      const settle = await unsure();
+      const [id] = tg.messages.keys();
+      expect(await settle(`offer:${listingId}`, "https://t.me/c/123/5")).toBe("wrong-link");
+      expect(await settle(`offer:${listingId}`, "hello")).toBe("wrong-link");
+      await sql`INSERT INTO telegram_posts (post_key, chat_id, message_id, state) VALUES ('offer:99999998', ${GROUP}, 77, 'sent')`;
+      expect(await settle(`offer:${listingId}`, link(77))).toBe("other-post");
+      tg.script((c) => c.method === "editMessageText" ? "timeout" : undefined);
+      expect(await settle(`offer:${listingId}`, link(id))).toBe("no-answer");
+      expect(await row()).toMatchObject({ state: "unknown", message_id: null });
+      expect(tg.sends()).toHaveLength(1);
+    });
+  });
+
   it("a send Telegram refused is retried by the daily job", async () => {
     const { syncListingPost, retryTelegramPosts } = await bot();
     tg.script((c) => c.method === "sendMessage" ? { ok: false, description: "Bad Request: not enough rights", error_code: 400 } : undefined);

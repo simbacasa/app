@@ -8,9 +8,11 @@ import { freePostingText } from "@/lib/launch-copy";
 import { postModerationHistory } from "@/lib/post-moderation";
 import { hidingReasons, isHidingReason } from "@/lib/post-moderation-policy";
 import { claimsForTeam, formatClaimPeriods } from "@/lib/stay-claims";
+import { checkTelegramPost } from "./actions";
 import { HqActions } from "@/components/admin-actions";
 import { HqStayReviews } from "@/components/hq-stay-reviews";
 import { telegramPostNeedsUs } from "@/lib/hq-work";
+import type { PostCheckResult } from "@/lib/telegram-post-check";
 import { HqDataRetention } from "@/components/hq-data-retention";
 
 export const dynamic = "force-dynamic";
@@ -41,14 +43,41 @@ const dateTime = (value: string | Date) => new Date(value).toLocaleString("en-GB
 const memberUrl = (id: string) => `/admin?${new URLSearchParams({ view: "members", member: id })}#member-detail`;
 const telegramStates: Record<string, string> = { sent: "Yes", removed: "Taken down", unknown: "Not sure, please check", failed: "No, Telegram refused it", pending: "Being sent" };
 
+const postCheckResults: Record<PostCheckResult, string> = {
+  "in-group": "Done. The post is in the group and off the list.",
+  posted: "Done. The post is in the group now.",
+  "taken-down": "This home or search can’t be shown right now, so nothing was posted. It’s off the list.",
+  "wrong-link": "That link doesn’t lead to a message in our group. Copy it from the post itself and try again.",
+  "other-post": "That link belongs to another home or search. Copy it from the right post and try again.",
+  changed: "Nothing to do. This post was sorted out in the meantime.",
+  "no-answer": "Telegram didn’t confirm it. Look in the group again before you try once more.",
+  unavailable: "Telegram isn’t connected here, so nothing changed.",
+};
+
+/** What we found in the group. The link lets us edit the post later or take it down. */
+function PostCheck({ post }: { post: string }) {
+  return <div className="mt-2 max-w-sm space-y-3">
+    <form action={checkTelegramPost}>
+      <input type="hidden" name="post" value={post} />
+      <label className="block">Link to the post<input name="link" required maxLength={200} placeholder="https://t.me/c/…" className="field" /></label>
+      <p className="my-1 text-xs text-ink-muted">In Telegram, right-click the post or hold it, then copy its link.</p>
+      <button className="btn btn-secondary">It’s there</button>
+    </form>
+    <form action={checkTelegramPost}>
+      <input type="hidden" name="post" value={post} />
+      <button className="btn btn-secondary">It’s not there, post it now</button>
+    </form>
+  </div>;
+}
+
 /** Only worth a line when something is off. */
 function TelegramState({ state }: { state: string | null }) {
   return (state === "failed" || state === "unknown") && <div>{state === "failed" ? "Not in the Telegram group" : "Telegram post not confirmed"}</div>;
 }
 
-export default async function HqOperationsPage({ searchParams }: { searchParams: Promise<{ tab?: string; q?: string; status?: string; offer?: string; search?: string; page?: string; arrangement?: string }> }) {
+export default async function HqOperationsPage({ searchParams }: { searchParams: Promise<{ tab?: string; q?: string; status?: string; offer?: string; search?: string; page?: string; arrangement?: string; result?: string }> }) {
   const admin = await hqPageAdmin(true);
-  const { tab, q, status, offer, search, arrangement, page: pageParam } = await searchParams;
+  const { tab, q, status, offer, search, arrangement, result, page: pageParam } = await searchParams;
   const page = pageParam && /^[1-9][0-9]{0,5}$/.test(pageParam) ? Number(pageParam) : 1;
   const offset = (page - 1) * pageSize;
   const listUrl = (section: string, record: Record<string, string> = {}) =>
@@ -187,7 +216,7 @@ export default async function HqOperationsPage({ searchParams }: { searchParams:
   } else if (section === "telegram") {
     const attention = status === "attention";
     const [posts, notices] = await Promise.all([
-      db`SELECT p.post_key,p.state,p.attempts,p.updated_at,l.id AS offer,l.title,r.id AS search,r.city FROM telegram_posts p
+      db`SELECT p.post_key,p.state,p.attempts,p.updated_at,l.id AS offer,l.title,r.id AS search,r.city,${db.unsafe(telegramPostNeedsUs("p"))} AS needs_us FROM telegram_posts p
         LEFT JOIN listings l ON 'offer:' || l.id = substring(p.post_key from '^offer:[0-9]+')
         LEFT JOIN housing_requests r ON 'search:' || r.id = substring(p.post_key from '^search:[0-9]+')
         WHERE (NOT ${attention} OR ${db.unsafe(telegramPostNeedsUs("p"))}) ORDER BY p.updated_at DESC LIMIT 100`,
@@ -198,13 +227,15 @@ export default async function HqOperationsPage({ searchParams }: { searchParams:
         <Link className="v6-link" href="/admin/operations?tab=telegram" aria-current={!attention ? "page" : undefined}>Everything</Link>
         <Link className="v6-link" href="/admin/operations?tab=telegram&status=attention" aria-current={attention ? "page" : undefined}>To check</Link>
       </nav>
-      {attention && <p className="mb-3 max-w-prose text-sm">For these posts, Telegram gave no clear answer. Open the group and see whether the post is there. Only homes and searches that are still online are listed. This page doesn’t send anything.</p>}
+      {attention && <p className="mb-3 max-w-prose text-sm">For these posts, Telegram gave no clear answer or refused them. Open the group and see whether the post is there. Only homes and searches that are still online are listed.</p>}
+      {result && Object.hasOwn(postCheckResults, result) && <p role="status" className="mb-3 max-w-prose border-y border-line-strong py-3 font-medium">{postCheckResults[result as PostCheckResult]}</p>}
       <h2 className="v6-h2 mb-2">Posts in the group</h2>
       <Table columns={["Post", "In the group?", "Last change"]} rows={posts.map(row => [
         row.offer ? <Link key="post" className="v6-link" href={operationsUrl("offers", { offer: String(row.offer) })}>{row.title}</Link>
           : row.search ? <Link key="post" className="v6-link" href={operationsUrl("searches", { search: String(row.search) })}>Search in {row.city}</Link>
           : hqPostKeyLabel(row.post_key),
-        `${telegramStates[row.state] ?? hqStatusLabel(row.state)}${row.attempts > 1 ? `, after ${row.attempts} tries` : ""}`, dateTime(row.updated_at)])} />
+        <div key="state">{telegramStates[row.state] ?? hqStatusLabel(row.state)}{row.attempts > 1 ? `, after ${row.attempts} tries` : ""}
+          {row.needs_us && (row.offer || row.search) && hqCanWrite(admin) && <PostCheck post={row.post_key} />}</div>, dateTime(row.updated_at)])} />
       {!attention && <><h2 className="v6-h2 mb-2 mt-6">Messages to members</h2>
       <Table columns={["Message", "Member", "Did it arrive?", "Sent"]} rows={notices.map(row => [hqNoticeLabel(row.notice_key),
         <Link key="member" className="v6-link" href={memberUrl(row.user_id)}>{row.name ?? "No name"}</Link>, row.outcome === "blocked" ? "No, they haven’t started our bot or blocked it" : row.outcome === "sent" ? "Yes" : "Being sent",dateTime(row.created_at)])} /></>}</>;
