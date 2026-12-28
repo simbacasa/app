@@ -15,6 +15,8 @@ export const keepFor = {
   removedMemberRecord: { yearsFromYearEnd: 3 },
   declinedApplication: { months: 6 },
   unfinishedApplication: { months: 6 },
+  /** Someone who signed in only to ask a member for an invitation, once the request has run out. */
+  unansweredInvitationRequest: { months: 1 },
   /** Without a visit and without a paid membership. The warning goes out a month earlier. */
   inactiveAccountWarning: { months: 23 },
   inactiveAccount: { months: 24 },

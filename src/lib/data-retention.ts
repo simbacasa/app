@@ -107,6 +107,16 @@ const rules: Rule[] = [
     remove: removeAccount,
   },
   {
+    // A request runs for 30 days, and longer after a yes. Anyone who started an application is an unfinished application instead.
+    key: "invitation-requests", title: "People who only asked for an invitation", period: keepFor.unansweredInvitationRequest,
+    records: sql`SELECT u.id, u.id AS owner, ${name} AS label, max(r.expires_at) - interval '1 month' AS since
+      FROM users u JOIN shared_post_invitation_requests r ON r.requester_id = u.id
+      WHERE u.member_status = 'pending' AND NOT u.is_banned AND u.join_requested_at IS NULL AND u.invited_by_id IS NULL
+        AND u.community_entry_source IS NULL AND u.application_profile IS NULL AND u.id_check_status = 'none' AND ${notStaff}
+      GROUP BY u.id`,
+    remove: removeAccount,
+  },
+  {
     key: "inactive-warning", title: "Unused accounts: warning email", period: keepFor.inactiveAccountWarning,
     records: sql`SELECT u.id, u.id AS owner, ${name} AS label, u.last_seen_at AS since ${inactive}
       AND (u.inactivity_warned_at IS NULL OR u.inactivity_warned_at <= u.last_seen_at)`,

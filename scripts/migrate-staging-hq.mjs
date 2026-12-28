@@ -27,6 +27,7 @@ const migrations = [
   "0094_after_a_match.sql",
   "0095_review_replies.sql",
   "0096_guests_record_stays.sql",
+  "0097_ask_with_telegram.sql",
 ];
 const env = process.env;
 

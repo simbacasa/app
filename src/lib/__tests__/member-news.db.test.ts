@@ -135,8 +135,15 @@ describe.skipIf(!hasTestDatabase)("news a person has to hear", () => {
     expect(bodies()).toEqual([]);
     await announceSharedInvitation(await add("pending"));
     await retrySharedInvitationNews();
-    expect(bodies()).toEqual([expect.stringContaining("Someone would like to join!")]);
-    expect(bodies()[0]).not.toContain("Kim");
+    expect(bodies()).toEqual([expect.stringContaining("Kim would like to join!")]);
+    expect(bodies()[0]).toContain("“Hi”");
+    // Outsiders write these words, so nothing in them may become a link in our bot's message.
+    const sneaky = await add("pending");
+    await db`update shared_post_invitation_requests set first_name='evil.example', note='Look at https://evil.example' where id=${sneaky}`;
+    await announceSharedInvitation(sneaky);
+    expect(bodies()[1]).toContain("Someone would like to join!");
+    expect(bodies()[1]).not.toContain("evil");
+    expect(JSON.stringify(bot.sends()[1].params.reply_markup)).toContain(`/invite/request/${sneaky}`);
   });
 
   it("welcomes a new member once, with the way into the group only if they aren't in it", async () => {

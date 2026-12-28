@@ -97,6 +97,7 @@ export function InvitePanel({ standalone = false }: { standalone?: boolean }) {
       {invitation && !url && <p className="text-sm text-ink-muted">Your invitation link is disabled.</p>}
       {status && <Notification tone="success">{status}</Notification>}
       {error && <RetroError>{error}</RetroError>}
+      {invitation && <SharedInvitationInbox />}
       <details className="text-sm" open={standalone || undefined}>
         <summary className="min-h-11 cursor-pointer py-3 font-retro text-xl text-petrol">Your invitations</summary>
         {invitation && (count ? (
@@ -130,7 +131,6 @@ export function InvitePanel({ standalone = false }: { standalone?: boolean }) {
           </div>
         ) : <button type="button" className="v6-link min-h-11" onClick={() => setConfirming(true)}>Replace link</button>)}
       </details>
-      {invitation && <SharedInvitationInbox />}
       <p className="text-sm text-ink-muted">Invite people you know and trust.</p>
       <button type="button" ref={rulesTrigger} aria-haspopup="dialog" className="v6-link min-h-11 font-retro text-lg text-petrol"
               onClick={() => setRulesOpen(true)}>Our House Rules</button>

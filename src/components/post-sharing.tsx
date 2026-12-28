@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { mixSkyColour } from "@/lib/atmospheric-palette";
 import { BackChevron } from "./v6/back-link";
 import { RetroDialog } from "./v6/retro-dialog";
@@ -345,42 +345,4 @@ function ShareOnInstagram({ url, picture, artworkChoice, skyChoice, onBack }: {
       <p role="status" className="sr-only">{message}</p>
     </div>
   </div>;
-}
-
-export function RequestPostInvitation({ kind, postId }: { kind: SharedPostKind; postId: number }) {
-  const [open, setOpen] = useState(false);
-  const [sent, setSent] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = Object.fromEntries(new FormData(event.currentTarget));
-    setBusy(true);
-    setError("");
-    try {
-      const result = await fetch("/api/shared-invitations", {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...form, kind, postId }),
-      });
-      if (!result.ok) throw new Error((await result.json()).error);
-      setSent(true);
-    } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "Couldn’t start your request.");
-    } finally { setBusy(false); }
-  }
-
-  return <>
-    <button type="button" className="btn btn-primary" aria-haspopup="dialog" onClick={() => { setOpen(true); setError(""); }}>Request an invitation</button>
-    {open && <RetroDialog title="Request an invitation" writing={!sent} lockScroll onClose={() => { if (!busy) setOpen(false); }} busy={busy}>
-      {sent ? <div role="status" className="space-y-2"><h2 className="v6-h2">Check your email.</h2><p>Confirm your email address to send your request.</p></div>
-        : <form onSubmit={submit} className="space-y-3">
-          <p>Your request will be sent to the member who created this post.</p>
-          <label className="block"><span className="label">First name</span><input className="field" name="firstName" required autoComplete="given-name" maxLength={64} /></label>
-          <label className="block"><span className="label">Email address</span><input type="email" className="field" name="email" required autoComplete="email" maxLength={254} /></label>
-          <label className="block"><span className="label">A little note</span><textarea rows={3} className="field" name="note" required maxLength={600} placeholder="Tell the member a little about yourself." /></label>
-          {error && <p role="alert" className="text-sm">{error}</p>}
-          <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? "Sending…" : "Send verification email"}</button>
-        </form>}
-    </RetroDialog>}
-  </>;
 }
