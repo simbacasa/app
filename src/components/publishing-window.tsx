@@ -1,6 +1,7 @@
 "use client";
 
 import { TelegramUsernamePrompt } from "./telegram-username-prompt";
+import { PostLimitNotice } from "./post-limit-notice";
 import { ShareOwnPost } from "./post-sharing";
 
 import { useAccountDraft } from "./use-account-draft";
@@ -157,6 +158,7 @@ export function PublishingWindow({ kind, entry, error, onClose, onNavigate = onC
       {showChoices && <div inert={pending}>{choices}</div>}
       {ready && !published && (
         <div hidden={Boolean(requirement) || usernamePrompt} inert={closingBusy}>
+          {ready.limitReached && (entryVisible || (ready.accountDraft && step === 0)) && <PostLimitNotice kind={offer ? "offer" : "search"} />}
           {(entryVisible || (ready.accountDraft && step === 0)) && (ready.needsMembership
             ? <Notification className="mb-4" announce="off" title="Publishing needs a membership"
                 action={<Link href="/membership" target="_blank" rel="noopener">View annual membership (opens in a new tab)</Link>}>
@@ -167,10 +169,10 @@ export function PublishingWindow({ kind, entry, error, onClose, onNavigate = onC
           {offer
             ? <ListingForm aiEnabled={ready.aiEnabled} prefill={readPostPrefill(new URL(ready.path, "https://simbacasa.invalid").searchParams)}
                 reviewMember={ready.member}
-                wizard={{ ...draftControls, step, entryVisible, setEntryVisible, formId, draftPath: ready.path, ownerId: ready.ownerId, onRequirement: checkRequirement, onEditStep: editStep, onPublished: publish, setBusy }} onAdvance={() => setStep(1)} />
+                wizard={{ ...draftControls, step, entryVisible, setEntryVisible, formId, draftPath: ready.path, ownerId: ready.ownerId, onRequirement: checkRequirement, onEditStep: editStep, onPublished: publish, setBusy, onManagePosts: () => void saveAndClose() }} onAdvance={() => setStep(1)} />
             : <RequestForm searchAlerts={ready.searchAlerts} aiEnabled={ready.aiEnabled} ownPlaces={ready.ownPlaces} prefill={readPostPrefill(new URL(ready.path, "https://simbacasa.invalid").searchParams)}
                 reviewMember={ready.member}
-                wizard={{ ...draftControls, step, entryVisible, setEntryVisible, formId, draftPath: ready.path, ownerId: ready.ownerId, onRequirement: checkRequirement, onEditStep: editStep, onPublished: publish, setBusy }} onAdvance={() => setStep(1)} />}
+                wizard={{ ...draftControls, step, entryVisible, setEntryVisible, formId, draftPath: ready.path, ownerId: ready.ownerId, onRequirement: checkRequirement, onEditStep: editStep, onPublished: publish, setBusy, onManagePosts: () => void saveAndClose() }} onAdvance={() => setStep(1)} />}
         </div>
       )}
       {usernamePrompt && !closing && <TelegramUsernamePrompt initialIssue={usernameIssue}

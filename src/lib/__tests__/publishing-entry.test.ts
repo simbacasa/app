@@ -57,6 +57,11 @@ describe.each([["offer", "/new"], ["search", "/requests/new"]] as const)("%s pub
     expect(await publishingEntry(kind, {})).toMatchObject({ ready: { ownerId: eligible.id } });
   });
 
+  it.each([[1, false], [2, true]])("with %s posts online, opens the form and says whether the limit is reached", async (online, limitReached) => {
+    (kind === "offer" ? countOffers : countSearches).mockResolvedValue(online);
+    expect(await publishingEntry(kind, {})).toMatchObject({ ready: { limitReached } });
+  });
+
   it.each(["fixture_publisher", null])("opens the form for an approved member with handle %s", async (telegramHandle) => {
     currentUser.mockResolvedValue({ ...eligible, telegramHandle });
     expect(await publishingEntry(kind, { city: "Berlin" })).toMatchObject({

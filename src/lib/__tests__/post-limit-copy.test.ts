@@ -6,7 +6,7 @@ describe("post limit messages", () => {
   it("talk about homes for offers and searches for searches, never mixing them", () => {
     expect(MAX_ACTIVE_LISTINGS).toBe(2);
     expect(MAX_ACTIVE_SEARCHES).toBe(2);
-    expect(TOO_MANY_LISTINGS).toContain("edit or close an existing offer");
-    expect(TOO_MANY_SEARCHES).toContain("edit or close an existing search");
+    expect(TOO_MANY_LISTINGS).toContain("two homes online");
+    expect(TOO_MANY_SEARCHES).toContain("two searches online");
   });
 });
