@@ -39,14 +39,14 @@
     "print": "Print record",
     "deposit": "Deposits",
     "insurance": "Insurance",
-    "sources": "Sources for the German guidance",
-    "notice": "For arrangements outside Germany, check local rules.",
+    "sources": "Sources and further reading",
+    "notice": "Rules differ from place to place, so check what applies where the home is.",
     "checklists": {
       "host": [
         {
           "title": "Make sure you can share your home",
-          "summary": "Check permission and local requirements before advertising.",
-          "detail": "If you rent it yourself, get your landlord’s permission where required and check that it covers the people, dates and space you plan to offer. If you’re offering short-term accommodation in Berlin, check with your district whether you need authorisation and a registration number before advertising."
+          "summary": "Check permission and local rules before posting.",
+          "detail": "If you rent it yourself, get your landlord’s permission where required and check that it covers the people, dates and space you plan to offer. Some cities, such as Berlin, may require authorisation or a registration number for short stays. Check with the local authority before posting."
         },
         {
           "title": "Be clear about what you’re offering",
@@ -71,29 +71,29 @@
         {
           "title": "Check your insurance",
           "summary": "Confirm that your specific rental, sublet or swap is covered.",
-          "detail": "Ask your insurer whether the specific rental, sublet or swap is covered, including belongings, damage during the rental or swap and any relevant exclusions."
+          "detail": "Ask your insurer whether this rental, sublet or swap is covered. Check cover for your belongings, any damage during the stay and what isn’t covered."
         }
       ],
       "guest": [
         {
           "title": "See the home before paying",
           "summary": "Verify the home and check that it can be offered.",
-          "detail": "Visit in person if possible. If you’re arranging it remotely, ask for a live walkthrough and independently verify the home and ask for proof that it can be offered. Pause if you can’t verify either."
+          "detail": "Visit in person if possible. If you can’t, ask for a live walkthrough. Check independently that the home is real and ask for proof that the person can offer it. Pause if you can’t confirm both."
         },
         {
           "title": "Check costs and who you pay",
           "summary": "Confirm the full cost, written agreement and recipient.",
-          "detail": "Review the full cost and get the agreement before paying. Verify the payee against it. Confirm any changed bank details using a contact channel you already trust."
+          "detail": "Check the full cost and get the agreement before paying. Make sure the person you pay is the one named in it. If bank details change, confirm them through a contact channel you already trust."
         },
         {
           "title": "Don’t let anyone rush you",
-          "summary": "Avoid upfront payments before verification and report suspicious listings.",
-          "detail": "Walk away from viewing fees, payments to unlock keys, gift cards, crypto or demands to transfer money before you can verify the home. Report a suspicious listing to SimbaCasa."
+          "summary": "Don’t pay before you’ve checked the home. Report suspicious posts.",
+          "detail": "Walk away from viewing fees, payments to unlock keys, gift cards, crypto or demands to transfer money before you can verify the home. Report a suspicious post to SimbaCasa."
         },
         {
           "title": "Check your insurance",
           "summary": "Confirm cover for this arrangement, including property damage and lost keys.",
-          "detail": "Ask your liability insurer whether damage to rented space, furnishings and loss of entrusted keys are covered for this rental, sublet or swap. Check limits, deductibles and exclusions."
+          "detail": "Ask your liability insurer whether this rental, sublet or swap is covered, including damage to the home or its furnishings and lost keys. Check the limits, the excess you pay yourself and what isn’t covered."
         },
         {
           "title": "Go through move-in and move-out together",
@@ -157,25 +157,25 @@
       },
       {
         "title": "Agree in writing before paying",
-        "body": "Agree on the rental terms and how you’ll pay directly with each other. Sign the agreement before paying. Both parties keep a copy with names, property address, dates, itemised costs, payment schedule, deposit terms, cancellation arrangements and a contact for urgent issues. For a swap, record both homes, dates, key arrangements and any money exchanged."
+        "body": "Agree the terms and payment directly with each other. Sign the agreement before paying. You both keep a copy with names, the address, dates, each cost, payment dates, deposit terms, cancellation arrangements and a contact for urgent issues. For a swap, record both homes, dates, key arrangements and any money exchanged."
       },
       {
         "title": "Walk through the home together",
-        "body": "Note the condition, existing marks, missing items, any relevant meter readings and the keys handed over. Take dated photos of the property with agreement and share copies privately. Confirm receipt of any payment made."
+        "body": "Note the condition, existing marks, missing items, any relevant meter readings and the keys handed over. If you both agree, take dated photos of the home and share them privately. Confirm any payment you’ve received."
       },
       {
         "title": "If something goes wrong",
-        "body": "Notify the other person promptly, document the issue and check with the insurer before agreeing to repairs or settlements where practical. In an immediate emergency, get to safety and contact local emergency services."
+        "body": "In an emergency, get to safety first and call the local emergency services. For anything else, tell the other person promptly and document what happened. Where practical, check with the insurer before agreeing to repairs or a settlement."
       },
       {
         "title": "Before you part ways",
-        "body": "Compare against the move-in record, return the keys and record any points of disagreement. If you propose a deduction, explain each item, provide supporting evidence and return any undisputed balance once it can reasonably be released. Ordinary wear from agreed use is not damage."
+        "body": "Compare the home with the move-in record, return the keys and note anything you disagree on. If you want to deduct something from the deposit, explain each item and show evidence. Return the undisputed rest once it can reasonably be released. Ordinary wear from agreed use is not damage."
       }
     ],
     "deposits": [
       {
         "title": "Agree on the deposit",
-        "body": "Decide together whether a deposit is needed. Write down what it secures, the amount, when payments are due, how funds are held and how you’ll confirm return or explain deductions. For swaps, agree this for each home independently if any security is used."
+        "body": "Decide together whether you need a deposit. Write down the amount, what it covers, when it’s due, how it’s held and how you’ll handle its return and any deductions. For a swap, agree this separately for each home."
       },
       {
         "title": "For rentals and swaps in Germany",
@@ -183,27 +183,27 @@
       },
       {
         "title": "Keep a record",
-        "body": "Confirm the verified recipient and use a traceable payment with a clear reference. Keep a receipt and the handover record. Agree when you’ll review the deposit after checkout. Any deduction should have a stated basis and evidence. If you disagree, keep the records and seek independent tenancy or consumer advice."
+        "body": "Check who you’re paying and use a traceable payment with a clear reference. Keep the receipt and the handover record. Agree when you’ll settle the deposit after move-out. Any deduction needs a reason and evidence. If you disagree, keep your records and get independent tenancy or consumer advice."
       },
       {
         "title": "How deposits work on SimbaCasa",
-        "body": "SimbaCasa does not collect, hold or release these funds. Keep payment arrangements between the parties documented."
+        "body": "SimbaCasa does not collect, hold or release deposits. Keep your own record of what you’ve agreed and paid."
       }
     ],
-    "insuranceIntro": "A deposit is security held under the agreement. Insurance depends on the policy and the incident. Ask for written confirmation before move-in.",
-    "insuranceOutro": "SimbaCasa does not provide insurance for arrangements between members under this proposed procedure.",
+    "insuranceIntro": "A deposit doesn’t replace insurance. What’s covered depends on the policy and what happened. Ask your insurer to confirm your cover in writing before move-in.",
+    "insuranceOutro": "SimbaCasa does not provide insurance for arrangements between members.",
     "insuranceDetails": [
       {
         "title": "Home, contents or landlord insurance",
-        "body": "Does this exact paid sublet or unpaid swap affect cover? Are accidental damage to belongings, theft during the rental or swap or damage caused by occupants covered? Does the insurer need advance notice?"
+        "body": "Does this rental, sublet or swap affect your cover? Are you covered for accidental damage, theft and damage caused by the people staying? Do you need to tell the insurer in advance?"
       },
       {
         "title": "Personal liability insurance",
-        "body": "Does the policy cover rented-property damage, movable furnishings and lost entrusted keys for these dates, this country and this type of rental or swap?"
+        "body": "Are you covered for damage to the home, damage to its furnishings and lost keys? Does that apply to your dates, the country and this type of rental or swap?"
       },
       {
-        "title": "Both insurers",
-        "body": "What exclusions, deductibles, limits, reporting deadlines and evidence requirements apply?"
+        "title": "Questions for both insurers",
+        "body": "What isn’t covered? What are the limits and the excess you pay yourself? How quickly do you need to report a problem and what evidence do you need?"
       }
     ],
     "legalSources": [
@@ -293,8 +293,8 @@
     "print": "Protokoll drucken",
     "deposit": "Kaution",
     "insurance": "Versicherung",
-    "sources": "Quellen zu den Hinweisen für Deutschland",
-    "notice": "Bei Vereinbarungen in anderen Ländern gelten die örtlichen Regeln.",
+    "sources": "Quellen und weitere Informationen",
+    "notice": "Die Regeln sind von Ort zu Ort verschieden. Prüft, was dort gilt, wo das Zuhause liegt.",
     "checklists": {
       "host": [
         {
@@ -429,7 +429,7 @@
       }
     ],
     "insuranceIntro": "Eine Kaution ist eine vertragliche Sicherheit. Versicherungsschutz hängt von der Police und dem Vorfall ab. Lasst euch den Schutz vor dem Einzug schriftlich bestätigen.",
-    "insuranceOutro": "SimbaCasa bietet für direkt zwischen Mitgliedern getroffene Vereinbarungen im Rahmen dieses Verfahrens keine Versicherung an.",
+    "insuranceOutro": "SimbaCasa bietet für Vereinbarungen zwischen Mitgliedern keine Versicherung an.",
     "insuranceDetails": [
       {
         "title": "Hausrat-, Gebäude- oder Vermieterversicherung",
