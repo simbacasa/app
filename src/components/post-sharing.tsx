@@ -3,9 +3,10 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { mixSkyColour } from "@/lib/atmospheric-palette";
+import { BackChevron } from "./v6/back-link";
 import { RetroDialog } from "./v6/retro-dialog";
 import type { SharedPostKind } from "@/lib/shared-posts";
-import { sharingFormats, sharingImagePath, sharingSkies, sharingSky, sharingSkyColours, type PersonalArtwork, type SharingFormat, type SharingSky } from "@/lib/sharing-paths";
+import { sharingFormats, sharingImagePath, sharingSkies, sharingSky, sharingSkyColours, type PersonalArtwork, type SharingSky } from "@/lib/sharing-paths";
 
 function ShareIcon() {
   return <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" shapeRendering="crispEdges">
@@ -99,7 +100,7 @@ export function ShareOwnPost({ kind, id, title, detail, isPublic, className = "b
 
 const choiceClass = "block w-full space-y-1 border border-line-strong bg-paper px-4 py-3 text-left hover:border-petrol hover:bg-petrol-tint focus-visible:outline-2";
 
-const artworkLabels = { illustration: "SimbaCasa illustration", photo: "My profile picture", lion: "My little lion" } as const;
+const artworkLabels = { illustration: "Illustration", photo: "My photo", lion: "My little lion" } as const;
 
 function ShareOptions({ kind, path, title, detail, audience, membersOnly = false }: {
   kind: SharedPostKind; path: string; title: string; detail?: string; audience?: ReactNode; membersOnly?: boolean;
@@ -113,10 +114,10 @@ function ShareOptions({ kind, path, title, detail, audience, membersOnly = false
   const [options, setOptions] = useState<PersonalArtwork[]>([]);
   const [artwork, setArtwork] = useState<keyof typeof artworkLabels>("illustration");
   const [instagram, setInstagram] = useState(false);
-  const [format, setFormat] = useState<InstagramFormat>("story");
   // Showing the link preview also has it drawn before a chat app asks for it.
-  const preview = usePicture(path, "landscape", sky, "illustration", !membersOnly);
-  const picture = usePicture(path, format, sky, artwork, instagram);
+  const { picture: preview, started } = usePictures(path, "landscape", sky, "illustration", !membersOnly);
+  const [storyOpened, setStoryOpened] = useState(false);
+  const { picture } = usePictures(path, "story", sky, artwork, started || storyOpened);
   const linkField = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -150,18 +151,18 @@ function ShareOptions({ kind, path, title, detail, audience, membersOnly = false
   }
 
   const artworkChoice = <>
-    {options.length > 0 && <fieldset className="space-y-1">
-      <legend className="label">Artwork</legend>
+    {options.length > 0 && <fieldset className="grid gap-2">
+      <legend className="sr-only">Artwork</legend>
       {(["illustration", ...options] as const).map(option => <label key={option}
-        className="flex min-h-11 cursor-pointer items-center gap-2 border border-line px-2 text-sm leading-tight has-checked:border-petrol has-checked:bg-petrol-tint focus-within:outline-2">
-        <input type="radio" name="sharing-artwork" checked={option === artwork} onChange={() => setArtwork(option)} />
+        className="flex min-h-11 cursor-pointer items-center justify-center border border-line-strong bg-paper px-1 text-center font-retro leading-tight has-checked:border-petrol has-checked:bg-petrol-tint has-checked:outline-1 has-checked:outline-petrol has-focus-visible:outline-2">
+        <input type="radio" className="sr-only" name="sharing-artwork" checked={option === artwork} onChange={() => setArtwork(option)} />
         {artworkLabels[option]}
       </label>)}
     </fieldset>}
     {artwork === "photo" && <p className="text-sm">Anyone who receives this image can see and redistribute your photo.</p>}
   </>;
 
-  const skyChoice = <fieldset className="grid grid-cols-3 gap-2">
+  const skyChoice = <fieldset className={`grid gap-2 ${instagram ? "" : "grid-cols-3"}`}>
     <legend className="sr-only">Sky in the picture</legend>
     {sharingSkies.map(option => <label key={option} className="cursor-pointer border border-line-strong bg-paper p-1 text-center font-retro leading-tight has-checked:border-petrol has-checked:bg-petrol-tint has-checked:outline-1 has-checked:outline-petrol has-focus-visible:outline-2">
       <input type="radio" className="sr-only" name="sharing-sky" checked={option === sky} onChange={() => { setMessage(""); setSky(option); }} />
@@ -170,7 +171,7 @@ function ShareOptions({ kind, path, title, detail, audience, membersOnly = false
     </label>)}
   </fieldset>;
 
-  if (instagram) return <ShareOnInstagram url={url} picture={picture} format={format} onFormat={setFormat} artworkChoice={artworkChoice} skyChoice={skyChoice}
+  if (instagram) return <ShareOnInstagram url={url} picture={picture} artworkChoice={artworkChoice} skyChoice={skyChoice}
     onBack={() => { setMessage(""); setInstagram(false); }} />;
 
   return <div className="space-y-4">
@@ -187,7 +188,7 @@ function ShareOptions({ kind, path, title, detail, audience, membersOnly = false
     <div className="grid auto-cols-fr grid-flow-col gap-2">
       <a className={optionClass} target="_blank" rel="noopener noreferrer" href={`https://wa.me/?text=${encodeURIComponent(url)}`}><OptionIcon src="/icons/sharing/whatsapp.png" />WhatsApp</a>
       <a className={optionClass} target="_blank" rel="noopener noreferrer" href={`https://t.me/share/url?url=${encodeURIComponent(url)}`}><OptionIcon src="/icons/navigation/telegram.png" />Telegram</a>
-      {!membersOnly && <button type="button" className={optionClass} onClick={() => setInstagram(true)}><OptionIcon src="/icons/sharing/instagram.png" />Instagram</button>}
+      {!membersOnly && <button type="button" className={optionClass} onClick={() => { setStoryOpened(true); setInstagram(true); }}><OptionIcon src="/icons/sharing/instagram.png" />Instagram</button>}
       {typeof navigator.share === "function" && <button type="button" className={optionClass} onClick={() => void share(true)}><OptionIcon src="/icons/sharing/more.png" />More</button>}
     </div>
     {message && <p role="status" className="text-sm">{message}</p>}
@@ -210,43 +211,56 @@ function OptionIcon({ src }: { src: string }) {
   return <img src={src} alt="" width={32} height={32} className="[image-rendering:pixelated]" />;
 }
 
-type InstagramFormat = "story" | "portrait";
-const instagramFormats = { story: "Story", portrait: "Feed post" } as const;
-const previewLabels = { story: "Preview of your story", portrait: "Preview of your feed post", landscape: "Preview of your link in a chat" } as const;
+const previewLabels = { story: "Preview of your story", landscape: "Preview of your link in a chat" } as const;
 
 type Picture = { file: File | null; url: string | null; failed: boolean };
 
-/** Fetched before anyone taps, because Safari only opens the share menu straight from a tap. */
-function usePicture(path: string, format: SharingFormat, sky: SharingSky, artwork: keyof typeof artworkLabels, wanted: boolean): Picture {
-  const key = [path, format, sky, artwork].join(" ");
-  const [loaded, setLoaded] = useState<Picture & { key: string; format: SharingFormat }>();
+/**
+ * Loads the picture with every sky, the chosen one first, so that changing the sky takes no time.
+ * It also has to be here before anyone taps Save, because Safari only opens the share menu straight from a tap.
+ */
+function usePictures(path: string, format: keyof typeof previewLabels, sky: SharingSky, artwork: keyof typeof artworkLabels, wanted: boolean) {
+  const key = [path, format, artwork].join(" ");
+  const [loaded, setLoaded] = useState<{ key: string; skies: Partial<Record<SharingSky, Picture>> }>({ key, skies: {} });
+  const chosen = useRef(sky);
+  useEffect(() => { chosen.current = sky; }, [sky]);
 
   useEffect(() => {
     if (!wanted) return;
     const controller = new AbortController();
-    let url: string | null = null;
-    fetch(sharingImagePath(path, format, sky), {
-      signal: controller.signal, cache: "no-store",
-      ...(artwork === "illustration" ? {} : { method: "POST", headers: { "X-Sharing-Artwork": artwork } }),
-    }).then(async response => {
-      if (!response.ok) throw new Error("Image unavailable");
-      const image = await response.blob();
-      if (controller.signal.aborted) return;
-      url = URL.createObjectURL(image);
-      const name = format === "story" ? "SimbaCasa-story.png" : "SimbaCasa-post.png";
-      setLoaded({ key, format, url, failed: false, file: new File([image], name, { type: image.type }) });
-    }).catch(() => {
-      if (!controller.signal.aborted) setLoaded({ key, format, url: null, failed: true, file: null });
-    });
+    const urls: string[] = [];
+    async function load(option: SharingSky) {
+      let picture: Picture = { file: null, url: null, failed: true };
+      try {
+        const response = await fetch(sharingImagePath(path, format, option), {
+          signal: controller.signal, cache: "no-store",
+          ...(artwork === "illustration" ? {} : { method: "POST", headers: { "X-Sharing-Artwork": artwork } }),
+        });
+        if (!response.ok) throw new Error("Image unavailable");
+        const image = await response.blob();
+        if (controller.signal.aborted) return;
+        const url = URL.createObjectURL(image);
+        urls.push(url);
+        picture = { url, failed: false, file: new File([image], `SimbaCasa-${format}.jpg`, { type: image.type }) };
+      } catch {
+        if (controller.signal.aborted) return;
+      }
+      setLoaded(current => ({ key, skies: { ...(current.key === key ? current.skies : {}), [option]: picture } }));
+    }
+    const first = chosen.current;
+    void load(first).then(() => sharingSkies.filter(option => option !== first).forEach(option => void load(option)));
     return () => {
       controller.abort();
-      if (url) URL.revokeObjectURL(url);
+      urls.forEach(url => URL.revokeObjectURL(url));
     };
-  }, [artwork, format, key, path, sky, wanted]);
+  }, [artwork, format, key, path, wanted]);
 
-  if (loaded?.key === key) return loaded;
-  // The picture before stays in view until the new one is ready, but can't be shared any more.
-  return { file: null, url: loaded?.format === format ? loaded.url : null, failed: false };
+  const skies = loaded.key === key ? loaded.skies : {};
+  // The picture from before stays in view until the new one is ready, but can't be saved any more.
+  const [shown, setShown] = useState(sky);
+  if (shown !== sky && skies[sky]) setShown(sky);
+  const picture: Picture = skies[sky] ?? { file: null, url: loaded.skies[shown]?.url ?? null, failed: false };
+  return { picture, started: Object.keys(skies).length > 0 };
 }
 
 function savePicture(file: File) {
@@ -260,7 +274,7 @@ function savePicture(file: File) {
   window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }
 
-function PicturePreview({ picture, format }: { picture: Picture; format: SharingFormat }) {
+function PicturePreview({ picture, format }: { picture: Picture; format: keyof typeof previewLabels }) {
   const { width, height } = sharingFormats[format];
   return <div className="grid place-items-center bg-paper" style={{ aspectRatio: `${width} / ${height}` }}>
     {picture.url
@@ -270,76 +284,66 @@ function PicturePreview({ picture, format }: { picture: Picture; format: Sharing
   </div>;
 }
 
-/** Websites can't open Instagram's editor. A phone's share menu can hand it the picture. */
-function ShareOnInstagram({ url, picture, format, onFormat, artworkChoice, skyChoice, onBack }: {
-  url: string; picture: Picture; format: InstagramFormat; onFormat: (format: InstagramFormat) => void; artworkChoice: ReactNode; skyChoice: ReactNode; onBack: () => void;
+const isAppleTouch = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+
+/**
+ * Websites can't open Instagram's editor. People save the picture and add it there.
+ * Only for stories: a feed post can't carry a link. Its picture is still there as the "portrait" format.
+ */
+function ShareOnInstagram({ url, picture, artworkChoice, skyChoice, onBack }: {
+  url: string; picture: Picture; artworkChoice: ReactNode; skyChoice: ReactNode; onBack: () => void;
 }) {
   const [message, setMessage] = useState("");
   const { file } = picture;
-  // Computers can have a share menu too, but Instagram isn't in it.
-  const phone = window.matchMedia("(pointer: coarse)").matches && typeof navigator.canShare === "function"
-    && navigator.canShare({ files: [file ?? new File(["x"], "picture.png", { type: "image/png" })] });
+  // On an iPhone or iPad a download lands in Files. Only the system's own menu saves to Photos.
+  const menu = isAppleTouch() && typeof navigator.canShare === "function"
+    && navigator.canShare({ files: [file ?? new File(["x"], "picture.jpg", { type: "image/jpeg" })] });
 
   async function copy() {
     try {
       await navigator.clipboard.writeText(url);
-      return true;
-    } catch { return false; }
+      setMessage("Link copied.");
+    } catch { setMessage("Couldn’t copy the link. Go back to select it."); }
   }
 
-  async function share() {
+  async function save() {
     if (!file) return;
     setMessage("");
-    // Both have to start in the same tap, so the copy isn't awaited first.
-    const copying = copy();
+    if (!menu) {
+      savePicture(file);
+      return;
+    }
     try {
-      // Only the picture. With a title, text or link Instagram may not offer everything.
+      // Only the picture. With a title, text or link the menu may not offer everything.
       await navigator.share({ files: [file] });
     } catch (error) {
-      if (!(error instanceof DOMException && error.name === "AbortError")) {
-        savePicture(file);
-        setMessage("The share menu didn’t open, so we saved the picture instead. Add it in Instagram.");
-        return;
-      }
+      if (!(error instanceof DOMException && error.name === "AbortError")) setMessage("The menu didn’t open. Touch and hold the picture to save it.");
     }
-    setMessage(await copying ? "Link copied." : "Tap “Copy link” to get your link.");
   }
 
   return <div className="space-y-3">
-    <h2 className="v6-h2">Share it on Instagram.</h2>
-    <fieldset className="grid grid-cols-2 gap-2">
-      <legend className="sr-only">Story or feed post</legend>
-      {(["story", "portrait"] as const).map(option => <label key={option}
-        className="flex min-h-11 cursor-pointer items-center justify-center border border-line-strong bg-paper font-retro text-lg has-checked:border-petrol has-checked:bg-petrol-tint focus-within:outline-2">
-        <input type="radio" className="sr-only" name="instagram-format" checked={option === format} onChange={() => { setMessage(""); onFormat(option); }} />
-        {instagramFormats[option]}
-      </label>)}
-    </fieldset>
-    {skyChoice}
-    <div className="grid items-start grid-cols-[minmax(0,46%)_minmax(0,1fr)] gap-3 sm:grid-cols-[13rem_minmax(0,1fr)] sm:gap-5">
-      <PicturePreview picture={picture} format={format} />
-      <div className="min-w-0 space-y-3">
-        <ol className="list-decimal space-y-1.5 pl-5 text-sm">
-          {phone ? <>
-            <li>Tap “Share picture”. We copy your link too.</li>
-            <li>Choose Instagram, then {format === "story" ? "Story" : "Post"}.</li>
-          </> : <>
-            <li>Save the picture and copy your link.</li>
-            <li>Send both to your phone and add the picture {format === "story" ? "to your story" : "to a new post"}.</li>
-          </>}
-          <li>{format === "story" ? "Add a link sticker, paste your link and place it under the city."
-            : "Write your caption. Links can’t be tapped there, so invite people to message you."}</li>
-        </ol>
+    <div className="flex items-center gap-3">
+      <button type="button" aria-label="Back" className="btn btn-secondary size-[44px] shrink-0 !p-0" onClick={onBack}><BackChevron /></button>
+      <h2 className="v6-h2">Share it in your story.</h2>
+    </div>
+    <div className="mx-auto grid max-w-md items-start grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] gap-3">
+      <PicturePreview picture={picture} format="story" />
+      <div className="space-y-3">
+        {skyChoice}
         {artworkChoice}
       </div>
     </div>
-    <div className="flex flex-wrap gap-2">
-      {phone ? <button type="button" className="btn btn-primary" disabled={!file} onClick={() => void share()}>Share picture</button>
-        : <button type="button" className="btn btn-primary" disabled={!file} onClick={() => file && savePicture(file)}>Save picture</button>}
-      <button type="button" className="btn btn-secondary" onClick={() => void copy().then(copied => setMessage(copied ? "Link copied." : "Couldn’t copy the link. Go back to select it."))}>Copy link</button>
-      <button type="button" className="btn btn-secondary" onClick={onBack}>Back</button>
+    <div className="mx-auto max-w-md space-y-3">
+      <div className="space-y-1">
+        <button type="button" className="btn btn-primary w-full" disabled={!file} onClick={() => void save()}>Save picture</button>
+        <p className="text-sm">{menu ? "Pick “Save Image” or Instagram in the menu." : "Then add it to your story on Instagram."}</p>
+      </div>
+      <div className="space-y-1">
+        <button type="button" className="btn btn-secondary w-full" onClick={() => void copy()}>Copy link</button>
+        <p className="text-sm">{message || "Paste it into a link sticker, so people can open your post."}</p>
+      </div>
+      <p role="status" className="sr-only">{message}</p>
     </div>
-    {message && <p role="status" className="text-sm">{message}</p>}
   </div>;
 }
 
@@ -366,7 +370,7 @@ export function RequestPostInvitation({ kind, postId }: { kind: SharedPostKind; 
   }
 
   return <>
-    <button type="button" className="btn btn-secondary" aria-haspopup="dialog" onClick={() => { setOpen(true); setError(""); }}>Request an invitation</button>
+    <button type="button" className="btn btn-primary" aria-haspopup="dialog" onClick={() => { setOpen(true); setError(""); }}>Request an invitation</button>
     {open && <RetroDialog title="Request an invitation" writing={!sent} lockScroll onClose={() => { if (!busy) setOpen(false); }} busy={busy}>
       {sent ? <div role="status" className="space-y-2"><h2 className="v6-h2">Check your email.</h2><p>Confirm your email address to send your request.</p></div>
         : <form onSubmit={submit} className="space-y-3">

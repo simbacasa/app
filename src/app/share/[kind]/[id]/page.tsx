@@ -1,12 +1,9 @@
-import { IllustratedHomeOffer } from "@/components/illustrated-home-offer";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { PostUnavailable } from "@/components/post-unavailable";
-import { RequestPostInvitation, SharePost } from "@/components/post-sharing";
-import { sharingIllustration } from "@/lib/sharing-artwork";
+import { RequestPostInvitation } from "@/components/post-sharing";
 import { sharingImagePath, sharingFormats, sharingSentence, sharingSky } from "@/lib/sharing-paths";
-import { coverPosition } from "@/lib/property-details";
 import { currentUser } from "@/lib/session";
 import { onboardingReady } from "@/lib/onboarding-progress";
 import { loadSharedPost, memberPostPath, parseSharedPostKind, sharedPostPath } from "@/lib/shared-posts";
@@ -15,16 +12,17 @@ export const dynamic = "force-dynamic";
 const brand = "/brand/simbacasa-social-v2.png";
 type Props = { params: Promise<{ kind: string; id: string }>; searchParams: Promise<{ sky?: string | string[] }> };
 
-async function read(params: Props["params"]) {
+async function readParams(params: Props["params"]) {
   const plain = await params;
   const kind = parseSharedPostKind(plain.kind);
   const id = Number(plain.id);
   if (!kind || !Number.isSafeInteger(id) || id < 1 || id > 2_147_483_647) notFound();
-  return { kind, id, post: await loadSharedPost(kind, id) };
+  return { kind, id };
 }
 
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
-  const { post, kind, id } = await read(params);
+  const { kind, id } = await readParams(params);
+  const post = await loadSharedPost(kind, id);
   const title = post ? [sharingSentence[kind][0], post.city, sharingSentence[kind][1]].filter(Boolean).join(" ") : "This post is no longer available";
   const description = post ? post.dates : undefined;
   const base = new URL(process.env.BETTER_AUTH_URL || "http://localhost:4000");
@@ -37,41 +35,43 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   };
 }
 
-export default async function SharedPostPage({ params }: Props) {
-  const { kind, id, post } = await read(params);
-  const offers = kind === "offer";
-  if (!post) return <PostUnavailable kind={kind} />;
-
+export default async function SharedPostPage({ params, searchParams }: Props) {
+  const { kind, id } = await readParams(params);
   const viewer = await currentUser();
   const memberHref = memberPostPath(kind, id);
-  const canOpen = viewer && onboardingReady(viewer);
+  // Members, and the owner too, go straight to the full post.
+  if (viewer && onboardingReady(viewer)) redirect(memberHref);
+  const post = await loadSharedPost(kind, id);
+  if (!post) return <PostUnavailable kind={kind} />;
+
+  const offers = kind === "offer";
+  const [before, after] = sharingSentence[kind];
+  const { width, height } = sharingFormats.page;
+  const area = offers && post.place !== post.city ? post.place.slice(post.city.length + 3) : null;
   return <main className="mx-auto max-w-5xl px-4 py-6 sm:py-10">
-    <article className="grid items-start gap-5 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-      <div className="bg-paper p-2">
-        {/* Public cover is deliberately served directly so Next's image cache cannot keep a withdrawn cover. */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        {offers && !post.cover ? <IllustratedHomeOffer city={post.city} country={post.country} /> : <img src={post.cover ?? sharingIllustration(post)} alt={post.cover ? "Cover photo of the home" : "SimbaCasa home illustration"} className={`block aspect-[4/3] w-full ${post.cover ? "object-cover" : "object-contain"}`}
-          style={{ objectPosition: post.cover ? coverPosition(post.framing) : undefined }} />}
-      </div>
-      <div className="min-w-0 space-y-3">
-        <h1 className="v6-h1 break-words">{post.title}</h1>
-        {offers && <p className="text-ink-muted">{post.place}</p>}
-        <div className="post-category-rule space-y-1 bg-paper p-4" data-post-accent={offers ? "offer" : "search"}>
-          <p>{[post.type, post.people].filter(Boolean).join(" · ")}</p>
-          <p>{post.dates}</p>
-          {post.duration && <p>{post.duration}</p>}
-          {post.swap && <p>Open to a home swap</p>}
+    <article className="grid items-center gap-6 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] md:gap-10">
+      {/* Served directly, so Next's image cache cannot keep a withdrawn photo. */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={sharingImagePath(sharedPostPath(kind, id), "page", sharingSky((await searchParams).sky, kind), post.version)} width={width} height={height}
+        alt={post.cover ? "Photo of the home" : "SimbaCasa illustration of a home"} className="block h-auto w-full" />
+      <div className="min-w-0 space-y-5">
+        <h1 className="v6-h1 break-words">
+          {before} <span className="block text-[1.7em] leading-none">{post.city}</span> {after}
+        </h1>
+        <div className="space-y-1">
+          <p className="text-lg">{post.dates}</p>
+          <p className="text-ink-muted">{[post.type, area, post.people, post.swap && "Open to a home swap"].filter(Boolean).join(" · ")}</p>
         </div>
-        <SharePost path={sharedPostPath(kind, id)} title={post.title} detail={post.place} />
-        <aside className="space-y-3 bg-petrol-tint p-4">
-          <h2 className="v6-h2">{offers ? "Interested in this home?" : "Have a home to share?"}</h2>
-          {!canOpen && <p className="text-sm">{offers ? "Members see the price and all the details." : "Members see the budget and all the details."}</p>}
-          <div className="flex flex-wrap gap-2">
-            {canOpen ? <Link href={memberHref} className="btn btn-primary">View full post</Link>
-              : <><Link href={`/sign-in?${new URLSearchParams({ next: memberHref })}`} className="btn btn-primary">Sign in</Link>
-                <RequestPostInvitation kind={kind} postId={id} /></>}
-          </div>
-        </aside>
+        <div className="space-y-3">
+          {viewer ? <>
+            <p>Finish joining to see the full post.</p>
+            <Link href={memberHref} className="btn btn-primary">Continue</Link>
+          </> : <>
+            <p>{offers ? "Members see the price and all the details. Not a member yet? Ask the person who shared this home." : "Members see all the details. Not a member yet? Ask the person behind this post."}</p>
+            <RequestPostInvitation kind={kind} postId={id} />
+            <p className="text-sm">Already a member? <Link href={`/sign-in?${new URLSearchParams({ next: memberHref })}`} className="v6-link inline-flex min-h-11 items-center">Sign in</Link></p>
+          </>}
+        </div>
       </div>
     </article>
   </main>;

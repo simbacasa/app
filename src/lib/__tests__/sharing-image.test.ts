@@ -17,7 +17,7 @@ describe("branded sharing images", () => {
   it.each(Object.keys(sharingFormats) as SharingFormat[])("renders the %s format at its published dimensions", async format => {
     const source = await readFile("public/brand/noticeglobe/illustrations/home-15.webp");
     const rendered = await renderSharingImage({ kind: "search", format, sky: "day", post, source, treatment: "illustration" });
-    expect(rendered.headers.get("content-type")).toBe(format === "landscape" ? "image/jpeg" : "image/png");
+    expect(rendered.headers.get("content-type")).toBe("image/jpeg");
     expect(rendered.headers.get("cache-control")).toContain("no-store");
     const bytes = Buffer.from(await rendered.arrayBuffer());
     expect(await sharp(bytes).metadata()).toMatchObject(sharingFormats[format]);
