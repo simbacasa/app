@@ -1,6 +1,7 @@
 import { IllustratedHomeOffer } from "@/components/illustrated-home-offer";
 import { formatAdvertisedPrice } from "@/lib/accommodation-cost";
 import { ListingPhotograph } from "@/components/listing-photograph";
+import { coverPosition } from "@/lib/property-details";
 import { homeTypeCopy } from "@/lib/home-type-copy";
 import { explorePublishingCopy } from "@/lib/explore-copy";
 /**
@@ -100,7 +101,7 @@ function OfferCard({ home, className = "" }: { home: ShowcaseHome; className?: s
     <Link href={`/listing/${home.id}`} className={`group grid grid-cols-[38%_1fr] items-center gap-4 rounded-md p-1 hover:bg-white/60 ${className}`}>
       <span className="v3-print block p-1.5">
         <span className="relative block aspect-[4/3] overflow-hidden bg-petrol-tint">
-          {home.coverPhotoKey ? <ListingPhotograph src={photoUrl(home.coverPhotoKey, 800)} className="block size-full object-cover" /> : <IllustratedHomeOffer city={home.city} country={home.country} />}
+          {home.coverPhotoKey ? <ListingPhotograph src={photoUrl(home.coverPhotoKey, 800)} position={coverPosition(home.coverFraming)} className="block size-full object-cover" /> : <IllustratedHomeOffer city={home.city} country={home.country} />}
           <DateStamp date={home.createdAt} className="absolute right-1.5 bottom-1 !text-[1rem]" />
         </span>
       </span>

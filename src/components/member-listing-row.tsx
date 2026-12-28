@@ -7,7 +7,7 @@ import { photoUrl } from "@/lib/photos";
 import type { Block } from "@/lib/matching";
 import type { ReactNode } from "react";
 
-export function MemberListingRow({ href, title, location, periods, price, preferences, locale, cover, city, country, actions }: {
+export function MemberListingRow({ href, title, location, periods, price, preferences, locale, cover, position, city, country, actions }: {
   href: string;
   title: string;
   location: string;
@@ -16,6 +16,8 @@ export function MemberListingRow({ href, title, location, periods, price, prefer
   preferences?: string;
   locale: "en" | "de";
   cover?: string | null;
+  /** The part of the cover photo the host chose to show. */
+  position?: string;
   city?: string;
   country?: string;
   /** The owner's own buttons, outside the link to the post. */
@@ -30,7 +32,7 @@ export function MemberListingRow({ href, title, location, periods, price, prefer
         {cover !== undefined ? (
           <div data-sticker-art className="border border-line bg-paper p-1 pb-1.5 shadow-sm">
             {cover ? (
-              <ListingPhotograph src={photoUrl(cover, 400)} locale={locale} className="block aspect-[4/3] w-full object-cover" />
+              <ListingPhotograph src={photoUrl(cover, 400)} position={position} locale={locale} className="block aspect-[4/3] w-full object-cover" />
             ) : <IllustratedHomeOffer city={city} country={country} compact />}
           </div>
         ) : <span aria-hidden="true" className="flex aspect-[4/3] items-center justify-center">

@@ -1,10 +1,11 @@
-import { and, asc, eq, notInArray } from "drizzle-orm";
+import { and, asc, eq, notInArray, sql } from "drizzle-orm";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 import { ExperienceWindow } from "@/components/experience-window";
 import { getDb } from "@/db";
 import { listingPhotos, listings, users } from "@/db/schema";
 import { photoUrl } from "@/lib/photos";
+import { coverPosition, type CoverFraming } from "@/lib/property-details";
 import { liveOfferFilter } from "@/lib/post-discovery";
 import { stayLine, stayMoment } from "@/lib/stay-line";
 import { currentUser, isMember } from "@/lib/session";
@@ -17,16 +18,16 @@ export const metadata = { title: "Your stay · SimbaCasa" };
 
 /** The home as this member may still see it: the picture like on My Posts, the post only while it's online. */
 async function stayHome(listingId: number | null, asHost: boolean, visible: boolean) {
-  if (!listingId || !visible) return { photo: null, href: null };
+  if (!listingId || !visible) return { photo: null, photoPosition: undefined, href: null };
   const db = getDb();
   const [[home], live] = await Promise.all([
-    db.select({ photo: listingPhotos.r2Key }).from(listings).leftJoin(listingPhotos, eq(listingPhotos.listingId, listings.id))
+    db.select({ photo: listingPhotos.r2Key, framing: sql<CoverFraming | null>`${listings.propertyDetails}->'coverFraming'` }).from(listings).leftJoin(listingPhotos, eq(listingPhotos.listingId, listings.id))
       .where(and(eq(listings.id, listingId), notInArray(listings.status, ["hidden", "draft"])))
       .orderBy(asc(listingPhotos.sortOrder), asc(listingPhotos.id)).limit(1),
     asHost ? [] : db.select({ id: listings.id }).from(listings).innerJoin(users, eq(listings.hostId, users.id))
       .where(and(eq(listings.id, listingId), liveOfferFilter())).limit(1),
   ]);
-  return { photo: home?.photo ? photoUrl(home.photo, 800) : null, href: home && (asHost || live.length) ? `/listing/${listingId}` : null };
+  return { photo: home?.photo ? photoUrl(home.photo, 800) : null, photoPosition: coverPosition(home?.framing), href: home && (asHost || live.length) ? `/listing/${listingId}` : null };
 }
 
 export default async function ExperiencePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ wrong?: string }> }) {
