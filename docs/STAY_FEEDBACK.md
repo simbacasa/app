@@ -52,6 +52,6 @@ Locally: `npm run db:migrate` adds the table.
 - `src/lib/stay-feedback.ts`: rules, saving, the admin list, flags, which reminders are due
 - `src/components/stay-feedback-form.tsx`: the form
 - `src/app/stays/[id]/feedback/page.tsx`, `src/app/api/stays/[id]/feedback/route.ts`
-- `src/app/my-listings/page.tsx` (prompt), `src/app/admin/page.tsx` + `layout.tsx` (list, count), `src/app/api/admin/route.ts` (`feedback-handled`)
+- `src/app/my-posts/page.tsx` (prompt), `src/app/admin/page.tsx` + `layout.tsx` (list, count), `src/app/api/admin/route.ts` (`feedback-handled`)
 - `src/lib/bot.ts` `onStayFeedbackFlagged` (tells admins)
 - Tests: `src/lib/__tests__/stay-feedback.test.ts` (rules, and a check that only the admin page reads everyone's answers) and `stay-feedback.db.test.ts` (when it's asked, one check-in per person, every concern, privacy, flags, reminder, deletion)

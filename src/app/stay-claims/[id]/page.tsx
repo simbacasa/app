@@ -16,7 +16,7 @@ export default async function StayClaimPage({ params }: { params: Promise<{ id: 
   if (!isMember(viewer) || viewer.isBanned) notFound();
   const claim = await claimForMember(id, viewer.id);
   if (!claim) notFound();
-  if (claim.state === "confirmed") redirect(claim.arrangement ? `/experiences/${claim.arrangement}` : "/my-listings");
+  if (claim.state === "confirmed") redirect(claim.arrangement ? `/experiences/${claim.arrangement}` : "/my-posts");
   const [only] = claim.periods.length === 1 ? claim.periods : [];
   return <StayClaimWindow id={claim.id} asHost={claim.asHost} name={claim.name} image={claim.image} title={claim.title} state={claim.state}
     declinedByHost={claim.declinedByHost} canAskTeam={claim.canAskTeam} openEnded={claim.openEnded} over={claimIsOver(claim.periods)} dates={formatClaimPeriods(claim.periods)}

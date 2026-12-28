@@ -259,7 +259,7 @@ export default async function ListingPage({ params, searchParams }: {
     <div className={styles.page}>
       <NavTab tab={isOwner && !searchUrl ? "my-posts" : "explore"} />
       <div className="mb-2">
-        <BackLink exploreReturn href={searchUrl ?? (isOwner ? withMyPostsOrigin("/my-listings", from) : "/explore")}>
+        <BackLink exploreReturn href={searchUrl ?? (isOwner ? withMyPostsOrigin("/my-posts", from) : "/explore")}>
           {searchUrl ? (de ? "Zurück zu den Ergebnissen" : "Back to results") : isOwner ? (de ? "Zurück zu meinen Beiträgen" : "Back to My Posts") : (de ? "Zurück zur Wohnungssuche" : "Back to Find a home")}
         </BackLink>
       </div>

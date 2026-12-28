@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { MyPostsAnimation } from "@/app/my-posts/my-posts-animation";
 import { formatDay, formatRange } from "@/lib/dates";
 import { reviewWindowDays, type MemberArrangement } from "@/lib/home-sharing-experiences";
 import { photoUrl } from "@/lib/photos";
@@ -80,9 +81,10 @@ export function MyPostExperiences({ arrangements, locale, today }: Props & { tod
   const list = "-mx-2 grid gap-x-6 gap-y-2 sm:grid-cols-2";
 
   return (
-    <section aria-labelledby="my-experiences" className="mt-8">
-      <h2 id="my-experiences" className="v6-h2 text-petrol">{labels.heading}</h2>
-      <ul className={`mt-2 ${list}`}>{items.slice(0, 4)}</ul>
+    <section aria-labelledby="my-experiences" className="mt-10">
+      <h2 id="my-experiences" className="v6-h2 mb-3 text-petrol">{labels.heading}</h2>
+      <MyPostsAnimation kind="experience" compact />
+      <ul className={`mt-3 ${list}`}>{items.slice(0, 4)}</ul>
       {items.length > 4 && <details>
         <summary className="v6-link w-fit cursor-pointer py-3 text-sm">{labels.all}</summary>
         <ul className={list}>{items.slice(4)}</ul>

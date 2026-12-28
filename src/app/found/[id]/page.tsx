@@ -16,7 +16,7 @@ export default async function FoundPage({ params, searchParams }: { params: Prom
   if (!isMember(viewer) || viewer.isBanned) notFound();
   const question = await outcomeQuestion(id, viewer.id);
   if (!question) notFound();
-  if (question.answer === "yes") redirect("/my-listings");
+  if (question.answer === "yes") redirect("/my-posts");
   return <OutcomeWindow id={question.id} kind={question.kind} title={question.title} city={question.city} saidNo={question.answer === "no"} sayNo={answer === "no"}
     dates={{ startsOn: fromDayNumber(question.startDay), endsOn: fromDayNumber(question.endDay) }} />;
 }

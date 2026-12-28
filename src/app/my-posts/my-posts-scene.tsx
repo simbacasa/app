@@ -24,19 +24,21 @@ export function MyPostsScene({ kind, populated, children }: {
 }) {
   const copy = sections[kind];
   const titleId = `my-posts-${kind}`;
+  const action = <PublishingQuickStart kind={kind} className="btn btn-primary min-h-11">
+    {copy.action}
+  </PublishingQuickStart>;
   return (
-    <section aria-labelledby={titleId} className="min-w-0 border border-line-strong bg-paper p-3 shadow-[2px_3px_0_var(--color-line-strong)] sm:p-4">
-      <h2 id={titleId} className="v6-h2 mb-3 text-petrol">{copy.title}</h2>
-      <MyPostsAnimation kind={kind} compact={populated} />
-      <div className={populated
-        ? "mt-3 flex flex-wrap items-center justify-between gap-2"
-        : "flex flex-col items-center gap-2 px-1 pb-1 pt-3 text-center sm:pt-4"}>
-        <h3 className="v6-h2 text-petrol">{copy.headline}</h3>
-        {!populated && <p className="max-w-[35ch] text-sm text-ink-muted">{copy.introduction}</p>}
-        <PublishingQuickStart kind={kind} className="btn btn-primary min-h-11">
-          {copy.action}
-        </PublishingQuickStart>
+    <section aria-labelledby={titleId} className="min-w-0">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <h2 id={titleId} className="v6-h2 text-petrol">{copy.title}</h2>
+        {populated && action}
       </div>
+      <MyPostsAnimation kind={kind} compact={populated} />
+      {!populated && <div className="mt-3 flex flex-col items-start gap-2">
+        <h3 className="v6-h3 text-petrol">{copy.headline}</h3>
+        <p className="text-sm text-ink-muted">{copy.introduction}</p>
+        {action}
+      </div>}
       {children}
     </section>
   );

@@ -7,7 +7,7 @@ import { postFormHref, postPrefillQuery, searchPostHref } from "./post-prefill";
  */
 export const MEMBER_GATES = {
   post: { path: "/post", line: "Sign in to post a home or a search." },
-  "my-posts": { path: "/my-listings", line: "Sign in to see your posts." },
+  "my-posts": { path: "/my-posts", line: "Sign in to see your posts." },
   profile: { path: "/profile", line: "Sign in to see your profile." },
   share: { path: "/new", line: "Sign in to share your home." },
   search: { path: "/requests/new", line: "Sign in to post your home search." },

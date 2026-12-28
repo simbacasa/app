@@ -86,8 +86,8 @@ async function exportCollection() {
         "account-restored": "/",
         "post-hidden": "/contact",
         "post-restored": "/listing/42",
-        "posts-paused": "/my-listings",
-        "posts-restored": "/my-listings",
+        "posts-paused": "/my-posts",
+        "posts-restored": "/my-posts",
       } as Record<string, string>)[scenario] ?? "/profile/membership";
       const contract = scenario === "membership-contract";
       const contractTerms = contract ? membershipTermsAnnual()[locale].map(([heading, body]) => `${heading}\n${body}`).join("\n\n") : undefined;

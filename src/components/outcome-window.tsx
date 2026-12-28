@@ -23,7 +23,7 @@ export function OutcomeWindow({ id, kind, title, city, dates, saidNo, sayNo }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
-  const leave = () => { router.push("/my-listings"); router.refresh(); };
+  const leave = () => { router.push("/my-posts"); router.refresh(); };
 
   async function send(body: object, next: "no" | "done") {
     setBusy(true); setError("");

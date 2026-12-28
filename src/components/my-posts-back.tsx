@@ -13,13 +13,13 @@ const scrollKey = (href: string) => "sc:my-posts-scroll:" + href;
 export function MyPostsLink({ children, onClick, onNavigate, section, ...props }: Omit<ComponentProps<typeof Link>, "href"> & { section?: string }) {
   const pathname = usePathname();
   const router = useRouter();
-  const target = section ? `/my-listings#${section}` : "/my-listings";
+  const target = section ? `/my-posts#${section}` : "/my-posts";
   return <Link {...props} onNavigate={onNavigate} href={withMyPostsOrigin(target, pathname)} onClick={event => {
     onClick?.(event);
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
     const origin = location.pathname + location.search + location.hash;
     try { sessionStorage.setItem(scrollKey(origin), String(pageScrollRegion().scrollTop)); } catch {}
-    const destination = pathname === "/my-listings" ? origin : withMyPostsOrigin(target, origin);
+    const destination = pathname === "/my-posts" ? origin : withMyPostsOrigin(target, origin);
     if (destination !== withMyPostsOrigin(target, pathname)) {
       event.preventDefault();
       let cancelled = false;

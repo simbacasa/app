@@ -155,7 +155,7 @@ export default async function RequestPage({ params, searchParams }: {
     <div className={styles.page} data-search>
       <NavTab tab={isOwner ? "my-posts" : "explore"} />
       <div className="mb-2">
-        <BackLink exploreReturn href={isOwner ? withMyPostsOrigin("/my-listings", from) : `/explore?tab=people${de ? "&lang=de" : ""}`}>
+        <BackLink exploreReturn href={isOwner ? withMyPostsOrigin("/my-posts", from) : `/explore?tab=people${de ? "&lang=de" : ""}`}>
           {isOwner ? (de ? "Zurück zu meinen Beiträgen" : "Back to My Posts") : de ? "Zurück zu Wohnungssuchenden" : "Back to home seekers"}
         </BackLink>
       </div>

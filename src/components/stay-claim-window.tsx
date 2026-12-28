@@ -24,7 +24,7 @@ export function StayClaimWindow({ id, asHost, name, image, title, dates, change,
   const [period, setPeriod] = useState(change);
   // Only the host knows the move-out day of a home with fixed dates, so it has to be filled in.
   const [editing, setEditing] = useState(Boolean(asHost && change && !change.endsOn && !openEnded));
-  const leave = () => router.push("/my-listings");
+  const leave = () => router.push("/my-posts");
 
   async function answer(body: object) {
     setBusy(true); setError("");

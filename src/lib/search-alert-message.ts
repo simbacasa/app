@@ -45,7 +45,7 @@ export function searchAlertCopy(message: SearchAlertMessage) {
   const oneSearch = request !== undefined && message.listings.every(item => item.requestId === request);
   const anchor = oneSearch ? `search-alert-${request}` : "my-posts-search";
   const searchParam = oneSearch ? `&searchAlert=${request}` : "";
-  const manage = siteUrl(`/my-listings?searchAlerts=manage${searchParam}#${anchor}`);
+  const manage = siteUrl(`/my-posts?searchAlerts=manage${searchParam}#${anchor}`);
   return { subject, headline, telegramHeadline, intro, manage, optOut: message.stopUrl,
     all: oneSearch ? { url: siteUrl(`/explore?mine=${request}`), label: "View all matching homes" }
       : { url: manage, label: "View matching searches" } };

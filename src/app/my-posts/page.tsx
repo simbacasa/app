@@ -58,13 +58,13 @@ import { formatRate } from "@/lib/pricing";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "My Posts · SimbaCasa" };
 
-export default async function MyListingsPage({ searchParams }: { searchParams: Promise<{ feedback?: string; lang?: string; from?: string; searchAlerts?: string; searchAlert?: string }> }) {
+export default async function MyPostsPage({ searchParams }: { searchParams: Promise<{ feedback?: string; lang?: string; from?: string; searchAlerts?: string; searchAlert?: string }> }) {
   const [user, query] = await Promise.all([currentUser(), searchParams]);
   const from = myPostsOrigin(query.from);
   const linkMode = query.searchAlerts === "manage" || query.searchAlerts === "off" ? query.searchAlerts : undefined;
   const linkedId = typeof query.searchAlert === "string" && /^[1-9]\d*$/.test(query.searchAlert) ? query.searchAlert : undefined;
   const alertPath = linkMode ? `?searchAlerts=${linkMode}${linkedId ? `&searchAlert=${linkedId}#search-alert-${linkedId}` : "#my-posts-search"}` : "";
-  const returnTo = withMyPostsOrigin(`/my-listings${alertPath}`, from);
+  const returnTo = withMyPostsOrigin(`/my-posts${alertPath}`, from);
   if (!user) redirect(`/sign-in?${new URLSearchParams({ next: returnTo })}`);
 
   requireMarketplaceAdmission(user, returnTo);
@@ -127,7 +127,7 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
           {feedback.map((s) => {
             const name = s.other.name ?? "the other member";
             return (
-              <article key={s.id} className="card p-4 sm:p-5">
+              <article key={s.id} className="border-b border-line-strong pb-5">
                 <div className="flex items-center gap-3">
                   <Avatar name={s.other.name} image={s.other.image} size={40} />
                   <div className="min-w-0">
@@ -135,7 +135,7 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
                     <p className="text-sm text-ink-muted truncate">Arrangement for {s.listingTitle}</p>
                   </div>
                 </div>
-                <div className="mt-4"><StayFeedbackForm stayId={s.id} onSavedHref={withMyPostsOrigin("/my-listings?feedback=sent", from)} /></div>
+                <div className="mt-4"><StayFeedbackForm stayId={s.id} onSavedHref={withMyPostsOrigin("/my-posts?feedback=sent", from)} /></div>
               </article>
             );
           })}
@@ -145,9 +145,9 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
       {toReview.length > 0 && (
         <section className="mb-12">
           <h2 className="v3-title text-[clamp(1.75rem,1.4rem+1.4vw,2.25rem)]">Reviews to write</h2>
-          <div className="mt-4 space-y-3">
+          <div className="mt-4 space-y-5">
             {toReview.map((s) => (
-              <article key={s.id} className="card p-4">
+              <article key={s.id} className="max-w-xl">
                 <div className="flex items-center gap-3">
                   <Avatar name={s.other.name} image={s.other.image} size={36} />
                   <div className="min-w-0">
@@ -157,7 +157,7 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
                     </p>
                   </div>
                 </div>
-                <Link href={withMyPostsOrigin(`/stays/${s.id}/review`, from)} className="btn btn-primary w-full mt-4">
+                <Link href={withMyPostsOrigin(`/stays/${s.id}/review`, from)} className="btn btn-primary mt-3">
                   Write a review
                 </Link>
               </article>
@@ -166,10 +166,10 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
         </section>
       )}
 
-      <div className={`grid gap-4 sm:gap-5 ${listings.length === 0 && requests.length === 0 ? "md:grid-cols-2" : ""}`}>
+      <div className={`grid gap-10 ${listings.length === 0 && requests.length === 0 ? "md:grid-cols-2" : ""}`}>
         <MyPostsScene kind="offer" populated={listings.length > 0}>
           {listings.length > 0 && (
-            <div className="mt-4 space-y-3">
+            <div className="-mb-5 mt-1 divide-y divide-line-strong">
               {listings.toSorted((a, b) => offerPriority(a) - offerPriority(b)).map(l => {
                 const href = withMyPostsOrigin(`/listing/${l.id}`, from);
                 const visible = l.status !== "draft";
@@ -201,7 +201,7 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
 
         <MyPostsScene kind="search" populated={requests.length > 0}>
           {requests.length > 0 && (
-            <div className="mt-4 space-y-3">
+            <div className="-mb-5 mt-1 divide-y divide-line-strong">
               {requests.toSorted((a, b) => searchPriority(a) - searchPriority(b)).map(r => {
                 const live = isActiveRequest(r);
                 const status = effectiveStatus(r, today);
@@ -221,7 +221,7 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
                   extra={<>
                     <ManageSearchAlerts id={r.id} options={alerts}
                       linkMode={linkedId ? linkedId === String(r.id) ? linkMode : undefined : r.matchNotificationTransport ? linkMode : undefined} initial={{ mode: r.matchNotificationMode, transport: r.matchNotificationTransport }} />
-                    {live && <Link href={`/explore?${ownSearchQuery(r)}`} className="v6-link inline-flex min-h-11 items-center">See matching homes</Link>}
+                    {live && <Link href={`/explore?${ownSearchQuery(r)}`} className="v6-link inline-flex min-h-12 items-center">See matching homes</Link>}
                   </>}>
                   {status !== "hidden" && <RequestActions management share={shareable.search.has(r.id) && <ShareOwnPost kind="search" id={r.id} title={`Looking for a home in ${r.city}`} detail={r.city} isPublic={shareable.search.get(r.id)!} />} from={from} language={language} id={r.id} status={status}
                     openEnded={r.checkOut === null} flexible={Boolean(r.flexibleDuration)} coveredPeriods={r.coveredPeriods?.filter(period => period.endDay > today)} datesPassed={r.checkOut !== null && r.checkOut <= today} />}
@@ -242,7 +242,7 @@ function Drafts({ kind, drafts }: { kind: "offer" | "search"; drafts: Awaited<Re
   const matching = drafts.filter(draft => draft.kind === kind);
   if (!matching.length) return null;
   const name = (value: unknown) => value && typeof value === "object" && "name" in value && typeof value.name === "string" ? value.name : "";
-  return <section id={draftsAnchor[kind]} className="mt-5 scroll-mt-6 space-y-3">
+  return <section id={draftsAnchor[kind]} className="mt-5 scroll-mt-6 border-t border-line-strong pt-4">
     <h3 className="v6-h3 text-petrol">Drafts</h3>
     {matching.map(draft => {
       const snapshot = draft.snapshot ?? {};
@@ -255,10 +255,10 @@ function Drafts({ kind, drafts }: { kind: "offer" | "search"; drafts: Awaited<Re
       const framing = propertyDetailsSchema.shape.coverFraming.safeParse(
         snapshot.propertyDetails && typeof snapshot.propertyDetails === "object" && "coverFraming" in snapshot.propertyDetails
           ? snapshot.propertyDetails.coverFraming : undefined);
-      return <article key={draft.id} className="flex min-w-0 flex-wrap items-start gap-3 border border-line bg-paper p-3">
+      return <article key={draft.id} className="flex min-w-0 items-start gap-3 py-3 sm:gap-4">
         {photo ? <Image alt="" width={100} height={75} unoptimized src={photoUrl(photo, 400)}
           className="aspect-[4/3] w-20 shrink-0 object-cover" style={{ objectPosition: coverPosition(framing.data) }} />
-          : <span className="grid aspect-[4/3] w-20 shrink-0 place-items-center border border-line bg-background"><PostIcon kind={kind} /></span>}
+          : <span className="grid aspect-[4/3] w-20 shrink-0 place-items-center border border-line-strong"><PostIcon kind={kind} /></span>}
         <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
           <h4 className="display text-lg leading-tight text-petrol">{title}</h4>
           {location && <p className="text-sm">{location}</p>}
@@ -293,16 +293,16 @@ function ManagedPost({ kind, title, href, cover, city, country, position, photoE
   const visual = portrait ?? (kind === "offer" ? <div className="block border border-line bg-paper p-1 pb-2.5 shadow-sm">
     {cover ? <ListingPhotograph src={photoUrl(cover, 400)} position={position} className="block aspect-[4/3] w-full object-cover" />
       : <IllustratedHomeOffer city={city} country={country} compact />}
-  </div> : <span className="grid aspect-square place-items-center border border-line bg-background"><PostIcon kind={kind} /></span>);
-  return <article className="pinned-listing border border-petrol/55 bg-paper p-3 pt-5 shadow-[2px_2px_0_var(--color-line-strong)] sm:p-4">
-    <div className={`grid items-start gap-3 sm:gap-4 ${kind === "offer" ? "grid-cols-[clamp(4.3125rem,22vw,8.625rem)_minmax(0,1fr)]" : "grid-cols-[clamp(3.75rem,19vw,7.5rem)_minmax(0,1fr)]"}`}>
+  </div> : <span className="grid aspect-square place-items-center border border-line-strong"><PostIcon kind={kind} /></span>);
+  return <article className="py-5">
+    <div className="grid grid-cols-[clamp(4.3125rem,22vw,8.625rem)_minmax(0,1fr)] items-start gap-3 sm:gap-4">
       {photoEdit ? <OfferPhotoEditor id={photoEdit.id} photoKeys={photoEdit.keys} keepPhoto={photoEdit.keepPhoto} framing={photoEdit.framing} framings={photoEdit.framings} city={city} country={country}>{visual}</OfferPhotoEditor>
         : href ? <Link href={href} aria-label={`View ${title}`}>{visual}</Link> : visual}
       <div className="min-w-0">
         <p className={`inline-flex items-center gap-1 text-xs ${attention ? "text-flexible" : status.startsWith("Active") ? "text-petrol" : "text-ink-muted"}`}>
           <Icon name={attention ? "calendar" : status.startsWith("Active") ? "verified" : "room"} className="size-3.5" />{status}
         </p>
-        <h3 className="v6-h2 listing-preview-title text-petrol">
+        <h3 className="v6-h3 listing-preview-title text-petrol">
           {href ? <Link href={href} className="hover:underline underline-offset-2">{title}</Link> : title}
         </h3>
         <p className="mt-1 text-sm text-ink-muted">{details.join(" · ")}</p>
@@ -316,6 +316,6 @@ function ManagedPost({ kind, title, href, cover, city, country, position, photoE
       <div className="min-w-0">{children}</div>
       {href && <Link href={href} className="v6-link inline-flex min-h-11 items-center text-sm">View post ›</Link>}
     </div>
-    {extra && <div className="mt-2">{extra}</div>}
+    {extra && <div className="mt-1 flex flex-wrap items-start gap-x-6">{extra}</div>}
   </article>;
 }

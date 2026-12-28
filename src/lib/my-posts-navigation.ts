@@ -5,7 +5,7 @@ export function myPostsOrigin(value: unknown): string | null {
     const base = "https://simbacasa.invalid";
     const url = new URL(value, base);
     if (url.origin !== base || url.pathname.startsWith("//") ||
-      /^\/(?:my-listings|api|sign-in|join|verify)(?:\/|$)/.test(url.pathname)) return null;
+      /^\/(?:my-posts|my-listings|api|sign-in|join|verify)(?:\/|$)/.test(url.pathname)) return null;
     return url.pathname + url.search + url.hash;
   } catch {
     return null;
@@ -28,7 +28,7 @@ export function postEditorHref(detail: string, from: unknown, context: "detail" 
 }
 
 export function postEditorReturn(detail: string, from: unknown, context: unknown, de = false) {
-  if (context === "posts") return withMyPostsOrigin(de ? "/my-listings?lang=de" : "/my-listings", from);
+  if (context === "posts") return withMyPostsOrigin(de ? "/my-posts?lang=de" : "/my-posts", from);
   if (context === "profile") return de ? "/profile?lang=de" : "/profile";
   return withMyPostsOrigin(de ? `${detail}?lang=de` : detail, from);
 }

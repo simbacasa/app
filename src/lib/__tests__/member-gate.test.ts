@@ -4,7 +4,7 @@ import { contactGateHref, gateHref, gateLinks, isGateKey } from "@/lib/member-ga
 describe("the members-only screen", () => {
   it("sends each bar item back to its own page after signing in", () => {
     expect(gateLinks("post")).toMatchObject({ path: "/post", signIn: "/sign-in?next=%2Fpost" });
-    expect(gateLinks("my-posts").path).toBe("/my-listings");
+    expect(gateLinks("my-posts").path).toBe("/my-posts");
     expect(gateLinks("profile").path).toBe("/profile");
     expect(gateHref("post")).toBe("/members-only?to=post");
   });

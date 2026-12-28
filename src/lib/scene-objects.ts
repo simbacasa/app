@@ -50,16 +50,17 @@ export function drawHouse(c: CanvasRenderingContext2D, left: number, lit: { door
   if (lit.leftWindow) { house(93, 74, 20, 2, "#f7e5b3"); house(89, 76, 28, 2, "#f7e5b3"); house(87, 78, 34, 1, "#f1d9a0"); }
 }
 
+/** The letter from the joining pictures, pixel for pixel. It is 15 wide and 10 high. */
 export function drawLetter(c: CanvasRenderingContext2D, x: number, y: number) {
   const rect = (rx: number, ry: number, w: number, h: number, colour: string) => {
     c.fillStyle = colour;
     c.fillRect(Math.round(rx), Math.round(ry), w, h);
   };
-  rect(x, y, 14, 10, petrol);
-  rect(x + 1, y + 1, 12, 8, "#fffaf0");
-  for (let step = 0; step < 5; step++) {
-    rect(x + 1 + step, y + 1 + step, 1, 1, "#b99c82");
-    rect(x + 12 - step, y + 1 + step, 1, 1, "#b99c82");
+  rect(x, y, 15, 10, "#285451");
+  rect(x + 1, y + 1, 13, 8, "#f3d996");
+  for (const [offset, row, length] of [[1, 1, 1], [2, 2, 2], [4, 3, 1], [5, 4, 2]]) {
+    rect(x + offset, y + row, length, 1, "#b9894d");
+    rect(x + 15 - offset - length, y + row, length, 1, "#b9894d");
   }
-  rect(x + 6, y + 4, 2, 3, "#d59b45");
+  rect(x + 6, y + 5, 3, 2, "#c68c43");
 }

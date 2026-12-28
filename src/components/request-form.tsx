@@ -691,7 +691,7 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
         {preview ? (
           <button type="button" onClick={() => showStep(false)} className="btn btn-secondary">Back to editing</button>
         ) : (
-          <Link data-edit-cancel={e ? "" : undefined} href={e ? withMyPostsOrigin("/my-listings", fromMyPosts) : "/"} className="btn btn-secondary">Cancel</Link>
+          <Link data-edit-cancel={e ? "" : undefined} href={e ? withMyPostsOrigin("/my-posts", fromMyPosts) : "/"} className="btn btn-secondary">Cancel</Link>
         )}
         <button type="submit" disabled={saving || invalidDates} className="btn btn-primary">
           {saving ? (e ? "Saving…" : "Posting…") : e ? "Save changes" : preview ? "Publish your search" : "Preview"}
