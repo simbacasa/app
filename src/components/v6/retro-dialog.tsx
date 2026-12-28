@@ -4,14 +4,15 @@ import { PixelIcon } from "@/components/brand/v2/analog";
 
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { pageScrollRegion } from "@/lib/app-scroll";
+import { followKeyboard } from "@/lib/typing-room";
 import { WindowTitleBar } from "./window-title-bar";
 import { Clipboard } from "./clipboard";
 
 export function RetroDialog({
-  title, onClose, children, footer, footerClassName = "", subheader, framed = false, compactFrame = false, centerCompact = false, compactTitleBar = false, compactFooter = false, bodyHeight, busy = false, bodyClassName = "px-4 py-4 sm:px-5", sheet = false, wide = false, lockScroll = false, fullscreen = false, closeLabel = "Close dialog", clipboard = false, softBackdrop = false, seafoam = false, titleIcon, titleAction,
+  title, onClose, children, footer, footerClassName = "", subheader, framed = false, compactFrame = false, centerCompact = false, compactTitleBar = false, compactFooter = false, bodyHeight, busy = false, bodyClassName = "px-4 py-4 sm:px-5", writing = false, wide = false, lockScroll = false, fullscreen = false, closeLabel = "Close dialog", clipboard = false, softBackdrop = false, seafoam = false, titleIcon, titleAction,
 }: {
-  /** On a phone, fill the screen (forms); a centred window from sm up. */
-  sheet?: boolean;
+  /** A longer form: fills a phone's screen, and only the title bar stays while the keyboard is open. */
+  writing?: boolean;
   wide?: boolean;
   lockScroll?: boolean;
   fullscreen?: boolean;
@@ -50,7 +51,7 @@ export function RetroDialog({
     function fitVisibleHeight() {
       if (!viewport || !dialog) return;
       dialog.style.setProperty("--dialog-viewport-height", `${viewport.height}px`);
-      if (framed || clipboard) {
+      if (framed || clipboard || writing) {
         dialog.style.setProperty("--dialog-top", `${viewport.offsetTop}px`);
         dialog.style.setProperty("--dialog-bottom", `${Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop)}px`);
       }
@@ -60,11 +61,11 @@ export function RetroDialog({
     if (lockScroll) root.scrollTop = previousScroll;
     fitVisibleHeight();
     viewport?.addEventListener("resize", fitVisibleHeight);
-    if (framed || clipboard) viewport?.addEventListener("scroll", fitVisibleHeight);
+    if (framed || clipboard || writing) viewport?.addEventListener("scroll", fitVisibleHeight);
     return () => {
       dialog?.close();
       viewport?.removeEventListener("resize", fitVisibleHeight);
-      if (framed || clipboard) viewport?.removeEventListener("scroll", fitVisibleHeight);
+      if (framed || clipboard || writing) viewport?.removeEventListener("scroll", fitVisibleHeight);
       if (lockScroll) {
         root.style.overflow = previousOverflow;
         root.scrollTop = previousScroll;
@@ -74,11 +75,16 @@ export function RetroDialog({
         opener.focus({ preventScroll: true });
       }
     };
-  }, [clipboard, framed, lockScroll]);
+  }, [clipboard, framed, lockScroll, writing]);
+
+  useEffect(() => {
+    if (writing && ref.current) return followKeyboard(ref.current);
+  }, [writing]);
 
   return (
     <dialog
       ref={ref}
+      data-writing-window={writing || undefined}
       aria-labelledby={clipboard ? undefined : titleId}
       aria-label={clipboard ? title : undefined}
       onCancel={(event) => {
@@ -91,14 +97,14 @@ export function RetroDialog({
         if (event.target === event.currentTarget && !busy) onClose();
       }}
       // A dialog can be opened from centred or pixel-font controls. It must not inherit their text style.
-      className={`text-left font-sans text-base font-normal whitespace-normal ${clipboard ? "rules-clipboard-dialog fixed inset-x-0 m-auto w-[calc(100%-1.5rem)] max-w-xl overflow-visible bg-transparent p-0 text-ink backdrop:bg-ink/50" : `member-window ${seafoam ? "special-window" : ""} fixed inset-0 m-auto ${framed ? compactFrame ? `retro-dialog-framed retro-dialog-content-sized ${centerCompact ? "retro-dialog-centered" : ""}` : "retro-dialog-framed" : ""} ${fullscreen ? "h-[var(--dialog-viewport-height,100dvh)] max-h-none w-full max-w-none" : `w-[calc(100%-1.5rem)] ${wide ? "max-w-2xl" : "max-w-lg"}`} ${sheet ? "max-sm:h-[var(--dialog-viewport-height,100dvh)] max-sm:max-h-none max-sm:w-full max-sm:max-w-none max-sm:border-0 max-sm:shadow-none" : ""} overflow-hidden border border-petrol-deep bg-background p-0 text-ink shadow-[4px_4px_0_var(--color-petrol-deep)] ${softBackdrop ? "backdrop:bg-ink/30" : "backdrop:bg-ink/50"}`}`}
+      className={`text-left font-sans text-base font-normal whitespace-normal ${clipboard ? "rules-clipboard-dialog fixed inset-x-0 m-auto w-[calc(100%-1.5rem)] max-w-xl overflow-visible bg-transparent p-0 text-ink backdrop:bg-ink/50" : `member-window ${seafoam ? "special-window" : ""} fixed inset-0 m-auto ${framed ? compactFrame ? `retro-dialog-framed retro-dialog-content-sized ${centerCompact ? "retro-dialog-centered" : ""}` : "retro-dialog-framed" : ""} ${fullscreen ? "h-[var(--dialog-viewport-height,100dvh)] max-h-none w-full max-w-none" : `w-[calc(100%-1.5rem)] ${wide ? "max-w-2xl" : "max-w-lg"}`} overflow-hidden border border-petrol-deep bg-background p-0 text-ink shadow-[4px_4px_0_var(--color-petrol-deep)] ${softBackdrop ? "backdrop:bg-ink/30" : "backdrop:bg-ink/50"}`}`}
     >
       {clipboard ? (
         <Clipboard close={<RetroWindowCloseButton label={closeLabel} onClose={onClose} autoFocus
           className="rules-clipboard-close absolute right-1 top-1 z-10" />}>
           {children}
         </Clipboard>
-      ) : <div className={`member-window-interior flex ${fullscreen || (framed && !compactFrame) ? "h-full" : "max-h-[min(85dvh,calc(var(--dialog-viewport-height,100dvh)-1.5rem))]"} ${sheet ? "max-sm:h-full max-sm:max-h-none" : ""} flex-col overflow-hidden border-2 border-t-white border-l-white border-r-line-strong border-b-line-strong`}>
+      ) : <div className={`member-window-interior flex ${fullscreen || (framed && !compactFrame) ? "h-full" : "max-h-[min(85dvh,calc(var(--dialog-viewport-height,100dvh)-1.5rem))]"} flex-col overflow-hidden border-2 border-t-white border-l-white border-r-line-strong border-b-line-strong`}>
         <WindowTitleBar className={compactTitleBar ? "shrink-0 !py-0.5" : "shrink-0"} icon={titleIcon}
           label={<h2 id={titleId} className="py-1">{title}</h2>}
           action={titleAction

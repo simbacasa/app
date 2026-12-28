@@ -79,7 +79,7 @@ export function OfferPhotoEditor({ id, photoKeys, framing, framings, city, count
           setDraft(selection);
         }}>{title}</button>
     </div>
-    {draft && <RetroDialog title={title} lockScroll wide seafoam busy={saving || uploading} onClose={close}
+    {draft && <RetroDialog title={title} writing lockScroll wide seafoam busy={saving || uploading} onClose={close}
       compactFooter footerClassName="sm:hidden"
       footer={<div className="flex flex-wrap justify-end gap-2">{actions}</div>}>
       <form id={formId} className="space-y-4" onSubmit={save} aria-busy={saving || uploading}>

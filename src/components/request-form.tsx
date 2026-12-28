@@ -432,13 +432,13 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
               { label: "Preferred location", icon: "pin", value: [place?.name, ...areas].filter(Boolean).join(" · ") },
               { label: "Requested dates", icon: "calendar", value: openEnded ? formatOpenEnded(toDayNumber(checkIn), Number(openMinimum) || null, de ? "de" : "en") : (flexibleMode || !extraPeriods.length ? [{ start: checkIn, end: checkOut }]
                 : [{ start: checkIn, end: checkOut }, ...extraPeriods]).map(({ start, end }) => formatRange(toDayNumber(start), toDayNumber(end), de ? "de" : "en")).join(" · ") },
-              { label: "Desired stay", value: flexibleMode ? formatFlexibleDuration(duration, de ? "de" : "en") : null },
+              { label: "Desired stay", icon: "calendar", value: flexibleMode ? formatFlexibleDuration(duration, de ? "de" : "en") : null },
               { label: "Home type", icon: "house", value: publishedSearchHomeTypes[de ? "de" : "en"][roomType] },
               { label: "Number of people", icon: "people", value: `${guests} ${guests === "1" ? "person" : "people"}` },
-              { label: "Preferences", value: [...preferredAmenities.map(amenity => amenityLabels[amenity]),
+              { label: "Preferences", icon: "preferences", value: [...preferredAmenities.map(amenity => amenityLabels[amenity]),
                 withPets && "Travelling with a pet", needsAnmeldung && place?.country === "DE" && "Needs address registration",
                 flintaOnly && "FLINTA*"].filter(Boolean).join(" · ") },
-              { label: "Home swap", value: swapPlace?.title },
+              { label: "Home swap", icon: "swap", value: swapPlace?.title },
             ]}>
             {note.trim() && <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-ink-soft">{note}</p>}
           </PublishingReview>

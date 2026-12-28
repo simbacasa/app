@@ -76,7 +76,7 @@ export function HqMemberActions({ target, name, profile, choices, impact }: {
         </li>)}
       </ul>}
     </div>
-    {selected && <RetroDialog title={suspending ? `Suspend ${name}?` : removing ? `Remove ${name}?` : selected.label} onClose={() => setSelected(null)} busy={busy} lockScroll>
+    {selected && <RetroDialog title={suspending ? `Suspend ${name}?` : removing ? `Remove ${name}?` : selected.label} onClose={() => setSelected(null)} busy={busy} writing lockScroll>
       <form className="space-y-3" onSubmit={submit}>
         {suspending ? (
           <p>This member will temporarily lose community access and their listings will be hidden. You can restore their account at any time. A paid membership keeps running without a refund, but no renewal is charged while they are suspended. We tell them by Telegram and email.</p>

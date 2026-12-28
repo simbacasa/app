@@ -57,7 +57,7 @@ export function SearchSummary({
       </button>
 
       {open && (
-        <RetroDialog title="Find a home" onClose={() => setOpen(false)} framed compactFrame lockScroll bodyClassName="px-0 text-left"
+        <RetroDialog title="Find a home" onClose={() => setOpen(false)} framed writing compactFrame lockScroll bodyClassName="px-0 text-left"
           footer={<div className="flex justify-end"><button type="submit" form={formId} className="btn btn-primary">Search homes</button></div>}>
           <SearchForm formId={formId} mode="homes" canFilterSwaps={canFilterSwaps} onSearch={() => setOpen(false)} />
         </RetroDialog>
@@ -89,7 +89,7 @@ export function PeopleSummary({ line1, line2 }: { line1: string; line2: string }
         <span className="btn btn-secondary !min-h-10 shrink-0 text-sm">Edit filters</span>
       </button>
       {open && (
-        <RetroDialog title="Who's looking" onClose={() => setOpen(false)} sheet bodyClassName="px-0 pt-2 pb-2 text-left">
+        <RetroDialog title="Who's looking" onClose={() => setOpen(false)} writing bodyClassName="px-0 pt-2 pb-2 text-left">
           <SearchForm mode="people" onSearch={() => setOpen(false)} />
         </RetroDialog>
       )}

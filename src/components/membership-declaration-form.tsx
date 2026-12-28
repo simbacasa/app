@@ -136,7 +136,7 @@ export function MembershipDeclarationForm({ locale, withdraw, prefill, onDismiss
       </div>
   );
   if (inline) return <div className="space-y-3 text-left">{content}{actions}</div>;
-  return <RetroDialog title={title} onClose={dismiss} busy={busy} framed compactFrame centerCompact compactTitleBar compactFooter seafoam lockScroll
+  return <RetroDialog title={title} onClose={dismiss} busy={busy} framed writing compactFrame centerCompact compactTitleBar compactFooter seafoam lockScroll
     bodyClassName="px-4 py-3 sm:px-5"
     closeLabel={de ? "Dialog schließen" : "Close dialog"} footer={actions}
     titleAction={!receipt && <LegalLanguageSelector locale={locale} disabled={busy} onChange={onLanguageChange} titleBar />}>{content}</RetroDialog>;

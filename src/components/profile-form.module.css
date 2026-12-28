@@ -58,3 +58,8 @@
     grid-template-columns: repeat(8, 2.75rem);
   }
 }
+
+/* The preview would cover the name field in the small space above a keyboard. */
+@media (width < 640px), (max-height: 480px) and (orientation: landscape) {
+  :global(dialog[data-typing]) .preview { display: none; }
+}

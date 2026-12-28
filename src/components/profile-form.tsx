@@ -140,7 +140,7 @@ export function ProfileForm({ profile, onClose, de = false, initialTab = 0 }: { 
     }
   }
 
-  return <><RetroDialog title={de ? "Profil bearbeiten" : "Edit your profile"} lockScroll wide bodyHeight="clamp(14rem, 55dvh, 30rem)"
+  return <><RetroDialog title={de ? "Profil bearbeiten" : "Edit your profile"} writing lockScroll wide bodyHeight="clamp(14rem, 55dvh, 30rem)"
     bodyClassName={`px-4 py-4 sm:px-5 ${tab === 0 ? styles.stickerBody : ""}`} onClose={close} busy={busy}
     subheader={<div role="tablist" aria-label="Profile sections" className="grid grid-cols-3 gap-1 sm:gap-2">
       {tabs.map((label, index) => <button key={label} type="button" role="tab"

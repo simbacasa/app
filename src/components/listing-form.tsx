@@ -608,30 +608,30 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
             { label: "Home type", icon: "house", value: homeTypeCopy[locale].options[roomType] },
             { label: "Availability", icon: "calendar", value: openEnded ? formatOpenEnded(toDayNumber(openStart), showStayLimits ? Number(minNights) || null : null, locale) : availabilityPeriods.map(b => rentalDateRange(toDayNumber(b.start), toDayNumber(b.end), locale)).join(" · ") },
             { label: "Guests", icon: "capacity", value: maxGuests ? `Suitable for up to ${maxGuests} ${String(maxGuests) === "1" ? "person" : "people"}` : null },
-            { label: "Length of stay", value: !openEnded && (minNights || maxNights) ? stayLengthLabel(Number(minNights) || null, Number(maxNights) || null) : null },
-            { label: "Rent before additional costs", value: previewAmounts.recurringMandatoryCost
+            { label: "Length of stay", icon: "calendar", value: !openEnded && (minNights || maxNights) ? stayLengthLabel(Number(minNights) || null, Number(maxNights) || null) : null },
+            { label: "Rent before additional costs", icon: "costs", value: previewAmounts.recurringMandatoryCost
               ? quotedRates(previewAmounts).map(([period, cents]) => formatRate(cents, period, currency, locale)).join(" · ") : null },
-            { label: "Utilities", value: utilityStatus && utilityLabels[utilityStatus] },
-            { label: "Mandatory recurring costs", value: previewAmounts.recurringMandatoryCost && formatRate(
+            { label: "Utilities", icon: "utilities", value: utilityStatus && utilityLabels[utilityStatus] },
+            { label: "Mandatory recurring costs", icon: "costs", value: previewAmounts.recurringMandatoryCost && formatRate(
               previewAmounts.recurringMandatoryCost.cents, previewAmounts.recurringMandatoryCost.period, currency, locale) },
-            { label: "Mandatory one-time costs", value: previewAmounts.oneTimeMandatoryCostCents
+            { label: "Mandatory one-time costs", icon: "costs", value: previewAmounts.oneTimeMandatoryCostCents
               ? formatRate(previewAmounts.oneTimeMandatoryCostCents, "total", currency, locale, true) : null },
-            { label: "Additional cost details", value: hasAdditionalMandatoryCosts ? mandatoryCosts.trim() : null },
-            { label: "Refundable deposit", value: rateCents(deposit) ? formatMoney(rateCents(deposit)!, currency, true, locale) : null },
+            { label: "Additional cost details", icon: "document", value: hasAdditionalMandatoryCosts ? mandatoryCosts.trim() : null },
+            { label: "Refundable deposit", icon: "costs", value: rateCents(deposit) ? formatMoney(rateCents(deposit)!, currency, true, locale) : null },
             { label: "Floor area", icon: "floor-plan", value: propertyDetails.sizeSqm != null && `${propertyDetails.sizeSqm} m²` },
             { label: "Bedrooms", icon: "bedrooms", value: propertyDetails.bedrooms?.toString() },
             { label: "Furnishing", icon: "armchair", value: propertyDetails.furnishing },
             { label: "Smoking indoors", icon: propertyDetails.smoking === "Not allowed" ? "smoke-free" : "smoking", value: propertyDetails.smoking },
             { label: "Floor", icon: "floor-level", value: propertyDetails.floor },
-            { label: "Sharing", value: roomType === "shared" && propertyDetails.sharedLiving },
+            { label: "Sharing", icon: "people", value: roomType === "shared" && propertyDetails.sharedLiving },
             ...propertyDetails.amenities.map(amenity => ({
               label: amenityLabels[amenity], icon: amenityFactIcons[amenity], value: "Included",
             })),
-            { label: "Preferences", value: flintaOnly && "FLINTA*" },
+            { label: "Preferences", icon: "preferences", value: flintaOnly && "FLINTA*" },
             { label: "Anmeldung", icon: "document", value: hasAnmeldung(country) && registration !== "unspecified" && addressRegistrationLabel(registration, locale) },
             { label: "Pets", icon: "paw", value: propertyDetails.petPolicy === "by_agreement" ? "By agreement"
               : propertyDetails.petPolicy === "not_allowed" ? "Not allowed" : petsAllowed || propertyDetails.petPolicy === "welcome" ? "Welcome" : null },
-            { label: "Home swap", value: offerSwap && swapDestination.trim() },
+            { label: "Home swap", icon: "swap", value: offerSwap && swapDestination.trim() },
           ]}>
             {summary.trim() && summary.trim() !== description.trim() && <p className="break-words text-sm font-medium">{summary}</p>}
             {description.trim() && <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-ink-soft">{description}</p>}
@@ -794,8 +794,9 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
           </label>
           {offerSwap && <div>
             <label className="label" htmlFor="swap-destination">{de ? "Wo würdest du gerne wohnen?" : "Where would you like to stay?"}</label>
-            <input suppressHydrationWarning id="swap-destination" className="field" placeholder={de ? "Stadt oder Region" : "City or area"}
-              required maxLength={120} value={swapDestination} onChange={event => setSwapDestination(event.target.value)} />
+            <PlaceInput key={String(draftRestored)} id="swap-destination" place={null} initialText={swapDestination}
+              destinationSearch freeText required placeholder={de ? "Stadt oder Region" : "City or area"}
+              onTextChange={setSwapDestination} onChange={place => { if (place) setSwapDestination(place.label); }} />
           </div>}
         </div>
       </Section>

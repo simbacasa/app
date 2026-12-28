@@ -51,7 +51,7 @@ export function ReportButton(props: (
       {label}
     </button>
     {open && <RetroDialog title={sent || inWords ? label : de ? "Was stimmt hier nicht?" : "What's not right?"}
-      closeLabel={de ? "Dialog schließen" : "Close dialog"} onClose={() => setOpen(false)} busy={busy} seafoam lockScroll>
+      closeLabel={de ? "Dialog schließen" : "Close dialog"} onClose={() => setOpen(false)} busy={busy} writing={!sent} seafoam lockScroll>
       {sent ? <p role="status">{review ? `${stayDenied ? "Thanks. We’ve hidden the review while we look into it." : "Thanks. We’ll look into it."} You’ll both hear what we decide.`
         : de ? "Danke, dass du auf unsere Community achtest." : "Thank you for looking out for our community."}</p> :
         <form onSubmit={submit} className="space-y-3">

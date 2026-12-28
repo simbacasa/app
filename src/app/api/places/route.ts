@@ -14,7 +14,7 @@ function featuredCityFallback(query: string) {
   return { name, country, lat, lng, label: `${name}, ${countryNames.of(country)}`, bbox: boxAround(lat, lng) };
 }
 
-/** Cache usable city suggestions at the edge, so common searches are only looked up once. */
+/** Cache usable city suggestions at the edge, and in the browser, so common searches are only looked up once. */
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
   const query = (params.get("q") ?? "").trim().slice(0, 80);
@@ -38,7 +38,7 @@ export async function GET(request: Request) {
   const places = scope === "destinations" ? withRegions(query, lookup.places) : lookup.places;
   return Response.json({ places }, {
     headers: places.length
-      ? { "Cache-Control": "public, s-maxage=86400, stale-while-revalidate=604800" }
+      ? { "Cache-Control": "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800" }
       : noCache,
   });
 }

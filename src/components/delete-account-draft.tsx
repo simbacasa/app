@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { RetroDialog } from "./v6/retro-dialog";
 import type { DraftRevision } from "@/lib/account-draft-types";
@@ -8,21 +8,26 @@ import type { DraftRevision } from "@/lib/account-draft-types";
 export function DeleteAccountDraft({ id, version }: DraftRevision) {
   const router = useRouter();
   const [confirm, setConfirm] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [refreshing, startRefresh] = useTransition();
+  const busy = deleting || refreshing;
   const [error, setError] = useState("");
 
   async function remove() {
-    setBusy(true);
+    setDeleting(true);
     setError("");
     try {
       const result = await fetch(`/api/publishing/drafts/${id}?version=${version}`, { method: "DELETE" });
       if (!result.ok) throw new Error((await result.json()).error);
-      setConfirm(false);
-      router.refresh();
+      // The window closes together with the draft leaving the list.
+      startRefresh(() => {
+        router.refresh();
+        setConfirm(false);
+      });
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Couldn’t delete this draft. Try again.");
     } finally {
-      setBusy(false);
+      setDeleting(false);
     }
   }
 
