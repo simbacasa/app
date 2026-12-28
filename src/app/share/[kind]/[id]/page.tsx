@@ -24,14 +24,15 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   const { kind, id } = await readParams(params);
   const post = await loadSharedPost(kind, id);
   const title = post ? [sharingSentence[kind][0], post.city, sharingSentence[kind][1]].filter(Boolean).join(" ") : "This post is no longer available";
-  const description = post ? post.dates : undefined;
+  // In a chat the picture says it all, so only our name stands below it. Without any description, apps don't look for one.
+  const caption = { title: post ? "SimbaCasa" : title, description: "" };
   const base = new URL(process.env.BETTER_AUTH_URL || "http://localhost:4000");
   const image = new URL(post ? sharingImagePath(sharedPostPath(kind, id), "landscape", sharingSky((await searchParams).sky), post.version) : brand, base);
   // No og:url: a shared link carries its own ?v=, and chat apps would look up the old address instead.
   return {
-    title: `${title} · SimbaCasa`, description, robots: { index: false, follow: false }, referrer: "no-referrer",
-    openGraph: { type: "website", siteName: "SimbaCasa", title, description, images: [{ url: image, ...(post ? { ...sharingFormats.landscape, type: "image/jpeg" } : {}), alt: title }] },
-    twitter: { card: "summary_large_image", title, description, images: [image] },
+    title: `${title} · SimbaCasa`, description: null, robots: { index: false, follow: false }, referrer: "no-referrer",
+    openGraph: { type: "website", siteName: "SimbaCasa", ...caption, images: [{ url: image, ...(post ? { ...sharingFormats.landscape, type: "image/jpeg" } : {}), alt: title }] },
+    twitter: { card: "summary_large_image", ...caption, images: [image] },
   };
 }
 

@@ -35,9 +35,11 @@ it.each(["offer", "search"])("serves a limited shared %s preview without signing
     swap: false, cover: null, version: 1,
   });
   const params = Promise.resolve({ kind, id: "12" });
-  const { openGraph } = await generateMetadata({ params, searchParams });
-  expect(openGraph?.title).toBe(kind === "offer" ? "My home in Lisbon is available" : "I’m looking for a home in Lisbon");
-  expect(openGraph?.description).toBe("March 2027");
+  const { title, description, openGraph } = await generateMetadata({ params, searchParams });
+  expect(title).toBe(kind === "offer" ? "My home in Lisbon is available · SimbaCasa" : "I’m looking for a home in Lisbon · SimbaCasa");
+  // The picture says where and when, so chats only show our name below it.
+  expect(openGraph?.title).toBe("SimbaCasa");
+  expect(description || openGraph?.description).toBeFalsy();
   const page = renderToStaticMarkup(await SharedPostPage({ params, searchParams }));
   expect(page).toContain("Lisbon");
   expect(page).toContain("March 2027");
