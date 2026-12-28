@@ -248,7 +248,6 @@ export type MemberArrangement = {
   outside: boolean;
   dates: Pick<Period, "id" | "starts_on" | "ends_on">[];
   photo_key: string | null;
-  other_id: string | null;
   other_name: string | null;
   other_image: string | null;
   other_sticker: StickerPreferences | null;
@@ -285,7 +284,7 @@ export async function listMemberArrangements(member: string, showMemberDetails: 
       coalesce(other.id IS NOT NULL AND NOT a.denied AND NOT a.end_unknown AND a.end_day<=${today} AND a.end_day>${today - reviewWindowDays}
         AND NOT EXISTS (SELECT 1 FROM reviews r WHERE r.arrangement_id=a.id AND r.author_id=${member}),false) AS review_due,
       coalesce(a.active_dates, a.recorded_dates) AS dates,
-      photo.r2_key AS photo_key, other.id AS other_id, split_part(trim(other.name),' ',1) AS other_name,
+      photo.r2_key AS photo_key, split_part(trim(other.name),' ',1) AS other_name,
       other.image AS other_image, other.profile_sticker AS other_sticker
     FROM arrangements a
     LEFT JOIN users other ON ${showMemberDetails} AND other.id=a.other_id

@@ -78,10 +78,10 @@ describe.skipIf(!hasTestDatabase)("mutual reviews", () => {
     expect(cards.find(card => card.id === arrangement)).toMatchObject({
       title: "Synthetic flat", periods: 2, cancelled: 1, end_day: today - 1,
       dates: [{ id: recorded, starts_on: today - 4, ends_on: today - 1 }],
-      other_id: host, review_due: true, as_host: false, other_name: "Mira", other_sticker: { colour: "lavender", pattern: "plain" },
+      review_due: true, as_host: false, other_name: "Mira", other_sticker: { colour: "lavender", pattern: "plain" },
     });
     expect((await listMemberArrangements(guest, false)).find(card => card.id === arrangement))
-      .toMatchObject({ photo_key: null, other_id: null, other_name: null, other_image: null, other_sticker: null });
+      .toMatchObject({ photo_key: null, other_name: null, other_image: null, other_sticker: null });
     expect(await listMemberArrangements(outsider, true)).toEqual([]);
 
     const due = async () => (await listMemberArrangements(guest, true)).find(card => card.id === arrangement)?.review_due;

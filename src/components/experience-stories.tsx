@@ -40,12 +40,13 @@ function ExperienceStory({ review, hostName, ownProfile }: { review: Review; hos
     ? ownProfile ? "Hosted you" : "Hosted this member"
     : ownProfile ? "Stayed at your home" : "Stayed at their home";
   const profile = `/members/${encodeURIComponent(review.author_id)}`;
-  return <article className="group/review grid min-w-0 max-w-2xl grid-cols-[clamp(3.75rem,21vw,6.5rem)_minmax(0,1fr)] items-start gap-2.5 px-2 py-2 sm:gap-3">
-    <Link href={profile} tabIndex={-1} aria-hidden="true" className="block w-[68%] min-w-0">
+  return <article data-listing-group className="grid min-w-0 max-w-2xl grid-cols-[clamp(3.75rem,21vw,6.5rem)_minmax(0,1fr)] items-start gap-2.5 px-2 py-2 sm:gap-3">
+    <Link href={profile} tabIndex={-1} aria-hidden="true" data-listing-trigger data-listing-artwork data-sticker-artwork className="block w-[68%] min-w-0">
       <ProfileSticker name={author} image={review.author_image} preferences={review.author_sticker} showName={false} />
     </Link>
     <div className="min-w-0 [overflow-wrap:anywhere]">
-      <h3><Link href={profile} aria-label={`View ${author}’s profile`} className="display inline-flex min-h-7 items-center gap-1.5 text-base leading-tight text-petrol underline-offset-2 hover:underline focus-visible:underline group-has-[a:hover]/review:underline">
+      <h3><Link href={profile} aria-label={`View ${author}’s profile`} data-listing-trigger data-listing-label
+        className="display inline-flex min-h-7 items-center gap-1.5 text-base leading-tight text-petrol">
         {author}<span aria-hidden="true">›</span>
       </Link></h3>
       <p className="text-sm leading-snug text-ink-muted">{hostName ? "Stayed at this home" : role} · {month}</p>
