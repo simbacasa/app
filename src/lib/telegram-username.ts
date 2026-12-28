@@ -56,8 +56,13 @@ class PublishingTelegramError extends Refusal {
   }
 }
 
+/**
+ * Telegram often can't answer for people who don't let the bot write to them. The username
+ * saved from their own Telegram sign-in then counts, as it does when members contact them.
+ */
 export async function requirePublishingTelegram(user: TelegramAccount, db?: Pick<ReturnType<typeof getDb>, "update">) {
   const result = await refreshTelegramUsername(user, db);
+  if (result.status === "unavailable" && normaliseTelegramUsername(user.telegramHandle)) return;
   if (result.status !== "verified") throw new PublishingTelegramError(result.status === "missing" ? "missing" : "unavailable");
 }
 

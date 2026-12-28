@@ -49,7 +49,7 @@ Do not change these back without asking Ezequiel.
 | Display names | Names that look like the SimbaCasa team are refused. Existing names stay (Boris, 27 Dec 2026). | Any name |
 | Telegram group | Suspended and removed members are taken out and blocked until HQ lets them back in. The bot needs the right to ban users (Boris, 27 Dec 2026). | They stayed in the group |
 | Reports and contact emails | A second report on the same post or member is added to the first and opens it again. At most 20 contact form emails a day, then one summary (Boris, 27 Dec 2026). | Second report ignored, no cap |
-| Telegram username | Required for members publishing or reopening a Home Offer or Home Search. Optional for joining, browsing, drafts and notifications. Refresh against the linked numeric Telegram account. Contacting a member uses their saved username when Telegram cannot confirm it. | Publishing without a username |
+| Telegram username | Required for members publishing or reopening a Home Offer or Home Search. Optional for joining, browsing, drafts and notifications. Refresh against the linked numeric Telegram account. Publishing and contacting a member use the saved username when Telegram cannot confirm it. | Publishing without a username |
 | Public link to a post | The owner's choice, off by default. Share is on every live post of your own and asks who can open the link before it becomes public. | Listing basics open to visitors |
 | ID check | Didit first, then Stripe. Our team checks a photo and selfie for anyone who prefers that. The team still approves every account. | Manual check of a photo and selfie |
 | Staging | Open to every tester, and looks the same as production. | Limited to approved testers |
