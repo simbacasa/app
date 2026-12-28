@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { signIn } from "@/lib/auth-client";
 import type { SharedPostKind } from "@/lib/shared-posts";
+import { HelloScene } from "./hello-scene";
 import { backLinkClass, BackChevron } from "./v6/back-link";
 import { RetroDialog } from "./v6/retro-dialog";
 import { RetroError } from "./v6/retro-error";
@@ -68,6 +69,8 @@ export function RequestPostInvitation({ kind, postId, telegram, asking, returned
   return <>
     <button type="button" className="btn btn-primary" aria-haspopup="dialog" onClick={() => { if (!done) go(start); setOpen(true); }}>Request an invitation</button>
     {open && <RetroDialog title="Request an invitation" writing={step === "email" || step === "telegram"} lockScroll onClose={() => { if (!busy) setOpen(false); }} busy={busy}>
+      {/* By email, the request only goes out once they open our link. */}
+      <HelloScene sent={step === "sent"} />
       {step === "choose" && <div className="space-y-5">
         <h2 className="v6-h2">How would you like to ask?</h2>
         {problem}

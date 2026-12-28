@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { HelloScene } from "@/components/hello-scene";
 import { WindowTitleBar } from "@/components/v6/window-title-bar";
 
 export const dynamic = "force-dynamic";
@@ -14,6 +15,7 @@ export default async function VerifyInvitationRequest({ searchParams }: {
   return <section className="mx-auto my-6 w-[calc(100%-1.5rem)] max-w-lg border border-petrol bg-paper">
     <WindowTitleBar label="Invitation request" />
     <div className="space-y-3 p-5">
+      {(sent || valid) && <HelloScene sent={sent} />}
       <h1 className="v6-h1">{sent ? "Request sent." : valid ? "Confirm your email" : "This confirmation is unavailable."}</h1>
       {sent ? <p>If the member sends you an invitation, you’ll receive it by email.</p>
         : valid ? <form method="post" action="/api/shared-invitations/verify" className="space-y-3">
