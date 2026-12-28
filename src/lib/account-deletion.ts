@@ -18,8 +18,8 @@ import { finishHostedEvidenceCleanup, queueSandboxAccountCleanup } from "./ident
  *       keys only, no personal data;
  *     - the users row is deleted. Foreign keys remove the rest: sessions and
  *       logins (signs them out everywhere), offers, searches, availability,
- *       photo rows, contact reveals, stays they hosted, reviews they
- *       received (those they wrote stay, by a "Former member"), ordinary private check-ins they gave or got on a stay they
+ *       photo rows, contact reveals, stays they hosted, reviews they wrote or
+ *       received, ordinary private check-ins they gave or got on a stay they
  *       hosted, and closed concerns about a stay. Reports they filed and
  *       concerns that are open or on hold are kept without the name of
  *       whoever wrote them, if that's the account that goes. Admin decisions they made
@@ -42,8 +42,7 @@ import { sendBillingEmail } from "./billing-email";
 import { contribution } from "./membership-contract";
 import { and, eq, inArray, isNull, lt, sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { redactListingContactDetails } from "./listing-draft";
-import { deletionCleanup, housingRequests, keptContractEmails, listingPhotos, listings, reviews, users } from "@/db/schema";
+import { deletionCleanup, housingRequests, keptContractEmails, listingPhotos, listings, users } from "@/db/schema";
 import type { Tx } from "./post-limits";
 import { deletePhoto, isOwnListingUpload } from "./photos";
 import { deleteIdPhoto } from "./id-photo-storage";
@@ -133,43 +132,6 @@ async function keepStayConcerns(tx: Tx, userId: string) {
   await tx.execute(sql`UPDATE stay_feedback SET author_id = NULL WHERE author_id = ${userId} AND mood = 'not_right'`);
 }
 
-/** What a review could still say about who wrote it: their name, their handle and contact details. */
-export function withoutAuthor(text: string, name: string | null, handle: string | null) {
-  const names = [...(name ?? "").split(/\s+/), (handle ?? "").replace(/^@/, "")].filter(part => part.length > 1)
-    .map(part => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  if (!names.length) return redactListingContactDetails(text);
-  const any = `(?:${names.join("|")})`;
-  return redactListingContactDetails(text)
-    .replace(new RegExp(`(?<![\\p{L}\\d])${any}(?![\\p{L}\\d])`, "gu"), "[name removed]")
-    // In small letters only as a signature, because a name can also be a word, such as "will".
-    .replace(new RegExp(`(?<![\\p{L}\\d])${any}(?=[^\\p{L}\\d]*$)`, "giu"), "[name removed]");
-}
-
-/**
- * Reviews this member wrote stay with the person they're about, signed "Former member" (Boris, 28 Dec 2026). They lose
- * the author and the answers for our team. Reviews that aren't shown go, unless HQ is still looking into a report.
- */
-async function keepWrittenReviews(tx: Tx, userId: string) {
-  const rows = await tx.execute<{ id: number; body: string; reply: string | null; name: string | null; handle: string | null; stay_id: number | null;
-    end_day: number; by_host: boolean; listing_id: number | null }>(sql`
-    SELECT r.id, r.body, r.reply, u.name, u.telegram_handle AS handle, s.end_day, s.by_host, s.listing_id,
-      CASE WHEN s.by_host THEN NULL ELSE r.stay_id END AS stay_id
-    FROM reviews r JOIN users u ON u.id = r.author_id JOIN LATERAL (
-      SELECT max(ends_on) AS end_day, bool_or(host_id = r.author_id) AS by_host,
-        CASE WHEN count(DISTINCT listing_id) = 1 AND count(listing_id) = count(*) THEN max(listing_id) END AS listing_id
-      FROM stays WHERE arrangement_id = r.arrangement_id AND cancelled_at IS NULL HAVING count(*) > 0 AND NOT bool_or(denied) AND count(ends_on) = count(*)
-    ) s ON true
-    WHERE r.author_id = ${userId} AND NOT u.is_banned
-      AND (r.hidden_at IS NULL OR EXISTS (SELECT 1 FROM reports p WHERE p.review_id = r.id AND p.status = 'open'))`);
-  for (const row of rows) {
-    await tx.update(reviews).set({
-      authorId: null, stayId: row.stay_id, answers: [null, null, null, null],
-      body: withoutAuthor(row.body, row.name, row.handle), reply: row.reply && withoutAuthor(row.reply, row.name, row.handle),
-      keptEndDay: row.end_day, keptByHost: row.by_host, keptListingId: row.listing_id,
-    }).where(eq(reviews.id, row.id));
-  }
-}
-
 /** `stillDue` lets the daily clean-up check again, with the account locked, that it is still due. */
 export async function deleteAccount(userId: string, hq?: {
   actor: string;
@@ -206,7 +168,6 @@ export async function deleteAccount(userId: string, hq?: {
 
     await keepContractEmails(tx, userId);
     await keepStayConcerns(tx, userId);
-    if (!hq?.retention) await keepWrittenReviews(tx, userId);
     const posts = await postCleanupTasks(tx, offers.map(offer => offer.id), searches.map(search => search.id));
     const posted = new Set(posts.map(task => task.ref));
     const avatar = ownAvatarKey(user.image);

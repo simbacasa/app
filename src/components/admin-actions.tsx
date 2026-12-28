@@ -102,13 +102,12 @@ export function HqActions({ choices, target }: {
   </>;
 }
 
-export function AdminActions({ reportId, listingId, postKind, hostId, hidden, recentMfa = true, decidedAbove = false }: {
+export function AdminActions({ reportId, listingId, postKind, hostId, hidden, recentMfa = true }: {
   reportId: number; listingId?: number; postKind?: "offer" | "search"; hostId?: string; hidden?: boolean; recentMfa?: boolean;
-  /** A reported review has its own decision, which tells both members. */
-  decidedAbove?: boolean;
 }) {
   return <HqActions target={{ reportId, listingId, postKind, hostId }} choices={[
-    ...(decidedAbove ? [] : [{ action: "dismiss", label: "Dismiss report" }, { action: "resolve-report", label: "Record action taken" }]),
+    { action: "dismiss", label: "Dismiss report" },
+    { action: "resolve-report", label: "Record action taken" },
     ...(recentMfa && listingId ? [{ action: hidden ? "unhide" : "hide", label: hidden ? "Restore listing" : "Hide listing" }] : []),
     ...(recentMfa && hostId ? [{ action: "ban", label: "Suspend member for moderation", danger: true }] : []),
   ]} />;

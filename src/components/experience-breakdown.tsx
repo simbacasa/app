@@ -1,5 +1,10 @@
-export type ResponseKey = "absolutely" | "maybe" | "no";
-const responses = ["absolutely", "maybe", "no"] as const satisfies readonly ResponseKey[];
+const responses = [
+  { key: "absolutely", label: "Would stay again", colour: "text-petrol" },
+  { key: "maybe", label: "Maybe", colour: "text-[#85601e]" },
+  { key: "no", label: "Would not stay again", colour: "text-[#985441]" },
+] as const;
+
+export type ResponseKey = typeof responses[number]["key"];
 
 export function ResponseIcon({ response }: { response: ResponseKey }) {
   return (
@@ -14,15 +19,18 @@ export function ResponseIcon({ response }: { response: ResponseKey }) {
   );
 }
 
-const openings: Record<ResponseKey, string> = { absolutely: "Would", maybe: "Might", no: "Would not" };
+/** One review's answer, wherever it isn't about one particular home. */
+export const sharingAgain: Record<ResponseKey, string> = {
+  absolutely: "Would share a home again.",
+  maybe: "Might share a home again.",
+  no: "Would not share a home again.",
+};
 
-/**
- * An answer in words that name the person it is about, or "you". `as` is what that person was in the stay:
- * the host someone stayed with, the guest someone hosted, or both over several stays.
- */
-export function againLabel(response: ResponseKey, name: string, as: "host" | "guest" | "both") {
-  return `${openings[response]} ${{ host: "stay with", guest: "host", both: "share a home with" }[as]} ${name} again`;
-}
+const personalLabels = {
+  absolutely: "Would share a home again",
+  maybe: "Maybe",
+  no: "Would not share a home again",
+};
 
 export function experienceCounts(reviews: readonly { recommendation: ResponseKey }[]) {
   const counts = { absolutely: 0, maybe: 0, no: 0 };
@@ -30,20 +38,27 @@ export function experienceCounts(reviews: readonly { recommendation: ResponseKey
   return counts;
 }
 
-/** With one or two reviews, totals would only repeat them and weigh each one too heavily. */
-const totalsFrom = 3;
-
-export function ExperienceBreakdown({ counts, name, as }: { counts: Record<ResponseKey, number>; name: string; as: "host" | "both" }) {
-  if (counts.absolutely + counts.maybe + counts.no < totalsFrom) return null;
-  return (
-    <ul className="mt-3 flex flex-col gap-y-2 text-ink-soft">
-      {responses.filter(key => counts[key] > 0).map(key => (
-        <li key={key} className="grid grid-cols-[auto_auto_1fr] items-center gap-1.5 text-sm leading-tight">
+export function ExperienceBreakdown({ counts, personal = false }: { counts: Record<ResponseKey, number>; personal?: boolean }) {
+  if (personal) return (
+    <ul className="mt-3 flex flex-col gap-x-5 gap-y-2 md:flex-row">
+      {responses.filter(({ key }) => counts[key] > 0).map(({ key, colour }) => (
+        <li key={key} className={`grid grid-cols-[auto_auto_1fr] items-center gap-1.5 text-sm leading-tight ${colour}`}>
           <ResponseIcon response={key} />
           <span className="font-retro text-lg leading-none tabular-nums">{counts[key]}</span>
-          <span>{againLabel(key, name, as)}</span>
+          <span>{personalLabels[key]}</span>
         </li>
       ))}
     </ul>
+  );
+  return (
+  <ul className="experience-breakdown mt-3 space-y-1.5 text-sm">
+    {responses.map(({ key, label, colour }) => (
+      <li key={key} className={`grid grid-cols-[1.125rem_auto_1fr] items-center gap-2 ${colour}`}>
+        <ResponseIcon response={key} />
+        <span className="font-semibold tabular-nums">{counts[key]}</span>
+        <span>· {label}</span>
+      </li>
+    ))}
+  </ul>
   );
 }

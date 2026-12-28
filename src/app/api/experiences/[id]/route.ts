@@ -1,43 +1,25 @@
 import { after } from "next/server";
 import { z } from "zod";
 import { authErrorResponse, requireApprovedMember, requirePublishingOnboarding } from "@/lib/session";
-import { onStayFeedbackFlagged, syncListingPost } from "@/lib/bot";
-import { CONCERN_DETAILS_MAX, concernTopics, type ConcernTopic } from "@/lib/experience-questions";
-import { saveReviewConcern } from "@/lib/stay-feedback";
+import { syncListingPost } from "@/lib/bot";
 import { toDayNumber } from "@/lib/dates";
 import { cancelExperiencePeriod, changeExperienceDates, confirmedExperienceReview, denyExperience, submitExperience, undoExperienceDenial } from "@/lib/home-sharing-experiences";
 import { postLimitResponse } from "@/lib/post-limits";
 import { putDatesBack } from "@/lib/stay-dates";
-import { onReviewsOut, onReviewWritten, onStayCancelled, onStayDatesChanged, onStayDenied } from "@/lib/stay-news";
+import { onStayCancelled, onStayDatesChanged, onStayDenied } from "@/lib/stay-news";
 import { awaitingMarketplaceAdmission } from "@/lib/onboarding-progress";
-
-const toTeam = z.object({
-  topics: z.array(z.enum(Object.keys(concernTopics) as [ConcernTopic, ...ConcernTopic[]])).max(Object.keys(concernTopics).length),
-  details: z.string().trim().max(CONCERN_DETAILS_MAX),
-  contact: z.boolean(),
-}).optional();
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const member = await requireApprovedMember();
     if (awaitingMarketplaceAdmission(member)) return new Response(null, { status: 403 });
     const id = z.uuid().safeParse((await params).id);
-    const body = await request.json().catch(() => null);
-    const input = confirmedExperienceReview.safeParse(body);
-    const concern = toTeam.safeParse(body?.concern);
-    if (!id.success || !input.success || !concern.success) return Response.json({ error: "Please check your answers." }, { status: 400 });
+    const input = confirmedExperienceReview.safeParse(await request.json().catch(() => null));
+    if (!id.success || !input.success) return Response.json({ error: "Please check your answers." }, { status: 400 });
     const status = await submitExperience(id.data, member.id, input.data);
     if (status === "missing") return new Response(null, { status: 404 });
-    let concernSent: boolean | null = null;
     if (status === "closed") return Response.json({ error: "This review can no longer be edited." }, { status: 409 });
-    if (input.data.recommendation === "no" && concern.data) {
-      // The review is in by now, so a note that doesn't get through mustn't look like a lost review.
-      const saved = await saveReviewConcern(id.data, member.id, concern.data).catch(() => ({ ok: false } as const));
-      if (saved?.ok && saved.flagOpened) after(() => onStayFeedbackFlagged(saved.id));
-      concernSent = saved && saved.ok;
-    }
-    after(() => status === "published" ? onReviewsOut(id.data) : onReviewWritten(id.data));
-    return Response.json({ status, concernSent });
+    return Response.json({ status });
   } catch (error) {
     return authErrorResponse(error) ?? Response.json({ error: "We couldn't save your experience. Try again." }, { status: 500 });
   }
@@ -56,7 +38,7 @@ const done = () => new Response(null, { status: 204 });
 const refused = (error: string, status = 409) => Response.json({ error }, { status });
 const missing = () => new Response(null, { status: 404 });
 
-/** Everything either of the two can change about a stay, except their own review. The other person is told about the dates. */
+/** Everything either of the two can change about a stay, except the review. The other person is told. */
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const member = await requireApprovedMember();

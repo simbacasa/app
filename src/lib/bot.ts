@@ -268,7 +268,7 @@ export async function onReviewWritten(reviewId: number) {
   if (!reviewsEnabled()) return;
   await quietly("tell someone about their review", async () => {
     const [review] = await getDb().select().from(reviews).where(eq(reviews.id, reviewId)).limit(1);
-    if (!review?.authorId) return;
+    if (!review) return;
     await dm(review.subjectId, `${escapeHtml(await nameOf(review.authorId))} wrote a review of you: ${siteUrl(`/members/${review.subjectId}`)}`);
     const [subject] = await getDb().select({ memberStatus: users.memberStatus }).from(users)
       .where(eq(users.id, review.subjectId)).limit(1);

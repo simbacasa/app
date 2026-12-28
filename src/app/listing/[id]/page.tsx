@@ -96,10 +96,9 @@ export default async function ListingPage({ params, searchParams }: {
     publishedExperiences(listing.hostId, listing.id),
     completedExperienceCount(listing.hostId),
   ]) : [[], 0] as const;
-  const hostName = listing.host.name?.trim().split(/\s+/)[0] || "this member";
   const experiences = reviews.length > 0 && (
-    <OfferExperiences counts={experienceCounts(reviews)} hostName={hostName}>
-      <ExperienceStories reviews={reviews} name={hostName} atThisHome showAll />
+    <OfferExperiences counts={experienceCounts(reviews)}>
+      <ExperienceStories reviews={reviews} hostName={listing.host.name?.trim().split(/\s+/)[0] || "this member"} showAll />
     </OfferExperiences>
   );
   const shareable = !isOwner && Boolean(await activeSharedPostOwner("offer", id));

@@ -120,6 +120,8 @@
   background-image: radial-gradient(circle at 1px 1px, #765c3815 .45px, transparent .65px);
   background-size: 4px 4px;
 }
+[data-member-palette="pastel"] .experience-breakdown > li { padding-inline: .35rem; }
+[data-member-palette="pastel"] .experience-breakdown > li:nth-child(1) { background: var(--color-petrol-tint); }
 
 [data-member-palette="pastel"] .btn-everyday:disabled {
   background: var(--color-background);
@@ -142,6 +144,12 @@
 }
 [data-member-palette="pastel"] .retro-tab:not([aria-current="page"]):hover {
   background: var(--color-gold-tint);
+}
+[data-member-palette="pastel"] .experience-breakdown > li:nth-child(2) {
+  background: var(--color-gold-tint);
+}
+[data-member-palette="pastel"] .experience-breakdown > li:nth-child(3) {
+  background: var(--pastel-warm-peach);
 }
 
 [data-member-palette="pastel"] .explore-paper,
