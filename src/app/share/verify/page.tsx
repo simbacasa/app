@@ -19,7 +19,7 @@ export default async function VerifyInvitationRequest({ searchParams }: {
         : valid ? <form method="post" action="/api/shared-invitations/verify" className="space-y-3">
           <p>Confirm your email address to send your invitation request.</p>
           <input type="hidden" name="token" value={token} />
-          <button type="submit" className="btn btn-primary">Confirm and send request</button>
+          <button type="submit" className="btn btn-primary">Send my request</button>
         </form> : <p>The link may have expired or the post may no longer be active.</p>}
       <Link href="/" className="v6-link inline-flex min-h-11 items-center">Explore SimbaCasa</Link>
     </div>

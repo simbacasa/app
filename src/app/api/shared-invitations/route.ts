@@ -1,15 +1,18 @@
 import { z } from "zod";
 import { applicationFormOrigin } from "@/lib/application-form-origin";
-import { answerSharedInvitation, beginSharedInvitation, sharedInvitationInbox } from "@/lib/shared-invitation-requests";
-import { authErrorResponse, requireActivatedMember } from "@/lib/session";
+import { after } from "next/server";
+import { announceSharedInvitation, answerSharedInvitation, askWithTelegram, beginSharedInvitation, sharedInvitationInbox } from "@/lib/shared-invitation-requests";
+import { authErrorResponse, requireActivatedMember, requireUser } from "@/lib/session";
 
 const headers = { "Cache-Control": "private, no-store" };
-const input = z.object({
+const post = z.object({
   kind: z.enum(["offer", "search"]),
   postId: z.number().int().min(1).max(2_147_483_647),
+  note: z.string().trim().min(1).max(600),
+});
+const input = post.extend({
   firstName: z.string().trim().min(1).max(64),
   email: z.string().trim().max(254).email(),
-  note: z.string().trim().min(1).max(600),
 });
 const reply = z.object({ id: z.uuid(), action: z.enum(["send", "decline"]) });
 const fail = (error: string, status: number) => Response.json({ error }, { status, headers });
@@ -26,7 +29,9 @@ export async function GET() {
 export async function POST(request: Request) {
   const origin = applicationFormOrigin(request);
   if (!origin) return fail("Reload the page and try again.", 403);
-  const parsed = input.safeParse(await request.json().catch(() => null));
+  const body = await request.json().catch(() => null);
+  if (body?.with === "telegram") return askSignedIn(request, body);
+  const parsed = input.safeParse(body);
   if (!parsed.success) return fail("Check your first name, email and note, then try again.", 400);
   try {
     const result = await beginSharedInvitation(request, origin, parsed.data);
@@ -35,6 +40,22 @@ export async function POST(request: Request) {
     return Response.json({ ok: true }, { status: 202, headers });
   } catch {
     return fail("Couldn’t start your request. Please try again later.", 500);
+  }
+}
+
+async function askSignedIn(request: Request, body: unknown) {
+  const parsed = post.safeParse(body);
+  if (!parsed.success) return fail("Write a little note, then try again.", 400);
+  try {
+    const result = await askWithTelegram(request, await requireUser(), parsed.data);
+    if (result.status === "limited") return fail("Please wait before making another request.", 429);
+    if (result.status === "not-needed") return fail("You don’t need an invitation any more. Reload the page to carry on.", 409);
+    if (result.status === "unavailable") return fail("Invitation requests are unavailable for this post right now.", 409);
+    const { id } = result;
+    if (id) after(() => announceSharedInvitation(id));
+    return Response.json({ ok: true }, { status: 201, headers });
+  } catch (error) {
+    return authErrorResponse(error) ?? fail("Couldn’t send your request. Please try again later.", 500);
   }
 }
 

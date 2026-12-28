@@ -14,7 +14,6 @@ const emailScenarios = {
   identity: "identity-retry",
   idPhotosExpired: "id-photos-expired",
   rejected: "application-declined",
-  invitationRequest: "invitation-request",
 } as const satisfies Partial<Record<CommunityMessage, EmailScenario>>;
 
 /** News a person has to hear: by Telegram, or by email when Telegram can't reach them. Safe to repeat with the same key. */

@@ -64,7 +64,7 @@ async function exportCollection() {
         "reactivated-combined-search": "/requests/42",
         "application-followup": "/join",
         "identity-retry": "/verify",
-        "invitation-request": "/invite",
+        "invitation-request": "/invite/request/PREVIEW-ONLY",
         "stay-recorded": "/experiences/PREVIEW-ONLY",
         "stay-cancelled": "/experiences/PREVIEW-ONLY",
         "stay-changed": "/experiences/PREVIEW-ONLY",
