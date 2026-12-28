@@ -4,7 +4,7 @@ import { getSql } from "@/db";
 import { againLabel } from "@/components/experience-breakdown";
 import { formatDay, formatRange, todayInBerlin } from "@/lib/dates";
 import { experienceAnswerLabels, experienceQuestions } from "@/lib/experience-questions";
-import { openDisagreement, reviewWindowDays, type ExperienceReview } from "@/lib/home-sharing-experiences";
+import { disputedStayCount, openDisagreement, reviewWindowDays, unseenNoCount, type ExperienceReview } from "@/lib/home-sharing-experiences";
 import { hqActionLabel } from "@/lib/hq-labels";
 
 const pageSize = 50;
@@ -110,15 +110,17 @@ async function Reviews({ canWrite, canReadConcerns, q, arrangement, page }: Prop
   }
   const search = (q ?? "").trim();
   const offset = (page - 1) * pageSize;
-  const [openRows, rows] = await Promise.all([
+  const [openRows, rows, disputed, no] = await Promise.all([
     search ? [] : loadStays("open", {}),
     loadStays(search ? "search" : "rest", { q: search, offset }),
+    disputedStayCount(),
+    unseenNoCount(),
   ]);
   const [open, stays] = await Promise.all([withReviews(openRows.slice(0, pageSize), canReadConcerns), withReviews(rows.slice(0, pageSize), canReadConcerns)]);
   return <>
     {!search && page === 1 && <section className="mb-10" aria-labelledby="to-look-at">
       <h2 id="to-look-at" className="v6-h2 flex items-center gap-3">To look at
-        {open.length > 0 && <span className="bg-gold px-1.5 font-retro text-lg leading-tight text-petrol-deep">{openRows.length > pageSize ? `${pageSize}+` : open.length}</span>}</h2>
+        {open.length > 0 && <span className="bg-gold px-1.5 font-retro text-lg leading-tight text-petrol-deep">{disputed + no}</span>}</h2>
       {open.length === 0 ? <p className="mt-2 text-ink-muted">Nothing right now.</p>
         : <div className="mt-3 divide-y divide-line-strong border-y border-line-strong">{open.map(item => <article key={item.stay.id} className="py-6">
           <h3 className="v6-h3 mb-1 text-petrol">{headline(item.stay)}</h3>

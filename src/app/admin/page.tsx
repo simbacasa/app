@@ -15,10 +15,11 @@ import { hostedIdentityStatus } from "@/lib/identity-check-status";
 import { currentHostedIdentityAttempt, currentIdentityProviderStatuses } from "@/lib/identity-provider";
 import { generalInterfaceLanguage } from "@/lib/interface-language";
 import { reportCategories, reportCategoryLabel } from "@/lib/report-categories";
+import { MembershipTabs } from "@/components/hq-membership-tabs";
 import { HqMemberActions, type MemberChoice } from "@/components/hq-member-actions";
 import { canRetainSafetyReason, isSafetyReason, safetyMatchingKey, safetyReasons } from "@/lib/hq-safety-policy";
 import { listHqSafetyFlags, matchHqSafetyFlags } from "@/lib/hq-member-safety";
-import { approvedMemberActivationStatus, applicationReviewCase, applicationReviewTiming, identityStatusExplanation, providerApprovalPending } from "@/lib/hq-application-review";
+import { approvedMemberActivationStatus, applicationReviewCase, applicationReviewTiming, diditReviewNeeded, identityStatusExplanation, providerApprovalPending } from "@/lib/hq-application-review";
 import { accountEmailNeeded, onboardingReady } from "@/lib/onboarding-progress";
 import { WithdrawalReview } from "@/components/withdrawal-review";
 import { contribution, membershipPaymentsEnabled } from "@/lib/membership-contract";
@@ -36,14 +37,14 @@ import { HOLD_MAX_DAYS } from "@/lib/concern-policy";
 import { identityLimitsReached } from "@/lib/identity-check-limits";
 import { aiFillLimitReached } from "@/lib/publishing-extraction-limit";
 import { recentReturnedPayments } from "@/lib/membership-returned-payment";
-import { claimsForTeam } from "@/lib/stay-claims";
-import { disputedStayCount, unseenNoCount } from "@/lib/home-sharing-experiences";
+import { hqOpenWork } from "@/lib/hq-work";
 import { feedbackForAdmin, MOOD_LABEL, openSupportCounts } from "@/lib/stay-feedback";
 import { formatDay, formatRange, fromDayNumber, toDayNumber, todayInBerlin } from "@/lib/dates";
 import { JoinReviewActions, IdIdentityForm, IdReviewActions, HqIdPhotos, UnavailableApplicationApproval } from "@/components/join-review-actions";
 import { overdueIdentityCleanupCount, pendingIdChecks } from "@/lib/id-check";
 import { applicationQuestions, isApplicationQuestion, referralOptions, type ApplicationProfile } from "@/lib/application-profile";
 import { normaliseApplicationSocialLink, socialLabel } from "@/lib/social-link";
+import { telegramUrl } from "@/lib/contact";
 import { AvatarZoom } from "@/components/avatar-zoom";
 
 import { hqActionLabel, hqReasonLabel, hqStatusLabel } from "@/lib/hq-labels";
@@ -61,6 +62,8 @@ const dateTime = (d: Date) => new Date(d).toLocaleString("en-GB", { dateStyle: "
 const who = (u: { name: string | null; telegramHandle: string | null }) =>
   [u.name, u.telegramHandle].filter(Boolean).join(" · ") || "a member";
 
+const euros = (cents: number | string) => new Intl.NumberFormat("en-GB", { style: "currency", currency: "EUR" }).format(Number(cents) / 100);
+
 function hqMemberUrl(id: string) {
   return `/admin?${new URLSearchParams({ view: "members", member: id })}#member-detail`;
 }
@@ -70,7 +73,7 @@ function memberStatusLabel(person: Parameters<typeof onboardingReady>[0] & { joi
   if (onboardingReady(person)) return "Active";
   if (person.memberStatus === "member") return approvedMemberActivationStatus(person) ?? "Awaiting activation";
   if (person.memberStatus === "rejected") return "Rejected";
-  return person.joinRequestedAt ? "Application submitted" : "Invited";
+  return person.joinRequestedAt ? "Application submitted" : "Hasn’t applied yet";
 }
 
 function InboxNotification({ dispatch, notifiedAt }: {
@@ -155,13 +158,12 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       ))
       .orderBy(sql`case when ${reports.status} = 'open' then 0 else 1 end`, desc(reports.createdAt))
       .limit(100) : Promise.resolve([]),
-    readsConcerns && (area === "overview" || (showReports && tab === "stays")) ? feedbackForAdmin() : Promise.resolve([]),
+    showReports && tab === "stays" ? feedbackForAdmin() : Promise.resolve([]),
     owner && area === "overview" ? overdueIdentityCleanupCount() : 0,
   ]);
   const [metrics] = owner && area === "overview" ? await getSql()`
     SELECT
       (SELECT count(*)::int FROM users WHERE member_status='member' AND NOT is_banned) AS approved,
-      (SELECT count(*)::int FROM reports WHERE status='open') AS open_reports,
       (SELECT count(*)::int FROM users WHERE member_status='member' AND id_check_status='verified' AND NOT is_banned
         AND (NOT community_activation_required OR community_activated_at IS NOT NULL)) AS verified,
       (SELECT count(*)::int FROM users WHERE member_status='member' AND NOT is_banned
@@ -171,10 +173,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       (SELECT count(*)::int FROM users WHERE member_status='member' AND NOT is_banned AND invited_by_id IS NOT NULL) AS invited,
       (SELECT count(*)::int FROM membership_billing WHERE status='active' AND subscription_id IS NOT NULL) AS paid,
       (SELECT coalesce(sum(contribution_cents),0) FROM membership_billing WHERE status='active' AND billing_interval='month' AND subscription_id IS NOT NULL) AS gross,
-      (SELECT coalesce(sum(contribution_cents),0) FROM membership_billing WHERE status='active' AND billing_interval='year' AND subscription_id IS NOT NULL) AS annual_gross,
-      (SELECT count(*)::int FROM membership_billing WHERE failed_invoice_id IS NOT NULL) AS payments,
-      (SELECT count(*)::int FROM membership_declarations WHERE kind='withdraw' AND reviewed_at IS NULL) AS withdrawals,
-      (SELECT count(*)::int FROM telegram_posts WHERE state IN ('failed','unknown')) AS telegram
+      (SELECT coalesce(sum(contribution_cents),0) FROM membership_billing WHERE status='active' AND billing_interval='year' AND subscription_id IS NOT NULL) AS annual_gross
   ` : [];
   const [activeOffers, activeSearches] = owner && area === "overview" ? await activePostCounts() : [0, 0];
   const funnel = owner && area === "overview" ? await getSql()<{ metric: string; total: number }[]>`
@@ -196,9 +195,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const declarations = showDeclarations ? await getDb().select().from(membershipDeclarations)
     .orderBy(sql`case when ${membershipDeclarations.kind} = 'withdraw' and ${membershipDeclarations.reviewedAt} is null then 0 else 1 end`, desc(membershipDeclarations.submittedAt)).limit(50) : [];
   const openSupport = owner && showReports ? await openSupportCounts() : null;
-  const unconfirmedStays = owner && area === "overview" ? (await claimsForTeam()).length : 0;
-  const disputedStays = owner && area === "overview" ? await disputedStayCount() : 0;
-  const unseenNo = owner && area === "overview" ? await unseenNoCount() : 0;
+  const work = area === "overview" ? await hqOpenWork(owner, readsConcerns) : null;
   const returnedPayments = owner && area === "overview" ? await recentReturnedPayments() : [];
   const identityLimits = canReadIdentity && area === "overview" ? await identityLimitsReached() : [];
   const aiFillLimit = owner && area === "overview" ? await aiFillLimitReached() : null;
@@ -225,6 +222,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     }).from(users).where(and(eq(users.invitedById, selectedMember.person.id),
       sql`not exists (select 1 from hq_accounts a where a.user_id = ${users.id})`))
       .orderBy(desc(users.createdAt), users.id),
+    getSql()`SELECT r.id,r.status,r.created_at,r.category,r.request_id IS NOT NULL AS is_search FROM reports r
+      LEFT JOIN listings l ON l.id=r.listing_id LEFT JOIN housing_requests s ON s.id=r.request_id
+      WHERE coalesce(r.reported_member_id,l.host_id,s.seeker_id)=${selectedMember.person.id} ORDER BY r.created_at DESC LIMIT 50`,
   ]) : null;
 
   const manualRequests = canReadIdentity && (area === "overview" || area === "verification") ? await manualIdentityRequests() : [];
@@ -278,7 +278,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     : application === "manual" ? manualCases
     : application === "ready" ? readyCases
     : reviewQueue.filter(({ person, community, idCheck }) => area === "applications" ? community
-      : Boolean(idCheck || identityOverview?.history.has(person.id) || identityOverview?.requests.has(person.id)));
+      : Boolean(idCheck || identityOverview?.history.has(person.id) || identityOverview?.requests.has(person.id)))
+      // Finished ID checks only show when someone looks for them.
+      .filter(({ review }) => area === "applications" || application === "all" || query || review.nextStep.kind !== "closed");
   const visibleQueue = filteredQueue.filter(({ person }) => who(person).toLowerCase().includes(query));
   const selectedCase = member ? reviewQueue.find(({ person }) => person.id === member) : undefined;
   if (selectedCase && !visibleQueue.includes(selectedCase)) visibleQueue.push(selectedCase);
@@ -310,110 +312,177 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     .filter(([key]) => isSafetyReason(key) && canRetainSafetyReason(key)));
   const ownerCanWrite = canWrite && admin.role === "owner";
 
+  // The overview, most urgent first. Zeros only appear in the one line below the list.
+  const diditCases = reviewQueue.filter(entry => entry.review.identity === diditReviewNeeded);
+  const tasks: { count: number; title: string; short: string; href: string; detail?: string }[] = work ? [
+    ...(readsConcerns ? [{ count: work.stays, title: "Concerns about a stay", short: "concerns about a stay", detail: "A member said something wasn’t right.", href: "/admin?view=reports&supportTab=stays" }] : []),
+    ...(owner ? [
+      { count: work.reports, title: "Reports to look at", short: "reports", detail: "About a post, a review or a member.", href: "/admin?view=reports" },
+      { count: work.support, title: "Messages to our team", short: "messages", detail: "Someone wrote to us and nobody has picked it up yet.", href: "/admin?view=reports&supportTab=support" },
+    ] : []),
+    { count: work.applications, title: "Applications to decide", short: "applications", detail: "ID checked and form complete. They only wait for our decision.", href: "/admin?view=applications&application=ready" },
+    { count: work.idPhotos, title: "ID photos to compare", short: "ID photos", detail: "Photos are deleted if nobody looks at them within seven days.", href: "/admin?view=verification&application=manual" },
+    ...(canReadIdentity ? [
+      { count: diditCases.length, title: "ID checks to decide in Didit", short: "checks in Didit", detail: "Didit wasn’t sure and asks us.", href: "/admin?view=verification" },
+      { count: syncCases.length, title: "Passed ID checks not updated yet", short: "ID updates", detail: "The provider said yes, SimbaCasa doesn’t know yet. It checks again once a day.", href: "/admin?view=verification&application=sync" },
+    ] : []),
+    ...(owner ? [
+      { count: work.withdrawals, title: "Withdrawals to review", short: "withdrawals", detail: "Someone withdrew from their membership and may get money back.", href: "/admin?view=declarations" },
+      { count: work.contacts, title: "Members who want to talk about their membership", short: "membership questions", detail: "They asked us to get in touch privately.", href: "/admin/membership#membership-support-queue" },
+      { count: work.payments, title: "Failed payments", short: "failed payments", detail: "A renewal couldn’t be charged.", href: "/admin/membership?tab=failed" },
+      { count: work.claims, title: "Stays a host didn’t confirm", short: "unconfirmed stays", detail: "A guest asked us to look at it.", href: "/admin/operations?tab=connections" },
+      { count: work.disputed, title: "Stays the two members disagree on", short: "disputed stays", detail: "One of them says it never took place.", href: "/admin/operations?tab=experiences&status=disputed" },
+      { count: work.no, title: "“No” to sharing a home again", short: "“No” answers", detail: "A member wouldn’t share a home with the other person again.", href: "/admin/operations?tab=experiences&status=no" },
+      { count: work.feedback, title: "Feedback to read", short: "feedback", detail: "Ideas and comments from the contact form.", href: "/admin?view=reports&supportTab=feedback" },
+      { count: work.telegram, title: "Telegram posts to check", short: "Telegram posts", detail: "Telegram didn’t confirm that the post is in the group.", href: "/admin/operations?tab=telegram&status=attention" },
+      { count: overdueIdentityCleanup, title: "ID photos that couldn’t be deleted", short: "photo deletion", detail: "Stuck for at least a day. Ezequiel can help.", href: "/admin/operations?tab=settings" },
+    ] : []),
+  ] : [];
+  /** The page of the menu a task belongs to, in the same words. */
+  const place = (href: string) => href.includes("view=reports") ? "Support & Reports" : href.includes("view=applications") ? "Applications"
+    : href.includes("view=verification") ? "ID checks" : href.includes("view=declarations") || href.includes("/membership") ? "Memberships"
+    : href.includes("tab=connections") ? "Stays" : href.includes("tab=experiences") ? "Public Stay Reviews"
+    : href.includes("tab=telegram") ? "Telegram" : "Settings and log";
+  const todo = tasks.filter(task => task.count > 0);
+  const clear = tasks.filter(task => task.count === 0).map(task => task.short);
+  const waitingForThem = work ? requests.filter(({ person }) => !checks.has(person.id)).length - work.applications : 0;
+  const notes: { key: string; text: string; href?: string }[] = area === "overview" ? [
+    ...returnedPayments.map(({ key, userId, name, cents, endedNow }) => ({
+      key, href: `/admin/membership?${new URLSearchParams({ member: userId })}`,
+      text: `${name ?? "A member"}’s bank took back their membership payment of ${contribution(cents, "en")}.${endedNow
+        ? " Their paid membership has ended and won’t renew." : " It was for an earlier period that had already ended, so nothing else changed."}`,
+    })),
+    ...identityLimits.map(({ provider, day, limit, today: stillToday }) => ({
+      key: `limit-${provider}`, href: "/admin?view=verification#manual-id-checks",
+      text: `All ${limit} ${provider === "all" ? "automatic ID checks" : "ID checks at Stripe"} for ${stillToday ? "today are" : `${formatDay(day)} were`} used up. ${
+        provider === "stripe" ? `Checks with Didit ${stillToday ? "carry" : "carried"} on.`
+          : stillToday ? "Until midnight, new applicants are asked to use our own check." : "New applicants were asked to use our own check."}`,
+    })),
+    ...(aiFillLimit !== null ? [{ key: "ai-fill",
+      text: `All ${aiFillLimit.toLocaleString("en-GB")} texts Claude reads in a month are used up. Until next month, members fill in their posts by hand. The address check carries on.` }] : []),
+    ...(manualRequests.length ? [{ key: "manual-id", href: "/admin?view=verification#manual-id-checks",
+      text: `${manualRequests.length === 1 ? "One person wants" : `${manualRequests.length} people want`} our team to check their ID and still ${manualRequests.length === 1 ? "has" : "have"} to send photos.` }] : []),
+    ...(waitingForThem > 0 ? [{ key: "waiting-applications", href: "/admin?view=applications",
+      text: `${waitingForThem === 1 ? "One application isn’t" : `${waitingForThem} applications aren’t`} ready for a decision yet.` }] : []),
+  ] : [];
+
+  /** Everything HQ can do with one member. The list and the member's own page show the same button. */
+  const memberActions = (person: (typeof members)[number]["person"]) => {
+    const flag = flagsByMember.get(person.id);
+    const choices: MemberChoice[] = [];
+    if (canWrite && !person.isAdmin && !person.isBanned && person.memberStatus === "member") choices.push({
+      action: person.invitationsDisabled ? "enable-invitations" : "disable-invitations",
+      label: person.invitationsDisabled ? "Enable invitations" : "Disable invitations",
+    });
+    if (canWrite && !person.isAdmin && (person.isBanned || person.memberStatus === "member")) choices.push({
+      action: person.isBanned ? "restore" : "suspend", label: removals.removed.has(person.id) ? "Let back in" : person.isBanned ? "Restore member" : "Suspend member",
+    });
+    if (canWrite && !person.isAdmin && person.memberStatus === "member" && !removals.removed.has(person.id)) {
+      choices.push({ action: "remove", label: "Remove member" });
+    }
+    if (canWrite && !person.isAdmin) {
+      choices.push({ action: "flag", label: flag ? "Correct safety flag" : "Flag member", categories: safetyReasons, category: flag?.reason, context: flag?.context });
+      if (flag) choices.push({ action: "remove-flag", label: "Remove safety flag" });
+      choices.push({ action: "delete", label: "Delete member" });
+      if (canRetain) choices.push({ action: "delete-and-flag", label: "Delete and flag member", categories: retentionReasons });
+    }
+    return <HqMemberActions target={person.id} name={who(person)}
+      choices={choices} impact={{ removed: removals.removed.has(person.id), offers: person.activeOffers, searches: person.activeSearches, billing: person.billingStatus, refundCents: removals.refunds.get(person.id) ?? 0 }} />;
+  };
+  const flagNote = (id: string) => {
+    const flag = flagsByMember.get(id);
+    return flag && <details className="text-sm">
+      <summary className="cursor-pointer">Flagged · {safetyReasons[flag.reason]} · Until {date(flag.expiresAt)}</summary>
+      <p className="break-words">Recorded {date(flag.createdAt)} by {flag.actorId}</p>
+      {flag.context && <p className="whitespace-pre-wrap break-words">{flag.context}</p>}
+    </details>;
+  };
+  const listedMembers = (matchingMembers ?? members).filter(({ person }) => !memberStatus || ({
+    active: onboardingReady(person),
+    awaiting: !person.isBanned && person.memberStatus === "member" && !onboardingReady(person),
+    applying: !person.isBanned && person.memberStatus !== "member",
+    suspended: person.isBanned || removals.removed.has(person.id), flagged: flagsByMember.has(person.id),
+  })[memberStatus]);
+  const memberStatusNow = (person: (typeof members)[number]["person"]) => removals.removed.has(person.id) ? "Removed"
+    : !person.isBanned && approvedMemberActivationStatus(person) || memberStatusLabel(person);
+
   return (
     <div className="mx-auto max-w-3xl px-4 py-8">
       <HqLegacySection />
-      <h1 className="v6-h1 text-petrol">{{ overview: "HQ overview", applications: "Applications", verification: "Verification",
-        reports: "Support & Reports", members: "Members", declarations: "Membership declarations" }[area]}</h1>
+      <h1 className="v6-h1 text-petrol">{{ overview: "HQ overview", applications: "Applications", verification: "ID checks",
+        reports: "Support & Reports", members: "Members", declarations: "Memberships" }[area]}</h1>
       {area === "overview" && <>
-      <h2 className="v6-h2 mt-4">Needs attention</h2>
-      {overdueIdentityCleanup > 0 && <p role="status" className="mt-3 border border-line p-3 text-sm">
-        {overdueIdentityCleanup} identity evidence deletion tasks have been unresolved for at least 24 hours. Check the private cleanup queue.
-      </p>}
-      {openFlags > 0 && <p role="status" className="mt-3 border-2 border-delete bg-paper p-3">
-        <strong>{openFlags === 1 ? "A member said something wasn’t right about a stay." : `${openFlags} times, members said something wasn’t right about a stay.`}</strong>{" "}
-        <Link className="v6-link" href="/admin?view=reports&supportTab=stays">Have a look</Link>
-      </p>}
-      {unconfirmedStays > 0 && <p role="status" className="mt-3 border border-line bg-paper p-3">
-        {unconfirmedStays === 1 ? "A guest asked us to look at a stay their host didn’t confirm." : `Guests asked us to look at ${unconfirmedStays} stays their hosts didn’t confirm.`}{" "}
-        <Link className="v6-link" href="/admin/operations?tab=connections">Have a look</Link>
-      </p>}
-      {disputedStays > 0 && <p role="status" className="mt-3 border border-line bg-paper p-3">
-        {disputedStays === 1 ? "Two members disagree on whether a stay took place." : `For ${disputedStays} stays, the two members disagree on whether they took place.`}{" "}
-        <Link className="v6-link" href="/admin/operations?tab=experiences&status=disputed">Have a look</Link>
-      </p>}
-      {unseenNo > 0 && <p role="status" className="mt-3 border border-line bg-paper p-3">
-        {unseenNo === 1 ? "A member answered “No” to sharing a home with someone again." : `${unseenNo} times, members answered “No” to sharing a home with someone again.`}{" "}
-        <Link className="v6-link" href="/admin/operations?tab=experiences&status=no">Have a look</Link>
-      </p>}
-      {identityLimits.map(({ provider, day, limit, today: stillToday }) => <p key={provider} role="status" className="mt-3 border border-line bg-paper p-3">
-        <strong>All {limit} {provider === "all" ? "automatic ID checks" : "ID checks at Stripe"} for {stillToday ? "today are" : `${formatDay(day)} were`} used up.</strong>{" "}
-        {provider === "stripe" ? `Checks with Didit ${stillToday ? "carry" : "carried"} on.`
-          : stillToday ? "Until midnight, new applicants are asked to use our own check." : "New applicants were asked to use our own check."}{" "}
-        <Link className="v6-link" href="/admin?view=verification#manual-id-checks">Have a look</Link>
-      </p>)}
-      {aiFillLimit !== null && <p role="status" className="mt-3 border border-line bg-paper p-3">
-        <strong>All {aiFillLimit.toLocaleString("en-GB")} texts Claude reads in a month are used up.</strong>{" "}
-        Until next month, members fill in their posts by hand. The address check carries on.
-      </p>}
-      {returnedPayments.map(({ key, userId, name, cents, endedNow }) => <p key={key} role="status" className="mt-3 border border-line bg-paper p-3">
-        {name ?? "A member"}’s bank took back their membership payment of {contribution(cents, "en")}.
-        {endedNow ? " Their paid membership has ended and won’t renew." : " It was for an earlier period that had already ended, so nothing else changed."}{" "}
-        <Link className="v6-link" href={`/admin/membership?${new URLSearchParams({ member: userId })}`}>Have a look</Link>
-      </p>)}
-      <dl className="my-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div><dt>Applications ready for review</dt>
-          <dd className="font-retro text-2xl"><Link href="/admin?view=applications&application=ready">{readyCases.length}</Link></dd>
-          <dd><Link className="v6-link text-sm" href="/admin?view=applications">All open applications ({requests.length})</Link></dd>
-        </div>
-        <div><dt>ID photos to review</dt><dd className="font-retro text-2xl"><Link href="/admin?view=verification&application=manual">{manualCases.length}</Link></dd></div>
-        {canReadIdentity && <div><dt>Passed ID checks not updated yet</dt><dd className="font-retro text-2xl"><Link href="/admin?view=verification&application=sync">{syncCases.length}</Link></dd></div>}
-        {canReadIdentity && <div><dt>Members asking us to check their ID</dt><dd className="font-retro text-2xl"><Link href="/admin?view=verification#manual-id-checks">{manualRequests.length}</Link></dd></div>}
-        {owner && <div><dt>Unresolved reports</dt><dd className="font-retro text-2xl"><Link href="/admin?view=reports">{metrics?.open_reports ?? 0}</Link></dd></div>}
-        {readsConcerns && <div><dt>Private stay feedback to handle</dt><dd className="font-retro text-2xl"><Link href="/admin?view=reports&supportTab=stays">{openFlags}</Link></dd></div>}
-        {metrics && <>
-          <div><dt>Withdrawals awaiting review</dt><dd className="font-retro text-2xl"><Link href="/admin?view=declarations">{metrics.withdrawals}</Link></dd></div>
-          <div><dt>Failed payments</dt><dd className="font-retro text-2xl"><Link href="/admin/membership?tab=failed">{metrics.payments}</Link></dd></div>
-          <div><dt>Telegram posts needing review</dt><dd className="font-retro text-2xl"><Link href="/admin/operations?tab=telegram&status=attention">{metrics.telegram}</Link></dd></div>
-        </>}
-      </dl>
-      {metrics && <h2 className="v6-h2 mt-6">Community snapshot</h2>}
-      {metrics && <dl className="mb-5 grid grid-cols-2 gap-3 border border-line bg-paper p-4 text-sm sm:grid-cols-3">
-        <div><dt>Approved members</dt><dd>{metrics.approved}</dd></div>
-        <div><dt>Activated verified members</dt><dd>{metrics.verified}</dd></div>
-        <div><dt>Approved, awaiting activation</dt><dd>{metrics.awaiting_joining}</dd></div>
-        <div><dt>Joined this month</dt><dd>{metrics.joined}</dd></div>
-        <div><dt>Joined through an invitation</dt><dd>{metrics.invited}</dd></div>
-        <div><dt>Active paid subscriptions</dt><dd>{metrics.paid}</dd></div>
-        <div><dt>Active home offers</dt><dd><Link href="/admin/operations?tab=offers&status=published" className="v6-link">{activeOffers}</Link></dd></div>
-        <div><dt>Active home searches</dt><dd><Link href="/admin/operations?tab=searches&status=open" className="v6-link">{activeSearches}</Link></dd></div>
-        <div><dt>Gross monthly contributions incl. VAT</dt><dd>{new Intl.NumberFormat("en-GB", { style: "currency", currency: "EUR" }).format(Number(metrics.gross) / 100)}</dd></div>
-        <div><dt>Gross annual contributions incl. VAT</dt><dd>{new Intl.NumberFormat("en-GB", { style: "currency", currency: "EUR" }).format(Number(metrics.annual_gross) / 100)}</dd></div>
-      </dl>}
+      <h2 className="v6-h2 mt-6">{todo.length ? "Waiting for us" : "Nothing is waiting for us"}</h2>
+      {todo.length > 0 && <ul className="mt-3 divide-y divide-line-strong border-y border-line-strong">
+        {todo.map(({ count, title, detail, href }) => <li key={title}>
+          <Link href={href} className="group flex min-h-14 items-center gap-4 py-3">
+            <span className="min-w-9 shrink-0 bg-gold px-1.5 text-center font-retro text-2xl leading-8 text-petrol-deep">{count}</span>
+            <span className="min-w-0 grow">
+              <span className="block font-medium text-petrol group-hover:underline">{title}</span>
+              {detail && <span className="block text-sm text-ink-muted">{detail}</span>}
+            </span>
+            <span className="hidden shrink-0 text-sm text-ink-muted sm:block">{place(href)}</span>
+            <span aria-hidden="true" className="text-petrol">›</span>
+          </Link>
+        </li>)}
+      </ul>}
+      {todo.length > 0 && clear.length > 0 && <p className="mt-3 text-sm text-ink-muted">Nothing waiting: {clear.join(", ")}.</p>}
 
-      {funnel.length > 0 && <details className="my-4 border border-line bg-paper p-4">
-        <summary className="cursor-pointer">Launch activity in the last 30 days</summary>
-        <dl className="mt-3 grid gap-2 sm:grid-cols-2">{funnel.map(({ metric, total }) =>
-          <div key={metric}><dt>{metric}</dt><dd className="font-retro">{total}</dd></div>)}</dl>
+      {(notes.length > 0) && <>
+        <h2 className="v6-h2 mt-8">Good to know</h2>
+        <ul className="mt-3 divide-y divide-line-strong border-y border-line-strong">{notes.map(({ key, text, href }) =>
+          <li key={key} className="py-3">{text}{href && <>{" "}<Link className="v6-link" href={href}>Have a look</Link></>}</li>)}</ul>
+      </>}
+
+      {metrics && <>
+        <h2 className="v6-h2 mt-8">Our community</h2>
+        <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-5 border-t border-line-strong pt-4 sm:grid-cols-5">
+          {[
+            { label: "Active members", value: metrics.verified, href: "/admin?view=members&memberStatus=active", detail: `of ${metrics.approved} approved` },
+            { label: "Joined this month", value: metrics.joined, detail: `${metrics.invited} ever by invitation` },
+            { label: "Homes online", value: activeOffers, href: "/admin/operations?tab=offers&status=published" },
+            { label: "Searches online", value: activeSearches, href: "/admin/operations?tab=searches&status=open" },
+            { label: "Paid memberships", value: metrics.paid, href: "/admin/membership", detail: [
+              Number(metrics.annual_gross) > 0 && `${euros(metrics.annual_gross)} a year`, Number(metrics.gross) > 0 && `${euros(metrics.gross)} a month`,
+            ].filter(Boolean).join(" and ") },
+          ].map(({ label, value, href, detail }) => <div key={label}>
+            <dt className="text-sm">{label}</dt>
+            <dd className="font-retro text-3xl leading-tight text-petrol">{href ? <Link href={href} className="hover:underline">{value}</Link> : value}</dd>
+            {detail && <dd className="text-xs text-ink-muted">{detail}</dd>}
+          </div>)}
+        </dl>
+      </>}
+
+      {funnel.length > 0 && <details className="mt-6 border-y border-line-strong py-3">
+        <summary className="cursor-pointer">What happened in the last 30 days</summary>
+        <dl className="mt-3 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">{funnel.map(({ metric, total }) =>
+          <div key={metric} className="flex items-baseline justify-between gap-3"><dt>{metric}</dt><dd className="font-retro text-xl">{total}</dd></div>)}</dl>
       </details>}
 
       </>}
 
       {reviewing && <section id="applications">
-        {area === "verification" && showSandboxIdentity && <HqIdentitySandboxSummary stats={identityStats} primary={identityPrimary} switches={identitySwitches}
-          canConfigure={ownerCanWrite && !!stripeSettings?.startEnabled && !!diditConfig()
-            && process.env.IDENTITY_SANDBOX_ALLOW_STRIPE_PRIMARY === "true"} />}
-        {area === "verification" && canReadIdentity && <section id="manual-id-checks" className="mt-4">
+        {area === "verification" && canReadIdentity && <section id="manual-id-checks" className={manualRequests.length ? "mt-4" : "sr-only"}>
           <h2 className="v6-h2 text-petrol">Members asking us to check their ID</h2>
           <p className="text-sm text-ink-muted">{manualRequests.length
             ? "These people asked for a manual check and haven’t sent their photos yet. Once they do, they move to the list below."
             : "Nobody is waiting for a manual ID check."}</p>
-          {manualRequests.length > 0 && <ul className="my-3 divide-y divide-line border border-line bg-paper">
-            {manualRequests.map(person => <li key={person.id} className="p-3 text-sm">
+          {manualRequests.length > 0 && <ul className="my-3 divide-y divide-line-strong border-y border-line-strong">
+            {manualRequests.map(person => <li key={person.id} className="py-3 text-sm">
               <Link className="v6-link" href={`/admin?view=${area}&member=${encodeURIComponent(person.id)}#application-${encodeURIComponent(person.id)}`}>{who(person)}</Link>
               <span className="block break-words text-ink-muted">{[person.email, `Requested ${date(person.requestedAt)}`].filter(Boolean).join(" · ")}</span>
             </li>)}
           </ul>}
         </section>}
-        <h2 id="verification" className="v6-h2 mt-4">{area === "applications" ? "Review queue" : "Identity checks"}</h2>
+        <h2 id="verification" className="sr-only">{area === "applications" ? "Open applications" : "ID checks"}</h2>
         <form className="my-3 flex flex-wrap items-end gap-2" action="/admin">
           <input type="hidden" name="view" value={area} />
-          <label className="grow"><span className="label">Search applicants</span><input name="q" className="field" defaultValue={q} maxLength={100} /></label>
-          <label><span className="label">Review type</span><select name="application" defaultValue={application ?? ""} className="field"><option value="">All cases</option>{area === "applications" ? <option value="ready">Ready for community review</option> : <><option value="sync">{providerApprovalPending}</option><option value="manual">Submitted for manual review</option></>}</select></label>
+          <label className="grow"><span className="label">Name or Telegram username</span><input name="q" className="field" defaultValue={q} maxLength={100} /></label>
+          <label className="grow sm:w-60 sm:grow-0"><span className="label">Show</span><select name="application" defaultValue={application ?? ""} className="field">{area === "applications" ? <><option value="">All open applications</option><option value="ready">Ready for our decision</option></> : <><option value="">Not finished yet</option><option value="manual">Photos to compare</option><option value="sync">{providerApprovalPending}</option><option value="all">Finished ones too</option></>}</select></label>
           <button className="btn btn-secondary">Filter</button>
         </form>
-        {visibleQueue.length === 0 && <p className="text-ink-muted">No cases match these filters.</p>}
-        <div className="space-y-3">
+        {visibleQueue.length === 0 && <p className="mt-4 text-ink-muted">{query || application ? "Nothing matches this search." : area === "applications" ? "No open applications." : "No open ID checks."}</p>}
+        <div className={visibleQueue.length ? "mt-6 divide-y divide-line-strong border-y border-line-strong" : ""}>
           {visibleQueue.map(({ person, inviter, idCheck, community, review, timing, attempt, submitted }, index) => {
             const providerStatus = focusedApplicant?.person.id === person.id ? liveStatus : null;
             const displayReview = providerStatus ? applicationReviewCase(person, {
@@ -426,7 +495,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             const manualApproval = Boolean(idCheck?.memberStatus === "pending" && canReadIdentity && canWrite
               && (!person.applicationFollowupRequestedAt || person.applicationFollowupAnsweredAt));
             return (
-            <article id={`application-${encodeURIComponent(person.id)}`} key={person.id} className="border border-line bg-paper p-4">
+            <article id={`application-${encodeURIComponent(person.id)}`} key={person.id} className="scroll-mt-6 py-6">
               <div className="flex items-start gap-3">
                 <AvatarZoom name={person.name} image={person.image} size={44} />
                 <div className="min-w-0">
@@ -525,6 +594,12 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             </article>
           ); })}
         </div>
+        {area === "verification" && showSandboxIdentity && <details className="mt-8 border-b border-line-strong pb-3">
+          <summary className="cursor-pointer font-medium">How the ID check providers are doing</summary>
+          <HqIdentitySandboxSummary stats={identityStats} primary={identityPrimary} switches={identitySwitches}
+          canConfigure={ownerCanWrite && !!stripeSettings?.startEnabled && !!diditConfig()
+            && process.env.IDENTITY_SANDBOX_ALLOW_STRIPE_PRIMARY === "true"} />
+        </details>}
       </section>}
 
       {showReports && <>
@@ -680,7 +755,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       </>}
       </>}
       {showDeclarations && <section className="mt-4">
-        {declarations.length === 0 && <p>No membership declarations recorded.</p>}
+        <MembershipTabs current="declarations" />
+        {declarations.length === 0 && <p>No cancellations or withdrawals yet.</p>}
         <ul className={declarations.length ? "mt-3 divide-y divide-line-strong border-y border-line-strong" : ""}>
           {declarations.map((entry) => <li key={entry.id} id={`declaration-${entry.id}`} className="scroll-mt-6 break-words py-5">
             <h2 className="v6-h3 flex flex-wrap items-center gap-x-3 text-petrol">{entry.kind === "withdraw" ? "Withdrawal" : "Cancellation"} · {entry.name}
@@ -698,102 +774,96 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
 
       {showMembers && <>
       <div id="members" />
-      <p className="mt-1 text-sm text-ink-soft tabular-nums">
-        {members.filter((m) => m.person.memberStatus === "member").length} members
-      </p>
       {selectedMember && <Link href="/admin?view=members" className="v6-link inline-flex min-h-11 items-center">All members</Link>}
-      {selectedMember && memberDetails && <article id="member-detail" className="mt-3 space-y-3 border border-petrol bg-paper p-4">
-        <h3 className="v6-h2">{who(selectedMember.person)}</h3>
-        <p>Joined {date(selectedMember.person.createdAt)} · Community: {removals.removed.has(selectedMember.person.id) ? "Removed" : memberStatusLabel(selectedMember.person)} · ID: {hqStatusLabel(selectedMember.person.idCheckStatus)}{identityMethodLabel(selectedMember.person)}</p>
-        {approvedMemberActivationStatus(selectedMember.person) && <p className="text-sm font-medium">{approvedMemberActivationStatus(selectedMember.person)}</p>}
-        <section aria-labelledby="member-invitations" className="space-y-2 border-y border-line py-3">
-          <h4 id="member-invitations" className="font-medium">Invitations</h4>
-          {selectedMember.inviter ? <p className="text-sm">Invited by{" "}
-            <Link href={hqMemberUrl(selectedMember.inviter.id)} className="v6-link">{who(selectedMember.inviter)}</Link>
-          </p> : selectedMember.person.communityEntrySource === "telegram"
-            ? <p className="text-sm">Joined through the SimbaCasa Telegram group.</p>
-            : <p className="text-sm">No inviter recorded.</p>}
-          <h5 className="text-sm font-medium">People they invited ({memberDetails[5].length})</h5>
-          {memberDetails[5].length ? <ul className="space-y-1 text-sm">
+      {selectedMember && memberDetails && <article id="member-detail" className="mt-4 scroll-mt-6">
+        <div className="flex flex-wrap items-start gap-4">
+          <AvatarZoom name={selectedMember.person.name} image={selectedMember.person.image} size={64} />
+          <div className="min-w-0 grow basis-28">
+            <h2 className="v6-h2 break-words text-petrol">{selectedMember.person.name ?? "No name"}</h2>
+            <p className="font-medium">{memberStatusNow(selectedMember.person)}</p>
+            <p className="break-words text-sm">{selectedMember.person.telegramHandle
+              ? <a className="v6-link" href={telegramUrl(selectedMember.person.telegramHandle)} target="_blank" rel="noopener noreferrer">{selectedMember.person.telegramHandle} on Telegram</a>
+              : "No Telegram username"}</p>
+          </div>
+          {memberActions(selectedMember.person)}
+        </div>
+        {flagNote(selectedMember.person.id)}
+        <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-4 border-y border-line-strong py-4 text-sm sm:grid-cols-4">
+          <div><dt className="text-ink-muted">Signed up</dt><dd>{date(selectedMember.person.createdAt)}</dd></div>
+          <div><dt className="text-ink-muted">ID check</dt><dd>{selectedMember.person.idCheckStatus === "none" ? "Not done" : hqStatusLabel(selectedMember.person.idCheckStatus)}{identityMethodLabel(selectedMember.person)}</dd></div>
+          <div><dt className="text-ink-muted">Paid membership</dt><dd><Link href={`/admin/membership?member=${encodeURIComponent(selectedMember.person.id)}`} className="v6-link">{
+            selectedMember.person.billingStatus ? hqStatusLabel(selectedMember.person.billingStatus) : "None"}</Link></dd></div>
+          <div><dt className="text-ink-muted">Came through</dt><dd>{selectedMember.inviter
+            ? <Link href={hqMemberUrl(selectedMember.inviter.id)} className="v6-link">{who(selectedMember.inviter)}</Link>
+            : selectedMember.person.communityEntrySource === "telegram" ? "The Telegram group"
+            : selectedMember.person.communityEntrySource === "invitation" ? "A personal invitation" : "Not recorded"}</dd></div>
+        </dl>
+        {memberDetails[6].length > 0 && <MemberSection title={`Reports about them (${memberDetails[6].length})`}>
+          <ul className="space-y-1">{memberDetails[6].map(row => <li key={row.id}>
+            {row.category ? reportCategoryLabel(row.category, reportLocale, row.is_search ? "search" : "offer") : "No category"} · {date(new Date(Number(row.created_at)))} · {
+              row.status === "open" ? <Link className="v6-link" href="/admin?view=reports">Still open</Link> : row.status === "dismissed" ? "Dismissed" : "Handled"}
+          </li>)}</ul>
+        </MemberSection>}
+        <MemberSection title="Homes and searches" empty="Nothing posted yet.">
+          {memberDetails[0].length + memberDetails[1].length > 0 && <ul className="space-y-1">
+            {memberDetails[0].map(row => <li key={row.id}><Link href={`/admin/operations?tab=offers&offer=${row.id}`} className="v6-link">{row.title}</Link> · {hqStatusLabel(row.status)}</li>)}
+            {memberDetails[1].map(row => <li key={`search-${row.id}`}><Link href={`/admin/operations?tab=searches&search=${row.id}`} className="v6-link">Search in {row.city}</Link> · {hqStatusLabel(row.status)}</li>)}
+          </ul>}
+        </MemberSection>
+        <MemberSection title="Stays" empty="No stays yet.">
+          {memberDetails[2].length > 0 && <ul className="space-y-1">{memberDetails[2].map((row, i) => <li key={i}>{row.listing_title}
+            {row.starts_on != null && row.ends_on != null && ` · ${formatRange(row.starts_on, row.ends_on)}`}{row.cancelled ? " · cancelled" : row.denied ? " · didn’t take place" : ""}</li>)}</ul>}
+        </MemberSection>
+        <MemberSection title="About them" empty="No text on their profile and no answers from the application.">
+          {(selectedMember.person.bio || memberDetails[4][0]?.application?.motivation) && <>
+            {selectedMember.person.bio && <p className="max-w-prose whitespace-pre-wrap break-words">{selectedMember.person.bio}</p>}
+            <ApplicationDetails application={memberDetails[4][0]?.application ?? null} de={deReports} />
+          </>}
+        </MemberSection>
+        <MemberSection title={memberDetails[5].length ? `People they invited (${memberDetails[5].length})` : "People they invited"} empty="Nobody yet.">
+          {memberDetails[5].length > 0 && <ul className="space-y-1">
             {memberDetails[5].map(invitee => <li key={invitee.id}>
               <Link href={hqMemberUrl(invitee.id)} className="v6-link">{who(invitee)}</Link>
               {" · "}{memberStatusLabel(invitee)}
             </li>)}
-          </ul> : <p className="text-sm text-ink-muted">No direct invitations recorded.</p>}
-        </section>
-        {memberDetails[4][0]?.application
-          ? <ApplicationDetails application={memberDetails[4][0].application} de={deReports} />
-          : <p className="text-sm text-ink-muted">No application answer recorded.</p>}
-        {selectedMember.person.bio && <p className="whitespace-pre-wrap">{selectedMember.person.bio}</p>}
-        <Link href={`/admin/membership?member=${encodeURIComponent(selectedMember.person.id)}`} className="v6-link">Membership and payment history</Link>
-        <h4 className="font-medium">Posts</h4>
-        <ul className="text-sm">{memberDetails[0].map(row => <li key={row.id}><Link href={`/admin/operations?tab=offers&offer=${row.id}`} className="v6-link">{row.title}</Link> · {hqStatusLabel(row.status)}</li>)}
-          {memberDetails[1].map(row => <li key={`search-${row.id}`}><Link href={`/admin/operations?tab=searches&search=${row.id}`} className="v6-link">Search in {row.city}</Link> · {hqStatusLabel(row.status)}</li>)}</ul>
-        <h4 className="font-medium">Recorded stays</h4>
-        <ul className="text-sm">{memberDetails[2].map((row, i) => <li key={i}>{row.listing_title}
-          {row.starts_on != null && row.ends_on != null && ` · ${formatRange(row.starts_on, row.ends_on)}`}{row.cancelled ? " · cancelled" : row.denied ? " · didn’t take place" : ""}</li>)}</ul>
-        <h4 className="font-medium">Administrative history</h4>
-        <ul className="text-sm">{memberDetails[3].map((row, i) => <li key={i}>{date(row.created_at)} · {hqActionLabel(row.action)}{row.reason && ` · ${hqReasonLabel(row.reason)}`}</li>)}</ul>
+          </ul>}
+        </MemberSection>
+        <MemberSection title="What HQ did" empty="Nothing so far.">
+          {memberDetails[3].length > 0 && <ul className="space-y-1">{memberDetails[3].map((row, i) => <li key={i}>{date(row.created_at)} · {hqActionLabel(row.action)}{row.reason && ` · ${hqReasonLabel(row.reason)}`}</li>)}</ul>}
+        </MemberSection>
       </article>}
-      <div className="mt-4 card divide-y divide-line">
-        <form action="/admin" className="flex flex-wrap items-end gap-2 p-3">
+      {!selectedMember && <>
+        {member && <p className="mt-4" role="status">This account doesn’t exist any more.</p>}
+        <form action="/admin" className="mt-4 flex flex-wrap items-end gap-2">
           <input type="hidden" name="view" value="members" />
-          <label><span className="label">Name, email or Telegram username</span>
-            <input name="q" defaultValue={q} className="field max-w-xs" maxLength={100} /></label>
-          <label><span className="label">Status</span>
+          <label className="grow basis-56"><span className="label">Name, email or Telegram username</span>
+            <input name="q" defaultValue={q} className="field" maxLength={100} /></label>
+          <label className="grow basis-48 sm:grow-0"><span className="label">Status</span>
             <select name="memberStatus" className="field" defaultValue={memberStatus ?? ""}>
               <option value="">All accounts</option><option value="active">Active</option>
-              <option value="awaiting">Awaiting activation</option><option value="suspended">Suspended</option>
+              <option value="awaiting">Approved, not active yet</option><option value="applying">Not approved yet</option>
+              <option value="suspended">Suspended or removed</option>
               <option value="flagged">Flagged</option><option value="deleted">Deleted with retained flag</option>
             </select>
           </label>
-          <button className="btn btn-secondary">Search members</button>
+          <button className="btn btn-secondary">Search</button>
         </form>
-        {memberStatus !== "deleted" && (selectedMember ? [selectedMember] : matchingMembers ?? members)
-          .filter(({ person }) => !memberStatus || ({
-            active: onboardingReady(person),
-            awaiting: !person.isBanned && person.memberStatus === "member" && !onboardingReady(person),
-            suspended: person.isBanned, flagged: flagsByMember.has(person.id),
-          })[memberStatus as "active" | "awaiting" | "suspended" | "flagged"])
-          .map(({ person, inviter }) => {
-            const flag = flagsByMember.get(person.id);
-            const choices: MemberChoice[] = [];
-            if (canWrite && !person.isAdmin && !person.isBanned && person.memberStatus === "member") choices.push({
-              action: person.invitationsDisabled ? "enable-invitations" : "disable-invitations",
-              label: person.invitationsDisabled ? "Enable invitations" : "Disable invitations",
-            });
-            if (canWrite && !person.isAdmin && (person.isBanned || person.memberStatus === "member")) choices.push({
-              action: person.isBanned ? "restore" : "suspend", label: removals.removed.has(person.id) ? "Let back in" : person.isBanned ? "Restore member" : "Suspend member",
-            });
-            if (canWrite && !person.isAdmin && person.memberStatus === "member" && !removals.removed.has(person.id)) {
-              choices.push({ action: "remove", label: "Remove member" });
-            }
-            if (canWrite && !person.isAdmin) {
-              choices.push({ action: "flag", label: flag ? "Correct safety flag" : "Flag member", categories: safetyReasons, category: flag?.reason, context: flag?.context });
-              if (flag) choices.push({ action: "remove-flag", label: "Remove safety flag" });
-              choices.push({ action: "delete", label: "Delete member" });
-              if (canRetain) choices.push({ action: "delete-and-flag", label: "Delete and flag member", categories: retentionReasons });
-            }
-            const status = removals.removed.has(person.id) ? "Removed" : person.isBanned ? "Suspended" : onboardingReady(person) ? "Active" :
-              person.memberStatus === "member" ? (approvedMemberActivationStatus(person) ?? "Awaiting activation") : person.memberStatus === "rejected" ? "Rejected" : "Applicant";
-            return <div key={person.id} className="flex items-start gap-3 p-3 text-sm">
-              <AvatarZoom name={person.name} image={person.image} size={32} />
-              <div className="min-w-0 flex-1">
-                <p className="break-words font-medium">{person.name ?? "No name"} {person.telegramHandle}</p>
-                <p className="text-xs text-ink-soft">{status} · Since {date(person.communityActivatedAt ?? person.onboardingCompletedAt ?? person.createdAt)}
-                  {inviter && ` · Invited by ${who(inviter)}`}</p>
-                {flag && <details className="text-xs text-ink-soft">
-                  <summary className="cursor-pointer">Flagged · {safetyReasons[flag.reason]} · Until {date(flag.expiresAt)}</summary>
-                  <p className="break-words">Recorded {date(flag.createdAt)} by {flag.actorId}</p>
-                  {flag.context && <p className="whitespace-pre-wrap break-words">{flag.context}</p>}
-                </details>}
-              </div>
-              <HqMemberActions target={person.id} name={who(person)} profile={hqMemberUrl(person.id)}
-                choices={choices} impact={{ removed: removals.removed.has(person.id), offers: person.activeOffers, searches: person.activeSearches, billing: person.billingStatus, refundCents: removals.refunds.get(person.id) ?? 0 }} />
-            </div>;
-          })}
+        {memberStatus !== "deleted" && <p role="status" className="mt-4 text-sm text-ink-muted tabular-nums">{listedMembers.length
+          ? `${listedMembers.length} ${listedMembers.length === 1 ? "person" : "people"}` : "Nobody matches this search."}</p>}
+      <div className="mt-2 divide-y divide-line-strong border-y border-line-strong">
+        {memberStatus !== "deleted" && listedMembers.map(({ person, inviter }) => <div key={person.id} className="flex items-start gap-3 py-3 text-sm">
+          <AvatarZoom name={person.name} image={person.image} size={40} />
+          <div className="min-w-0 flex-1">
+            <p className="break-words text-base"><Link href={hqMemberUrl(person.id)} className="font-medium text-petrol hover:underline">{person.name ?? "No name"}</Link>{" "}
+              <span className="text-sm text-ink-muted">{person.telegramHandle}</span></p>
+            <p className="text-ink-muted">{memberStatusNow(person)} · Since {date(person.communityActivatedAt ?? person.onboardingCompletedAt ?? person.createdAt)}
+              {inviter && ` · Invited by ${inviter.name ?? who(inviter)}`}</p>
+            {flagNote(person.id)}
+          </div>
+          {memberActions(person)}
+        </div>)}
         {(memberStatus === "deleted" || memberStatus === "flagged") && flags.filter(flag => flag.retainedAt && !query).map(flag =>
-          <div id={`safety-flag-${flag.id}`} className="flex items-start gap-3 p-3 text-sm" key={flag.id}>
+          <div id={`safety-flag-${flag.id}`} className="flex items-start gap-3 py-3 text-sm" key={flag.id}>
             <div className="min-w-0 flex-1">
               <p className="font-medium">Deleted account · Flag retained</p>
               <p>{safetyReasons[flag.reason]} · Since {date(flag.createdAt)} · Until {date(flag.expiresAt)}</p>
@@ -807,8 +877,16 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           </div>)}
       </div>
       </>}
+      </>}
     </div>
   );
+}
+
+function MemberSection({ title, empty, children }: { title: string; empty?: string; children: React.ReactNode }) {
+  return <section className="border-b border-line-strong py-4 text-sm">
+    <h3 className="v6-h3 mb-2 text-petrol">{title}</h3>
+    {children || <p className="text-ink-muted">{empty}</p>}
+  </section>;
 }
 
 function ApplicationDetails({ application, de }: { application: ApplicationProfile | null; de: boolean }) {
