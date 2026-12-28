@@ -18,7 +18,7 @@ export function CoverFramingEditor({ src, framing, de, onClose, onSave }: {
   const image = useRef<HTMLImageElement>(null);
   const drag = useRef<{ id: number; x: number; y: number; start: CoverFraming; overflowX: number; overflowY: number } | null>(null);
 
-  return <RetroDialog title={de ? "Ausschnitt anpassen" : "Adjust framing"} onClose={onClose} compactFrame compactFooter
+  return <RetroDialog title={de ? "Ausschnitt anpassen" : "Adjust framing"} onClose={onClose} writing compactFrame compactFooter
     footer={<div className="flex flex-wrap justify-between gap-2">
       <button type="button" className="btn btn-secondary" onClick={() => setPosition(centred)}>{de ? "Zurücksetzen" : "Reset"}</button>
       <div className="flex flex-wrap gap-2">

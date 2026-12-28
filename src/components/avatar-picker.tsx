@@ -137,7 +137,7 @@ function PortraitCrop({ bitmap, de, onClose, onConfirm }: {
     }, "image/jpeg", .85);
   }
 
-  return <RetroDialog title={de ? "Profilfoto zuschneiden" : "Crop your profile photo"} onClose={onClose} busy={saving}
+  return <RetroDialog title={de ? "Profilfoto zuschneiden" : "Crop your profile photo"} onClose={onClose} busy={saving} writing
     footer={<div className="flex flex-wrap justify-between gap-2">
       <button type="button" className="btn btn-secondary" disabled={saving} onClick={onClose}>{de ? "Abbrechen" : "Cancel"}</button>
       <button type="button" className="btn btn-primary" disabled={saving} onClick={confirm}>{de ? "Ausschnitt übernehmen" : "Use this crop"}</button>

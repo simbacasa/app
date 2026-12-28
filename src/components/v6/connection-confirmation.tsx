@@ -13,7 +13,7 @@ export function ConnectionConfirmation({ host, partial, language, note, onClose 
   onClose: () => void;
 }) {
   const headline = host ? "A home shared." : "A home found.";
-  return <RetroDialog title={headline} onClose={onClose} lockScroll bodyClassName="p-0">
+  return <RetroDialog title={headline} onClose={onClose} writing lockScroll bodyClassName="p-0">
     <CompletionBanner scene="connection" play />
     <CompletionBody headline={headline} actions={<>
       <button type="button" className="btn btn-primary" onClick={onClose}>Back to your post</button>

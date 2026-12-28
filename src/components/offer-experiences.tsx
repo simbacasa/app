@@ -28,7 +28,7 @@ export function OfferExperiences({ counts, hostName, children }: { hostName: str
         Read their experiences ›
       </button>
       {open && (
-        <RetroDialog title="Shared experiences" onClose={close} writing={total > 2} lockScroll wide closeLabel="Close shared experiences"
+        <RetroDialog title="Shared experiences" onClose={close} writing lockScroll wide closeLabel="Close shared experiences"
           footer={<button type="button" className="btn btn-secondary" onClick={close}>Close</button>}>
           {children}
         </RetroDialog>

@@ -5,6 +5,7 @@ import { useRef, useState, type ReactNode } from "react";
 import { PublishingWindow } from "../publishing-window";
 import { loadPublishingEntry } from "../publishing-quick-start";
 import { QuickChoiceContent, QuickChoices, quickChoiceClass } from "../quick-choice";
+import { leaveWindow } from "@/lib/window-history";
 import type { PublishingEntry, PublishingKind } from "@/lib/publishing-types";
 
 const options = [
@@ -22,7 +23,7 @@ export function PostChoices({ onChoose }: { onChoose: (kind: PublishingKind) => 
   </QuickChoices>;
 }
 
-export function PostChooser({ onClose }: { onClose: () => void }) {
+export function PostChooser({ onClose, page }: { onClose: () => void; page?: boolean }) {
   const [kind, setKind] = useState<PublishingKind | null>(null);
   const [entry, setEntry] = useState<PublishingEntry | null>(null);
   const [error, setError] = useState("");
@@ -48,7 +49,7 @@ export function PostChooser({ onClose }: { onClose: () => void }) {
     }
   }
 
-  return <PublishingWindow kind={kind} entry={entry} error={error} onClose={close}
+  return <PublishingWindow kind={kind} entry={entry} error={error} onClose={close} page={page}
     choices={<PostChoices onChoose={choose} />} />;
 }
 
@@ -66,5 +67,5 @@ export function PostChooserTrigger({ children, className }: { children: ReactNod
 
 export function PostChooserRoute() {
   const router = useRouter();
-  return <PostChooser onClose={() => router.replace("/")} />;
+  return <PostChooser page onClose={() => leaveWindow(() => router.replace("/"))} />;
 }
