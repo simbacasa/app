@@ -5,7 +5,7 @@
   grid-template-columns: minmax(0, var(--profile-portrait-width)) minmax(0, 1fr);
   gap: .625rem .875rem;
   align-items: center;
-  padding: clamp(.625rem, 2.5vw, 1.125rem);
+  padding-block: .25rem .75rem;
 }
 
 .portrait {
@@ -30,11 +30,7 @@
   .panel {
     grid-template-columns: minmax(0, var(--profile-portrait-width)) minmax(0, 1fr);
     gap: clamp(1rem, 3vw, 1.75rem);
-  }
-
-  .panel:not([data-has-introduction]) {
-    width: fit-content;
-    max-width: 100%;
+    align-items: start;
   }
 
   .details {
@@ -50,7 +46,6 @@
 
 .connections {
   margin: clamp(1rem, 3vw, 1.5rem) 0;
-  padding-inline: clamp(.625rem, 2.5vw, 1.125rem);
 }
 
 .connectionGroups {

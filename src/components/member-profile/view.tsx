@@ -135,7 +135,7 @@ export async function MemberProfile({ id, lang, owner, next, editProfile }: {
   return (
     <div className={`${styles.profile} mx-auto max-w-5xl px-4 pb-5 pt-4 sm:px-5 sm:pt-6`} lang={locale}>
       {owner ? <h1 className="v6-h1 mb-4 text-petrol">{de ? "Dein Profil." : "Your profile."}</h1> : <div className="mb-2"><HistoryBack fallback="/" /></div>}
-      <section className={`${styles.panel} bg-paper`} data-has-introduction={Boolean(bio || publicSocialLabel) || undefined} aria-labelledby="member-profile-name">
+      <section className={styles.panel} aria-labelledby="member-profile-name">
         <div className={styles.portrait}>
           {!person.image && editableProfile ? <EditProfileTrigger de={de} profile={editableProfile} photograph />
             : <ProfileSticker name={person.name?.trim() || displayName} image={person.image} preferences={person.profileSticker} />}
@@ -152,7 +152,7 @@ export async function MemberProfile({ id, lang, owner, next, editProfile }: {
             <div className={styles.introduction}>
               {bio && <p className="max-w-prose whitespace-pre-wrap leading-relaxed text-ink">{person.bio}</p>}
               {publicSocialLabel && (
-                <p className="text-sm"><a href={person.socialUrl!} target="_blank" rel="nofollow noopener noreferrer ugc" className="v6-link inline-flex max-w-full items-baseline gap-1.5 break-all"><span aria-hidden="true">↗</span>{publicSocialLabel}</a></p>
+                <p className="mt-2 text-sm"><a href={person.socialUrl!} target="_blank" rel="nofollow noopener noreferrer ugc" className="v6-link inline-flex max-w-full items-baseline gap-1.5 break-all"><span aria-hidden="true">↗</span>{publicSocialLabel}</a></p>
               )}
             </div>
           )}
@@ -246,10 +246,10 @@ export async function MemberProfile({ id, lang, owner, next, editProfile }: {
 
       {showExperiences && <section id="home-sharing-experiences" className="mt-5 scroll-mt-6 sm:mt-7">
         <h2 className="v6-h2">Home sharing experiences.</h2>
-        <p className="mt-2 text-sm text-ink-muted">
+        {(experienceCount > 0 || reviews.length > 0) && <p className="mt-2 text-sm text-ink-muted">
           {experienceCount} completed {experienceCount === 1 ? "experience" : "experiences"}
           {" · "}{reviews.length} published {reviews.length === 1 ? "review" : "reviews"}
-        </p>
+        </p>}
         {reviews.length === 0 && <p className="mt-2 text-sm text-ink-muted">No experiences have been shared here yet.</p>}
         {reviews.length > 0 && <ExperienceBreakdown counts={experienceCounts(reviews)} personal />}
         <ExperienceStories reviews={reviews} ownProfile={isSelf} />
@@ -299,10 +299,10 @@ function ConnectionGroup({ id, heading, people, localeQuery, fallback }: {
 
 function ProfilePostList({ items, de }: { items: ReactNode[]; de: boolean }) {
   return <>
-    <ul className="mt-2 space-y-1">{items.slice(0, 3)}</ul>
+    <ul className="-mx-2 mt-2 space-y-1">{items.slice(0, 3)}</ul>
     {items.length > 3 && <details className="mt-1">
       <summary className="v6-link w-fit cursor-pointer py-3 text-sm">{de ? "Alle anzeigen" : "See all posts"}</summary>
-      <ul className="space-y-1">{items.slice(3)}</ul>
+      <ul className="-mx-2 space-y-1">{items.slice(3)}</ul>
     </details>}
   </>;
 }

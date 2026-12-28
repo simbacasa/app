@@ -15,7 +15,7 @@ export function ExperienceStories({ reviews, hostName, showAll = false, ownProfi
   const stories = (entries: readonly Review[]) => entries.map(review =>
     <ExperienceStory review={review} hostName={hostName} ownProfile={ownProfile} key={review.id} />);
   return <>
-    <div className="mt-2 space-y-2">{stories(showAll ? reviews : reviews.slice(0, 3))}</div>
+    <div className={`mt-2 space-y-2 ${showAll ? "" : "-mx-2"}`}>{stories(showAll ? reviews : reviews.slice(0, 3))}</div>
     {!showAll && reviews.length > 3 && (
       <ExperienceStoriesDialog count={reviews.length}>
         <div className="space-y-3">{stories(reviews)}</div>
