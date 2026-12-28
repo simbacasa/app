@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import dropdownStyles from "./retro-dropdown.module.css";
 import { Icon } from "@/components/v3/kit";
+import { addPlaces, popularMatches, startingWith, type PopularCity } from "@/lib/city-suggestions";
 import type { PlaceSuggestion } from "@/lib/geo";
 
 /**
@@ -10,13 +11,12 @@ import type { PlaceSuggestion } from "@/lib/geo";
  * picking clears the pick, so the name and its location never drift apart.
  */
 export function PlaceInput({
-  id, place, onChange, initialText, knownPlaces, inlineSuggestions, destinationSearch, onTextChange, onEdit, onSubmitText, onClear, inputClassName = "field", required = false, localPlaces, placeholder = "Any city, e.g. Lisbon",
+  id, place, onChange, initialText, inlineSuggestions, destinationSearch, onTextChange, onEdit, onSubmitText, onClear, inputClassName = "field", required = false, localPlaces, placeholder = "Any city, e.g. Lisbon",
 }: {
   id: string;
   initialText?: string;
   inlineSuggestions?: boolean;
   destinationSearch?: boolean;
-  knownPlaces?: readonly PlaceSuggestion[];
   onTextChange?: (text: string) => void;
   onEdit?: () => void;
   onClear?: () => void;
@@ -33,6 +33,8 @@ export function PlaceInput({
   const [open, setOpen] = useState(false);
   const [lookupFailed, setLookupFailed] = useState(false);
   const [notFound, setNotFound] = useState(false);
+  const [searching, setSearching] = useState(false);
+  const [popularCities, setPopularCities] = useState<readonly PopularCity[]>([]);
   const [keyboardChoice, setKeyboardChoice] = useState<PlaceSuggestion | null>(null);
   // Keep the keyboard choice with the same place when results arrive in a new order.
   const choiceIndex = keyboardChoice ? suggestions.findIndex(candidate =>
@@ -52,47 +54,43 @@ export function PlaceInput({
       setOpen(matches.length > 0);
       return;
     }
-    const term = query.toLowerCase();
-    const matchingKnownPlaces = knownPlaces?.filter(candidate =>
-      candidate.label.toLowerCase().includes(term)) ?? [];
-    if (destinationSearch) {
-      matchingKnownPlaces.sort((a, b) => Number(b.name.toLowerCase() === term) - Number(a.name.toLowerCase() === term));
-    }
-    if (matchingKnownPlaces.length) {
-      setSuggestions(matchingKnownPlaces);
+    const popular = popularMatches(popularCities, query);
+    if (popular.length) {
+      setSuggestions(current => addPlaces(popular, current));
       setOpen(true);
     }
     const controller = new AbortController();
     request.current = controller;
     const timer = setTimeout(async () => {
       if (controller.signal.aborted) return;
+      setSearching(true);
       try {
-        const response = await fetch(`/api/places?q=${encodeURIComponent(query)}${destinationSearch ? "&scope=destinations" : ""}`, { signal: controller.signal });
+        // One spelling for "Berlin" and "berlin", so both find the same cached answer.
+        const response = await fetch(`/api/places?q=${encodeURIComponent(query.toLowerCase())}${destinationSearch ? "&scope=destinations" : ""}`, { signal: controller.signal });
         if (!response.ok) throw new Error("City lookup failed");
         const body = (await response.json()) as { places?: PlaceSuggestion[] };
         if (controller.signal.aborted) return;
-        const places = destinationSearch
-          ? [...matchingKnownPlaces.slice(0, 6), ...(body.places ?? []).filter(candidate => !matchingKnownPlaces.slice(0, 6).some(place =>
-            place.name.toLowerCase() === candidate.name.toLowerCase() && place.country === candidate.country
-            && Math.hypot(place.lat - candidate.lat, place.lng - candidate.lng) < .2))].slice(0, 12)
-          : body.places?.length ? body.places : matchingKnownPlaces;
+        const places = addPlaces(popular, body.places ?? []);
         setLookupFailed(false);
         setSuggestions(places);
         setOpen(places.length > 0);
         setNotFound(places.length === 0 && !destinationSearch);
       } catch {
-        if (!controller.signal.aborted && !matchingKnownPlaces.length) {
+        if (!controller.signal.aborted && !popular.length) {
           setSuggestions([]);
           setOpen(false);
           setLookupFailed(true);
         }
+      } finally {
+        if (!controller.signal.aborted) setSearching(false);
       }
-    }, 400);
+    }, popular.length ? 400 : 250);
     return () => {
+      setSearching(false);
       clearTimeout(timer);
       controller.abort();
     };
-  }, [query, localPlaces, knownPlaces, destinationSearch]);
+  }, [query, localPlaces, popularCities, destinationSearch]);
 
   useEffect(() => {
     const onDown = (e: MouseEvent) => {
@@ -184,8 +182,10 @@ export function PlaceInput({
             setQuery(nextQuery);
             setLookupFailed(false);
             setNotFound(false);
-            setSuggestions([]);
-            setOpen(false);
+            // What still fits stays on screen while the next lookup runs.
+            const fitting = localPlaces ? [] : startingWith(suggestions, nextQuery);
+            setSuggestions(fitting);
+            setOpen(fitting.length > 0);
             setKeyboardChoice(null);
           }
           setText(value);
@@ -193,7 +193,12 @@ export function PlaceInput({
           onEdit?.();
           if (place) onChange(null);
         }}
-        onFocus={() => { if (text.trim() && suggestions.length > 0) setOpen(true); }}
+        onFocus={() => {
+          if (!localPlaces && !popularCities.length) {
+            import("@/lib/popular-cities.json").then(cities => setPopularCities(cities.default), () => {});
+          }
+          if (text.trim() && suggestions.length > 0) setOpen(true);
+        }}
         onKeyDown={onKeyDown}
         role="combobox"
         aria-controls={open ? `${id}-suggestions` : undefined}
@@ -209,6 +214,7 @@ export function PlaceInput({
         clear();
         boxRef.current?.querySelector("input")?.focus();
       }} className="absolute right-0 top-0 grid min-h-11 w-11 place-items-center text-xl text-petrol hover:bg-petrol-tint">×</button>}
+      {searching && !open && <p role="status" className="mt-1 text-sm text-ink-muted">Looking for cities…</p>}
       {lookupFailed && <p role="status" className="mt-1 text-sm text-ink-muted">City suggestions are temporarily unavailable. Please try again.</p>}
       {notFound && !place && <p role="status" className="mt-1 text-sm text-ink-muted">We couldn’t find that city. Check the spelling or try a bigger city nearby.</p>}
       {open && suggestions.length > 0 && (
