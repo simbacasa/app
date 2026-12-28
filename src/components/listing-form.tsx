@@ -43,6 +43,7 @@ import { daysToBlocks, periodsOverlap, type DatedPeriod } from "@/lib/availabili
 import { PhotoCarousel } from "./photo-carousel";
 import { PhotoUploader } from "./photo-uploader";
 import { PlaceInput } from "./place-input";
+import { SwapPlaces } from "./swap-places";
 import type { PlaceSuggestion } from "@/lib/geo";
 import { areasFor, hasAnmeldung } from "@/lib/areas";
 import { currencyFor, currencySymbol, namesOtherCurrency } from "@/lib/currency";
@@ -794,9 +795,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
           </label>
           {offerSwap && <div>
             <label className="label" htmlFor="swap-destination">{de ? "Wo würdest du gerne wohnen?" : "Where would you like to stay?"}</label>
-            <PlaceInput key={String(draftRestored)} id="swap-destination" place={null} initialText={swapDestination}
-              destinationSearch freeText required placeholder={de ? "Stadt oder Region" : "City or area"}
-              onTextChange={setSwapDestination} onChange={place => { if (place) setSwapDestination(place.label); }} />
+            <SwapPlaces key={String(draftRestored)} id="swap-destination" value={swapDestination} onChange={setSwapDestination} de={de} />
           </div>}
         </div>
       </Section>
