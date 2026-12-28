@@ -1,0 +1,65 @@
+/** The house and the letter from the lion scenes. Every scene uses these same drawings. */
+const petrol = "#164b4b", gold = "#f3c269", roof = "#d59b45", wall = "#f4e3ba";
+
+/** The house stands on the ground at y 74 and takes up x 73 to 137, counted from `left`. */
+export function drawHouse(c: CanvasRenderingContext2D, left: number, lit: { door: boolean; leftWindow: boolean; rightWindow: boolean }) {
+  const house = (x: number, y: number, w: number, h: number, colour: string) => {
+    c.fillStyle = colour;
+    c.fillRect(left + x, y, w, h);
+  };
+  function windowPane(x: number, y: number, w: number, h: number, on: boolean) {
+    house(x - 1, y - 1, w + 2, h + 2, petrol);
+    house(x, y, w, h, on ? gold : "#587a72");
+    house(x, y, w, 2, on ? "#f7e5b3" : "#72968d");
+    house(x + Math.floor(w / 2), y, 1, h, petrol);
+    house(x, y + Math.floor(h / 2), w, 1, petrol);
+    house(x - 2, y + h + 1, w + 4, 1, "#b99c82");
+  }
+
+  // Chimney.
+  house(117, 16, 8, 18, petrol);
+  house(119, 18, 4, 16, "#c28c57");
+  house(116, 14, 10, 3, petrol);
+  // Stepped gable roof over cream walls, as in the house on the site menu.
+  house(78, 40, 50, 34, petrol);
+  house(80, 40, 46, 32, wall);
+  house(80, 68, 46, 4, "#c3ad92");
+  for (let row = 0; row < 15; row++) {
+    const half = 2 + row * 2;
+    house(103 - half, 14 + row * 2, half * 2, 2, petrol);
+    if (row > 0) house(105 - half, 14 + row * 2, half * 2 - 4, 2, row % 4 === 3 ? "#c28c57" : roof);
+  }
+  house(73, 44, 60, 1, petrol);
+  house(80, 45, 46, 1, "#d7b979");
+
+  windowPane(84, 51, 9, 11, lit.leftWindow);
+  windowPane(113, 51, 9, 11, lit.rightWindow);
+  // Front door with a round golden handle and a step.
+  house(97, 49, 12, 25, petrol);
+  house(99, 51, 8, 21, "#c28c57");
+  house(100, 53, 6, 6, lit.door ? gold : "#587a72");
+  house(105, 63, 1, 2, "#f3d37c");
+  house(95, 72, 16, 2, "#b99c82");
+  // Plant by the wall.
+  house(128, 68, 8, 6, "#9b6648");
+  house(127, 66, 10, 2, "#cf9664");
+  house(131, 58, 2, 8, "#496e56");
+  house(127, 59, 4, 4, "#6e9668");
+  house(133, 56, 4, 5, "#85a677");
+  // Light falling out of the door.
+  if (lit.leftWindow) { house(93, 74, 20, 2, "#f7e5b3"); house(89, 76, 28, 2, "#f7e5b3"); house(87, 78, 34, 1, "#f1d9a0"); }
+}
+
+export function drawLetter(c: CanvasRenderingContext2D, x: number, y: number) {
+  const rect = (rx: number, ry: number, w: number, h: number, colour: string) => {
+    c.fillStyle = colour;
+    c.fillRect(Math.round(rx), Math.round(ry), w, h);
+  };
+  rect(x, y, 14, 10, petrol);
+  rect(x + 1, y + 1, 12, 8, "#fffaf0");
+  for (let step = 0; step < 5; step++) {
+    rect(x + 1 + step, y + 1 + step, 1, 1, "#b99c82");
+    rect(x + 12 - step, y + 1 + step, 1, 1, "#b99c82");
+  }
+  rect(x + 6, y + 4, 2, 3, "#d59b45");
+}

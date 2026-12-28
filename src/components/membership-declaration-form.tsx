@@ -6,7 +6,8 @@ import { RetroError } from "./v6/retro-error";
 import { RetroDialog } from "./v6/retro-dialog";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Mascot } from "./brand/mascot";
+import { PixelScene } from "./pixel-scene";
+import { drawGoodbyeScene, GOODBYE_SCENE_DURATION, GOODBYE_SCENE_HEIGHT, GOODBYE_SCENE_MIN_WIDTH } from "@/lib/goodbye-scene";
 
 export type DeclarationPrefill = { name?: string; email?: string; contractRef?: string; contractLabel?: string; price?: string; expectedEnd?: string; recordedPayment?: string; paymentOutstanding?: boolean };
 
@@ -81,24 +82,24 @@ export function MembershipDeclarationForm({ locale, withdraw, prefill, onDismiss
           <p className="mt-2 text-sm text-ink-muted">{hasConfirmedEmail
             ? de ? "Die Eingangsbestätigung wurde per E-Mail versendet." : "We sent confirmation of receipt by email."
             : de ? "Du kannst die Eingangsbestätigung jetzt speichern." : "You can save your confirmation of receipt now."}</p>
-          <p className="mt-3 whitespace-pre-wrap break-words">{receipt}</p>
+          <p className="mt-4 whitespace-pre-wrap break-words border-y border-petrol/20 py-3 text-sm">{receipt}</p>
           <a className="btn btn-secondary mt-4" download="simbacasa.txt" href={`data:text/plain;charset=utf-8,${encodeURIComponent(receipt)}`}>
             {de ? "Erklärung speichern" : "Save your declaration"}
           </a>
-        </section> : <form id={id} className="space-y-3" onSubmit={submit}>
+        </section> : <form id={id} onSubmit={submit}>
           <h2 className="sr-only" data-membership-heading tabIndex={-1}>{title}</h2>
-          <div className="space-y-2 border border-line bg-paper px-3 py-2">
+          <div className="divide-y divide-petrol/20 border-b border-petrol/20 *:py-3">
             {otherContract
               ? <label className="block"><span className="label">{de ? "Angaben zum Vertrag" : "Contract details"}</span>
                 <input className="field" name="contractDetails" maxLength={150} required placeholder={de ? "Zum Beispiel Belegnummer" : "For example, receipt number"} />
               </label>
-              : <p className="font-semibold">{details?.contractLabel ?? contractLabel}{details?.price ? ` · ${details.price}` : ""}</p>}
-            {prefill && !editing && <div className="flex flex-wrap items-center justify-between gap-x-3 text-sm">
+              : <p className="v6-h3 text-petrol">{details?.contractLabel ?? contractLabel}{details?.price ? ` · ${details.price}` : ""}</p>}
+            {prefill && !editing && <div className="flex flex-wrap items-center justify-between gap-x-3 !py-1.5">
               <div className="min-w-0 break-words">
                 <p>{prefill.name}</p>
-                {prefill.email && <p className="break-all text-ink-muted">{prefill.email}</p>}
+                {prefill.email && <p className="break-all text-sm text-ink-muted">{prefill.email}</p>}
               </div>
-              <button type="button" className="v6-link min-h-11" onClick={() => setEditing(true)}>
+              <button type="button" className="v6-link min-h-11 text-sm" onClick={() => setEditing(true)}>
                 {de ? "Angaben bearbeiten" : "Edit details"}
               </button>
             </div>}
@@ -116,7 +117,7 @@ export function MembershipDeclarationForm({ locale, withdraw, prefill, onDismiss
               {details?.expectedEnd && <strong className="block">{de ? "Vertragsende" : "Membership ends"} · {details.expectedEnd}</strong>}
             </p>}
           </div>
-          <div className="flex flex-wrap items-center gap-x-4">
+          <div className="flex flex-wrap items-center gap-x-4 pt-1">
             <button type="button" className="v6-link min-h-11 text-sm" disabled={busy} onClick={() => setOtherContract(!otherContract)}>
               {otherContract ? (de ? "SimbaCasa-Mitgliedschaft verwenden" : "Use SimbaCasa Membership")
                 : (de ? "Anderen Vertrag angeben" : "Use other contract details")}
@@ -127,10 +128,10 @@ export function MembershipDeclarationForm({ locale, withdraw, prefill, onDismiss
               {de ? "Widerrufsbelehrung" : "Withdrawal information"}
             </Link>}
           </div>
-          {error && <RetroError>{error === "missing"
+          {error && <div className="mt-2"><RetroError>{error === "missing"
             ? de ? "Gib eine E-Mail-Adresse oder Angaben zu deinem Vertrag ein." : "Enter an email address or information that helps us identify your contract."
             : error === "changed" ? (de ? "Deine Vertragsdaten haben sich geändert. Öffne das Formular erneut." : "Your contract details changed. Reopen this form to review them.")
-            : de ? "Die Erklärung konnte nicht gesendet werden. Bitte versuche es erneut." : "Your declaration couldn’t be sent. Please try again."}</RetroError>}
+            : de ? "Die Erklärung konnte nicht gesendet werden. Bitte versuche es erneut." : "Your declaration couldn’t be sent. Please try again."}</RetroError></div>}
         </form>}
       </div>
   );
@@ -142,13 +143,13 @@ export function MembershipDeclarationForm({ locale, withdraw, prefill, onDismiss
 }
 
 function DeclarationGreeting({ headline, message }: { headline: string; message: string }) {
-  return <div className="flex items-center gap-3">
-    <Mascot pose="tail" className="membership-goodbye-lion shrink-0" />
-    <div>
-      <h2 data-membership-heading tabIndex={-1} className="v6-h2 text-petrol">{headline}</h2>
-      <p className="mt-1 text-sm text-ink-muted">{message}</p>
-    </div>
-  </div>;
+  return <>
+    {/* Only after sending. The form itself stays free of pictures: § 312k BGB, BGH I ZR 200/25. */}
+    <PixelScene draw={drawGoodbyeScene} until={GOODBYE_SCENE_DURATION} height={GOODBYE_SCENE_HEIGHT}
+      minWidth={GOODBYE_SCENE_MIN_WIDTH} className="mb-4 [@media(max-height:600px)]:hidden" />
+    <h2 data-membership-heading tabIndex={-1} className="v6-h2 text-petrol outline-none">{headline}</h2>
+    <p className="mt-1 text-sm text-ink-muted">{message}</p>
+  </>;
 }
 
 function CancellationOptions({ de, extraordinary, setExtraordinary, onDateChange }: {
