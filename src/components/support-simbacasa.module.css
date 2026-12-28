@@ -30,12 +30,11 @@
 .pixelHeart::before { inset: 2px; background: #fbc44f; clip-path: inherit; }
 .pixelHeart::after { top: 4px; left: 4px; width: 3px; height: 3px; background: #fff0af; }
 
-.page { width: min(100%, 510px); margin-inline: auto; padding: 16px 14px 36px; }
-.window { border: 1.5px solid #005253; background: #f5eddf; color: #005253; box-shadow: 3px 3px #00525326; }
-.window .titleBar { min-height: 44px; background: #85b9b6; color: #005253; }
-.body { padding: 24px 26px; }
-.heading { margin: 0 0 12px; font: 400 clamp(2rem, 6vw, 2.3125rem)/1.12 var(--font-fraunces), Georgia, serif; }
-.intro { margin-bottom: 22px; color: #526963; font-size: 15px; line-height: 1.6; }
+.page { width: min(100%, 540px); margin-inline: auto; padding: 16px 14px 48px; color: var(--color-petrol); }
+.scene { margin: 4px 0 20px; }
+.heading { margin: 0 0 10px; font: 400 clamp(2rem, 6vw, 2.5rem)/1.12 var(--font-fraunces), Georgia, serif; outline: none; }
+.intro { margin-bottom: 26px; color: var(--color-ink-muted); font-size: 15px; line-height: 1.6; }
+.legend { margin-bottom: 10px; font: 400 1.375rem/1.2 var(--font-fraunces), Georgia, serif; }
 .amounts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 
 .amountOption {
@@ -56,9 +55,8 @@
 .amountOption:has(input:focus-visible), .moneyInput:focus-within { outline: 2px solid #005253; outline-offset: 3px; }
 .moneyInput { display: flex; align-items: center; gap: 8px; border: 1.5px solid #005253; background: var(--color-background); padding: 0 12px; }
 .moneyInput input { width: 100%; min-height: 44px; background: transparent; outline: none; }
-.primary { width: 100%; min-height: 46px; margin-top: 21px; border-color: #005253; background: #a8cdc0; color: #005253; font: 22px/1 var(--font-vt323), monospace; }
-.primary:hover:not(:disabled) { background: #bdd9ce; }
-.secondary { display: flex; min-height: 44px; align-items: center; justify-content: center; text-decoration: underline; text-underline-offset: 3px; }
+.primary { min-height: 46px; margin-top: 24px; }
+.secondary { display: flex; width: fit-content; min-height: 44px; margin-top: 6px; align-items: center; text-decoration: underline; text-underline-offset: 3px; }
 .summary { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 14px 0; border-block: 1px solid #00525335; overflow-wrap: anywhere; }
 .summary strong, .thanksAmount { font: 400 30px/1.2 var(--font-fraunces), Georgia, serif; overflow-wrap: anywhere; }
 .thanksAmount { margin-bottom: 5px; }
@@ -66,7 +64,8 @@
 .lionArtwork { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
 
 @media (max-width: 430px) {
-  .body { padding: 20px 17px; }
   .amounts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .amountOption { min-height: 48px; }
+  .primary { width: 100%; }
+  .secondary { margin-inline: auto; }
 }
