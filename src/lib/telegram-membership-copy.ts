@@ -45,8 +45,8 @@ export function membershipNoticeCopy(kind: MembershipNotice, de: boolean, d: Not
         : (de ? `Deine Beiträge bleiben bis zum ${grace} online. Mit einer neuen Mitgliedschaft bleiben sie auch danach sichtbar.`
           : `Your posts stay online until ${grace}. Renew your membership to keep them up after that.`), membership, "/profile/membership"],
     hidden: [de ? "Deine Beiträge machen eine kleine Pause." : "Your posts are taking a little break.",
-      de ? `Wir haben ${d.count === 1 ? "einen" : d.count} deiner Beiträge pausiert und für dich gespeichert. ${d.unpaid ? "Sobald deine Zahlung eingegangen ist," : "Mit einer aktiven Mitgliedschaft"} ${d.count === 1 ? "kann er" : "können sie"} wieder online gehen, wenn die Termine noch passen.`
-        : `We've paused ${d.count === 1 ? "one" : d.count} of your posts and saved ${d.count === 1 ? "it" : "them"} for you. ${d.count === 1 ? "It" : "They"} can go back online ${d.unpaid ? "once your payment goes through" : "when you renew your membership"}, as long as the dates still work.`, posts, "/my-listings"],
+      de ? `Wir haben ${d.count === 1 ? "einen" : d.count} deiner Beiträge ausgeblendet und für dich gespeichert. ${d.unpaid ? "Sobald deine Zahlung eingegangen ist," : "Mit einer aktiven Mitgliedschaft"} ${d.count === 1 ? "kann er" : "können sie"} wieder online gehen, wenn die Termine noch passen.`
+        : `We've hidden ${d.count === 1 ? "one" : d.count} of your posts and saved ${d.count === 1 ? "it" : "them"} for you. ${d.count === 1 ? "It" : "They"} can go back online ${d.unpaid ? "once your payment goes through" : "when you renew your membership"}, as long as the dates still work.`, posts, "/my-listings"],
     reactivated: [de ? "Willkommen zurück! 🦁" : "Welcome back! 🦁",
       de ? "Deine Mitgliedschaft ist wieder aktiv. Du kannst wieder ein Zuhause anbieten oder eine Suche veröffentlichen." : "Your membership is active again. You can share a home or post a search.", membership, "/profile/membership"],
     restored: [de ? "Willkommen zurück! 🦁" : "Welcome back! 🦁",

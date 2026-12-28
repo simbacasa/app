@@ -136,7 +136,7 @@ describe.skipIf(!hasTestDatabase)("member notices", () => {
     await sendMemberNotices(hiddenAt);
     await sendMemberNotices(hiddenAt);
     expect(bodies()).toHaveLength(2);
-    expect(bodies()[1]).toContain("We've paused one");
+    expect(bodies()[1]).toContain("We've hidden one");
     expect(await db`select id, status from listings where id in (${paid}, ${protectedOffer}) order by id`).toEqual([
       { id: paid, status: "paused" }, { id: protectedOffer, status: "published" },
     ]);

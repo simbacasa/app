@@ -24,7 +24,7 @@ Run `npm exec --offline -- tsx scripts/export-transactional-email.ts /path/to/ou
 | Cancellation confirmed | Existing profile cancellation or final effective-date confirmation |
 | Withdrawal received | Persisted withdrawal declaration |
 | Posts visible during grace | Existing grace reminder only when affected posts qualify |
-| Posts paused | Existing membership-expiry update for affected paid posts |
+| Posts hidden | Existing membership-expiry update for affected paid posts |
 | Posts restored | Confirmed payment recovery with eligible posts restored |
 | Membership and offer published | Existing combined reactivation decision after a confirmed offer publication |
 | Membership and search published | Existing combined reactivation decision after a confirmed search publication |

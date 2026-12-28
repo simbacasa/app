@@ -312,7 +312,7 @@ Button **Meine Mitgliedschaft** · `/profile/membership`
 
 **Your posts are taking a little break.**
 
-We've paused 2 of your posts. They're saved and can go back online when your membership is active and the dates are still valid.
+We've hidden 2 of your posts and saved them for you. They can go back online when your membership is active and the dates are still valid.
 
 Button **My posts** · `/my-listings`
 
@@ -320,7 +320,7 @@ Button **My posts** · `/my-listings`
 
 **Deine Beiträge machen eine kleine Pause.**
 
-Wir haben 2 deiner Beiträge pausiert. Sie bleiben gespeichert und können wieder online gehen, sobald deine Mitgliedschaft aktiv ist und die Termine noch passen.
+Wir haben 2 deiner Beiträge ausgeblendet. Sie bleiben gespeichert und können wieder online gehen, sobald deine Mitgliedschaft aktiv ist und die Termine noch passen.
 
 Button **Meine Beiträge** · `/my-listings`
 
