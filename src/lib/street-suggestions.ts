@@ -1,6 +1,6 @@
 /** What the posting form and the server share about a home's street. The street itself is never saved. */
 
-/** The circle on a home's map. The home is somewhere inside it. */
+/** The circle on a home's map. It lies around the home's street. */
 export const STREET_AREA_RADIUS_M = 500;
 
 /** The middle of that circle. */
@@ -16,6 +16,8 @@ export type StreetSuggestion = {
   places: string[];
   /** The neighbourhoods we offer that it's in, if we know. */
   neighbourhoods: string[];
+  /** The circle for a home on this street. */
+  area: StreetArea;
 };
 export type PickedStreet = Pick<StreetSuggestion, "name" | "lat" | "lng" | "places">;
 

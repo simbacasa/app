@@ -26,7 +26,7 @@ beforeEach(() => {
 });
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.restoreAllMocks(); });
 
-it("always has the number well inside the circle, and never in its middle", () => {
+it("always has the point we know well inside the circle, and never in its middle", () => {
   for (const lat of [0, 52.5, -33.9, 64.1]) for (let host = 0; host < 300; host++) {
     const point = { lat, lng: 13.4 };
     const centre = streetArea(point, `host-${host}`, { ...berlin, street: "Teststraße" });
@@ -59,6 +59,22 @@ it("joins the parts of one street but keeps streets of the same name apart", asy
   expect((await streets("Weserstr")).map(({ detail, neighbourhoods }) => [detail, neighbourhoods])).toEqual([
     ["Neukölln, Berlin", ["Neukölln"]], ["Friedrichshain, 10247, Berlin", ["Friedrichshain"]],
   ]);
+});
+
+it("needs no number, and takes the part of a long street nearest the neighbourhood", async () => {
+  const [north, south] = [{ lat: 52.489, lng: 13.425 }, { lat: 52.455, lng: 13.475 }];
+  answer(street("Sonnenallee", north.lat, north.lng, { suburb: "Neukölln" }), street("Sonnenallee", south.lat, south.lng, { suburb: "Neukölln" }));
+  const areaNear = async (neighbourhood?: string) => {
+    const lookup = await lookupStreets("Sonnenallee", { ...berlin, neighbourhood }, "host");
+    return lookup.ok ? lookup.streets[0].area : null;
+  };
+  const shift = sphericalDistanceM(north, (await areaNear())!);
+  expect(shift).toBeGreaterThan(100);
+  expect(shift).toBeLessThan(410);
+  expect(await areaNear("Kreuzberg")).toEqual(await areaNear());
+  const reversed = [street("Sonnenallee", south.lat, south.lng, { suburb: "Neukölln" }), street("Sonnenallee", north.lat, north.lng, { suburb: "Neukölln" })];
+  answer(...reversed);
+  expect(sphericalDistanceM(north, (await areaNear("Kreuzberg"))!)).toBeLessThan(410);
 });
 
 it("offers streets of the city itself before those of its neighbours, and none abroad", async () => {

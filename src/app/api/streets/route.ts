@@ -8,7 +8,7 @@ const lng = z.number().min(-180).max(180);
 const city = z.object({ city: z.string().trim().min(1).max(100), country: z.string().regex(/^[A-Z]{2}$/), lat, lng });
 const input = z.union([
   z.object({ in: city, street: z.object({ name: z.string().min(1).max(200), lat, lng, places: z.array(z.string().max(200)).max(20) }), number: z.string().trim().regex(/\d/).max(10) }),
-  z.object({ in: city, query: z.string().trim().min(2).max(100) }),
+  z.object({ in: city.extend({ neighbourhood: z.string().max(100).optional() }), query: z.string().trim().min(2).max(100) }),
 ]);
 
 /**

@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "@/components/v3/kit";
 import { words } from "@/lib/geo";
-import { STREET_AREA_RADIUS_M, typedNumber, type StreetArea, type StreetSuggestion } from "@/lib/street-suggestions";
+import { sameArea, STREET_AREA_RADIUS_M, typedNumber, type StreetArea, type StreetSuggestion } from "@/lib/street-suggestions";
 import dropdownStyles from "./retro-dropdown.module.css";
 
 // Only loaded once there's a circle to show.
@@ -13,12 +13,12 @@ const ListingsMap = dynamic(() => import("./listings-map").then(m => m.ListingsM
 });
 const noPins: never[] = [];
 
-type City = { name: string; country: string; lat: number; lng: number };
+type City = { name: string; country: string; lat: number; lng: number; neighbourhood?: string };
 
 async function lookUp(city: City, question: object, signal?: AbortSignal) {
   const response = await fetch("/api/streets", {
     method: "POST", headers: { "Content-Type": "application/json" }, signal,
-    body: JSON.stringify({ in: { city: city.name, country: city.country, lat: city.lat, lng: city.lng }, ...question }),
+    body: JSON.stringify({ in: { city: city.name, country: city.country, lat: city.lat, lng: city.lng, neighbourhood: city.neighbourhood }, ...question }),
   });
   if (!response.ok) throw new Error("Street lookup failed");
   return response.json();
@@ -42,8 +42,6 @@ export function StreetInput({ city, area, onChange, neighbourhood, onNeighbourho
   const [highlighted, setHighlighted] = useState(0);
   const [status, setStatus] = useState<"searching" | "failed" | "not-found" | null>(null);
   const [picked, setPicked] = useState<StreetSuggestion | null>(null);
-  const [number, setNumber] = useState("");
-  const [numberStatus, setNumberStatus] = useState<"searching" | "failed" | "not-found" | null>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const numberRequest = useRef<AbortController | null>(null);
   const publicArea = useMemo(() => area && { ...area, neighbourhood: true, radiusM: STREET_AREA_RADIUS_M }, [area]);
@@ -55,7 +53,7 @@ export function StreetInput({ city, area, onChange, neighbourhood, onNeighbourho
     const timer = setTimeout(async () => {
       setStatus("searching");
       try {
-        const { streets } = await lookUp({ name: cityName, country, lat, lng }, { query }, controller.signal) as { streets: StreetSuggestion[] };
+        const { streets } = await lookUp({ name: cityName, country, lat, lng, neighbourhood }, { query }, controller.signal) as { streets: StreetSuggestion[] };
         if (controller.signal.aborted) return;
         setSuggestions(streets);
         setHighlighted(0);
@@ -69,7 +67,7 @@ export function StreetInput({ city, area, onChange, neighbourhood, onNeighbourho
       }
     }, 250);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [query, cityName, country, lat, lng]);
+  }, [query, cityName, country, lat, lng, neighbourhood]);
 
   useEffect(() => {
     const onDown = (event: MouseEvent) => {
@@ -102,26 +100,21 @@ export function StreetInput({ city, area, onChange, neighbourhood, onNeighbourho
     setStatus(null);
     setText(street.name);
     setPicked(street);
-    setNumber(typed);
-    setNumberStatus(null);
+    onChange(street.area);
     if (!neighbourhood && street.neighbourhoods.length === 1) onNeighbourhood(street.neighbourhoods[0]);
     if (typed) void findNumber(street, typed);
   }
 
-  async function findNumber(street: StreetSuggestion, value: string) {
-    numberRequest.current?.abort();
-    if (!/\d/.test(value)) return;
+  /** A number typed with the street brings the circle closer. Without one, or if it isn't known, the street is enough. */
+  async function findNumber(street: StreetSuggestion, number: string) {
     const controller = numberRequest.current = new AbortController();
-    setNumberStatus("searching");
     try {
       const { area: found } = await lookUp(city, {
-        street: { name: street.name, lat: street.lat, lng: street.lng, places: street.places }, number: value.trim(),
+        street: { name: street.name, lat: street.lat, lng: street.lng, places: street.places }, number,
       }, controller.signal) as { area: StreetArea | null };
-      if (controller.signal.aborted) return;
-      setNumberStatus(found ? null : "not-found");
-      onChange(found);
+      if (found && !controller.signal.aborted && !sameArea(found, street.area)) onChange(found);
     } catch {
-      if (!controller.signal.aborted) setNumberStatus("failed");
+      // The street's own circle stays.
     }
   }
 
@@ -140,7 +133,7 @@ export function StreetInput({ city, area, onChange, neighbourhood, onNeighbourho
       <div className="relative">
         <Icon name="pin" className="pointer-events-none absolute left-3 top-3.5 size-4 text-petrol" />
         <input id="offer-street" className={`field w-full !pl-9 ${text ? "!pr-11" : ""}`} value={text} maxLength={100}
-          autoComplete="off" placeholder="Street and number…" aria-describedby="offer-street-hint"
+          autoComplete="off" placeholder="Start typing your street…" aria-describedby="offer-street-hint"
           role="combobox" aria-autocomplete="list" aria-expanded={open} aria-controls={open ? "offer-street-suggestions" : undefined}
           aria-activedescendant={open ? `offer-street-${highlighted}` : undefined}
           onChange={event => edit(event.target.value)}
@@ -186,32 +179,6 @@ export function StreetInput({ city, area, onChange, neighbourhood, onNeighbourho
       </div>
     </div>}
 
-    {picked && <div>
-      <label className="label" htmlFor="offer-street-number">A house number nearby</label>
-      <input id="offer-street-number" className="field !w-28" value={number} maxLength={10} autoComplete="off"
-        aria-describedby="offer-street-number-hint" placeholder="e.g. 40"
-        onChange={event => {
-          setNumber(event.target.value);
-          setNumberStatus(null);
-          numberRequest.current?.abort();
-          if (area) onChange(null);
-        }}
-        onBlur={() => { if (!area) void findNumber(picked, number); }}
-        onKeyDown={event => {
-          if (event.key !== "Enter") return;
-          event.preventDefault();
-          void findNumber(picked, number);
-        }} />
-      <p id="offer-street-number-hint" className="mt-1 text-xs text-ink-muted">
-        This tells us which part of the street. It doesn’t have to be yours and we don’t save it. Without it, the map stays on the middle of {neighbourhood || cityName}.
-      </p>
-      <div role="status" className="text-sm text-ink-muted">
-        {numberStatus === "searching" && <p className="mt-1">Looking for that number…</p>}
-        {numberStatus === "not-found" && <p className="mt-1">We couldn’t find that number. Try one nearby.</p>}
-        {numberStatus === "failed" && <p className="mt-1">We couldn’t look that up right now. You can carry on without it.</p>}
-      </div>
-    </div>}
-
     {elsewhere && <p className="border border-petrol bg-petrol-tint px-3 py-2 text-sm">
       This street looks like it’s in {elsewhere}, not {neighbourhood}.{" "}
       <button type="button" className="v6-link min-h-9" onClick={() => onNeighbourhood(elsewhere)}>Change to {elsewhere}</button>
@@ -219,7 +186,7 @@ export function StreetInput({ city, area, onChange, neighbourhood, onNeighbourho
 
     {publicArea && <div>
       <div className="h-52"><ListingsMap pins={noPins} publicArea={publicArea} className="size-full" /></div>
-      <p className="mt-1 text-xs text-ink-muted">This is what others see. Your home is somewhere in the circle, but not in the middle.</p>
+      <p className="mt-1 text-xs text-ink-muted">This is what others see: roughly where you are, never the exact spot.</p>
       {saved && <button type="button" className="v6-link min-h-11 text-sm" onClick={() => onChange(null)}>Change or remove the street</button>}
     </div>}
   </div>;

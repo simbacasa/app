@@ -234,7 +234,7 @@ export function ListingsMap({
     if (publicArea) {
       const element = document.createElement("div");
       element.className = `${publicArea.neighbourhood ? "size-24" : "size-36"} rounded-full border border-petrol/45 bg-petrol/20`;
-      element.setAttribute("aria-label", publicArea.radiusM ? "The home is somewhere in this circle" : publicArea.neighbourhood ? "Approximate neighbourhood" : "Approximate city area");
+      element.setAttribute("aria-label", publicArea.radiusM ? "Approximate area around the home" : publicArea.neighbourhood ? "Approximate neighbourhood" : "Approximate city area");
       element.setAttribute("role", "img");
       element.style.pointerEvents = "none";
       markers.current.push(new maplibre.Marker({ element })
