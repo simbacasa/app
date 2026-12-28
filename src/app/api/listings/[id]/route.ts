@@ -90,7 +90,7 @@ export async function PUT(
       return Response.json({ error: TOO_MANY_LISTINGS }, { status: 409 });
     }
 
-    const geo = await geocodeOfferEditLocation(parsed.data.publicLocation, existing);
+    const geo = await geocodeOfferEditLocation(parsed.data.publicLocation, { ...existing, aroundStreet: existing.propertyDetails?.aroundStreet });
     if (!geo.ok) return Response.json({ error: geo.message }, { status: 400 });
 
     if (!await checkNewListingPhotos(parsed.data.photoKeys, existing.photoKeys)) {
@@ -98,7 +98,8 @@ export async function PUT(
     }
 
     // Exact addresses written into the text come out before the post is saved.
-    const { listing: data, addresses } = await removeAddressesFromListing(parsed.data);
+    const { listing: checked, addresses } = await removeAddressesFromListing(parsed.data);
+    const data = { ...checked, propertyDetails: checked.propertyDetails === undefined ? existing.propertyDetails : checked.propertyDetails };
     const located = { ...data, publicLocation: {
       city: geo.result.city, country: geo.result.country, neighbourhood: geo.result.publicLocation?.neighbourhood ?? null,
     } };
@@ -118,7 +119,7 @@ export async function PUT(
       const [previous] = await tx.select({ matchRevision: listings.matchChangedAt }).from(listings).where(eq(listings.id, id)).for("update");
       const current = await getListing(id, tx);
       if (!previous || !current || current.hostId !== user.id || current.status === "hidden" || current.address !== existing.address
-        || ("reuseStored" in geo.result && !retainOfferLocation(parsed.data.publicLocation, current))) return false;
+        || ("reuseStored" in geo.result && !retainOfferLocation(parsed.data.publicLocation, { ...current, aroundStreet: current.propertyDetails?.aroundStreet }))) return false;
       const originalCopy = current.correctionBaseline ?? current;
       const baseline = freeCorrection ? {
         title: comparableCopy(originalCopy.title, addresses),

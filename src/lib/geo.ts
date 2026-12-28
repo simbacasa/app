@@ -1,6 +1,8 @@
 import { findArea } from "./areas";
 import { countryName } from "./explore-locations";
 import { looksLikeAddress } from "./property-address";
+import { withinRadius } from "./search-distance";
+import { sameArea, type StreetArea } from "./street-suggestions";
 /** City lookup via Geoapify, which works from OpenStreetMap. */
 /** Where the map opens when there's nothing else to show: most of the board is Berlin. */
 export const DEFAULT_CENTER = { lat: 52.52, lng: 13.405 } as const;
@@ -15,6 +17,8 @@ export interface GeocodeResult {
   city: string;
   /** ISO 3166-1 alpha-2, e.g. "DE". */
   country: string;
+  /** lat and lng are the middle of the circle around the host's street, not of a neighbourhood or city. */
+  aroundStreet?: boolean;
 }
 
 /** A city to search in. */
@@ -32,12 +36,12 @@ export interface PlaceSuggestion {
   region?: true;
 }
 
-type LookupFailure =
+export type LookupFailure =
   | { ok: false; reason: "http"; status: number }
   | { ok: false; reason: "missing_key" | "timeout" | "network" | "invalid_response" };
 
 /** One Geoapify request. The address holds the key, so it's never logged or returned. */
-async function geoapify<Body>(path: string, params: Record<string, string>, requestSignal?: AbortSignal):
+export async function geoapify<Body>(path: string, params: Record<string, string>, requestSignal?: AbortSignal):
   Promise<{ ok: true; body: Body | null } | LookupFailure> {
   const apiKey = process.env.GEOAPIFY_API_KEY;
   if (!apiKey) return { ok: false, reason: "missing_key" };
@@ -172,7 +176,10 @@ export type GeocodeOutcome =
 type StoredOfferLocation = Pick<GeocodeResult, "city" | "country" | "lat" | "lng"> & {
   neighbourhood: string | null;
   cityProviderId?: string | null;
+  aroundStreet?: boolean;
 };
+
+const storedStreetArea = (stored: StoredOfferLocation) => stored.aroundStreet ? { lat: stored.lat, lng: stored.lng } : null;
 
 export function retainOfferLocation(
   input: Parameters<typeof geocodePublicLocation>[0], stored: StoredOfferLocation,
@@ -183,11 +190,13 @@ export function retainOfferLocation(
     || !Number.isFinite(stored.lng) || Math.abs(stored.lng) > 180
     || name(input.city) !== name(stored.city) || input.country !== stored.country
     || name(input.neighbourhood) !== name(stored.neighbourhood)
-    || (input.providerId && input.providerId !== stored.cityProviderId)) return null;
+    || (input.providerId && input.providerId !== stored.cityProviderId)
+    || (input.streetArea !== undefined && !sameArea(input.streetArea, storedStreetArea(stored)))) return null;
 
   return {
     city: stored.city, country: stored.country, lat: stored.lat, lng: stored.lng,
     publicLocation: { neighbourhood: stored.neighbourhood, cityLat: stored.lat, cityLng: stored.lng },
+    aroundStreet: stored.aroundStreet,
     reuseStored: true as const,
   };
 }
@@ -196,7 +205,11 @@ export async function geocodeOfferEditLocation(
   input: Parameters<typeof geocodePublicLocation>[0], stored: StoredOfferLocation,
 ) {
   const retained = retainOfferLocation(input, stored);
-  return retained ? { ok: true as const, result: retained } : geocodePublicLocation(input, stored);
+  return retained ? { ok: true as const, result: retained } : geocodePublicLocation({
+    // Without word from the form, the circle stays as long as the home is in the same city.
+    ...input, streetArea: input.streetArea === undefined && words(input.city) === words(stored.city) && input.country === stored.country
+      ? storedStreetArea(stored) : input.streetArea,
+  }, stored);
 }
 
 const unavailable = {
@@ -219,7 +232,7 @@ async function cityPlaceId(input: { city: string; country: string; providerId?: 
 }
 
 export async function geocodePublicLocation(input: {
-  city: string; country: string; providerId?: string; neighbourhood: string | null;
+  city: string; country: string; providerId?: string; neighbourhood: string | null; streetArea?: StreetArea | null;
 }, stored?: StoredOfferLocation): Promise<GeocodeOutcome> {
   const place = await cityPlaceId(input, stored);
   if (!place.ok) return place;
@@ -237,9 +250,13 @@ export async function geocodePublicLocation(input: {
     providerId: osm_type && osm_id ? `osm:${osm_type.toUpperCase()}:${osm_id}` : place.id,
   };
   const area = findArea(city.name, city.country, input.neighbourhood);
-  const { lat, lng } = area ?? city;
+  const { streetArea } = input;
+  if (streetArea && !withinRadius(city, streetArea, 60_000)) {
+    return { ok: false, reason: "not_found", message: "That street isn’t in this city. Choose your street again." };
+  }
+  const { lat, lng } = streetArea ?? area ?? city;
   return { ok: true, result: {
-    city: city.name, country: city.country, lat, lng,
+    city: city.name, country: city.country, lat, lng, aroundStreet: Boolean(streetArea),
     displayName: area ? `${area.name}, ${city.name}` : city.name,
     publicLocation: { cityProviderId: city.providerId, neighbourhood: area?.name ?? null, cityLat: city.lat, cityLng: city.lng },
   } };

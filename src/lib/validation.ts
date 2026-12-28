@@ -95,6 +95,7 @@ export function listingSchemaForEdit(previousTitle?: string) {
         country: z.string().regex(/^[A-Z]{2}$/),
         providerId: z.string().regex(/^(osm:[A-Z]:[0-9]+|[0-9a-f]{20,400})$/i).optional(),
         neighbourhood: z.string().trim().min(1).max(100).nullable(),
+        streetArea: z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) }).nullable().optional(),
       }, { error: "Choose your city from the suggestions." }),
 
       currency: z.string().refine(code => supportedCurrencies.includes(code), "Choose a supported currency.").optional(),

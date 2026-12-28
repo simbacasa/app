@@ -4,10 +4,14 @@ import { listingCities } from "@/db/schema";
 import { findArea } from "./areas";
 import { DEFAULT_CENTER, suggestPlaces } from "./geo";
 import type { FullListing } from "./listings";
+import { STREET_AREA_RADIUS_M } from "./street-suggestions";
+import type { PublicMapArea } from "@/components/listings-map";
 
-type Location = Pick<FullListing, "cityId" | "city" | "country" | "neighbourhood">;
+type Location = Pick<FullListing, "cityId" | "city" | "country" | "neighbourhood" | "lat" | "lng"> & { aroundStreet?: boolean };
 
-export async function offerPublicArea(listing: Location) {
+export async function offerPublicArea(listing: Location): Promise<PublicMapArea | null> {
+  // Already the middle of a circle around the street, which itself is never saved.
+  if (listing.aroundStreet) return { lat: listing.lat, lng: listing.lng, neighbourhood: true, radiusM: STREET_AREA_RADIUS_M };
   const candidates = await getDb().select({ lat: listingCities.lat, lng: listingCities.lng }).from(listingCities)
     .where(listing.cityId ? eq(listingCities.id, listing.cityId) : and(
       eq(listingCities.country, listing.country), sql`lower(${listingCities.name}) = lower(${listing.city})`,

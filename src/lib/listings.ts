@@ -191,9 +191,10 @@ export async function saveListing(
   }
 
   const details = input.propertyDetails;
-  const properties = details?.photoFramings ? {
+  const framed = details?.photoFramings ? {
     ...details, photoFramings: retainedPhotoFramings(input.photoKeys, details.photoFramings, details.coverFraming),
   } : details;
+  const properties = geo.aroundStreet ? { ...(framed ?? emptyPropertyDetails), aroundStreet: true as const } : framed;
   const featureColumns = Object.fromEntries(retainedHomeFeatures.map(key => [
     key, properties === undefined ? undefined
       : properties?.featureFlags && key in properties.featureFlags

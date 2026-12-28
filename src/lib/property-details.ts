@@ -64,7 +64,10 @@ export const propertyDetailsSchema = z.object({
   featureFlags: z.partialRecord(homeAmenitySchema, z.boolean().nullable()).optional(),
 });
 
-export type PropertyDetails = z.infer<typeof propertyDetailsSchema>;
+export type PropertyDetails = z.infer<typeof propertyDetailsSchema> & {
+  /** Set by the server only: the home's lat and lng are the middle of the circle around its street. */
+  aroundStreet?: true;
+};
 
 export const emptyPropertyDetails: PropertyDetails = {
   sizeSqm: null, bedrooms: null, furnishing: null, smoking: null,

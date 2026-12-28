@@ -17,7 +17,6 @@ import { getRequestsBySeeker, isActiveRequest, SEARCH_RADIUS_M } from "@/lib/req
 import { ownSearchQuery } from "@/lib/own-search";
 import { fitPercent } from "@/lib/fit-meter";
 import { postPrefillQuery } from "@/lib/post-prefill";
-import { approximatePin } from "@/lib/visibility";
 import { searchSchema } from "@/lib/validation";
 import { fromDayNumber, toDayNumber, todayInBerlin } from "@/lib/dates";
 import { budgetPerNight, isPricePeriod, nightsPerPeriod } from "@/lib/pricing";
@@ -144,14 +143,14 @@ export async function HomesResults({ raw, sortControl, empty, illustratedTail, l
   });
 
 
-  // Without an approved account: the area and a rough pin, not the address.
+  // The search only knows the area: a circle around the street, the middle of a neighbourhood or, for older homes, a rough pin.
   const { checkIn, checkOut } = results;
-  const exact = results.exact.map(approximatePin);
+  const exact = [...results.exact];
   if (raw.sort === "newest") exact.sort((a, b) => b.createdAt - a.createdAt || b.id - a.id);
-  const nearMisses = results.nearMisses.map(approximatePin);
+  const nearMisses = [...results.nearMisses];
   if (raw.sort === "newest") nearMisses.sort((a, b) => b.createdAt - a.createdAt || b.id - a.id);
-  const unknown = (results.budgetUnknown ?? []).map(approximatePin);
-  const unconfirmed = (results.unconfirmed ?? []).map(approximatePin);
+  const unknown = results.budgetUnknown ?? [];
+  const unconfirmed = results.unconfirmed ?? [];
   if (exact.length === 0 && nearMisses.length === 0 && unknown.length === 0 && unconfirmed.length === 0) return <>{empty}</>;
   // Who's hosting is members-only, like on the listing page.
   const hosts = await hostsForListings([...exact, ...nearMisses, ...unknown, ...unconfirmed].map((l) => l.id)).catch(() => new Map());

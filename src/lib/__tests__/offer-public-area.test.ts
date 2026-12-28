@@ -12,7 +12,7 @@ vi.mock("../geo", async (importOriginal) => ({
 
 import { offerPublicArea } from "../offer-public-area";
 
-const listing = { city: "Berlin", country: "DE", cityId: null, neighbourhood: "Schöneberg" };
+const listing = { city: "Berlin", country: "DE", cityId: null, neighbourhood: "Schöneberg", lat: 52.4901, lng: 13.3512 };
 
 beforeEach(() => vi.resetAllMocks());
 
@@ -27,11 +27,16 @@ it.each([
   ["New York", "US", "Bed-Stuy", { lat: 40.6834, lng: -73.9412 }],
 ])("shows the neighbourhood of a home in %s without asking the city search", async (city, country, neighbourhood, middle) => {
   mocks.limit.mockResolvedValue([{ lat: 0, lng: 0 }]);
-  expect(await offerPublicArea({ city, country, cityId: 1, neighbourhood })).toEqual({ ...middle, neighbourhood: true });
+  expect(await offerPublicArea({ ...listing, city, country, cityId: 1, neighbourhood })).toEqual({ ...middle, neighbourhood: true });
   expect(mocks.suggestPlaces).not.toHaveBeenCalled();
 });
 
 it.each([null, "Weserstraße 10"])("shows only the city for a home whose neighbourhood is %s", async (neighbourhood) => {
   mocks.limit.mockResolvedValue([{ lat: 52.52, lng: 13.405 }]);
   expect(await offerPublicArea({ ...listing, cityId: 1, neighbourhood })).toEqual({ lat: 52.52, lng: 13.405, neighbourhood: false });
+});
+
+it("shows the circle around a home's street when the host gave one", async () => {
+  expect(await offerPublicArea({ ...listing, cityId: 1, aroundStreet: true }))
+    .toEqual({ lat: 52.4901, lng: 13.3512, neighbourhood: true, radiusM: 500 });
 });

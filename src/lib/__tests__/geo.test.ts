@@ -133,3 +133,22 @@ it("accepts the IDs of old and new suggestions in the form, and nothing else", (
   expect(issues("osm:R:62422")).toEqual([]);
   expect(issues("https://example.com/?a=b")).toHaveLength(1);
 });
+
+it("keeps, moves and removes the circle around a home's street", async () => {
+  const fetchPlaces = answer({ fullName: [a.berlin], byId: a.berlinDetails });
+  const circle = { lat: 52.5, lng: 13.42 };
+  const city = { city: "Berlin", country: "DE", neighbourhood: "Kreuzberg" };
+  const around = { ...city, ...circle, cityProviderId: "osm:R:62422", aroundStreet: true };
+  const plain = { ...city, lat: 52.4976, lng: 13.4119, cityProviderId: "osm:R:62422" };
+  const edit = (change: object, stored: object = around) =>
+    geocodeOfferEditLocation({ ...city, ...change }, stored as typeof around);
+
+  expect(await edit({ streetArea: circle })).toMatchObject({ ok: true, result: { ...circle, aroundStreet: true, reuseStored: true } });
+  expect(await edit({ streetArea: null }, plain)).toMatchObject({ ok: true, result: { lat: 52.4976, reuseStored: true } });
+  expect(fetchPlaces).not.toHaveBeenCalled();
+  // Another neighbourhood keeps the street.
+  expect(await edit({ neighbourhood: "Mitte" })).toMatchObject({ ok: true, result: { ...circle, aroundStreet: true, publicLocation: { neighbourhood: "Mitte" } } });
+  expect(await edit({ streetArea: null })).toMatchObject({ ok: true, result: { lat: 52.4976, lng: 13.4119, aroundStreet: false } });
+  expect(await edit({ streetArea: { lat: 52.49, lng: 13.4 } }, plain)).toMatchObject({ ok: true, result: { lat: 52.49, lng: 13.4, aroundStreet: true } });
+  expect(await edit({ streetArea: { lat: 48.1, lng: 11.6 } })).toMatchObject({ ok: false, reason: "not_found" });
+});

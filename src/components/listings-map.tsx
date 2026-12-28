@@ -60,7 +60,28 @@ function paintMarker(el: HTMLElement, state: "exact" | "nearMiss" | "selected") 
   el.dataset.state = state;
 }
 
-export type PublicMapArea = { lat: number; lng: number; neighbourhood: boolean };
+/** `radiusM` draws a circle of that size on the ground. Without it, the circle only marks a neighbourhood or city. */
+export type PublicMapArea = { lat: number; lng: number; neighbourhood: boolean; radiusM?: number };
+
+const publicAreaZoom = (area: PublicMapArea) => area.radiusM ? 13 : area.neighbourhood ? 12 : 10.5;
+
+/** Homes at the same point, such as the middle of a neighbourhood, are listed under each other instead of on top of each other. */
+function pinOffsets(pins: MapPin[]): Map<number, [number, number]> {
+  const places = new Map<string, number[]>();
+  for (const pin of pins) {
+    const key = `${pin.lat.toFixed(4)},${pin.lng.toFixed(4)}`;
+    places.set(key, [...places.get(key) ?? [], pin.id]);
+  }
+  const offsets = new Map<number, [number, number]>();
+  for (const ids of places.values()) {
+    const columns = Math.ceil(ids.length / 5);
+    const rows = Math.ceil(ids.length / columns);
+    ids.forEach((id, index) => offsets.set(id, [
+      (index % columns - (columns - 1) / 2) * 112, (Math.floor(index / columns) - (rows - 1) / 2) * 30,
+    ]));
+  }
+  return offsets;
+}
 
 export interface MapPin {
   id: number;
@@ -156,7 +177,7 @@ export function ListingsMap({
         container: container.current,
         style: STYLE_URL,
         center: publicArea ? [publicArea.lng, publicArea.lat] : [DEFAULT_CENTER.lng, DEFAULT_CENTER.lat],
-        zoom: publicArea?.neighbourhood ? 12 : 10.5,
+        zoom: publicArea ? publicAreaZoom(publicArea) : 10.5,
         attributionControl: { compact: true },
       });
       instance.addControl(new maplibre.NavigationControl({ showCompass: false }), "top-right");
@@ -197,6 +218,7 @@ export function ListingsMap({
     const m = map.current;
     if (!m || !ready) return;
     let cancelled = false;
+    let stopResizing = () => {};
 
     // Cleared synchronously, before the await: if this ran after the dynamic
     // import, a re-render could add its markers before the previous set was
@@ -212,15 +234,27 @@ export function ListingsMap({
     if (publicArea) {
       const element = document.createElement("div");
       element.className = `${publicArea.neighbourhood ? "size-24" : "size-36"} rounded-full border border-petrol/45 bg-petrol/20`;
-      element.setAttribute("aria-label", publicArea.neighbourhood ? "Approximate neighbourhood" : "Approximate city area");
+      element.setAttribute("aria-label", publicArea.radiusM ? "The home is somewhere in this circle" : publicArea.neighbourhood ? "Approximate neighbourhood" : "Approximate city area");
       element.setAttribute("role", "img");
       element.style.pointerEvents = "none";
       markers.current.push(new maplibre.Marker({ element })
         .setLngLat([publicArea.lng, publicArea.lat]).addTo(m));
-      m.jumpTo({ center: [publicArea.lng, publicArea.lat], zoom: publicArea.neighbourhood ? 12 : 10.5 });
+      m.jumpTo({ center: [publicArea.lng, publicArea.lat], zoom: publicAreaZoom(publicArea) });
+      const { radiusM } = publicArea;
+      if (radiusM) {
+        // The world is 512 pixels wide at zoom 0.
+        const resize = () => {
+          const metresPerPixel = 40_075_017 * Math.cos(publicArea.lat * Math.PI / 180) / (512 * 2 ** m.getZoom());
+          element.style.width = element.style.height = `${2 * radiusM / metresPerPixel}px`;
+        };
+        resize();
+        m.on("zoom", resize);
+        stopResizing = () => m.off("zoom", resize);
+      }
       return;
     }
 
+    const offsets = pinOffsets(pins);
     for (const pin of pins) {
       if (neutralMarker) {
         const marker = new maplibre.Marker({ color: "#005052" })
@@ -245,7 +279,7 @@ export function ListingsMap({
         else window.location.href = `/listing/${pin.id}`;
       };
 
-      const marker = new maplibre.Marker({ element: el })
+      const marker = new maplibre.Marker({ element: el, offset: offsets.get(pin.id) })
         .setLngLat([pin.lng, pin.lat])
         .addTo(m);
 
@@ -276,7 +310,7 @@ export function ListingsMap({
       }
     })();
 
-    return () => { cancelled = true; };
+    return () => { cancelled = true; stopResizing(); };
   }, [pins, ready, neutralMarker, publicArea]);
 
   /**

@@ -43,7 +43,9 @@ import { daysToBlocks, periodsOverlap, type DatedPeriod } from "@/lib/availabili
 import { PhotoCarousel } from "./photo-carousel";
 import { PhotoUploader } from "./photo-uploader";
 import { PlaceInput } from "./place-input";
+import { StreetInput } from "./street-input";
 import { SwapPlaces } from "./swap-places";
+import { readStreetArea, type StreetArea } from "@/lib/street-suggestions";
 import type { PlaceSuggestion } from "@/lib/geo";
 import { areasFor, hasAnmeldung } from "@/lib/areas";
 import { currencyFor, currencySymbol, namesOtherCurrency } from "@/lib/currency";
@@ -67,7 +69,11 @@ import { PublishingReview, ReviewPrivacy, ReviewSticker, type ReviewMember } fro
 import { StepBar } from "./v6/post-steps";
 
 export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = false, prefill, wizard, onAdvance, locationReview, reviewMember }: {
-  existing?: Omit<FullListing, "address" | "lat" | "lng" | "correctionBaseline">; aiEnabled?: boolean;
+  existing?: Omit<FullListing, "address" | "lat" | "lng" | "correctionBaseline"> & {
+    /** Roughly where the home is, to look for streets around it. */
+    near: StreetArea;
+    streetArea: StreetArea | null;
+  }; aiEnabled?: boolean;
   /** Share a home's quick start, for a new post. */
   prefill?: PostPrefill;
   wizard?: PublishingSteps;
@@ -99,11 +105,14 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
   const [neighbourhood, setNeighbourhood] = useState(existing?.neighbourhood ?? locationReview?.neighbourhood ?? "");
   const [useExistingCity, setUseExistingCity] = useState(Boolean(existing));
   const selectedCity = addressCity ?? (useExistingCity && existing
-    ? { name: existing.city, country: existing.country, providerId: undefined } : null);
+    ? { name: existing.city, country: existing.country, providerId: undefined, ...existing.near } : null);
   const availableAreas = selectedCity ? areasFor(selectedCity.name, selectedCity.country) : [];
+  /** The circle around the host's street. The street itself never leaves its field. */
+  const [streetArea, setStreetArea] = useState<StreetArea | null>(existing?.streetArea ?? null);
   const publicLocation = selectedCity ? {
     city: selectedCity.name, country: selectedCity.country, providerId: selectedCity.providerId,
     neighbourhood: availableAreas.includes(neighbourhood) ? neighbourhood : null,
+    streetArea,
   } : undefined;
 
   const [unselectedCity, setUnselectedCity] = useState("");
@@ -168,6 +177,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
       apply("location", [d.city ?? cityHint, d.neighbourhood ?? neighbourhood, addressCity], () => {
         if (d.city && d.city.toLowerCase() !== selectedCity?.name.toLowerCase()) {
           setAddressCity(null);
+          setStreetArea(null);
           setUseExistingCity(false);
         }
         if (d.city) setCityHint(d.city);
@@ -291,6 +301,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
     if ("swapDestination" in values) setSwapDestination(values.swapDestination as typeof swapDestination);
     if ("addressCity" in values) setAddressCity(values.addressCity as typeof addressCity);
     if ("neighbourhood" in values) setNeighbourhood(values.neighbourhood as typeof neighbourhood);
+    if ("streetArea" in values) setStreetArea(readStreetArea(values.streetArea));
     if ("fixedStay" in values) setFixedStay(values.fixedStay as string);
     if ("priceNight" in values) setPriceNight(values.priceNight as typeof priceNight);
     if ("priceWeek" in values) setPriceWeek(values.priceWeek as typeof priceWeek);
@@ -336,7 +347,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
   function draftValues() {
     return {
       allowPublicSharing, personalHome, authorisedToRent, title, description, summary, sourceText,
-      offerSwap, swapDestination, addressCity, cityHint, neighbourhood, fixedStay, priceNight, priceWeek,
+      offerSwap, swapDestination, addressCity, cityHint, neighbourhood, streetArea, fixedStay, priceNight, priceWeek,
       priceMonth, roomType, flatmateCount, maxGuests, flintaOnly, anmeldung, country, petsAllowed,
       propertyDetails, utilityStatus, hasAdditionalMandatoryCosts, mandatoryCosts, oneTimeCost,
       recurringCost, recurringCostPeriod, deposit, minNights, maxNights, showStayLimits, photoKeys,
@@ -592,7 +603,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
   const registration = addressRegistrationStatus(anmeldung, propertyDetails);
 
   return (
-    <form data-publishing-editor aria-busy={saving || photosBusy} data-edit-state={existing ? JSON.stringify([allowPublicSharing, currency, title, description, summary, swapDestination, offerSwap, addressCity, neighbourhood, roomType, flatmateCount, maxGuests, fixedStay, priceNight, priceWeek, priceMonth, utilityStatus, hasAdditionalMandatoryCosts, mandatoryCosts, oneTimeCost, recurringCost, recurringCostPeriod, deposit, minNights, maxNights, availabilityPeriods, openEnded, openStart, propertyDetails, flintaOnly, anmeldung, petsAllowed, photoKeys]) : undefined} id={wizard?.formId} noValidate={Boolean(wizard)} onSubmit={submit} suppressHydrationWarning>
+    <form data-publishing-editor aria-busy={saving || photosBusy} data-edit-state={existing ? JSON.stringify([allowPublicSharing, currency, title, description, summary, swapDestination, offerSwap, addressCity, neighbourhood, streetArea, roomType, flatmateCount, maxGuests, fixedStay, priceNight, priceWeek, priceMonth, utilityStatus, hasAdditionalMandatoryCosts, mandatoryCosts, oneTimeCost, recurringCost, recurringCostPeriod, deposit, minNights, maxNights, availabilityPeriods, openEnded, openStart, propertyDetails, flintaOnly, anmeldung, petsAllowed, photoKeys]) : undefined} id={wizard?.formId} noValidate={Boolean(wizard)} onSubmit={submit} suppressHydrationWarning>
       {flow && (preview ? (
         <>
           {!wizard && <StepBar step={3} back={() => showStep(false)} />}
@@ -714,7 +725,10 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
               const sameCity = city && city.name.localeCompare(previousName, undefined, { sensitivity: "base" }) === 0
                 && (!previousCountry || previousCountry === city.country);
               setAddressCity(city);
-              if (!sameCity) setNeighbourhood("");
+              if (!sameCity) {
+                setNeighbourhood("");
+                setStreetArea(null);
+              }
               const nextCountry = city?.country ?? existing?.country ?? null;
               // Prices read from the member's text are already in the currency of the city it names.
               const pricesFromText = reviewExtraction && country === null && sameCity && !namesOtherCurrency(sourceText, currencyFor(nextCountry));
@@ -736,11 +750,14 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
           key={`${selectedCity.name}|${selectedCity.country}`}
           options={availableAreas} value={availableAreas.includes(neighbourhood) ? neighbourhood : ""} de={de}
           onChange={setNeighbourhood} />}
+        {selectedCity && <StreetInput key={`street:${selectedCity.name}|${selectedCity.country}`} city={selectedCity}
+          area={streetArea} onChange={setStreetArea}
+          neighbourhood={availableAreas.includes(neighbourhood) ? neighbourhood : ""} onNeighbourhood={setNeighbourhood} />}
         {reviewExtraction && !selectedCity && neighbourhood && <p className="text-sm text-ink-muted">
           {de ? `Vorgeschlagener Stadtteil: ${neighbourhood}. Bitte bestätige zuerst die Stadt.`
             : `Suggested neighbourhood: ${neighbourhood}. Confirm the city first.`}
         </p>}
-        <p className="text-xs italic text-ink-muted">{de ? "Bitte nenne hier nicht deine genaue Adresse. Du kannst sie später privat teilen." : "Please leave out your exact address. You can share it privately later."}</p>
+        <p className="text-xs italic text-ink-muted">{de ? "Deine genaue Adresse kannst du später privat teilen." : "You can share your exact address privately later."}</p>
       </Section>
         <Section title={de ? "Zeig uns dein Zuhause." : "Show us your home."}><div id="publishing-photos">
           <PhotoUploader showPublishingRequirement keepPhoto={existing?.status === "published"} keys={photoKeys} framing={propertyDetails.coverFraming} framings={propertyDetails.photoFramings}

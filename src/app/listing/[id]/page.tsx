@@ -365,7 +365,8 @@ export default async function ListingPage({ params, searchParams }: {
             <h2 className="v6-h2">{de ? "Die Nachbarschaft." : "The neighbourhood."}</h2>
             <p className="mt-1 text-sm text-ink-soft">{de ? "Die Karte zeigt die ungefähre Lage." : "The map shows the approximate area."}</p>
             <Suspense fallback={<div className="mt-3 h-64 bg-paper" aria-label={de ? "Karte wird geladen" : "Loading neighbourhood map"} />}>
-              <OfferNeighbourhoodMap locale={locale} location={{ city: listing.city, country: listing.country, cityId: listing.cityId, neighbourhood: neighbourhood || null }} />
+              <OfferNeighbourhoodMap locale={locale} location={{ city: listing.city, country: listing.country, cityId: listing.cityId, neighbourhood: neighbourhood || null,
+                lat: listing.lat, lng: listing.lng, aroundStreet: listing.propertyDetails?.aroundStreet }} />
             </Suspense>
           </section>
           {!isOwner && <div><ReportButton listingId={listing.id} locale={locale} /></div>}
@@ -378,7 +379,7 @@ export default async function ListingPage({ params, searchParams }: {
 
 async function OfferNeighbourhoodMap({ location, locale }: {
   locale: "en" | "de";
-  location: Pick<FullListing, "city" | "country" | "cityId" | "neighbourhood">;
+  location: Parameters<typeof offerPublicArea>[0];
 }) {
   const publicArea = await offerPublicArea(location);
   return publicArea ? <div className="mt-3 h-64"><ListingMapPanel publicArea={publicArea} /></div>

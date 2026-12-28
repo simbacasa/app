@@ -3,6 +3,7 @@ import { SavedPostEditor } from "@/components/saved-post-editor";
 import { notFound, redirect } from "next/navigation";
 import { currentUser } from "@/lib/session";
 import { getListing } from "@/lib/listings";
+import { approximatePin } from "@/lib/visibility";
 import { EditAccessNote } from "@/components/edit-access-note";
 import { isLaunchEntitled } from "@/lib/publication-entitlement";
 import { ListingForm } from "@/components/listing-form";
@@ -26,7 +27,8 @@ export default async function EditListingPage({ params, searchParams }: { params
   if (!listing) notFound();
   if (listing.hostId !== user.id) notFound();
 
-  const { address: _address, lat: _lat, lng: _lng, correctionBaseline: _baseline, ...editable } = listing;
+  const { address: _address, lat, lng, correctionBaseline: _baseline, ...saved } = listing;
+  const editable = { ...saved, near: approximatePin({ lat, lng }), streetArea: listing.propertyDetails?.aroundStreet ? { lat, lng } : null };
 
   if (listing.status === "hidden") redirect(withMyPostsOrigin(`/listing/${id}${query.lang === "de" ? "?lang=de" : ""}`, from));
 
