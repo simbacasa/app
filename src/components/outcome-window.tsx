@@ -48,7 +48,7 @@ export function OutcomeWindow({ id, kind, title, city, dates, saidNo, sayNo }: {
   const save = () => void send(kind === "offer" ? { guest: choice, ...period } : outside ? { home: "outside" } : { home: choice?.kind === "member" ? choice.id : null, ...period }, "done");
   const range = formatRange(toDayNumber(dates.startsOn), toDayNumber(dates.endsOn));
 
-  return <RetroDialog title={kind === "offer" ? "Your home" : "Your search"} onClose={leave} busy={busy} writing page lockScroll footer={<div className="btn-row">
+  return <RetroDialog title={kind === "offer" ? "Your home" : "Your search"} onClose={leave} busy={busy} writing={step === "who"} page lockScroll footer={<div className="btn-row">
     {step === "ask" ? <>
       <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void send({ answer: "no" }, "no")}>Not this time</button>
       <button type="button" className="btn btn-primary" disabled={busy} onClick={() => setStep("who")}>Yes, I did</button>

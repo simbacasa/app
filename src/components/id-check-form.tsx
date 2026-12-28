@@ -263,7 +263,7 @@ export function IdCheckForm({ backHref, next, de = false }: { backHref: string; 
               }}>
         {de ? "So gehen wir mit deinen Fotos und deinem Ausweis um" : "How we handle your photos / ID"}
       </button>
-      {privacyOpen && <RetroDialog writing lockScroll title={de ? "So gehen wir mit deinen Fotos und deinem Ausweis um" : "How we handle your photos / ID"}
+      {privacyOpen && <RetroDialog lockScroll title={de ? "So gehen wir mit deinen Fotos und deinem Ausweis um" : "How we handle your photos / ID"}
         onClose={() => setPrivacyOpen(false)} closeLabel={de ? "Dialog schließen" : "Close dialog"}
         bodyClassName="space-y-3 px-5 py-5 text-sm leading-relaxed text-ink-muted"
         footer={<button type="button" className="btn btn-secondary gap-1" onClick={() => setPrivacyOpen(false)}>

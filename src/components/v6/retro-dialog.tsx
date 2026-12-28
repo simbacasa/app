@@ -15,8 +15,8 @@ export function RetroDialog({
   title, onClose, children, footer, footerClassName = "", subheader, framed = false, compactFrame = false, centerCompact = false, compactTitleBar = false, compactFooter = false, bodyHeight, busy = false, bodyClassName = "px-4 py-4 sm:px-5", writing = false, page = false, keepsText = false, wide = false, lockScroll = false, fullscreen = false, closeLabel = "Close dialog", clipboard = false, softBackdrop = false, seafoam = false, titleIcon, titleAction,
 }: {
   /**
-   * Fills a phone's screen. For every window with a text field, or with a step taller than half a phone's screen.
-   * Set it once per window, so that it doesn't change size between steps.
+   * Fills a phone's screen. For steps with a text field and steps that need more than about 60% of that screen.
+   * Shorter steps stay a small pop-up, so that they don't leave most of the screen empty.
    */
   writing?: boolean;
   /** The window is a page of its own, so closing it leaves the page. */
