@@ -18,7 +18,7 @@ import { matchPeople, type PeopleCriteria } from "./people-search";
 import { formatRange, toDayNumber } from "./dates";
 
 /** How well one post fits the viewer's search or home: a percent and what doesn't fit. */
-export interface DetailFit { percent: number; reasons: string[]; unknown?: boolean; budgetReason?: string; stay?: { checkIn: number; checkOut: number; totalCents?: number; aboveBudget?: boolean } }
+export interface DetailFit { percent: number; reasons: string[]; unknown?: boolean; /** The host's own post leaves something out, which they can add. */ homeIncomplete?: boolean; budgetReason?: string; stay?: { checkIn: number; checkOut: number; totalCents?: number; aboveBudget?: boolean } }
 
 /** What a seeker wants, for comparing with one home. */
 export interface SeekerWants {
@@ -125,7 +125,7 @@ export function homeFit(home: Prices & {
     if (w.budgetCurrencyUnknown) {
       confirmation.push(locale === "de" ? "Das Budget kann ohne aktuellen Wechselkurs nicht verglichen werden." : "A current exchange rate is needed to compare the rent and budget.");
     } else if (w.totalBudgetNeedsReview) {
-      confirmation.push(locale === "de" ? "Das Gesamtbudget wurde für andere Daten angegeben." : "The total budget was set for different dates.");
+      confirmation.push(locale === "de" ? "Das Gesamtbudget wurde für andere Daten angegeben." : "Your total budget was set for different dates.");
     } else if (w.budgetCents !== null) {
       if (!cost) confirmation.push(locale === "de" ? "Mietpreis für diesen Zeitraum unbekannt." : "A rent quote is needed to compare this stay.");
       else if (!cost.complete) confirmation.push(unknownRecurringCostCopy[locale]);
@@ -152,7 +152,7 @@ export function personDetailFit<R extends Parameters<typeof matchPeople>[0][numb
 ): DetailFit | null {
   const { exact, near } = matchPeople([request], c, locale);
   const m = exact[0] ?? near[0];
-  return m ? { percent: m.fit, reasons: m.reasons, unknown: m.unknown } : null;
+  return m ? { percent: m.fit, reasons: m.reasons, unknown: m.unknown, ...(m.homeIncomplete ? { homeIncomplete: true } : {}) } : null;
 }
 
 function withinSearchArea(
@@ -196,13 +196,13 @@ export function wantsFromRequest(r: {
   };
 }
 
-/** "with your Berlin search, 1 Jan to 20 Jan 2027": which of your posts a meter compares with. */
+/** "Compared with your Berlin search, 1 Jan to 20 Jan 2027": which of your posts a meter compares with. */
 export function searchLabel(r: { city: string; checkIn: number; checkOut: number }, locale: "en" | "de" = "en"): string {
   const dates = formatRange(r.checkIn, r.checkOut, locale);
-  return locale === "de" ? `mit deiner Suche in ${r.city}, ${dates}` : `with your ${r.city} search, ${dates}`;
+  return locale === "de" ? `Verglichen mit deiner Suche in ${r.city}, ${dates}` : `Compared with your ${r.city} search, ${dates}`;
 }
 export function homeLabel(h: { title: string }, locale: "en" | "de" = "en"): string {
-  return locale === "de" ? `mit deinem Zuhause: ${h.title}` : `with your home: ${h.title}`;
+  return locale === "de" ? `Verglichen mit deinem Zuhause: ${h.title}` : `Compared with your home: ${h.title}`;
 }
 
 /** The best fit of a home with any of the member's search posts (same city only), and which. */
@@ -236,10 +236,10 @@ export function bestHomeFit<R extends Parameters<typeof wantsFromRequest>[0]>(
         : "The dates could work. Agree the length of the stay with the host."];
       reasons.push(...matchConfirmationReasons(0, home.maxGuests === null, locale));
       if (districtReason) reasons.push(districtReason);
-      if (budget === "over") reasons.push("The recurring cost is above your budget.");
-      if (budget === "unknown" && r.maxBudgetCents !== null) reasons.push("The recurring cost could not be fully compared.");
+      if (budget === "over") reasons.push("The price is above your budget.");
+      if (budget === "unknown" && r.maxBudgetCents !== null) reasons.push("We couldn’t fully compare the price with your budget.");
       const fit = { percent: Math.min(99, Math.floor(share * 100)), unknown: budget !== "over", reasons };
-      if (!best || fit.percent > best.fit.percent) best = { fit, label: formatOpenEnded(start, r.openEndedMinimumNights, locale) };
+      if (!best || fit.percent > best.fit.percent) best = { fit, label: `${locale === "de" ? `Verglichen mit deiner Suche in ${r.city}` : `Compared with your ${r.city} search`}, ${formatOpenEnded(start, r.openEndedMinimumNights, locale)}` };
       continue;
     }
     const requested = requestPeriods(r);

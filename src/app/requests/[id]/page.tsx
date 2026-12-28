@@ -9,7 +9,8 @@ import { ReportButton } from "@/components/report-button";
 import { completedExperienceCount } from "@/lib/home-sharing-experiences";
 import { amenityLabels } from "@/lib/property-details";
 import { requireNotBlocked, requireVerifiedMarketplace } from "@/lib/access";
-import { withMyPostsOrigin } from "@/lib/my-posts-navigation";
+import { PostEditLink } from "@/components/post-edit-link";
+import { postEditorHref, withMyPostsOrigin } from "@/lib/my-posts-navigation";
 import { totalBudgetForStay } from "@/lib/pricing";
 import { formatFlexibleDuration } from "@/lib/flexible-search";
 import { OpenEndedMatches } from "@/components/open-ended-matches";
@@ -207,16 +208,15 @@ export default async function RequestPage({ params, searchParams }: {
 
           {match && (
             <section className={styles.match} aria-labelledby="home-search-match">
-              <h3 id="home-search-match" className="v6-h3 text-petrol">{de ? "Könnte dein Zuhause passen?" : "Could your home be a match?"}</h3>
+              <h3 id="home-search-match" className="v6-h3 text-petrol">{de ? "Dein Zuhause und diese Suche" : "Your home and this search"}</h3>
               <p className="mt-2 text-sm text-ink-muted">
-                {de ? "Verglichen mit deinem Angebot " : "Compared with your offer "}
+                {de ? "Verglichen mit deinem Zuhause " : "Compared with your home "}
                 <Link className="v6-link" href={`/listing/${match.home.id}${de ? "?lang=de" : ""}`}>{match.home.title}</Link>.
               </p>
-              <div className="mt-2"><FitMeter percent={match.fit.percent} unknown={match.fit.unknown} label={de
-                ? (match.fit.percent === 100 ? "Die Angebote passen zusammen" : "Details abgleichen")
-                : (match.fit.percent === 100 ? "The dates and details line up" : "Some details to check")} /></div>
+              <div className="mt-2"><FitMeter percent={match.fit.percent} unknown={match.fit.unknown} against="home" locale={locale} /></div>
               <FitReasons reasons={match.fit.reasons} plain locale={locale} />
-              {request.datesFlexible && match.fit.percent < 100 && <p className="mt-1 text-sm text-ink-muted">{de ? "Der Einzugstermin ist flexibel. Vielleicht findet ihr gemeinsam passende Termine." : "The seeker can be flexible about moving in, so it may be worth checking dates together."}</p>}
+              {match.fit.homeIncomplete && <p><PostEditLink href={postEditorHref(`/listing/${match.home.id}`, null, "detail", de)} className="v6-link inline-flex min-h-11 items-center text-sm">{de ? "Beitrag bearbeiten" : "Edit your post"}</PostEditLink></p>}
+              {request.datesFlexible && match.fit.percent < 100 && <p className="mt-1 text-sm text-ink-muted">{de ? "Der Einzugstermin ist flexibel. Vielleicht findet ihr gemeinsam passende Termine." : "Their move-in date is flexible, so you may find dates that work for you both."}</p>}
             </section>
           )}
           </section>

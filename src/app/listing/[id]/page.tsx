@@ -53,6 +53,7 @@ import { contactAvailableSql } from "@/lib/contact";
 import { offerPublicArea } from "@/lib/offer-public-area";
 import { withMyPostsOrigin } from "@/lib/my-posts-navigation";
 import { WhosLooking } from "@/components/whos-looking";
+import { matchLevel } from "@/lib/match-level";
 import { FitMeter, FitReasons } from "@/components/listing-card";
 import { bestHomeFit, homeFit, wantsFromSearchUrl, type DetailFit } from "@/lib/detail-fit";
 import { approximatePin } from "@/lib/visibility";
@@ -109,7 +110,7 @@ export default async function ListingPage({ params, searchParams }: {
   const photos = viewer ? listing.photoKeys : listing.photoKeys.slice(0, 1);
 
   // How well it fits the search you came from, or else your own search post here.
-  let fit: { fit: DetailFit; against: string } | null = null;
+  let fit: { fit: DetailFit; against: string; filters?: boolean } | null = null;
   let searchCurrency: SearchCurrency | null = null;
   if (!isOwner && live) {
     const fromUrl = wantsFromSearchUrl(searchUrl);
@@ -125,7 +126,7 @@ export default async function ListingPage({ params, searchParams }: {
       if (f && differentCurrency && converted !== undefined && converted !== null && f.reasons.length) {
         f.reasons.push(de ? "Währungsumrechnung ist ungefähr." : "Currency conversion is approximate.");
       }
-      if (f) fit = { fit: f, against: `${de ? "Verglichen mit deiner Suche" : fromUrl.browsingCriteria ? "with your current Explore filters" : "with the search you came from"}, ${formatRange(fromUrl.checkIn, fromUrl.checkOut, locale)}` };
+      if (f) fit = { fit: f, against: `${de ? "Verglichen mit deiner Suche" : fromUrl.browsingCriteria ? "Compared with your Explore filters" : "Compared with the search you came from"}, ${formatRange(fromUrl.checkIn, fromUrl.checkOut, locale)}`, filters: fromUrl.browsingCriteria };
     } else if (viewer.idCheckStatus === "verified") {
       const searches = (await getRequestsBySeeker(viewer.id).catch(() => [])).filter(isActiveRequest);
       const rates = searches.some(search => search.maxBudgetCents !== null && search.currency !== listing.currency)
@@ -324,7 +325,7 @@ export default async function ListingPage({ params, searchParams }: {
               {hasSharedLiving && <p className="mt-2 whitespace-pre-wrap break-words text-sm text-ink-soft">{details?.sharedLiving}</p>}
             </div>}
             {fit && <div className="bg-[#E3EEE7] p-3">
-              <FitMeter percent={fit.fit.percent} unknown={fit.fit.unknown} locale={locale} />
+              <FitMeter percent={fit.fit.percent} unknown={fit.fit.unknown} against={fit.filters ? "filters" : "search"} locale={locale} />
               {match && !matchDatesAlreadyShown && <p className="mt-1 text-sm">
                 {de ? "Passende Daten" : "Matching dates"} · {rentalDateRange(match.checkIn, match.checkOut, locale)} · {nightLabel(match.checkOut - match.checkIn)}
               </p>}
@@ -332,9 +333,8 @@ export default async function ListingPage({ params, searchParams }: {
                 <strong>{formatMoney(match.totalCents, listing.currency, true, locale)} {de ? "insgesamt" : "total"}</strong>
                 {match.aboveBudget && (de ? " · Über deinem Budget" : " · Above your budget")}
               </p>}
-              <FitReasons reasons={fit.fit.reasons.filter(reason => reason !== fit.fit.budgetReason)} locale={locale} />
-              {fit.fit.percent === 100 ? <p className="mt-1 text-sm">{de ? `Passt zu deiner Suche in ${listing.city}.` : `Matches your search in ${listing.city}.`}</p>
-                : !match && <p className="mt-1 text-sm">{fit.against}</p>}
+              <FitReasons plain={matchLevel(fit.fit.percent, fit.fit.unknown) === "open"} reasons={fit.fit.reasons.filter(reason => reason !== fit.fit.budgetReason)} locale={locale} />
+              <p className="mt-1 text-sm">{fit.against}</p>
             </div>}
           </section>
 

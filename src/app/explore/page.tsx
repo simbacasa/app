@@ -30,6 +30,7 @@ import { PublishingQuickStart } from "@/components/publishing-quick-start";
 import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { housingRequests, listings } from "@/db/schema";
+import { postEditorHref } from "@/lib/my-posts-navigation";
 import Link from "next/link";
 import Image from "next/image";
 import { Suspense } from "react";
@@ -228,7 +229,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
           {filterByBudget && budgetMatch(h) === null && <p className="text-sm text-ink-muted">
             {!length && !h.fixedStayPrice && h.oneTimeMandatoryCostCents ? (de ? "Wähle Reisedaten, um die einmaligen Kosten zu berücksichtigen." : "Choose stay dates to include the one-time charge.") : recurringCostsUnknown(h) ? (de ? "Nur die Miete konnte verglichen werden." : "Only rent could be compared.") : (de ? "Budgetvergleich ohne aktuellen Wechselkurs nicht möglich." : "Budget comparison unavailable without a current exchange rate.")}
           </p>}
-          {best && <MatchSummary fit={best.fit.percent} unknown={best.fit.unknown} reasons={best.fit.reasons} label={best.label} locale={locale} />}
+          {best && <MatchSummary against="search" fit={best.fit.percent} unknown={best.fit.unknown} reasons={best.fit.reasons} label={best.label} locale={locale} />}
         </>}
         footer={<PreviewContactRow compact kind="offer" listingId={h.id} member={hosts.get(h.id)} viewer={viewer} locale={locale} />} />; } };
     });
@@ -243,7 +244,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
       && (!length || searchRequestsStayLength(requestPeriods(item.request), length, today, item.request.flexibleDuration, item.request.checkOut === null ? { startDay: item.request.checkIn, minimumNights: item.request.openEndedMinimumNights, flexible: item.request.datesFlexible } : undefined))).map(({ request, member }) => {
       const bestFit = once(() => bestPersonFit(request, offers, criteriaForListing, locale, seekerRates));
       return { key: request.id, fit: () => bestFit()?.fit.percent ?? null, node: () => { const best = bestFit(); return <PersonRow request={request} member={member} viewer={viewer} locale={locale}
-        match={best && <MatchSummary fit={best.fit.percent} unknown={best.fit.unknown} reasons={best.fit.reasons} label={best.label} locale={locale} />} />; } };
+        match={best && <MatchSummary against="home" editHref={best.fit.homeIncomplete ? postEditorHref(`/listing/${best.home.id}`, null, "detail", de) : null} fit={best.fit.percent} unknown={best.fit.unknown} reasons={best.fit.reasons} label={best.label} locale={locale} />} />; } };
     });
   }
   if (byFit && hasOwn) cards = cards.map((c) => [c, c.fit() ?? -1] as const).sort((a, b) => b[1] - a[1]).map(([c]) => c);
