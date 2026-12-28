@@ -143,7 +143,7 @@ export function InvitePanel({ standalone = false }: { standalone?: boolean }) {
 }
 
 export function InviteDialog({ onClose }: { onClose: () => void }) {
-  return <RetroDialog title="Invite a friend" lockScroll onClose={onClose}><InvitePanel /></RetroDialog>;
+  return <RetroDialog title="Invite a friend" writing lockScroll onClose={onClose}><InvitePanel /></RetroDialog>;
 }
 
 export function InviteTrigger({ className, children }: { className?: string; children?: React.ReactNode }) {

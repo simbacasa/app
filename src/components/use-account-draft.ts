@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AccountDraft, DraftRevision } from "@/lib/account-draft-types";
 import type { PublishingKind } from "@/lib/publishing-types";
@@ -12,6 +13,22 @@ function content(snapshot: string | undefined) {
 }
 
 export function useAccountDraft(kind: PublishingKind | null, initial: AccountDraft | undefined, paused: boolean) {
+  const router = useRouter();
+  // My Posts may already be open behind the window. However it closes, the list has to show the change.
+  const changed = useRef(false);
+  const open = useRef(true);
+  useEffect(() => {
+    open.current = true;
+    return () => {
+      open.current = false;
+      if (changed.current) router.refresh();
+    };
+  }, [router]);
+  const markChanged = useCallback(() => {
+    changed.current = true;
+    if (!open.current) router.refresh();
+  }, [router]);
+
   const revision = useRef<DraftRevision | null>(null);
   const saved = useRef<string | null>(null);
   const [snapshot, setSnapshot] = useState<string>();
@@ -42,6 +59,7 @@ export function useAccountDraft(kind: PublishingKind | null, initial: AccountDra
         if (!response.ok) throw new Error(body.error);
         const next: DraftRevision = { id: body.id, version: body.version };
         revision.current = next;
+        markChanged();
         const url = new URL(location.href);
         const editorPath = kind === "offer" ? "/new" : "/requests/new";
         if (url.pathname === editorPath && url.searchParams.get("draft") !== next.id) {
@@ -61,7 +79,7 @@ export function useAccountDraft(kind: PublishingKind | null, initial: AccountDra
     });
     queue.current = operation;
     return operation;
-  }, [initial, kind]);
+  }, [initial, kind, markChanged]);
 
   const dirty = useMemo(() => snapshot !== undefined && snapshot !== baseline && content(snapshot) !== content(baseline), [baseline, snapshot]);
   useEffect(() => {
@@ -78,6 +96,7 @@ export function useAccountDraft(kind: PublishingKind | null, initial: AccountDra
     if (!record?.version) return;
     const response = await fetch(`/api/publishing/drafts/${record.id}?version=${record.version}`, { method: "DELETE" });
     if (!response.ok) throw new Error((await response.json()).error);
+    markChanged();
   }
 
   return { capture, snapshot, dirty, status, failure, save, discard };

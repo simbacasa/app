@@ -161,7 +161,7 @@ function WhoIsStaying({ listingId, openEnded, fixedPrice, language, suggestedGue
   const endsOnId = useId();
 
   return (
-    <RetroDialog title={openEnded ? "Mark as rented" : copy.providerTitle} onClose={onCancel} busy={busy} footer={
+    <RetroDialog title={openEnded ? "Mark as rented" : copy.providerTitle} onClose={onCancel} busy={busy} writing footer={
         <div className="btn-row">
           <button type="button" onClick={onCancel} disabled={busy} className="btn btn-secondary">Cancel</button>
           <button type="button" disabled={busy || choice === null || !dates} className="btn btn-primary"

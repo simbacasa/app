@@ -117,7 +117,7 @@ export function RequestActions({ id, share, from, management = false, status, da
         </div>
         {!coveredPeriods.length && !confirming && refusal}
         {confirming && (
-          <RetroDialog title={copy.seekerTitle} busy={busy} onClose={closeConfirmation} footer={
+          <RetroDialog title={copy.seekerTitle} busy={busy} onClose={closeConfirmation} writing footer={
             <div className="btn-row">
               <button type="button" onClick={closeConfirmation} disabled={busy} className="btn btn-secondary">{copy.cancel}</button>
               <button type="button" onClick={() => updateStatus(partial ? { operation: "cover", start, end, ...found } : { operation: "cover_all", ...found })}

@@ -201,13 +201,13 @@ export function ProfileAccountActions({ telegramHandle, telegramLinked, isBanned
       </Link>}
     </div>
 
-    {membershipOpen && membershipContent && <RetroDialog title={declarationTitle ?? membershipTitle ?? "Membership"} lockScroll seafoam onClose={() => {
+    {membershipOpen && membershipContent && <RetroDialog title={declarationTitle ?? membershipTitle ?? "Membership"} writing lockScroll seafoam onClose={() => {
       setMembershipOpen(false);
       setDeclarationTitle(undefined);
       requestAnimationFrame(() => membershipTrigger.current?.focus({ preventScroll: true }));
     }}><MembershipWindowTitle.Provider value={setDeclarationTitle}>{membershipContent}</MembershipWindowTitle.Provider></RetroDialog>}
 
-    {open && <RetroDialog title={settingsTitle} lockScroll onClose={close} busy={busy} bodyClassName="">
+    {open && <RetroDialog title={settingsTitle} writing lockScroll onClose={close} busy={busy} bodyClassName="">
       {confirming ? <section aria-labelledby="account-delete" className="px-4 py-5 sm:px-5">
         <h3 id="account-delete" className="v6-h2">{de ? "Konto endgültig löschen?" : "Delete your account permanently?"}</h3>
         <p className="mt-1 text-sm text-ink-muted">{de ? "Dein Profil, deine Angebote, Gesuche, Fotos und zugehörigen Telegram-Beiträge werden gelöscht. Bewertungen, die du geschrieben hast, bleiben ohne deinen Namen und dein Foto stehen. Bewertungen über dich werden gelöscht. Meldungen über andere Personen bleiben ohne deinen Namen erhalten." : "Your profile, homes, searches, photos and their posts in the Telegram group are removed. Reviews you wrote stay without your name and photo. Reviews about you are deleted. Reports you sent about others are kept without your name."}</p>
