@@ -8,10 +8,11 @@ import Link from "next/link";
 import { draftsAnchor } from "@/lib/account-draft-types";
 import { MyPostsLink } from "@/components/my-posts-back";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useOptimistic, useRef, useState, type ReactNode } from "react";
 import { InviteTrigger } from "@/components/invite-link";
 import { ProfileForm, type EditableProfile } from "@/components/profile-form";
 import { MembershipWindowTitle } from "@/components/membership-management";
+import { PixelIcon } from "@/components/brand/v2/analog";
 import { RetroDialog } from "@/components/v6/retro-dialog";
 import { ProfileSticker } from "@/components/profile-sticker";
 import { Avatar } from "@/components/avatar";
@@ -52,6 +53,66 @@ export function EditProfileTrigger({ profile, next, editProfile, photograph = fa
 
 const actionClass = "btn btn-secondary flex !min-h-11 w-full min-w-0 !justify-start gap-1.5 px-2 text-left leading-tight sm:gap-2 sm:px-3";
 
+const settingsRowClass = "flex min-h-16 w-full items-center gap-3 px-4 py-3 sm:gap-4 sm:px-5";
+
+/** Lines text up under a row's name instead of its icon. */
+const settingsIndentClass = "pl-15 pr-4 sm:pl-17 sm:pr-5";
+
+function SettingsIcon({ src }: { src: string }) {
+  return <Image alt="" src={src} width={32} height={32} unoptimized className="shrink-0 [image-rendering:pixelated]" />;
+}
+
+/** One part of the account: icon, name and current state. With children, the whole row opens to show them. */
+function SettingsRow({ icon, title, status, done = false, open = false, action, children }: {
+  icon: string; title: string; status: string; done?: boolean; open?: boolean; action?: ReactNode; children?: ReactNode;
+}) {
+  const heading = <>
+    <SettingsIcon src={icon} />
+    <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3">
+      <div className="min-w-[min(13rem,100%)] flex-1">
+        <h3 className="v6-h3">{title}</h3>
+        <p className="mt-0.5 flex items-start gap-1 text-sm text-ink-muted">
+          {done && <PixelIcon name="check" size={20} className="-ml-0.5 shrink-0 text-petrol" />}
+          <span className="min-w-0 break-words">{status}</span>
+        </p>
+      </div>
+      {action}
+    </div>
+  </>;
+  if (!children) return <div className={settingsRowClass}>{heading}</div>;
+  return <details className="group" open={open}>
+    <summary className={`${settingsRowClass} cursor-pointer list-none hover:bg-petrol-tint [&::-webkit-details-marker]:hidden`}>
+      {heading}
+      <PixelIcon name="chevron" size={20} className="shrink-0 text-petrol group-open:rotate-180" />
+    </summary>
+    <div className={`${settingsIndentClass} pb-5`}>{children}</div>
+  </details>;
+}
+
+/** Each connection still needs the other person's choice too, see lib/invitation-connections. */
+function ConnectionSwitch({ visible, de }: { visible: boolean; de: boolean }) {
+  const [on, setOn] = useOptimistic(visible);
+  async function change() {
+    const form = new FormData();
+    form.set("visibility", on ? "hide" : "show");
+    setOn(!on);
+    await changeConnectionVisibility(form);
+  }
+  return <form action={change}>
+    <button type="submit" role="switch" aria-checked={on} aria-labelledby="account-connections" aria-describedby="account-connections-note"
+      className={`${settingsRowClass} cursor-pointer text-left hover:bg-petrol-tint`}>
+      <SettingsIcon src="/landing/community-together.png" />
+      <span className="min-w-0 flex-1">
+        <span id="account-connections" className="v6-h3 block text-balance">{de ? "Zeigen, wer mich eingeladen hat und wen ich eingeladen habe" : "Show who invited me and who I invited"}</span>
+        <span id="account-connections-note" className="mt-0.5 block text-sm text-ink-muted">{de ? "Eine Person erscheint nur, wenn sie das auch einschaltet." : "Each person only appears if they turn this on too."}</span>
+      </span>
+      <span aria-hidden="true" className="flex shrink-0 items-center gap-2 font-retro text-lg leading-none text-petrol">
+        {on ? (de ? "An" : "On") : (de ? "Aus" : "Off")}<span className="retro-switch-track"><span /></span>
+      </span>
+    </button>
+  </form>;
+}
+
 export function ProfileAccountActions({ telegramHandle, telegramLinked, isBanned, canInvite, accountEmail, pendingEmail, suggestedEmail, verificationStatus, de, membershipContent, membershipTitle, membershipHref, connectionVisibility, invitationHidden, supportHref, draftKinds = [], paidMembership = false }: {
   telegramHandle: string | null; telegramLinked: boolean; isBanned: boolean; canInvite: boolean;
   accountEmail: string | null; pendingEmail?: string; suggestedEmail?: string; verificationStatus: User["idCheckStatus"]; de: boolean;
@@ -71,6 +132,7 @@ export function ProfileAccountActions({ telegramHandle, telegramLinked, isBanned
   const [error, setError] = useState("");
   const trigger = useRef<HTMLButtonElement>(null);
   const errorMessage = useRef<HTMLDivElement>(null);
+  const deleteTrigger = useRef<HTMLButtonElement>(null);
   // The message sits at the end of a scrolling window, so bring it into view.
   useEffect(() => {
     if (error) errorMessage.current?.scrollIntoView({ block: "nearest" });
@@ -80,6 +142,11 @@ export function ProfileAccountActions({ telegramHandle, telegramLinked, isBanned
     setConfirming(false);
     setError("");
     requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true }));
+  }
+  function keepAccount() {
+    setError("");
+    setConfirming(false);
+    requestAnimationFrame(() => deleteTrigger.current?.focus());
   }
   async function accountAction(action: "sign-out" | "delete") {
     setBusy(true);
@@ -140,85 +207,65 @@ export function ProfileAccountActions({ telegramHandle, telegramLinked, isBanned
       requestAnimationFrame(() => membershipTrigger.current?.focus({ preventScroll: true }));
     }}><MembershipWindowTitle.Provider value={setDeclarationTitle}>{membershipContent}</MembershipWindowTitle.Provider></RetroDialog>}
 
-    {open && <RetroDialog title={settingsTitle} lockScroll onClose={close} busy={busy} footer={
-      <button type="button" className="btn btn-secondary" disabled={busy} onClick={close}>{de ? "Schließen" : "Close"}</button>
-    }>
-      <div className="space-y-5">
+    {open && <RetroDialog title={settingsTitle} lockScroll onClose={close} busy={busy} bodyClassName="">
+      {confirming ? <section aria-labelledby="account-delete" className="px-4 py-5 sm:px-5">
+        <h3 id="account-delete" className="v6-h2">{de ? "Konto endgültig löschen?" : "Delete your account permanently?"}</h3>
+        <p className="mt-1 text-sm text-ink-muted">{de ? "Dein Profil, deine Angebote, Gesuche, Fotos und zugehörigen Telegram-Beiträge werden gelöscht. Meldungen über andere Personen bleiben ohne deinen Namen erhalten." : "Your profile, homes, searches, photos and their posts in the Telegram group are removed. Reports you sent about others are kept without your name."}</p>
+        {paidMembership && <div className="mt-3 space-y-2 border border-petrol bg-paper p-3 text-sm">
+          <p className="font-medium">{de ? "Deine Mitgliedschaft endet sofort. Nicht genutzte Tage erstatten wir nicht." : "Your membership ends straight away and we don’t refund unused days."}</p>
+          <p>{de ? <>Möchtest du die bezahlte Zeit noch nutzen? Dann <Link href="/membership/cancel?lang=de" className="v6-link">kündige</Link> und lösche dein Konto später.</>
+            : <>Want to use the time you’ve paid for? <Link href="/membership/cancel?lang=en" className="v6-link">Cancel your membership</Link> and delete your account later.</>}</p>
+          <p>{de ? <>In den ersten 14 Tagen deiner Mitgliedschaft kannst du den <Link href="/membership/withdraw?lang=de" className="v6-link">Vertrag widerrufen</Link> und bekommst dein Geld zurück. Mach das am besten, bevor du dein Konto löschst.</>
+            : <>In the first 14 days of your membership you can <Link href="/membership/withdraw?lang=en" className="v6-link">withdraw from the contract</Link> and get your money back. It’s best to do that before you delete your account.</>}</p>
+        </div>}
+        <div className="mt-4 flex flex-wrap gap-2">
+          <button type="button" autoFocus className="btn btn-secondary" disabled={busy} onClick={keepAccount}>{de ? "Konto behalten" : "Keep account"}</button>
+          <button type="button" className="btn btn-danger" disabled={busy} onClick={() => accountAction("delete")}>{de ? "Ja, löschen" : "Yes, delete"}</button>
+        </div>
+      </section> : <div className="divide-y divide-line-strong">
         {!isBanned && <>
-          <section aria-labelledby="account-email">
-            <h3 id="account-email" className="v6-h2">{de ? "Konto-E-Mail" : "Account email"}</h3>
-            <p className="mt-1 break-words text-sm text-ink-muted">{accountEmail ?? (de ? "Keine E-Mail-Adresse hinterlegt." : "No account email set.")}</p>
-            <details>
-              <summary className="v6-link min-h-11 cursor-pointer py-3">{de ? "Konto-E-Mail verwalten" : "Manage account email"}</summary>
-              <AccountEmailForm address={accountEmail ?? undefined} pending={pendingEmail} initialAddress={suggestedEmail} de={de} />
-            </details>
-          </section>
-          <section aria-labelledby="account-verification">
-            <h3 id="account-verification" className="v6-h2">{de ? "Identitätsprüfung" : "Identity verification"}</h3>
-            <p className="mt-1 text-sm text-ink-muted">{verificationLabel}</p>
-            {(verificationStatus === "none" || verificationStatus === "rejected") && (
-              <Link href={de ? "/verify?lang=de" : "/verify"} className="v6-link inline-flex min-h-11 items-center">
+          <SettingsRow icon="/icons/navigation/account-email.png" title={de ? "Konto-E-Mail" : "Account email"}
+            status={accountEmail ?? (de ? "Keine E-Mail-Adresse hinterlegt." : "No account email set.")} done={Boolean(accountEmail)}>
+            <AccountEmailForm address={accountEmail ?? undefined} pending={pendingEmail} initialAddress={suggestedEmail} de={de} />
+          </SettingsRow>
+          <SettingsRow icon="/landing/trust-identity-card.png" title={de ? "Identitätsprüfung" : "Identity verification"}
+            status={verificationLabel} done={verificationStatus === "verified"}
+            action={(verificationStatus === "none" || verificationStatus === "rejected") && (
+              <Link href={de ? "/verify?lang=de" : "/verify"} className="v6-link inline-flex min-h-11 items-center text-sm">
                 {de ? "Identität bestätigen" : "Verify your identity"}
               </Link>
-            )}
-          </section>
-          <section aria-labelledby="account-telegram">
-            <h3 id="account-telegram" className="v6-h2">Telegram</h3>
-            <p className="mt-1 text-sm">{telegramLinked ? (de ? "Telegram-Konto verbunden." : "Telegram account connected.") : (de ? "Telegram-Konto nicht verbunden." : "Telegram account not connected.")}</p>
-            <p className="mt-1 text-sm text-ink-muted">{telegramHandle ? `${de ? "Kontaktname" : "Contact username"}: ${telegramHandle}` : (de ? "Zum Veröffentlichen brauchst du einen Telegram-Nutzernamen. Ohne ihn können dir Mitglieder dort keine Direktnachrichten senden." : "You need a Telegram username to publish a post. Without one, members can’t message you on Telegram.")}</p>
+            )} />
+          <SettingsRow icon="/icons/navigation/telegram.png" title="Telegram" open={!telegramLinked || !telegramHandle}
+            status={telegramLinked ? (de ? "Telegram-Konto verbunden." : "Telegram account connected.") : (de ? "Telegram-Konto nicht verbunden." : "Telegram account not connected.")} done={telegramLinked}>
+            <p className="break-words text-sm">{telegramHandle ? `${de ? "Kontaktname" : "Contact username"}: ${telegramHandle}` : (de ? "Zum Veröffentlichen brauchst du einen Telegram-Nutzernamen. Ohne ihn können dir Mitglieder dort keine Direktnachrichten senden." : "You need a Telegram username to publish a post. Without one, members can’t message you on Telegram.")}</p>
             <p className="mt-1 text-sm text-ink-muted">{de ? "Ändere deinen Nutzernamen in den Telegram-Einstellungen und melde dich erneut mit Telegram an, um ihn hier zu übernehmen." : "Add or change your username in Telegram under Settings, then sign in with Telegram to sync it here."}</p>
-            <Link href={de ? "/sign-in?next=%2Fprofile%3Flang%3Dde&lang=de" : "/sign-in?next=%2Fprofile"} className="v6-link inline-flex min-h-11 items-center">{telegramLinked ? (de ? "Telegram-Daten aktualisieren" : "Sync Telegram details") : (de ? "Telegram verbinden" : "Connect Telegram")}</Link>
-          </section>
+            <Link href={de ? "/sign-in?next=%2Fprofile%3Flang%3Dde&lang=de" : "/sign-in?next=%2Fprofile"} className="btn btn-secondary mt-3">{telegramLinked ? (de ? "Telegram-Daten aktualisieren" : "Sync Telegram details") : (de ? "Telegram verbinden" : "Connect Telegram")}</Link>
+          </SettingsRow>
         </>}
-        {(connectionVisibility !== undefined || invitationHidden !== undefined) && (
-          <section aria-labelledby="account-privacy">
-            <h3 id="account-privacy" className="v6-h2">{de ? "Datenschutz" : "Privacy"}</h3>
-            {connectionVisibility !== undefined && (
-              <details className="mt-1">
-                <summary className="v6-link min-h-11 cursor-pointer py-3">{de ? "Einladungsverbindungen" : "Invitation connections"}</summary>
-                <form action={changeConnectionVisibility}>
-                  <p className="text-sm text-ink-muted">{de
-                    ? "Eingeladene und einladende Mitglieder erscheinen auf Profilen nur, wenn beide zustimmen. Ihr könnt eure Zustimmung jederzeit zurückziehen."
-                    : "Inviters and the members they invited appear on profiles only when both choose to show the connection. Either of you can hide it at any time."}</p>
-                  <button type="submit" className="v6-link min-h-11 text-sm" name="visibility" value={connectionVisibility ? "hide" : "show"}>
-                    {connectionVisibility ? (de ? "Verbindungen ausblenden" : "Hide invitation connections") : (de ? "Verbindungen anzeigen" : "Show invitation connections")}
-                  </button>
+        {(connectionVisibility !== undefined || invitationHidden !== undefined) && <div>
+          {connectionVisibility !== undefined && <ConnectionSwitch visible={connectionVisibility} de={de} />}
+          {invitationHidden !== undefined && <div className={`${settingsIndentClass} pb-3 text-sm ${connectionVisibility === undefined ? "pt-3" : "-mt-2"}`}>
+            {invitationHidden ? <p className="text-ink-muted">{de ? "Dein Beitritt ist im Einladungsverlauf und in Benachrichtigungen ausgeblendet." : "Your join is hidden from invitation history and join notifications."}</p> : (
+              <details>
+                <summary className="flex min-h-11 w-fit cursor-pointer list-none items-center text-ink-muted underline underline-offset-4 hover:text-ink [&::-webkit-details-marker]:hidden">{de ? "Meinen Beitritt ausblenden" : "Hide my join"}</summary>
+                <form action={objectToInvitationVisibility} className="pb-2">
+                  <p className="text-ink-muted">{de ? "Du kannst der Mitteilung deines Beitritts an die Person widersprechen, die dich eingeladen hat. Dein Beitritt wird dann im Einladungsverlauf und in Benachrichtigungen ausgeblendet." : "You can object to sharing your join with the member who invited you. This hides it from their invitation history and join notifications."}</p>
+                  <button className="btn btn-secondary mt-3">{de ? "Meinen Beitritt ausblenden" : "Hide my join"}</button>
                 </form>
               </details>
             )}
-            {invitationHidden !== undefined && (
-              <section aria-labelledby="account-invitation-privacy">
-                <h3 id="account-invitation-privacy" className="font-medium">{de ? "Datenschutz für Einladungen" : "Invitation privacy"}</h3>
-                {invitationHidden ? <p className="mt-1 text-sm text-ink-muted">{de ? "Dein Beitritt ist im Einladungsverlauf und in Benachrichtigungen ausgeblendet." : "Your join is hidden from invitation history and join notifications."}</p> : (
-                  <form action={objectToInvitationVisibility}>
-                    <p className="mt-1 text-sm text-ink-muted">{de ? "Du kannst der Mitteilung deines Beitritts an die Person widersprechen, die dich eingeladen hat. Dein Beitritt wird dann im Einladungsverlauf und in Benachrichtigungen ausgeblendet." : "You can object to sharing your join with the member who invited you. This hides it from their invitation history and join notifications."}</p>
-                    <button className="v6-link min-h-11">{de ? "Meinen Beitritt ausblenden" : "Hide my join"}</button>
-                  </form>
-                )}
-              </section>
-            )}
-          </section>
-        )}
-        <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => accountAction("sign-out")}>{de ? "Abmelden" : "Sign out"}</button>
-        {!isBanned && <section className="border-t border-line pt-3">
-          {confirming ? <>
-            <h3 className="v6-h2">{de ? "Konto endgültig löschen?" : "Delete your account permanently?"}</h3>
-            <p className="mt-1 text-sm text-ink-muted">{de ? "Dein Profil, deine Angebote, Gesuche, Fotos und zugehörigen Telegram-Beiträge werden gelöscht. Meldungen über andere Personen bleiben ohne deinen Namen erhalten." : "Your profile, homes, searches, photos and their posts in the Telegram group are removed. Reports you sent about others are kept without your name."}</p>
-            {paidMembership && <div className="mt-3 space-y-2 border border-petrol bg-paper p-3 text-sm">
-              <p className="font-medium">{de ? "Deine Mitgliedschaft endet sofort. Nicht genutzte Tage erstatten wir nicht." : "Your membership ends straight away and we don’t refund unused days."}</p>
-              <p>{de ? <>Möchtest du die bezahlte Zeit noch nutzen? Dann <Link href="/membership/cancel?lang=de" className="v6-link">kündige</Link> und lösche dein Konto später.</>
-                : <>Want to use the time you’ve paid for? <Link href="/membership/cancel?lang=en" className="v6-link">Cancel your membership</Link> and delete your account later.</>}</p>
-              <p>{de ? <>In den ersten 14 Tagen deiner Mitgliedschaft kannst du den <Link href="/membership/withdraw?lang=de" className="v6-link">Vertrag widerrufen</Link> und bekommst dein Geld zurück. Mach das am besten, bevor du dein Konto löschst.</>
-                : <>In the first 14 days of your membership you can <Link href="/membership/withdraw?lang=en" className="v6-link">withdraw from the contract</Link> and get your money back. It’s best to do that before you delete your account.</>}</p>
-            </div>}
-            <div className="mt-3 flex flex-wrap gap-2">
-              <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => setConfirming(false)}>{de ? "Konto behalten" : "Keep account"}</button>
-              <button type="button" className="btn btn-danger" disabled={busy} onClick={() => accountAction("delete")}>{de ? "Ja, löschen" : "Yes, delete"}</button>
-            </div>
-          </> : <button type="button" className="v6-link min-h-11" onClick={() => setConfirming(true)}>{de ? "Konto löschen" : "Delete account"}</button>}
-        </section>}
-        {error && <div ref={errorMessage}><RetroError>{error}</RetroError></div>}
-      </div>
+          </div>}
+        </div>}
+        <div className="flex min-h-16 items-stretch justify-between gap-2">
+          <button type="button" className={`${settingsRowClass} flex-1 cursor-pointer text-left hover:bg-petrol-tint`} disabled={busy} onClick={() => accountAction("sign-out")}>
+            <SettingsIcon src="/icons/navigation/sign-out.png" />
+            <span className="v6-h3">{de ? "Abmelden" : "Sign out"}</span>
+          </button>
+          {!isBanned && <button type="button" ref={deleteTrigger} className="min-h-11 shrink-0 cursor-pointer px-4 text-sm text-ink-muted underline underline-offset-4 hover:text-ink sm:px-5" disabled={busy}
+            onClick={() => { setError(""); setConfirming(true); }}>{de ? "Konto löschen" : "Delete account"}</button>}
+        </div>
+      </div>}
+      {error && <div ref={errorMessage} className="px-4 pb-4 sm:px-5"><RetroError>{error}</RetroError></div>}
     </RetroDialog>}
   </aside>;
 }

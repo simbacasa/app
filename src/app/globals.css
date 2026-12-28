@@ -2917,7 +2917,7 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
   color: var(--color-petrol);
   font: 1.05rem/1.05 var(--font-retro);
 }
-.explore-swap-track {
+.retro-switch-track {
   flex: none;
   display: flex;
   align-items: center;
@@ -2927,11 +2927,11 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
   background: #faf6ef;
   box-shadow: inset 1px 1px #014e4c30;
 }
-.explore-swap-track > span { width: 14px; height: 14px; background: currentColor; box-shadow: inset 1px 1px #ffffff80; }
-.explore-swap[aria-checked="true"] .explore-swap-track { justify-content: end; background: var(--color-petrol-tint); }
+.retro-switch-track > span { width: 14px; height: 14px; background: currentColor; box-shadow: inset 1px 1px #ffffff80; }
+[role="switch"][aria-checked="true"] .retro-switch-track { justify-content: end; background: var(--color-petrol-tint); }
 .explore-swap:hover, .explore-swap:focus-visible { text-decoration: underline; }
 .explore-swap:focus-visible { outline: 1px solid currentColor; outline-offset: 3px; }
-.explore-swap:active .explore-swap-track { box-shadow: inset 2px 2px #014e4c60; }
+.explore-swap:active .retro-switch-track { box-shadow: inset 2px 2px #014e4c60; }
 @media (max-width: 767px) {
   .explore-swap { justify-self: end; min-height: 44px; }
 }

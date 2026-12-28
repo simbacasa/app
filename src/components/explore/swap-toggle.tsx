@@ -9,6 +9,6 @@ export function SwapToggle({ active, href, label }: { active: boolean; href: str
     onClick={() => router.push(href, { scroll: false })}>
     <PixelIcon name="swap" size={16} />
     <span>{label}</span>
-    <span aria-hidden="true" className="explore-swap-track"><span /></span>
+    <span aria-hidden="true" className="retro-switch-track"><span /></span>
   </button>;
 }
