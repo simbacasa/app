@@ -110,12 +110,20 @@ describe("approved transactional email collection", () => {
     }
   });
 
+  it("can put every picture inside the email", async () => {
+    const included = (await import("../../../next.config")).default.outputFileTracingIncludes!["/**"];
+    for (const { path } of Object.values(emailArtwork)) {
+      expect(readFileSync(`public/${path}`).length).toBeLessThanOrEqual(48 * 1024);
+      expect(included).toContain(path.startsWith("brand/email/") ? "./public/brand/email/*.png" : `./public/${path}`);
+    }
+  });
+
   it("accepts independent CID sources with a public PNG fallback", () => {
     const design = { scenario: "verify-email", locale: "en" } as const;
     expect(renderDeliveryEmail(design, "Example", undefined, "cid:wordmark", "cid:illustration").html)
       .toContain('src="cid:illustration"');
     expect(renderDeliveryEmail(design, "Example", undefined, "cid:wordmark").html)
-      .toContain('/brand/application-journey/email-poster.png');
+      .toContain('/brand/email/scene-email.png');
   });
 
   it("uses one action and keeps the full link in the plain-text verification email", () => {

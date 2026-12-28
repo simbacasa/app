@@ -1,57 +1,66 @@
-import type { EmailScenario } from "./render";
+import { searchAlertPanorama } from "./search-alert-art";
+import type { EmailDesign, EmailScenario } from "./render";
 
-type Artwork = { path: string; width: number; inline?: boolean };
+export type Artwork = { path: string; width: number };
 
-const mailbox = { path: "brand/application-journey/email-poster.png", width: 300, inline: true };
-const openDoor = { path: "brand/activation/berghain-welcome-poster.png", width: 300 };
-const calendar = { path: "icons/listing-information/dates.png", width: 40 };
+/** Drawn by scripts/email-scenes. */
+const scene = (name: string): Artwork => ({ path: `brand/email/scene-${name}.png`, width: 405 });
 const seal = { path: "brand-mark.png", width: 48 };
+const document = { path: "icons/listing-information/document.png", width: 40 };
 
+// Emails without a picture bring bad news or record a legal declaration.
 export const emailArtwork: Partial<Record<EmailScenario, Artwork>> = {
-  "verify-email": mailbox,
-  "shared-invitation-verify": mailbox,
-  "application-followup": { path: "brand/application-journey/waiting-poster.png", width: 300, inline: true },
-  "identity-retry": { path: "brand/application-journey/identity-poster.png", width: 300, inline: true },
-  "id-photos-expired": { path: "brand/application-journey/identity-poster.png", width: 300, inline: true },
-  "invitation-request": { path: "brand/application-journey/invitation-poster.png", width: 300, inline: true },
-  "stay-recorded": openDoor,
-  "stay-cancelled": calendar,
-  "stay-changed": calendar,
-  "stay-denied": calendar,
-  "stay-question": openDoor,
-  "stay-answer": calendar,
-  "stay-added": openDoor,
-  "home-outcome": calendar,
-  "search-outcome": { path: "icons/navigation/explore.png", width: 48 },
-  "review-invite": openDoor,
-  "review-reminder": openDoor,
-  "review-written": openDoor,
-  "review-out": openDoor,
+  "search-alert": { path: "brand/email/search-alert-noticeglobe.png", width: 405 },
+  "verify-email": scene("email"),
+  "shared-invitation-verify": scene("email"),
+  "application-followup": scene("waiting"),
+  "identity-retry": scene("photo-booth"),
+  "id-photos-expired": scene("photo-booth"),
+  "ready-to-join": scene("key"),
+  "telegram-group": scene("telegram-group"),
+  "invitation-request": scene("invitation"),
+  "shared-invitation": scene("invitation"),
+  "stay-recorded": scene("keys"),
+  "stay-added": scene("keys"),
+  "stay-question": scene("who-is-it"),
+  "stay-changed": scene("dates-changed"),
+  "stay-cancelled": scene("dates-cancelled"),
+  "stay-denied": scene("dates-open"),
+  "stay-answer": scene("dates-open"),
+  "home-outcome": scene("found-someone"),
+  "search-outcome": scene("found-home"),
+  "review-invite": scene("application"),
+  "review-reminder": scene("application"),
+  "review-written": scene("letter-waiting"),
+  "review-out": scene("letter-home"),
   "review-question": seal,
   "review-decision": seal,
-  "launch-ending": openDoor,
-  "launch-ended": openDoor,
-  "shared-invitation": { path: "brand/application-journey/invitation-poster.png", width: 300, inline: true },
-  "ready-to-join": { path: "brand/activation/berlin-key-poster.png", width: 300, inline: true },
-  "telegram-group": openDoor,
-  "search-alert": { path: "brand/email/search-alert-noticeglobe.png", width: 320 },
-  "membership-reactivated": openDoor,
+  "posts-grace": scene("dates-running"),
+  "posts-restored": scene("home-online"),
+  "post-restored": scene("home-online"),
+  "reactivated-combined-offer": scene("home-online"),
+  "reactivated-combined-search": scene("search-online"),
+  "membership-reactivated": scene("welcome-back"),
+  "membership-continued": scene("welcome-back"),
+  "account-restored": scene("welcome-back"),
+  "account-inactive": scene("at-home"),
+  "launch-ending": scene("next-chapter"),
+  "launch-ended": scene("next-chapter"),
+  "payment-receipt": scene("thanks"),
+  "joining-receipt": scene("thanks"),
+  "renewal-recovered": seal,
   "renewal-reminder-30": seal,
   "renewal-reminder-7": seal,
-  "renewal-recovered": seal,
-  "membership-continued": seal,
-  "payment-receipt": seal,
-  "joining-receipt": seal,
   "card-expiring": seal,
-  "posts-grace": calendar,
-  "posts-restored": openDoor,
-  "account-restored": openDoor,
-  "post-restored": openDoor,
-  "reactivated-combined-offer": openDoor,
-  "reactivated-combined-search": { path: "icons/navigation/explore.png", width: 48 },
-  "membership-contract": { path: "icons/listing-information/document.png", width: 40 },
-  "cancellation-confirmed": { path: "icons/listing-information/document.png", width: 40 },
+  "membership-contract": document,
+  "cancellation-confirmed": document,
 };
+
+/** The picture above the headline. A search alert shows the city of its homes. */
+export function emailPicture({ scenario, searchAlert }: EmailDesign): Artwork | undefined {
+  return searchAlert && scenario === "search-alert"
+    ? { path: `brand/email/${searchAlertPanorama(searchAlert).file}`, width: 405 } : emailArtwork[scenario];
+}
 
 export function emailArtworkUrl(emailAssetBase: string, path: string) {
   // The brand email directory and approved website artwork are siblings in both the site

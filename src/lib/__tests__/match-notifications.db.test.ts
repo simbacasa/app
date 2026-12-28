@@ -420,7 +420,10 @@ it.skipIf(!hasTestDatabase)("requires a delivery channel and sends a deduplicate
     const payload = JSON.parse(String(init?.body));
     expect(payload.to[0].email_address.address).toBe(address);
     expect(payload.htmlbody).toContain('src="cid:simbacasa-wordmark"');
-    expect(payload.inline_images).toEqual([{ cid: "simbacasa-wordmark", name: "wordmark.png", mime_type: "image/png", content: expect.any(String) }]);
+    expect(payload.inline_images).toEqual([
+      { cid: "simbacasa-wordmark", name: "wordmark.png", mime_type: "image/png", content: expect.any(String) },
+      { cid: "simbacasa-illustration", name: expect.stringMatching(/^search-alert-.+\.png$/), mime_type: "image/png", content: expect.any(String) },
+    ]);
     expect(Buffer.from(payload.inline_images[0].content, "base64").subarray(1, 4).toString()).toBe("PNG");
     mail.push(payload);
     if (retry) return Response.json({ error: { code: "TM_5001", details: [{ code: "LE_102" }] } }, { status: 500 });
