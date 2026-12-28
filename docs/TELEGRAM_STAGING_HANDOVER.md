@@ -43,7 +43,7 @@ Apply migration `0063_notification_language.sql` before using this version.
 | A little hiccup | Confirmed unpaid renewal invoice, once per invoice | My membership |
 | A little heads-up | Known expiry in the next seven days with affected paid listings | My membership |
 | Your membership has ended | Expired paid period, with affected listings still in grace | My membership |
-| Your posts are taking a little break | The expiry job has actually paused affected posts | My posts |
+| Your posts are hidden for now | The expiry job has actually paused affected posts | My posts |
 | Welcome back | Reactivation confirmed, or renewal failure recovered. Actual restorations are counted using the existing eligibility rules | My membership or My posts |
 | A new chapter / Here's to the next chapter | Reachable activated members from the configured free publishing launch window | Explore membership or What's next |
 | Free joining cutoff / protected application | Reachable invited applicants with no completed submission, or with a completed launch-waived submission | My application |

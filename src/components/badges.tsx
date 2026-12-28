@@ -17,7 +17,7 @@ export function RoomTypeBadge({ roomType, flatmateCount }:
  */
 export function FlintaBadge() {
   return (
-    <span className="badge bg-flinta-soft text-flinta" title="This place is offered to FLINTA people only">
+    <span className="badge bg-flinta-soft text-flinta" title="This home is offered to FLINTA people only">
       FLINTA only
     </span>
   );

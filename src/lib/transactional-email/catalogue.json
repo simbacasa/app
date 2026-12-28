@@ -64,7 +64,7 @@
       "label": "Membership confirmation",
       "subject": "Your membership is confirmed",
       "heading": "Your membership is active",
-      "intro": "Thanks for your contribution. You can now publish Home Offers and Home Searches.",
+      "intro": "Thanks for your contribution. You can now publish home offers and home searches.",
       "action": "My membership",
       "window": "Your annual membership",
       "preheader": "Your contract details and publishing membership."
@@ -73,7 +73,7 @@
       "label": "Membership confirmation",
       "subject": "Deine Mitgliedschaft ist bestätigt",
       "heading": "Deine Mitgliedschaft ist aktiv",
-      "intro": "Danke für deinen Beitrag. Du kannst jetzt Wohnangebote und Wohnungsgesuche veröffentlichen.",
+      "intro": "Danke für deinen Beitrag. Du kannst jetzt Wohnungsangebote und Wohnungsgesuche veröffentlichen.",
       "action": "Mitgliedschaft verwalten",
       "window": "Dein Vertrag",
       "preheader": "Dein Vertrag und die Daten zu deiner Mitgliedschaft."
@@ -323,7 +323,7 @@
     "en": {
       "label": "Posts in grace period",
       "subject": "Your posts are still online",
-      "heading": "Your posts are still online.",
+      "heading": "Your posts are still online",
       "intro": "Your posts stay online until 22 January 2028. Renew your membership to keep your posts up after that. You’re still part of the SimbaCasa community.",
       "action": "My membership",
       "window": "Your posts",
@@ -345,7 +345,7 @@
       "subject": "Your posts are hidden",
       "heading": "Your posts are hidden",
       "intro": "We’ve hidden 2 of your posts and saved them for you. They can go back online when you renew your membership, as long as the dates still work.",
-      "action": "My posts",
+      "action": "My Posts",
       "window": "Your posts",
       "preheader": "You’ll find your saved posts in My Posts."
     },
@@ -365,7 +365,7 @@
       "subject": "Your posts are back online",
       "heading": "Your posts are back online",
       "intro": "Two of your posts are back online. You can see them in My Posts.",
-      "action": "My posts",
+      "action": "My Posts",
       "window": "Your posts",
       "preheader": "Find the restored posts in My Posts."
     },
@@ -445,7 +445,7 @@
       "subject": "Your membership payment went through",
       "heading": "Your membership payment went through",
       "intro": "Your payment went through and your membership continues.",
-      "action": "Manage membership",
+      "action": "My membership",
       "window": "Your annual membership",
       "preheader": "Your membership continues."
     },
@@ -784,7 +784,7 @@
       "label": "Free launch ended",
       "subject": "Here's to the next chapter!",
       "heading": "Here's to the next chapter!",
-      "intro": "The free publishing period has ended. You can still browse and contact members without a publishing membership.",
+      "intro": "The free publishing period has ended. You can still browse and contact members without a membership.",
       "action": "What’s next",
       "window": "SimbaCasa news",
       "preheader": "You can still browse and contact members."
@@ -793,7 +793,7 @@
       "label": "Free launch ended",
       "subject": "Here's to the next chapter!",
       "heading": "Here's to the next chapter!",
-      "intro": "The free publishing period has ended. You can still browse and contact members without a publishing membership.",
+      "intro": "The free publishing period has ended. You can still browse and contact members without a membership.",
       "action": "What’s next",
       "window": "SimbaCasa news",
       "preheader": "You can still browse and contact members."
