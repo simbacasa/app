@@ -22,10 +22,7 @@ export default async function InvitationRequestPage({ params }: { params: Promis
       <div className="border-2 border-t-white border-l-white border-r-line-strong border-b-line-strong">
         <WindowTitleBar label={<span className="py-1">Invitation request</span>} />
         <div className="space-y-4 px-4 py-4 sm:px-5">
-          {request ? <>
-            <h1 className="v6-h1 text-balance text-petrol [overflow-wrap:anywhere]">{request.firstName} would like to join.</h1>
-            <InvitationRequestCard request={request} explain />
-          </> : <>
+          {request ? <InvitationRequestCard request={request} ownPage /> : <>
             <h1 className="v6-h1 text-balance text-petrol">We can’t find this request here.</h1>
             <p>You’re signed in as <strong>{user.name?.trim() || "a member"}</strong>. If the request was sent to another account of yours, sign in with that one. Requests also disappear after 30 days.</p>
           </>}

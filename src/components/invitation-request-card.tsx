@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { useState } from "react";
 import type { InvitationRequest } from "@/lib/shared-invitation-requests";
+import { AskedScene } from "./asked-scene";
 import { Avatar } from "./avatar";
 import { RetroError } from "./v6/retro-error";
 import { TelegramIcon } from "./v6/telegram-icon";
 
 /** Who asked, what they wrote and the answer. Used in the list and on the request's own page. */
-export function InvitationRequestCard({ request, explain = false }: { request: InvitationRequest; explain?: boolean }) {
+export function InvitationRequestCard({ request, ownPage = false }: { request: InvitationRequest; ownPage?: boolean }) {
   const [status, setStatus] = useState(request.status);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -29,6 +30,10 @@ export function InvitationRequestCard({ request, explain = false }: { request: I
   }
 
   return <div className="space-y-3 [overflow-wrap:anywhere]">
+    {ownPage && <>
+      <AskedScene invited={status === "sent"} />
+      <h1 className="v6-h1 pb-1 text-balance text-petrol">{firstName} would like to join.</h1>
+    </>}
     <div className="flex items-center gap-3">
       <Avatar name={firstName} image={image} size={56} />
       <div className="min-w-0">
@@ -48,6 +53,6 @@ export function InvitationRequestCard({ request, explain = false }: { request: I
           {status === "pending" && <button className="btn btn-secondary" type="button" disabled={busy} onClick={() => void answer("decline")}>Decline</button>}
         </div>
         <p className="text-sm">Not a member yet, so we haven’t checked their ID.</p>
-        {explain && <p className="text-sm text-ink-muted">If you invite them, they can apply to join. Our team still checks every application.</p>}</>}
+        {ownPage && <p className="text-sm text-ink-muted">If you invite them, they can apply to join. Our team still checks every application.</p>}</>}
   </div>;
 }
