@@ -22,6 +22,7 @@ Do not change these back without asking Ezequiel.
 | Post expiry | Posts with dates end when their dates pass. Open-ended posts don't expire. No one-year limit. | Every post had dates |
 | Editing an open-ended post | Counts as a new publication. | Not covered |
 | Editing a free launch post | Free without a membership while it stays the same post. A new city, a later end date or no end date needs a membership (Boris, 27 Dec 2026). | Every edit was free |
+| Pausing a free launch post | It comes back without a membership after the free launch, as long as the city and dates stay the same or the end date gets earlier. The limits on posts still apply (Boris, 28 Dec 2026). | Bringing it back needed a membership |
 | Reports | Members can report a post as "Already taken, or the owner doesn’t reply". | Not covered |
 | When a membership ends | Posts from the free period stay up until their own end. Paid posts are hidden after 7 days and return on renewal. | All posts stayed up |
 | When HQ removes a member | The membership ends at once and the unused prepaid days are refunded (Boris, 26 Dec 2026). Deleting an account in HQ refunds first too. The joining contribution is not refunded. A suspended member gets no refund and is not charged for a renewal. | Not covered |

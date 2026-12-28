@@ -196,10 +196,13 @@ async function publishLocked<T>(
     inGrace: listingGraceExists(sql`${userId}`, now),
     allowed: paidListingVisibility(kind, table.id, kind === "offer" ? listings.hostId : housingRequests.seekerId, table.launchEntitled, now),
   }).from(table).where(eq(table.id, opts.postId)) : [];
-  const correction = already && visible?.allowed && (
-    (current?.launchEntitled && (!opts.keepsLaunchPost || await opts.keepsLaunchPost(tx)))
+  // A free launch post stays free while it's the same post, also when it comes back after a pause.
+  const sameLaunchPost = (already ? visible?.allowed : current?.status === "paused")
+    && current?.launchEntitled && (!opts.keepsLaunchPost || await opts.keepsLaunchPost(tx));
+  const correction = already && visible?.allowed && (sameLaunchPost
     || Boolean(await opts.isFreeCorrection?.(tx)) || visible.inGrace);
-  const entitlement = correction ? null : await publicationEntitlement(tx, userId, now);
+  const entitlement = correction ? null : sameLaunchPost
+    ? { source: "launch" as const, paymentId: null, subscriptionId: null } : await publicationEntitlement(tx, userId, now);
   if (!already) await opts.checkNewPublication?.(tx);
   const result = await write(tx, Boolean(correction));
   const id = opts.postId ?? (typeof result === "number" ? result : null);

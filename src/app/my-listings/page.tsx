@@ -91,8 +91,8 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
   const suggestedGuests = new Map(guestEntries);
   const today = todayInBerlin(now);
   const freePosting = freePostingText(language, now);
-  const hasLaunchPost = listings.some(post => post.launchEntitled && post.status === "published" && !post.expired)
-    || requests.some(post => post.launchEntitled && effectiveStatus(post, today) === "open");
+  const hasLaunchPost = listings.some(post => post.launchEntitled && ["published", "paused"].includes(post.status) && !post.expired)
+    || requests.some(post => post.launchEntitled && ["open", "paused"].includes(effectiveStatus(post, today)));
   const priority = (attention: boolean, active: boolean) => attention ? 0 : active ? 1 : 2;
   const offerPriority = (post: typeof listings[number]) => priority(
     !post.expired && post.status === "paused" && (post.pausedReason === "confirmation" || post.pausedReason === "pricing_review"),

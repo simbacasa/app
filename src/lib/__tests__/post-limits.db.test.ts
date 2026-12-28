@@ -193,6 +193,30 @@ describe.skipIf(!hasTestDatabase)("post limits (database)", () => {
     }
   });
 
+  it("a paused free launch post comes back without a membership, unless it has a later end date", async () => {
+    const offers = await import("@/app/api/listings/[id]/route");
+    const searches = await import("@/app/api/requests/[id]/route");
+    const offer = await createListing(sql, currentUserId, "paused");
+    await addCoverPhotos([offer]);
+    const search = await createRequest(sql, currentUserId, "paused");
+    const context = (id: number) => ({ params: Promise.resolve({ id: String(id) }) });
+    vi.stubEnv("CHARGING_STARTS", fromDayNumber(todayInBerlin() - 1));
+    await sql`UPDATE listings SET launch_entitled = false WHERE id = ${offer}`;
+    expect((await offers.PATCH(jsonReq("PATCH", { status: "published" }), context(offer))).status).toBe(402);
+    await sql`UPDATE listings SET launch_entitled = true WHERE id = ${offer}`;
+    await sql`UPDATE housing_requests SET launch_entitled = true WHERE id = ${search}`;
+    expect((await offers.PATCH(jsonReq("PATCH", { status: "published" }), context(offer))).status).toBe(200);
+
+    const [dates] = await sql`SELECT check_in, check_out FROM housing_requests WHERE id = ${search}`;
+    const later = { ...searchBody(), checkIn: fromDayNumber(dates.check_in), checkOut: fromDayNumber(dates.check_out + 5) };
+    expect((await searches.PUT(jsonReq("PUT", later), context(search))).status).toBe(402);
+    expect((await searches.PATCH(jsonReq("PATCH", { status: "open" }), context(search))).status).toBe(200);
+
+    expect(await sql`SELECT launch_entitled FROM listings WHERE id = ${offer}
+      UNION ALL SELECT launch_entitled FROM housing_requests WHERE id = ${search}`)
+      .toEqual([{ launch_entitled: true }, { launch_entitled: true }]);
+  });
+
   it("another member's limit is independent", async () => {
     await createUser(sql, "itest_other");
     await Promise.all([1, 2].map(() => createRequest(sql, "itest_other", "open")));
