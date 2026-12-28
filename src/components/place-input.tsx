@@ -140,7 +140,7 @@ export function PlaceInput({
   const clear = onClear ?? (place ? () => onChange(null) : undefined);
 
   function onKeyDown(e: React.KeyboardEvent) {
-    if (e.key === "Enter" && onSubmitText && (!open || suggestions.length === 0)) {
+    if (e.key === "Enter" && onSubmitText && (!open || highlighted < 0)) {
       e.preventDefault();
       closeSuggestions();
       onSubmitText(text.trim());
