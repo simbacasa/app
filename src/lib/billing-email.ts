@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { emailRetryStates, isEmailDispatchRetry, staleEmailAttemptMs, type EmailDispatchState } from "./email-dispatch-status";
-import { emailArtwork } from "./transactional-email/artwork";
+import { emailPicture } from "./transactional-email/artwork";
 import { cleanEmailSubject, emailSenderName } from "./transactional-email/branding";
 import { renderDeliveryEmail, type CreditNoteFile, type EmailDesign } from "./transactional-email/render";
 import { createHash } from "node:crypto";
@@ -144,10 +144,10 @@ async function sendTransactionalEmail(key: string, to: string, subject: string, 
     const { text, design, file = attachment } = await withCreditNote(message, layout);
     const zepto = process.env.ZEPTOMAIL_SEND_TOKEN;
     const from = process.env.MEMBERSHIP_EMAIL_FROM || "hello@simbacasa.com";
-    const artwork = design && emailArtwork[design.scenario];
+    const artwork = design && emailPicture(design);
     const inlineImages = zepto && design ? (await Promise.all([
       inlineEmailImage("simbacasa-wordmark", "brand/email/wordmark.png"),
-      artwork?.inline ? inlineEmailImage("simbacasa-illustration", artwork.path) : undefined,
+      artwork ? inlineEmailImage("simbacasa-illustration", artwork.path) : undefined,
     ])).filter(image => image !== undefined) : [];
     const source = (cid: string) => inlineImages.some(image => image.cid === cid) ? `cid:${cid}` : undefined;
     const rendered = design && renderDeliveryEmail(design, text, undefined,

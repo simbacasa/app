@@ -1,7 +1,6 @@
 import { postCategoryColour, type PostCategory } from "../post-category-colours";
-import { searchAlertPanorama } from "./search-alert-art";
 import { searchAlertEmailAction, searchAlertCopy, searchAlertEmailText, searchAlertEmailOverflow, searchAlertListings, type SearchAlertMessage } from "../search-alert-message";
-import { emailArtwork, emailArtworkUrl } from "./artwork";
+import { emailArtworkUrl, emailPicture } from "./artwork";
 import { cleanEmailSubject, emailArtworkOrigin } from "./branding";
 import catalogue from "./catalogue.json";
 import { communityEmailLanguage, emailPurpose, recordedEmailLanguage } from "./language";
@@ -53,10 +52,9 @@ export function renderEmailTemplate(design: EmailDesign, assetOrigin = emailArtw
   const de = locale === "de";
   const company = companyLine(design);
   const paper = alert ? "#F8F3E7" : "#FAF5E9";
-  const panorama = alert && design.searchAlert ? searchAlertPanorama(design.searchAlert) : null;
-  const artwork = panorama ? { path: `brand/email/${panorama.file}`, width: 320 } : emailArtwork[scenario];
+  const artwork = emailPicture(design);
   const mailWidth = 560;
-  const picture = artwork ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:0 0 12px"><img class="${panorama ? "alert-panorama" : "email-artwork"}" src="${escape(artworkSrc ?? emailArtworkUrl(assetOrigin, artwork.path))}" width="${artwork.width}" alt="" style="display:block;width:${artwork.width}px;max-width:100%;height:auto;border:0;margin:0 auto;image-rendering:pixelated"></td></tr></table>` : "";
+  const picture = artwork ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:0 0 12px"><img class="email-artwork" src="${escape(artworkSrc ?? emailArtworkUrl(assetOrigin, artwork.path))}" width="${artwork.width}" alt="" style="display:block;width:${artwork.width}px;max-width:100%;height:auto;border:0;margin:0 auto;image-rendering:pixelated"></td></tr></table>` : "";
   const heading = `<h1 class="heading" style="font:normal 32px/1.15 Fraunces,Georgia,Times New Roman,serif;color:#014E4C;margin:0 0 12px">${escape(copy.heading)}</h1>`;
   const actionKind = scenario === "reactivated-combined-offer" ? "offer"
     : scenario === "reactivated-combined-search" ? "search" : undefined;

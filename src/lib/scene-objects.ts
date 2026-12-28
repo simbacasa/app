@@ -82,3 +82,28 @@ export function drawKey(c: CanvasRenderingContext2D, x: number, y: number) {
     c.fillRect(x + dx, y + dy, length, 1);
   }
 }
+
+/** A quiet strip of ground, 5 pixels deep. */
+export function drawGround(c: CanvasRenderingContext2D, width: number, ground: number) {
+  c.fillStyle = "#d3b99a";
+  c.fillRect(6, ground, width - 12, 2);
+  for (let x = 20; x < width - 24; x += 34) c.fillRect(x, ground + 4, 7, 1);
+  c.fillStyle = "#e4cbaa";
+  c.fillRect(14, ground + 2, width - 28, 1);
+}
+
+export type LionPose = "walk" | "stand" | "sit";
+
+/** The lion from the sprite sheet with its shadow. `x` is the left edge of its 40 pixels. */
+export function drawLion(c: CanvasRenderingContext2D, lion: HTMLImageElement, x: number, ground: number, pose: LionPose, facingRight: boolean, time: number) {
+  const row = pose === "walk" ? 1 : pose === "sit" ? 5 : 0;
+  const frame = pose === "walk" ? Math.floor(time * 10) % 6 : pose === "sit" ? Math.floor(time * 4) % 6 : 0;
+  c.fillStyle = "#b99c82";
+  c.fillRect(x + (facingRight ? 9 : 5), ground, 26, 2);
+  c.save();
+  // The sitting pose is two pixels shorter in the sprite sheet.
+  c.translate(facingRight ? x + 40 : x, ground - (pose === "sit" ? 22 : 24));
+  if (facingRight) c.scale(-1, 1);
+  c.drawImage(lion, frame * 40, row * 26, 40, 26, 0, 0, 40, 26);
+  c.restore();
+}

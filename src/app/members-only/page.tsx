@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/session";
 import { gateLinks } from "@/lib/member-gate";
 import { WindowTitleBar } from "@/components/v6/window-title-bar";
+import { WelcomeScene } from "@/components/home-scenes";
 import { NavTab } from "@/components/v6/nav-tab";
 
 export const dynamic = "force-dynamic";
@@ -28,6 +29,7 @@ export default async function MembersOnlyPage({ searchParams }: {
                className="border border-petrol-deep bg-[#FFFCF6] shadow-[4px_4px_0_var(--color-line-strong)]">
         <WindowTitleBar label="Members only" />
         <div className="px-5 py-6 sm:px-7">
+          <WelcomeScene />
           <h1 id="members-only-title" className="v6-h2 text-petrol">{gate.line}</h1>
           <p className="mt-2 text-sm leading-relaxed text-ink-muted">
             SimbaCasa is an invitation-only community. New here? You can apply with an
