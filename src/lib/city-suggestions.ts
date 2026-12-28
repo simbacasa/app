@@ -3,6 +3,7 @@ import { words, type PlaceSuggestion } from "./geo";
 /**
  * popular-cities.json holds well-known cities exactly as /api/places returned them on 28 Dec 2026,
  * most likely first, so they show up without waiting for a lookup. Aliases are other spellings.
+ * popular-regions.json holds the islands and regions Explore offers as well.
  */
 export type PopularCity = PlaceSuggestion & { aliases?: string[] };
 
@@ -25,4 +26,12 @@ export function addPlaces(shown: readonly PlaceSuggestion[], found: readonly Pla
   return [...shown, ...found.filter(place => !shown.some(other =>
     words(other.name) === words(place.name) && other.country === place.country
     && Math.hypot(other.lat - place.lat, other.lng - place.lng) < .2))];
+}
+
+export async function loadPopularPlaces(withRegions = false): Promise<PopularCity[]> {
+  const [cities, regions] = await Promise.all([
+    import("./popular-cities.json"),
+    withRegions ? import("./popular-regions.json") : null,
+  ]);
+  return [...cities.default, ...(regions?.default ?? []) as PopularCity[]];
 }

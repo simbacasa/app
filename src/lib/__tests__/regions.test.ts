@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { boxAround, type PlaceSuggestion } from "../geo";
-import { popularRegion, withRegions } from "../regions";
+import popularRegions from "../popular-regions.json";
+import { popularRegion, regionSuggestions, withRegions } from "../regions";
 
 type Town = [name: string, lat: number, lng: number];
 
@@ -102,4 +103,8 @@ describe("region suggestions", () => {
     expect(names("rhodes", [place("Rhodes", "GR", "Rhodes town"), place("Rhodes", "US", "Rhodes, Iowa")]))
       .toEqual(["Rhodes, Greece", "Rhodes, Iowa"]);
   });
+});
+
+it("gives the browser the same regions as the server", () => {
+  expect(popularRegions).toEqual(regionSuggestions());
 });
