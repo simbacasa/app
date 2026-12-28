@@ -2781,7 +2781,6 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
 }
 .explore-paper [data-discovery-card="search"] [data-seeker-heading] { margin-top: 0; }
 
-/* Keep the same Polaroid depth whether the strip has controls or is empty. */
 .explore-paper .explore-single-photo-strip { height: 6px; }
 .explore-paper [data-photo-gallery] > :last-child { min-height: 44px; }
 .explore-paper [data-listing-artwork]:not([data-sticker-artwork]) { padding-bottom: 0 !important; }
@@ -2790,7 +2789,44 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
 
 @media (min-width: 768px) {
   .explore-paper [data-offer-footer] { margin-top: auto; }
+
+  /*
+   * Every card keeps the same lines in the same place, so all cards are equally
+   * tall. An optional line only takes up space once a card on the page uses it.
+   */
+  .explore-paper .explore-single-photo-strip { height: 44px; }
+  .explore-paper section > .explore-single-photo-strip { height: 36px; }
+  .explore-paper figcaption { height: 44px; }
+  .explore-paper [data-listing-artwork]:has(figcaption) .explore-single-photo-strip { height: 0; }
+  .explore-paper [data-discovery-card="offer"] .public-card-title { min-height: 2lh; }
+  .explore-paper [data-card-slot="capacity"] { min-height: 24px; }
+  .explore-paper [data-card-slot="budget"] { min-height: 1lh; }
+  .explore-paper:has([data-card-slot="date-note"]:not(:empty)) [data-card-slot="date-note"],
+  .explore-paper:has([data-card-slot="price-note"]:not(:empty)) [data-card-slot="price-note"] { min-height: 1lh; }
+  .explore-paper:has([data-card-slot="swap"]:not(:empty)) [data-card-slot="swap"] { min-height: 24px; }
+  .explore-paper:has([data-card-slot="match"]:not(:empty)) [data-card-slot="match"] { min-height: 32px; }
+  .explore-paper [data-card-slot="match"] > p { min-height: 32px; align-content: center; }
+  .explore-paper:has([data-card-contact-action]) [data-card-contact]:not(:has([data-card-contact-action]))::after {
+    content: "";
+    height: 44px;
+  }
+  .explore-paper [data-discovery-card="search"] [data-seeker-copy] {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+  }
+  .explore-paper [data-seeker-contact] { margin-block-start: auto; }
+  .explore-paper:has([data-seeker-contact]:not(:empty)) [data-seeker-contact] { display: block; min-height: 44px; }
   .explore-paper article[data-discovery-card="search"] > :first-child > span { max-width: 11.25rem; }
+}
+
+/* Three narrow columns on a tablet: these lines often need a second row. */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .explore-paper [data-card-slot="type"],
+  .explore-paper [data-card-slot="capacity"],
+  .explore-paper [data-card-slot="dates"] { min-height: 2lh; }
+  .explore-paper:has([data-card-slot="date-note"]:not(:empty)) [data-card-slot="date-note"] { min-height: 2lh; }
+  .explore-paper [data-seeker-heading] { min-height: 2lh; }
 }
 
 @media (max-width: 767px) {
@@ -2866,6 +2902,8 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
+/* The seeker heading starts with an icon, on the same line as its text. */
+.explore-paper [data-discovery-card="search"] [data-seeker-heading] { display: flex; }
 
 @media (max-width: 699px) {
   [data-postcard-copy] .public-card-title { -webkit-line-clamp: 3; }

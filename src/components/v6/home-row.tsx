@@ -3,7 +3,7 @@ import { IllustratedHomeOffer } from "@/components/illustrated-home-offer";
 import { formatOpenEnded } from "@/lib/open-ended-availability";
 import { HomeSwapIndicator } from "@/components/home-swap-indicator";
 import { coverPosition } from "@/lib/property-details";
-import { listingDetailCopy } from "@/lib/listing-detail-copy";
+import { listingDetailCopy, listingStayLength } from "@/lib/listing-detail-copy";
 import { homeTypeCopy } from "@/lib/home-type-copy";
 import Link from "next/link";
 import type { ResultHost } from "@/lib/search";
@@ -50,6 +50,13 @@ export function HomeRow({ home, locale = "en", footer, href, match, homepageHost
   const [next, ...later] = home.blocks;
   const tentative = next && home.tentativeDays.some(day => day >= next.startDay && day < next.endDay);
 
+  const dateNote = [
+    !homepage && home.openEndedStartDay != null && home.minNights ? listingStayLength(home.minNights, null, locale) : null,
+    later.length > 0 ? `+${later.length} ${de ? "weitere" : "more"}` : null,
+    tentative ? (de ? "Teils nach Absprache" : "Some dates by agreement") : null,
+  ].filter(Boolean).join(" · ") || null;
+  const flatmates = home.roomType === "shared" ? home.flatmateCount : null;
+
   const media = photos.length > 0 && !homepage && !previewOnly ? (
     <PhotoCarousel variant="card" coverPosition={coverPosition(home.coverFraming)} urls={photos.map(key => photoUrl(key, 800))}
       href={destination} listingTitle={home.title} locale={locale} aspectClass={cardPhotoAspect} />
@@ -82,36 +89,33 @@ export function HomeRow({ home, locale = "en", footer, href, match, homepageHost
             <Link prefetch={false} href={destination} data-listing-trigger data-listing-label className="public-card-title line-clamp-2 text-petrol-deep no-underline underline-offset-2">
               {home.title}
             </Link>}
-          <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 text-sm text-ink-muted">
+          <div className={`mt-1 flex min-w-0 gap-y-0.5 text-sm text-ink-muted ${homepage ? "flex-wrap items-center gap-x-3" : "flex-col"}`}>
             <span className="inline-flex min-w-0 max-w-full items-center gap-1" title={home.area}>
               <ListingInfoIcon name="location" /><span className="truncate">{home.area}</span>
             </span>
-            <span className="inline-flex min-w-0 max-w-full items-center gap-1">
-              <ListingInfoIcon name="home-type" /><span className="min-w-0">{homeTypeCopy[locale].options[home.roomType]}</span>
+            <span className="inline-flex min-w-0 max-w-full items-center gap-1" data-card-slot="type">
+              <ListingInfoIcon name="home-type" /><span className="min-w-0">{homepage || !flatmates ? homeTypeCopy[locale].options[home.roomType] : listingDetailCopy[locale].roomWith(flatmates)}</span>
             </span>
-            {!homepage && home.maxGuests != null && <span className="inline-flex min-w-0 items-center gap-1">
-              <ListingInfoIcon name="capacity" />{listingDetailCopy[locale].sleeps(home.maxGuests)}
+            {!homepage && <span className="flex min-w-0 items-center gap-1" data-card-slot="capacity">
+              {home.maxGuests != null && <><ListingInfoIcon name="capacity" />{listingDetailCopy[locale].sleeps(home.maxGuests)}</>}
             </span>}
-            {!homepage && home.roomType === "shared" && home.flatmateCount ? <span className="inline-flex min-w-0 items-center gap-1">
-              <ListingInfoIcon name="people" />{listingDetailCopy[locale].flatmates(home.flatmateCount)}
-            </span> : null}
           </div>
-          {home.openEndedStartDay != null && <p className="mt-1 flex items-start gap-1 text-sm text-petrol">
+          {home.openEndedStartDay != null && <p className="mt-1 flex items-start gap-1 text-sm text-petrol" data-card-slot="dates">
             <ListingInfoIcon name="dates" />
-            <span>{formatOpenEnded(home.openEndedStartDay, home.minNights, locale)}</span>
+            <span>{formatOpenEnded(home.openEndedStartDay, homepage ? home.minNights : null, locale)}</span>
           </p>}
-          {next && <p className="mt-1 flex items-start gap-1 text-sm text-petrol">
+          {next && <p className="mt-1 flex items-start gap-1 text-sm text-petrol" data-card-slot="dates">
             <ListingInfoIcon name="dates" />
             <span title={rentalDateHint[locale]}><span className="sr-only">{rentalDateHint[locale]} </span>{rentalDateRange(next.startDay, next.endDay, locale)}
-              {(later.length > 0 || tentative) && <span className={discovery ? "block text-xs text-ink-muted" : undefined}>
-                {later.length > 0 && <>{discovery ? "" : " · "}+{later.length} {de ? "weitere" : "more"}</>}
-                {tentative && <>{!discovery || later.length > 0 ? " · " : ""}{de ? "Teils nach Absprache" : "Some dates by agreement"}</>}
-              </span>}
+              {homepage && dateNote && <span className={discovery ? "block text-xs text-ink-muted" : undefined}>{discovery ? "" : " · "}{dateNote}</span>}
             </span>
           </p>}
-          {swap && <div className="mt-1"><HomeSwapIndicator locale={locale} /></div>}
+          {!homepage && <p className="pl-7 text-xs text-ink-muted" data-card-slot="date-note">{dateNote}</p>}
+          {homepage ? swap && <div className="mt-1"><HomeSwapIndicator locale={locale} /></div>
+            : <div data-card-slot="swap">{swap && <HomeSwapIndicator locale={locale} />}</div>}
           {price.text && <p className="mt-1 text-sm font-semibold tabular-nums monetary-amount text-ink">{price.text}{approximate && <span className="font-normal text-ink-muted"> ({approximate})</span>}</p>}
-          {price.text && price.qualification && <p className="mt-0.5 text-xs text-ink-muted">{price.qualification}</p>}
+          {homepage ? price.text && price.qualification && <p className="mt-0.5 text-xs text-ink-muted">{price.qualification}</p>
+            : <p className="mt-0.5 text-xs text-ink-muted" data-card-slot="price-note">{price.text ? price.qualification : null}</p>}
         </div>
         {homepage && !discovery && hostName && <div
           className="mt-2 flex items-center gap-2 text-sm text-petrol">
@@ -124,7 +128,7 @@ export function HomeRow({ home, locale = "en", footer, href, match, homepageHost
           {de ? "Zuhause ansehen ›" : "View home ›"}
         </Link>}
       </div>
-      {!homepage && match && <div className="relative z-10 mt-1">{match}</div>}
+      {!homepage && <div className="relative z-10 mt-1 empty:mt-0" data-card-slot="match">{match}</div>}
       {!homepage && footer && <div data-offer-footer className="mt-3 pb-2 pt-2">{footer}</div>}
     </article>
   );

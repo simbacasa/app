@@ -91,12 +91,12 @@ export function PreviewContactRow({ kind, listingId, member, viewer, locale = "e
   if (compact && !actionsOnly) {
     if (!visible) return null;
     const name = visible.name?.trim() || contactCopy[locale].anonymous;
-    return <div className="flex min-w-0 flex-col items-center gap-3 text-center">
+    return <div data-card-contact className="flex min-w-0 flex-col items-center gap-3 text-center">
       <Link href={`/members/${visible.id}`} aria-label={kind === "offer" ? name : undefined} data-artwork-link className="relative z-10 block w-24 max-w-full text-petrol">
         <ProfileSticker size="compact" name={name} image={visible.image} preferences={visible.profileSticker}
           className={kind === "search" ? "max-w-20 shrink-0" : undefined} />
       </Link>
-      {showContact && <div className="relative z-10">{action}</div>}
+      {showContact && <div data-card-contact-action className="relative z-10">{action}</div>}
     </div>;
   }
   return actionsOnly ? action : (
