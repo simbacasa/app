@@ -248,7 +248,8 @@ function Drafts({ kind, drafts }: { kind: "offer" | "search"; drafts: Awaited<Re
           ? snapshot.propertyDetails.coverFraming : undefined);
       return <article key={draft.id} className="flex min-w-0 flex-wrap items-start gap-3 border border-line bg-paper p-3">
         {photo ? <Image alt="" width={100} height={75} unoptimized src={photoUrl(photo, 400)}
-          className="aspect-[4/3] w-20 shrink-0 object-cover" style={{ objectPosition: coverPosition(framing.data) }} /> : <PostIcon kind={kind} />}
+          className="aspect-[4/3] w-20 shrink-0 object-cover" style={{ objectPosition: coverPosition(framing.data) }} />
+          : <span className="grid aspect-[4/3] w-20 shrink-0 place-items-center border border-line bg-background"><PostIcon kind={kind} /></span>}
         <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
           <h4 className="display text-lg leading-tight text-petrol">{title}</h4>
           {location && <p className="text-sm">{location}</p>}
