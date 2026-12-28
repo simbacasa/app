@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useState } from "react";
 import { Avatar } from "./avatar";
 import { RetroError } from "./v6/retro-error";
 
@@ -25,27 +25,35 @@ export function MemberPicker({ label = "Find a SimbaCasa member", searchUrl, sug
   const [selected, setSelected] = useState<Candidate | null>(null);
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState("");
+  const term = query.trim();
 
-  async function find(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const term = query.trim();
-    if (term.length < 2 || searching) return;
-    setSearching(true);
-    setResults(null);
-    setSearchError("");
-    try {
-      const response = await fetch(`${searchUrl}${encodeURIComponent(term)}`);
-      const body = await response.json() as { members?: Candidate[]; error?: string };
-      if (!response.ok || !body.members) {
-        setSearchError(body.error ?? "Couldn't find members. Try again.");
-        return;
+  useEffect(() => {
+    if (term.length < 2) return;
+    const request = new AbortController();
+    const typing = window.setTimeout(async () => {
+      try {
+        const response = await fetch(`${searchUrl}${encodeURIComponent(term)}`, { signal: request.signal });
+        const body = await response.json() as { members?: Candidate[]; error?: string };
+        if (request.signal.aborted) return;
+        if (response.ok && body.members) setResults(body.members);
+        else setSearchError(body.error ?? "Couldn't find members. Try again.");
+      } catch {
+        if (request.signal.aborted) return;
+        setSearchError("Couldn't find members. Try again.");
       }
-      setResults(body.members);
-    } catch {
-      setSearchError("Couldn't find members. Try again.");
-    } finally {
       setSearching(false);
-    }
+    }, 250);
+    return () => { window.clearTimeout(typing); request.abort(); };
+  }, [term, searchUrl]);
+
+  function type(value: string) {
+    setQuery(value);
+    if (value.trim() === term) return;
+    const enough = value.trim().length >= 2;
+    setSearchError("");
+    setSearching(enough);
+    // The last matches stay until the new ones are here, so the list doesn't jump.
+    if (!enough) setResults(null);
   }
 
   const people = new Map((results ?? suggested).map((person) => [person.id, person]));
@@ -56,22 +64,14 @@ export function MemberPicker({ label = "Find a SimbaCasa member", searchUrl, sug
   ];
 
   return <div className={className}>
-    <form onSubmit={find}>
-      <label className="label" htmlFor={searchId}>{label}</label>
-      <div className="flex items-center gap-2">
-        <input id={searchId} type="search" className="field min-w-0 flex-1" value={query} maxLength={100}
-               placeholder="Name or @username" disabled={searching}
-               onChange={(e) => { setQuery(e.target.value); setResults(null); setSearchError(""); }} />
-        <button type="submit" className="btn btn-secondary" disabled={searching || query.trim().length < 2}>
-          {searching ? "Searching…" : "Search"}
-        </button>
-      </div>
-      {searchError && <RetroError className="mt-2">{searchError}</RetroError>}
-      <p role="status" className="mt-1 text-xs text-ink-muted">
-        {results?.length === 0 ? nothing :
-          results ? `${results.length} ${results.length === 1 ? "match" : "matches"} found.` : ""}
-      </p>
-    </form>
+    <label className="label" htmlFor={searchId}>{label}</label>
+    <input id={searchId} type="search" className="field" value={query} maxLength={100} autoComplete="off"
+           placeholder="Name or @username" onChange={(e) => type(e.target.value)} />
+    {searchError && <RetroError className="mt-2">{searchError}</RetroError>}
+    <p role="status" className="mt-1 text-xs text-ink-muted">
+      {searchError ? "" : searching ? "Searching…" : results?.length === 0 ? nothing :
+        results ? `${results.length} ${results.length === 1 ? "match" : "matches"} found.` : ""}
+    </p>
 
     <div className="mt-4 space-y-2">
       {results === null && suggested.length > 0 && <p className="text-sm text-ink-muted">{suggestedTitle}</p>}

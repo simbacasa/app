@@ -98,7 +98,7 @@ notice records to distinguish the invitation from the reminder.
 Decided by Boris on 28 Dec 2026. The code is in `src/lib/stay-claims.ts`, `src/lib/post-outcomes.ts` and `src/lib/stay-claim-news.ts` (migration 0096).
 
 - **"Whose home is it?"** is asked when a member marks a search as found. They pick a home they asked about, search by the host's
-  name or @username, or choose "Someone outside SimbaCasa". A guest without a search uses "Tell us whose home it is" on My Posts.
+  name or @username, or choose "Someone outside SimbaCasa". A guest without a search uses "Add your stay" on My Posts.
 - **The host confirms.** Until then it is a row in `stay_claims`, never in `stays`, so it doesn't count and can't be reviewed. Otherwise
   anyone could claim a stay and review a stranger. The host can put the dates right first. A yes records the stay like any other and
   takes the nights out of the offer. If the host records the same stay the usual way, the guest's request is settled with it.
