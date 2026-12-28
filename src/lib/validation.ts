@@ -89,7 +89,7 @@ export function listingSchemaForEdit(previousTitle?: string) {
       description: z.string().trim().max(4000, "Keep the description under 4000 characters").transform(redactAddressLabelsAndCoordinates).optional(),
       /** Shown to everyone, members or not. */
       summary: z.string().trim().max(160, "Keep the short description under 160 characters").transform(redactAddressLabelsAndCoordinates).optional(),
-      swapDestination: z.string().trim().min(1, "Enter a swap destination").max(120, "Keep the swap destination under 120 characters").transform(redactAddressLabelsAndCoordinates).nullable().optional(),
+      swapDestination: z.string().trim().min(1, "Enter a swap destination").max(300, "Keep the swap destinations under 300 characters").transform(redactAddressLabelsAndCoordinates).nullable().optional(),
       publicLocation: z.object({
         city: z.string().trim().min(1).max(100),
         country: z.string().regex(/^[A-Z]{2}$/),

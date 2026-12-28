@@ -1,4 +1,5 @@
 import { amenityFactIcons, ListingInfoIcon } from "@/components/listing-info-icon";
+import { joinSwapPlaces, splitSwapPlaces } from "@/lib/swap-places";
 import { PostUnavailable } from "@/components/post-unavailable";
 import { OfferPhotoEditor } from "@/components/offer-photo-editor";
 import { PostEditLink } from "@/components/post-edit-link";
@@ -355,7 +356,7 @@ export default async function ListingPage({ params, searchParams }: {
             {showSwap && (
               <section aria-label={de ? "Wohnungstausch" : "Home swap"} className="mt-6">
                 <HomeSwapIndicator locale={locale} />
-                {listing.swapDestination && <p className="mt-1 break-words text-sm text-ink-soft">{de ? `Gesucht wird ein Zuhause in ${listing.swapDestination}.` : `The host would like to stay in ${listing.swapDestination}.`}</p>}
+                {listing.swapDestination && <p className="mt-1 break-words text-sm text-ink-soft">{de ? `Gesucht wird ein Zuhause in ${joinSwapPlaces(splitSwapPlaces(listing.swapDestination), "oder")}.` : `The host would like to stay in ${listing.swapDestination}.`}</p>}
               </section>
             )}
             {experiences && <div className="mt-6">{experiences}</div>}
