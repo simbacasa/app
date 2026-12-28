@@ -164,7 +164,7 @@ a Telegram account, so it doesn't stop someone determined to copy posts, but
 the listing basics already go to the Telegram group anyway. Requiring
 approval just to look would make newcomers wait for nothing.
 The street address and Telegram handles never show on a post, at any level.
-Hosts can name their street, if they like (Boris, 28 Dec 2026). The map then shows
+Hosts can name their street and a number nearby, if they like (Boris, 28 Dec 2026). The map then shows
 a circle of 500 m with the home somewhere inside it. We save only the circle, never
 the street or a number. Without a street, the map shows the neighbourhood or city.
 

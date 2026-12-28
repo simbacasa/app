@@ -10,14 +10,14 @@ export type StreetSuggestion = {
   name: string;
   /** Tells apart streets with the same name: "Kreuzberg, 10999, Berlin". */
   detail: string;
-  /** The middle of the street, to find a number on it. */
+  /** Somewhere on the street and the parts of the city it runs through, to find a number on it. */
   lat: number;
   lng: number;
+  places: string[];
   /** The neighbourhoods we offer that it's in, if we know. */
   neighbourhoods: string[];
-  /** The circle, or null for a long street: then a nearby number says which part. */
-  area: StreetArea | null;
 };
+export type PickedStreet = Pick<StreetSuggestion, "name" | "lat" | "lng" | "places">;
 
 export const sameArea = (a: StreetArea | null | undefined, b: StreetArea | null | undefined) =>
   a && b ? Math.abs(a.lat - b.lat) < 1e-4 && Math.abs(a.lng - b.lng) < 1e-4 : !a && !b;

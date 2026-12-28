@@ -3,7 +3,7 @@ import { findArea, areasFor } from "./areas";
 import { requireEnv } from "./env";
 import { geoapify, words, type LookupFailure } from "./geo";
 import { sphericalDistanceM } from "./search-distance";
-import { STREET_AREA_RADIUS_M, type StreetArea, type StreetSuggestion } from "./street-suggestions";
+import { STREET_AREA_RADIUS_M, type PickedStreet, type StreetArea, type StreetSuggestion } from "./street-suggestions";
 
 /** The parts of a Geoapify street or address result we use. */
 interface FoundStreet {
@@ -17,32 +17,29 @@ interface FoundStreet {
   country_code?: string;
   lat: number;
   lon: number;
-  bbox?: { lat1: number; lon1: number; lat2: number; lon2: number };
 }
 
 type City = { city: string; country: string; lat: number; lng: number };
 
 /** How far around the city's centre streets are offered. */
 const CITY_RADIUS_M = 30_000;
-/** Results with the same name this close together are one street in several parts. */
+/** Results with the same name this close together, or in the same part of the city, are one street. */
 const SAME_STREET_M = 1_500;
 /** The circle's centre is never closer to the home than this. */
 const MIN_SHIFT_M = 120;
-/** Longer streets need a nearby number, or the home could lie outside the circle. */
-const MAX_HALF_LENGTH_M = 250;
-/** Room for rounding, and for a home a little way off the street. */
-const MARGIN_M = 30;
+/** Room to the edge, for a home a few doors from the number. */
+const MARGIN_M = 100;
 
 /**
- * The middle of the circle shown for a home, moved away from its street. The shift is the same
+ * The middle of the circle shown for a home, moved away from the number they gave. The shift is the same
  * every time a host picks this street, so saving again gives nothing away, and it can't be worked
  * out without our key. The host is part of it: nobody else gets the same shift for the same street.
  */
-export function streetArea(point: StreetArea, halfLengthM: number, hostId: string, street: City & { street: string }): StreetArea {
+export function streetArea(point: StreetArea, hostId: string, street: City & { street: string }): StreetArea {
   const digest = createHmac("sha256", requireEnv("BETTER_AUTH_SECRET"))
     .update(["street-area:v1", hostId, street.country, words(street.city), words(street.street)].join("|")).digest();
   const part = (offset: number) => digest.readUIntBE(offset, 6) / 2 ** 48;
-  const max = STREET_AREA_RADIUS_M - MARGIN_M - halfLengthM;
+  const max = STREET_AREA_RADIUS_M - MARGIN_M;
   // Spread evenly over the ring, not bunched up near its inner edge.
   const shift = Math.sqrt(MIN_SHIFT_M ** 2 + part(0) * (max ** 2 - MIN_SHIFT_M ** 2));
   const bearing = 2 * Math.PI * part(6);
@@ -56,15 +53,8 @@ export function streetArea(point: StreetArea, halfLengthM: number, hostId: strin
 
 const pointOf = ({ lat, lon }: FoundStreet) => ({ lat, lng: lon });
 
-/** The middle of a street and how far it reaches from there. Without an outline we don't know, so it counts as long. */
-function extent(parts: FoundStreet[]) {
-  if (parts.some(part => !part.bbox)) return { point: pointOf(parts[0]), halfLengthM: Infinity };
-  const boxes = parts.map(part => part.bbox!);
-  const south = Math.min(...boxes.map(box => box.lat1)), north = Math.max(...boxes.map(box => box.lat2));
-  const west = Math.min(...boxes.map(box => box.lon1)), east = Math.max(...boxes.map(box => box.lon2));
-  const point = { lat: (south + north) / 2, lng: (west + east) / 2 };
-  return { point, halfLengthM: sphericalDistanceM(point, { lat: north, lng: east }) };
-}
+const placeOf = (street: FoundStreet) => street.suburb ?? street.quarter ?? street.district;
+const sameName = (a: string, b: string) => words(a) === words(b);
 
 /** Which of the neighbourhoods we offer a street is in, as far as we can tell. */
 function neighbourhoodOf({ city, country }: City, parts: FoundStreet[], point: StreetArea) {
@@ -101,30 +91,31 @@ export async function lookupStreets(query: string, city: City, hostId: string, s
   // The circle reaches into neighbouring towns. They only count when the city itself has no such street.
   const inCity = lookup.streets.filter(street => street.city && words(street.city) === words(city.city));
 
-  const groups: FoundStreet[][] = [];
+  // Long streets come back in parts, and not always all of them.
+  let groups: FoundStreet[][] = [];
   for (const street of inCity.length ? inCity : lookup.streets) {
-    const group = groups.find(([first]) => words(first.street!) === words(street.street!)
-      && sphericalDistanceM(pointOf(first), pointOf(street)) < SAME_STREET_M);
-    if (group) group.push(street);
-    else groups.push([street]);
+    const belongs = (group: FoundStreet[]) => sameName(group[0].street!, street.street!) && group.some(part =>
+      (placeOf(part) && placeOf(part) === placeOf(street)) || sphericalDistanceM(pointOf(part), pointOf(street)) < SAME_STREET_M);
+    const same = groups.filter(belongs);
+    if (same.length) {
+      same[0].push(...same.slice(1).flat(), street);
+      groups = groups.filter(group => !same.slice(1).includes(group));
+    } else groups.push([street]);
   }
   return { ok: true, streets: groups.slice(0, 6).map(parts => {
     const [first] = parts;
-    const { point, halfLengthM } = extent(parts);
-    const long = halfLengthM > MAX_HALF_LENGTH_M;
-    const place = first.suburb ?? first.quarter ?? first.district;
+    const places = [...new Set(parts.map(placeOf).filter(place => place !== undefined))];
     return {
       name: first.street!,
-      detail: [place, parts.length === 1 ? first.postcode : null, first.city].filter((part, index, all) => part && all.indexOf(part) === index).join(", "),
-      lat: point.lat, lng: point.lng,
-      neighbourhoods: neighbourhoodOf(city, parts, point),
-      area: long ? null : streetArea(point, halfLengthM, hostId, { ...city, street: first.street! }),
+      detail: [...new Set([...places.slice(0, 2), parts.length === 1 ? first.postcode : null, first.city])].filter(Boolean).join(", "),
+      ...pointOf(first), places,
+      neighbourhoods: neighbourhoodOf(city, parts, pointOf(first)),
     };
   }) };
 }
 
 /** The circle for a home near this number, or none when the street has no such number. */
-export async function lookupStreetNumber(street: { name: string; lat: number; lng: number }, number: string, city: City, hostId: string, signal?: AbortSignal):
+export async function lookupStreetNumber(street: PickedStreet, number: string, city: City, hostId: string, signal?: AbortSignal):
   Promise<{ ok: true; area: StreetArea | null } | LookupFailure> {
   const lookup = await find("search", {
     housenumber: number, street: street.name, city: city.city,
@@ -132,7 +123,11 @@ export async function lookupStreetNumber(street: { name: string; lat: number; ln
   }, { ...city, lat: street.lat, lng: street.lng }, signal);
   if (!lookup.ok) return lookup;
   const digits = (text: string) => text.match(/\d+/)?.[0];
-  const home = lookup.streets.find(result => result.housenumber && digits(result.housenumber) === digits(number)
-    && words(result.street!) === words(street.name));
-  return { ok: true, area: home ? streetArea(pointOf(home), 0, hostId, { ...city, street: street.name }) : null };
+  // Berlin has two streets called Weserstraße, 3 km apart: the number has to be on the one that was picked.
+  const [home] = lookup.streets
+    .filter(result => result.housenumber && digits(result.housenumber) === digits(number) && sameName(result.street!, street.name))
+    .map(result => ({ point: pointOf(result), here: street.places.includes(placeOf(result) ?? ""), distance: sphericalDistanceM(street, pointOf(result)) }))
+    .filter(({ here, distance }) => here || distance < SAME_STREET_M)
+    .sort((a, b) => Number(b.here) - Number(a.here) || a.distance - b.distance);
+  return { ok: true, area: home ? streetArea(home.point, hostId, { ...city, street: street.name }) : null };
 }

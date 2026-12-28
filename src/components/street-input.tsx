@@ -105,7 +105,6 @@ export function StreetInput({ city, area, onChange, neighbourhood, onNeighbourho
     setNumber(typed);
     setNumberStatus(null);
     if (!neighbourhood && street.neighbourhoods.length === 1) onNeighbourhood(street.neighbourhoods[0]);
-    onChange(street.area);
     if (typed) void findNumber(street, typed);
   }
 
@@ -116,11 +115,11 @@ export function StreetInput({ city, area, onChange, neighbourhood, onNeighbourho
     setNumberStatus("searching");
     try {
       const { area: found } = await lookUp(city, {
-        street: { name: street.name, lat: street.lat, lng: street.lng }, number: value.trim(),
+        street: { name: street.name, lat: street.lat, lng: street.lng, places: street.places }, number: value.trim(),
       }, controller.signal) as { area: StreetArea | null };
       if (controller.signal.aborted) return;
       setNumberStatus(found ? null : "not-found");
-      onChange(found ?? street.area);
+      onChange(found);
     } catch {
       if (!controller.signal.aborted) setNumberStatus("failed");
     }
@@ -141,7 +140,7 @@ export function StreetInput({ city, area, onChange, neighbourhood, onNeighbourho
       <div className="relative">
         <Icon name="pin" className="pointer-events-none absolute left-3 top-3.5 size-4 text-petrol" />
         <input id="offer-street" className={`field w-full !pl-9 ${text ? "!pr-11" : ""}`} value={text} maxLength={100}
-          autoComplete="off" placeholder="Start typing your street…" aria-describedby="offer-street-hint"
+          autoComplete="off" placeholder="Street and number…" aria-describedby="offer-street-hint"
           role="combobox" aria-autocomplete="list" aria-expanded={open} aria-controls={open ? "offer-street-suggestions" : undefined}
           aria-activedescendant={open ? `offer-street-${highlighted}` : undefined}
           onChange={event => edit(event.target.value)}
@@ -187,7 +186,7 @@ export function StreetInput({ city, area, onChange, neighbourhood, onNeighbourho
       </div>
     </div>}
 
-    {picked && (!picked.area || number) && <div>
+    {picked && <div>
       <label className="label" htmlFor="offer-street-number">A house number nearby</label>
       <input id="offer-street-number" className="field !w-28" value={number} maxLength={10} autoComplete="off"
         aria-describedby="offer-street-number-hint" placeholder="e.g. 40"
@@ -195,16 +194,16 @@ export function StreetInput({ city, area, onChange, neighbourhood, onNeighbourho
           setNumber(event.target.value);
           setNumberStatus(null);
           numberRequest.current?.abort();
-          onChange(picked.area);
+          if (area) onChange(null);
         }}
-        onBlur={() => { if (!area || area === picked.area) void findNumber(picked, number); }}
+        onBlur={() => { if (!area) void findNumber(picked, number); }}
         onKeyDown={event => {
           if (event.key !== "Enter") return;
           event.preventDefault();
           void findNumber(picked, number);
         }} />
       <p id="offer-street-number-hint" className="mt-1 text-xs text-ink-muted">
-        {picked.area ? "We don’t save it." : "This is a long street, so a number tells us which part. It doesn’t have to be yours and we don’t save it."}
+        This tells us which part of the street. It doesn’t have to be yours and we don’t save it. Without it, the map stays on the middle of {neighbourhood || cityName}.
       </p>
       <div role="status" className="text-sm text-ink-muted">
         {numberStatus === "searching" && <p className="mt-1">Looking for that number…</p>}
