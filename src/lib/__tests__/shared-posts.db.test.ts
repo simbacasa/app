@@ -49,11 +49,11 @@ it.skipIf(!hasTestDatabase)("shares only public offer and search data and stops 
   expect(await setPublicSharing("search", search, host, true)).toBe(true);
   expect(await shareablePosts([offer], [search])).toEqual({ offer: new Map([[offer, true]]), search: new Map([[search, true]]) });
   expect(await loadSharedPost("offer", offer)).toMatchObject({
-    title: "Light-filled Templin room", place: "Berlin · Lake district", price: expect.stringContaining("40"),
+    title: "Light-filled Templin room", place: "Berlin · Lake district", price: null,
     people: "Up to 2 people", cover: `/api/shared-cover/${offer}`,
   });
   const result = await loadSharedPost("search", search);
-  expect(result).toMatchObject({ title: "Looking for a home in Berlin", place: "Berlin", price: expect.stringContaining("55"), cover: null });
+  expect(result).toMatchObject({ title: "Looking for a home in Berlin", place: "Berlin", price: null, cover: null });
   const output = JSON.stringify([await loadSharedPost("offer", offer), result]);
   expect(output).not.toMatch(/secret|itest_shared|uploads|telegram|deposit/i);
   expect(await sharedCoverKey(offer)).toContain("/2.jpg");

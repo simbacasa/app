@@ -16,13 +16,24 @@ const post: SharedPost = {
 describe("branded sharing images", () => {
   it.each(Object.keys(sharingFormats) as SharingFormat[])("renders the %s format at its published dimensions", async format => {
     const source = await readFile("public/brand/noticeglobe/illustrations/home-15.webp");
-    const rendered = await renderSharingImage({ kind: "search", format, post, source, treatment: "illustration" });
+    const rendered = await renderSharingImage({ kind: "search", format, sky: "day", post, source, treatment: "illustration" });
     expect(rendered.headers.get("content-type")).toBe(format === "landscape" ? "image/jpeg" : "image/png");
     expect(rendered.headers.get("cache-control")).toContain("no-store");
     const bytes = Buffer.from(await rendered.arrayBuffer());
     expect(await sharp(bytes).metadata()).toMatchObject(sharingFormats[format]);
     // WhatsApp asks for link preview pictures under 600 KB.
     if (format === "landscape") expect(bytes.length).toBeLessThan(300_000);
+  });
+
+  it("shows an upright photo from edge to edge, with nothing in front of it", async () => {
+    const source = await sharp({ create: { width: 600, height: 900, channels: 3, background: "#ff0000" } }).jpeg().toBuffer();
+    const rendered = await renderSharingImage({ kind: "offer", format: "landscape", sky: "sunset", post, source, treatment: "cover" });
+    const picture = sharp(Buffer.from(await rendered.arrayBuffer()));
+    for (const [left, top] of [[46, 55], [410, 55], [780, 55], [46, 560], [780, 560]]) {
+      const [red, green] = await picture.clone().extract({ left, top, width: 1, height: 1 }).raw().toBuffer();
+      expect(red).toBeGreaterThan(230);
+      expect(green).toBeLessThan(30);
+    }
   });
 
   it("uses the approved destination illustration and recognises only supported profile artwork", () => {

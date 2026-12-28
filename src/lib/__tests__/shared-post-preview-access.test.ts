@@ -22,6 +22,8 @@ vi.mock("@/lib/shared-posts", () => ({
   sharedPostPath: (kind: string, id: number) => `/share/${kind}/${id}`,
 }));
 
+const searchParams = Promise.resolve({});
+
 beforeEach(() => vi.clearAllMocks());
 
 it.each(["offer", "search"])("serves a limited shared %s preview without signing in when the public projection exists", async kind => {
@@ -31,18 +33,30 @@ it.each(["offer", "search"])("serves a limited shared %s preview without signing
     swap: false, cover: null, version: 1,
   });
   const params = Promise.resolve({ kind, id: "12" });
-  expect((await generateMetadata({ params })).openGraph?.title).toBe("Test public preview");
-  const page = await SharedPostPage({ params });
+  const { openGraph } = await generateMetadata({ params, searchParams });
+  expect(openGraph?.title).toBe(kind === "offer" ? "My home in Lisbon is available" : "I’m looking for a home in Lisbon");
+  expect(openGraph?.description).toBe("March 2027");
+  const page = await SharedPostPage({ params, searchParams });
   expect(renderToStaticMarkup(page)).toContain("Test public preview");
   expect(renderToStaticMarkup(page)).toContain("Sign in");
+  expect(renderToStaticMarkup(page)).not.toContain("950");
   expect(readPost).toHaveBeenCalledWith(kind, 12);
+});
+
+it("shows the chosen sky in the link preview and ignores unknown ones", async () => {
+  readPost.mockResolvedValue({ title: "Test public preview", place: "Lisbon", city: "Lisbon", country: "PT", dates: "March 2027", version: 1 });
+  const params = Promise.resolve({ kind: "offer", id: "12" });
+  const picture = async (sky?: string) => JSON.stringify((await generateMetadata({ params, searchParams: Promise.resolve({ sky }) })).openGraph?.images);
+  expect(await picture("sunrise")).toContain("sky=sunrise");
+  expect(await picture("night")).toContain("sky=sunset");
+  expect(await picture()).toContain("sky=sunset");
 });
 
 it.each(["offer", "search"])("withholds the shared %s page, metadata and branded image when sharing is off", async kind => {
   readPost.mockResolvedValue(null);
   const params = Promise.resolve({ kind, id: "12", format: "landscape" });
-  expect((await generateMetadata({ params })).openGraph?.title).toBe("This post is no longer available");
-  expect(renderToStaticMarkup(await SharedPostPage({ params }))).toContain("This post is no longer available.");
+  expect((await generateMetadata({ params, searchParams })).openGraph?.title).toBe("This post is no longer available");
+  expect(renderToStaticMarkup(await SharedPostPage({ params, searchParams }))).toContain("This post is no longer available.");
   expect((await image(new Request("http://localhost/"), { params })).status).toBe(404);
 });
 

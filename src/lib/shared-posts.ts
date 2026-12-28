@@ -121,16 +121,19 @@ export function loadSearchAlertOffer(id: number) {
   return loadOfferPreview(id, "search-alert", todayInBerlin(), getDb());
 }
 
-/** Explicit public projection. Descriptions, addresses, identity and storage keys stay server-side. */
+/** Explicit public projection. Prices, budgets, descriptions, addresses, identity and storage keys stay server-side. */
 export async function loadSharedPost(kind: SharedPostKind, id: number, db: Executor = getDb()): Promise<SharedPost | null> {
   const today = todayInBerlin();
-  if (kind === "offer") return loadOfferPreview(id, "public", today, db);
+  if (kind === "offer") {
+    const offer = await loadOfferPreview(id, "public", today, db);
+    // Members see the price after signing in.
+    return offer && { ...offer, price: null, qualification: null };
+  }
   const [search] = await db.select({
     city: housingRequests.city, country: housingRequests.country, version: housingRequests.updatedAt, roomType: housingRequests.roomType, checkIn: housingRequests.checkIn,
     checkOut: housingRequests.checkOut, requestedPeriods: housingRequests.requestedPeriods,
     flexibleDuration: housingRequests.flexibleDuration,
     openEndedMinimumNights: housingRequests.openEndedMinimumNights, guests: housingRequests.guests,
-    budget: housingRequests.maxBudgetCents, period: housingRequests.budgetPeriod, currency: housingRequests.currency,
     swap: sql<boolean>`${housingRequests.swapListingId} is not null`,
   }).from(housingRequests).innerJoin(users, eq(housingRequests.seekerId, users.id))
     .where(and(eq(housingRequests.id, id), eq(housingRequests.allowPublicSharing, true), liveSearchFilter(today))).limit(1);
@@ -141,7 +144,7 @@ export async function loadSharedPost(kind: SharedPostKind, id: number, db: Execu
     title: `Looking for a home in ${search.city}`, place: search.city, type: publishedSearchHomeTypes.en[search.roomType],
     dates: formatRequestedPeriods({ ...search, requestedPeriods: periods }),
     duration: !search.flexibleDuration && periods.length === 1 ? duration(periods[0].endDay - periods[0].startDay, periods[0].endDay - periods[0].startDay) : null,
-    price: search.budget !== null && search.period ? `Up to ${formatRate(search.budget, search.period, search.currency)}` : null,
+    price: null,
     qualification: null, people: `${search.guests} ${search.guests === 1 ? "person" : "people"}`, swap: search.swap, cover: null,
   };
 }
