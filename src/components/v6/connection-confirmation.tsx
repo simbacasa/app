@@ -5,7 +5,8 @@ import { homeSharingGuideHref, homeSharingGuideName } from "@/lib/home-sharing-g
 import { RetroDialog } from "./retro-dialog";
 import { CompletionBanner, CompletionBody } from "./completion-banner";
 
-export function ConnectionConfirmation({ host, partial, language, onClose }: {
+export function ConnectionConfirmation({ host, partial, language, note, onClose }: {
+  note?: string;
   host: boolean;
   language: "en" | "de";
   partial: boolean;
@@ -19,6 +20,7 @@ export function ConnectionConfirmation({ host, partial, language, onClose }: {
       <Link href="/my-posts" className="v6-link inline-flex min-h-11 items-center">My Posts</Link>
     </>}>
       <p>One more connection that makes the world feel a little more like home.</p>
+      {note && <p>{note}</p>}
       <p><Link className="v6-link inline-flex min-h-11 items-center text-sm"
         href={`${homeSharingGuideHref(language)}#safe-home-checklist`}>
         {homeSharingGuideName[language]}

@@ -17,7 +17,7 @@ remain subject to moderation.
 
 Approved community members can see published reflections, recommendations,
 the reviewer's first name and profile photograph, the reviewer's role and the
-month and year. The completed experience count measures arrangements separately
+month and year. Replies are public too. The completed experience count measures arrangements separately
 from reviews received. The four structured answers, confidential reports and
 moderation history are restricted to authorised staff. Profiles use the same
 visibility rules for positive, uncertain and negative recommendations.
@@ -28,6 +28,28 @@ stable home identifier across separate offers. A newly published offer
 therefore starts without stories unless it retains the original listing ID.
 The contact sidebar links to the member's experience section, which includes
 completed arrangements across their host and guest roles.
+
+## Reviews: decided by Boris on 28 Dec 2026
+
+The code is in `src/lib/home-sharing-experiences.ts`, `src/lib/review-reports.ts` and `src/lib/stay-news.ts` (migration 0095).
+
+- **The answer names the person:** "Would stay with Cleo again", "Would host Finn again". All three answers are public and have the
+  same neutral colour. "Maybe" and "No" need a few words. Totals only appear from three reviews on.
+- **The form** starts with the review. The four questions for our team come second and are optional.
+- **News:** the invitation and the reminder, a message when the other person has written and one when reviews are out. By Telegram, or
+  by email when Telegram can't reach someone. Whoever writes second sees both reviews on screen and gets no message.
+- **One public reply** by the person the review is about. They can reword it or take it back.
+- **Reporting** is for the person the review is about. HQ can ask the writer for their side, then removes the review with a reason or
+  keeps it. Both hear what was decided. Reasons: fake, insulting, discriminatory, private details, used as pressure. Seeing it
+  differently isn't one. If the report says that the stay never took place, the review is hidden until HQ has decided. That works once per report.
+- **After a "No"** the form asks privately what went wrong: what fits, what happened and whether we should get in touch. It's optional and
+  never holds up the review. It becomes a concern about the stay, with the same alert, readers and deletion rules (docs/STAY_FEEDBACK.md).
+- **"No" in HQ:** the overview shows every "No" until someone has looked at it.
+- **Deleted accounts:** reviews that person wrote stay, signed "Former member", without photo, link or their answers for our team. Their name,
+  handle and contact details are taken out of the text and the reply. What the text describes can still point to them.
+  Reviews by a suspended or removed member go with the account, and so do reviews about the person who deletes theirs.
+  Bringing those back when someone rejoins waits for the lawyer.
+- **Terms and Privacy Notice** mention all of this. The wording is open for the lawyer.
 
 ## Migration and activation
 
@@ -70,6 +92,22 @@ mutual publication is set in the submission transaction. Unilateral publication
 after the deadline is enforced by the profile query. The query projects the
 approved community fields explicitly. Telegram deduplication uses the existing
 notice records to distinguish the invitation from the reminder.
+
+## When the guest tells us first
+
+Decided by Boris on 28 Dec 2026. The code is in `src/lib/stay-claims.ts`, `src/lib/post-outcomes.ts` and `src/lib/stay-claim-news.ts` (migration 0096).
+
+- **"Whose home is it?"** is asked when a member marks a search as found. They pick a home they asked about, search by the host's
+  name or @username, or choose "Someone outside SimbaCasa". A guest without a search uses "Tell us whose home it is" on My Posts.
+- **The host confirms.** Until then it is a row in `stay_claims`, never in `stays`, so it doesn't count and can't be reviewed. Otherwise
+  anyone could claim a stay and review a stranger. The host can put the dates right first. A yes records the stay like any other and
+  takes the nights out of the offer. If the host records the same stay the usual way, the guest's request is settled with it.
+- **Our team helps** if the host says no or hasn't answered after three days. HQ shows these stays under Connections. A stay our team
+  records counts straight away and can't be undone by one of the two.
+- **"Did you find someone?"** goes out once when a home's or a search's last dates have passed and no stay, claim or found dates are
+  recorded. By Telegram, or by email if that fails, and on My Posts for 30 days. A yes leads to the same steps. A post that gets new
+  dates and ends again is asked about again. Posts without an end date aren't asked about.
+- Claims are deleted 12 months after the last answer, or with either account.
 
 ## Legal review before launch
 

@@ -5,7 +5,7 @@ import { RetroDialog } from "@/components/v6/retro-dialog";
 
 import { ExperienceBreakdown, type ResponseKey } from "@/components/experience-breakdown";
 
-export function OfferExperiences({ counts, children }: { counts: Record<ResponseKey, number>; children: ReactNode }) {
+export function OfferExperiences({ counts, hostName, children }: { hostName: string; counts: Record<ResponseKey, number>; children: ReactNode }) {
   const titleId = useId();
   const opener = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -23,7 +23,7 @@ export function OfferExperiences({ counts, children }: { counts: Record<Response
       <p className="mt-1 text-sm text-ink-muted">
         {total} {total === 1 ? "review from a previous guest" : "reviews from previous guests"}
       </p>
-      <ExperienceBreakdown counts={counts} />
+      <ExperienceBreakdown counts={counts} name={hostName} as="host" />
       <button ref={opener} type="button" aria-haspopup="dialog" className="v6-link mt-1 inline-flex min-h-11 items-center text-left text-sm" onClick={() => setOpen(true)}>
         Read their experiences ›
       </button>

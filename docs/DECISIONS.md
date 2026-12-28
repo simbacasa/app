@@ -37,6 +37,7 @@ Do not change these back without asking Ezequiel.
 | Close matches | Best fit first, by the share of nights that are free and how far the price is over budget (Boris, 27 Dec 2026). Homes more than 25% over budget aren't listed. Homes free on none of the nights come last. People looking are ordered the same way, without a budget limit. | Every home over budget counted the same, however far over |
 | Search alerts | Part of the launch, for paying members. Others see an invitation to join. No home photos. An edited home also triggers an alert when the edit makes it fit a search, such as a lower price (24 Dec 2026). | Not covered |
 | Stay reviews | Part of the launch and always on (24 Dec 2026). See [home-sharing experiences](HOME_SHARING_EXPERIENCES.md). The older reviews, which publish at once, stay off. | Hidden during the pilot |
+| Stays recorded by the guest | A guest can name the home they stay in, but the host has to confirm it. If the host says no or doesn't answer for three days, our team can decide. When a post's last dates have passed with nothing recorded, its owner is asked once whether they found someone (Boris, 28 Dec 2026). | Only the host could record a stay |
 | Report and contact emails | Always sent to hello@simbacasa.com, on staging too (24 Dec 2026). | An on/off setting and a separate staging inbox |
 | Who sees posts | Only approved members who passed the ID check. | Basics open to visitors, whole posts after signing in |
 | Active homes | Up to two, and only one per city. We don't want people reletting several homes for profit. | Up to two |
@@ -297,6 +298,7 @@ together with the privacy notice. The HQ log also has its period in the database
 | Account without a visit or a paid membership | 2 years, with a warning email at least a month before |
 | Saved draft | 12 months after the last edit |
 | Ended post | 12 months after it ended |
+| Stay a guest told us about | 12 months after the last answer. The recorded stay is separate |
 | Contact message | 12 months after it was solved |
 | Report | 3 years from the end of the year, or 6 months if dismissed |
 | HQ log and private stay feedback | 3 years from the end of the year |

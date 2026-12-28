@@ -18,6 +18,10 @@ import { ProfileSticker } from "@/components/profile-sticker";
 import { coverPosition, propertyDetailsSchema } from "@/lib/property-details";
 import { Notification } from "@/components/v6/notification";
 import { ExperiencesToDo, MyPostExperiences } from "@/components/my-post-experiences";
+import { StayQuestions } from "@/components/stay-questions";
+import { RecordOwnStay } from "@/components/record-own-stay";
+import { openClaims } from "@/lib/stay-claims";
+import { openOutcomeQuestions } from "@/lib/post-outcomes";
 import { listMemberArrangements } from "@/lib/home-sharing-experiences";
 import { requireMarketplaceAdmission } from "@/lib/access";
 import type { ReactNode } from "react";
@@ -68,10 +72,12 @@ export default async function MyPostsPage({ searchParams }: { searchParams: Prom
   const now = new Date();
   const { feedback: feedbackSent, lang } = query;
   const language = lang === "de" ? "de" : "en";
-  const [listings, requests, toReview, feedback, drafts, alerts, arrangements] = await Promise.all([
+  const [listings, requests, toReview, feedback, drafts, alerts, arrangements, claims, outcomes] = await Promise.all([
     getListingsByHost(user.id), getRequestsBySeeker(user.id), reviewsToWrite(user.id),
     feedbackToGive(user.id), listAccountDrafts(user.id), searchAlertOptions(user),
     user.memberStatus === "member" ? listMemberArrangements(user.id, onboardingReady(user)) : [],
+    onboardingReady(user) ? openClaims(user.id, now) : [],
+    onboardingReady(user) ? openOutcomeQuestions(user.id) : [],
   ]);
   const offerIds = listings.map(listing => listing.id);
   const searchIds = requests.map(request => request.id);
@@ -113,6 +119,7 @@ export default async function MyPostsPage({ searchParams }: { searchParams: Prom
         <Notification tone="success" className="mb-8">Thank you. The SimbaCasa team will read it.</Notification>
       )}
 
+      <StayQuestions claims={claims} outcomes={outcomes} />
       <ExperiencesToDo arrangements={arrangements} locale={language} />
       {/* Private check-in after a stay: only the team sees the answers (docs/STAY_FEEDBACK.md). */}
       {feedback.length > 0 && (
@@ -150,7 +157,7 @@ export default async function MyPostsPage({ searchParams }: { searchParams: Prom
                     </p>
                   </div>
                 </div>
-                <Link href={withMyPostsOrigin(`/stays/${s.id}/review`, from)} className="btn btn-gold mt-3">
+                <Link href={withMyPostsOrigin(`/stays/${s.id}/review`, from)} className="btn btn-primary mt-3">
                   Write a review
                 </Link>
               </article>
@@ -226,6 +233,7 @@ export default async function MyPostsPage({ searchParams }: { searchParams: Prom
         </MyPostsScene>
       </div>
       <MyPostExperiences arrangements={arrangements} locale={language} today={today} />
+      {onboardingReady(user) && <RecordOwnStay />}
     </div>
   );
 }

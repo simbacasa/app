@@ -14,13 +14,11 @@ import { RetroDialog } from "./v6/retro-dialog";
 import { PostEditLink } from "./post-edit-link";
 import { postEditorHref } from "@/lib/my-posts-navigation";
 import { useRouter } from "next/navigation";
-import { useId, useState, type FormEvent, type ReactNode } from "react";
-import { Avatar } from "./avatar";
+import { useId, useState, type ReactNode } from "react";
+import { MemberPicker, type Candidate, type Choice } from "./member-picker";
 import { formatRange, fromDayNumber, orderDateInputs, todayInBerlin, toDayNumber } from "@/lib/dates";
 import { mergeBlocks, removeBookedNights } from "@/lib/blocks";
 import type { Block } from "@/lib/matching";
-
-interface Candidate { id: string; name: string | null; image: string | null }
 
 /**
  * A place's buttons on My Posts. Recording agreed dates is the action we
@@ -123,8 +121,6 @@ type CoveredDates = { coverage: "full"; openBlocks: Block[] } |
   /** An open-ended home. The move-out day can be added later. */
   { startsOn: string; endsOn: string | null };
 
-type Choice = { kind: "member"; id: string } | { kind: "outside" };
-
 function WhoIsStaying({ listingId, openEnded, fixedPrice, language, suggestedGuests, blocks, busy, error, onCancel, onConfirm }: {
   listingId: number;
   openEnded: boolean;
@@ -162,55 +158,13 @@ function WhoIsStaying({ listingId, openEnded, fixedPrice, language, suggestedGue
     ? { coverage, openBlocks }
     : stay ? { coverage: "partial", startsOn: fromDayNumber(stay.startDay), endsOn: fromDayNumber(stay.endDay) } : null;
   const remaining = stay ? removeBookedNights(openBlocks, stay) : [];
-  const searchId = useId();
   const endsOnId = useId();
-  const [query, setQuery] = useState("");
-  const [results, setResults] = useState<Candidate[] | null>(null);
-  const [selected, setSelected] = useState<Candidate | null>(null);
-  const [searching, setSearching] = useState(false);
-  const [searchError, setSearchError] = useState("");
-
-  async function findMember(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const term = query.trim();
-    if (term.length < 2 || searching) return;
-    setSearching(true);
-    setResults(null);
-    setSearchError("");
-    try {
-      const response = await fetch(`/api/listings/${listingId}?guest=${encodeURIComponent(term)}`);
-      const body = await response.json() as { members?: Candidate[]; error?: string };
-      if (!response.ok || !body.members) {
-        setSearchError(body.error ?? "Couldn't find members. Try again.");
-        return;
-      }
-      setResults(body.members);
-    } catch {
-      setSearchError("Couldn't find members. Try again.");
-    } finally {
-      setSearching(false);
-    }
-  }
-
-  const people = new Map((results ?? suggestedGuests).map((person) => [person.id, person]));
-  if (selected && !people.has(selected.id)) people.set(selected.id, selected);
-
-  const key = (c: Choice) => (c.kind === "member" ? c.id : c.kind);
-
-  const options: { choice: Choice; label: string; person?: Candidate }[] = [
-    ...Array.from(people.values(), (c) => ({
-      choice: { kind: "member", id: c.id } as Choice,
-      label: c.name ?? "A member",
-      person: c,
-    })),
-    { choice: { kind: "outside" }, label: "Someone outside SimbaCasa" },
-  ];
 
   return (
     <RetroDialog title={openEnded ? "Mark as rented" : copy.providerTitle} onClose={onCancel} busy={busy} footer={
         <div className="btn-row">
           <button type="button" onClick={onCancel} disabled={busy} className="btn btn-secondary">Cancel</button>
-          <button type="button" disabled={busy || choice === null || !dates} className="btn btn-gold"
+          <button type="button" disabled={busy || choice === null || !dates} className="btn btn-primary"
                   onClick={() => choice && dates && onConfirm(choice, dates)}>
             {busy ? copy.saving : openEnded ? "Mark as rented" : copy.confirmConnection}
           </button>
@@ -224,42 +178,8 @@ function WhoIsStaying({ listingId, openEnded, fixedPrice, language, suggestedGue
         {language === "de" ? "Übergabeprotokoll" : "Handover record"}
       </a>
 
-      <form className="mt-4" onSubmit={findMember}>
-        <label className="label" htmlFor={searchId}>Find a SimbaCasa member</label>
-        <div className="flex items-center gap-2">
-          <input id={searchId} type="search" className="field min-w-0 flex-1" value={query} maxLength={100}
-                 placeholder="Name or @username" disabled={searching}
-                 onChange={(e) => { setQuery(e.target.value); setResults(null); setSearchError(""); }} />
-          <button type="submit" className="btn btn-secondary" disabled={searching || query.trim().length < 2}>
-            {searching ? "Searching…" : "Search"}
-          </button>
-        </div>
-        {searchError && <RetroError className="mt-2">{searchError}</RetroError>}
-        <p role="status" className="mt-1 text-xs text-ink-muted">
-          {results?.length === 0 ? "No matching members found." :
-            results ? `${results.length} ${results.length === 1 ? "match" : "matches"} found.` : ""}
-        </p>
-      </form>
-
-      <div className="mt-4 space-y-2">
-        {results === null && suggestedGuests.length > 0 && (
-          <p className="text-sm text-ink-muted">Members who asked about this home</p>
-        )}
-        {options.map((o) => {
-          const on = choice !== null && key(choice) === key(o.choice);
-          return (
-            <button key={key(o.choice)} type="button" onClick={() => { setChoice(o.choice); setSelected(o.person ?? null); }}
-                    aria-pressed={on}
-                    className={`w-full min-h-12 flex items-center gap-3 border px-3 py-2 text-left transition-colors
-                      ${on ? "border-accent bg-accent-soft" : "border-line bg-surface hover:border-line-strong"}`}>
-              {o.person && <Avatar name={o.person.name} image={o.person.image} size={32} />}
-              <span className="min-w-0">
-                <span className="block text-sm font-medium truncate">{o.label}</span>
-              </span>
-            </button>
-          );
-        })}
-      </div>
+      <MemberPicker className="mt-4" searchUrl={`/api/listings/${listingId}?guest=`} suggested={suggestedGuests}
+        suggestedTitle="Members who asked about this home" choice={choice} onChoose={setChoice} />
 
       {openEnded ? <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <label htmlFor={startId}>

@@ -45,7 +45,7 @@ export function ReviewForm({ stayId, min, max, otherName, returnHref = "/my-post
         It appears on {otherName}&apos;s profile with your name. You can&apos;t change it afterwards.
       </p>
       {error && <RetroError>{error}</RetroError>}
-      <button type="submit" disabled={saving || body.trim().length < min} className="btn btn-gold w-full">
+      <button type="submit" disabled={saving || body.trim().length < min} className="btn btn-primary w-full">
         {saving ? "Saving…" : "Publish review"}
       </button>
     </form>

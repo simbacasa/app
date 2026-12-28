@@ -33,7 +33,8 @@ vi.mock("@/lib/bot", () => ({
   retryApplicationNews: ok("retryApplicationNews"),
   retryTelegramPosts: ok("retryTelegramPosts"),
 }));
-vi.mock("@/lib/stay-news", () => ({ retryStayNews: ok("retryStayNews") }));
+vi.mock("@/lib/stay-claim-news", () => ({ retryClaimNews: vi.fn(async () => undefined), askAboutEndedPosts: vi.fn(async () => 0) }));
+vi.mock("@/lib/stay-news", () => ({ retryStayNews: ok("retryStayNews"), sendReviewNews: ok("sendReviewNews") }));
 vi.mock("@/lib/catch-up", () => ({ sendWaitingEmails: ok("sendWaitingEmails") }));
 vi.mock("@/lib/account-deletion", () => ({ processDeletionCleanup: ok("processDeletionCleanup") }));
 vi.mock("@/lib/data-retention", () => ({ runDataRetention: ok("runDataRetention", { counts: {}, failed: [] }) }));

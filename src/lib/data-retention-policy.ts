@@ -20,6 +20,8 @@ export const keepFor = {
   inactiveAccount: { months: 24 },
   draft: { months: 12 },
   endedPost: { months: 12 },
+  /** A stay the guest told us about: from the last answer, or from the day they told us. */
+  stayClaim: { months: 12 },
   solvedContactMessage: { months: 12 },
   handledReport: { yearsFromYearEnd: 3 },
   dismissedReport: { months: 6 },

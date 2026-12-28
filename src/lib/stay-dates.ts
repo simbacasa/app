@@ -1,8 +1,9 @@
 import { and, eq, gt, isNull, lt } from "drizzle-orm";
-import { availabilityBlocks, listings, stayOfferNights, stays } from "@/db/schema";
-import { mergeBlocks, removeBookedNights } from "./blocks";
+import { availabilityBlocks, flexibleDays, listings, stayOfferNights, stays } from "@/db/schema";
+import { mergeBlocks, pruneFlexibleDays, removeBookedNights } from "./blocks";
 import { todayInBerlin } from "./dates";
 import { freeNights } from "./home-sharing-experiences";
+import { setListingStatus } from "./listings";
 import type { Block } from "./matching";
 import { readFixedStayPrice } from "./pricing";
 import { countActiveOffers, LIMITS, listingCityConflicts, OfferCityLimitError, PostLimitError, withPostOwnerLock, type Tx } from "./post-limits";
@@ -15,6 +16,30 @@ export async function holdOfferNights(tx: Tx, stayId: number, nights: Block[]) {
 /** The part of these open dates that a stay covers. */
 export function coveredNights(open: Block[], stay: Block): Block[] {
   return mergeBlocks(open.map(block => ({ startDay: Math.max(block.startDay, stay.startDay), endDay: Math.min(block.endDay, stay.endDay) })));
+}
+
+/** Take these nights out of the home's open dates. A home with no dates left is marked as rented. */
+export async function bookOpenNights(tx: Tx, listing: { id: number; hostId: string; fixedStayCents: number | null }, periods: Block[]) {
+  const today = todayInBerlin();
+  const ofListing = eq(availabilityBlocks.listingId, listing.id);
+  const previous = await tx.select().from(availabilityBlocks).where(ofListing);
+  const remaining = periods.reduce((blocks, period) => removeBookedNights(blocks, period), mergeBlocks(previous))
+    .filter(block => block.endDay > today);
+  const flexible = await tx.select({ day: flexibleDays.day }).from(flexibleDays).where(eq(flexibleDays.listingId, listing.id));
+  await tx.delete(availabilityBlocks).where(ofListing);
+  if (remaining.length) await tx.insert(availabilityBlocks).values(remaining.map(block => ({ ...block, listingId: listing.id })));
+  await tx.delete(flexibleDays).where(eq(flexibleDays.listingId, listing.id));
+  const keptDays = pruneFlexibleDays(flexible.map(({ day }) => day), remaining);
+  if (keptDays.length) await tx.insert(flexibleDays).values(keptDays.map(day => ({ listingId: listing.id, day })));
+  if (!remaining.length) return setListingStatus(listing.id, listing.hostId, "taken", tx);
+  const bookedOpenDates = previous.some(block => periods.some(period =>
+    period.startDay < block.endDay && block.startDay < period.endDay));
+  await tx.update(listings).set({
+    updatedAt: Date.now(),
+    matchChangedAt: Date.now(),
+    ...(listing.fixedStayCents !== null ? { status: "paused" as const, pausedReason: "pricing_review" as const } : {}),
+    ...(bookedOpenDates ? { availabilityConfirmedAt: new Date() } : {}),
+  }).where(eq(listings.id, listing.id));
 }
 
 /**

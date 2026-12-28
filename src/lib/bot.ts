@@ -268,7 +268,7 @@ export async function onReviewWritten(reviewId: number) {
   if (!reviewsEnabled()) return;
   await quietly("tell someone about their review", async () => {
     const [review] = await getDb().select().from(reviews).where(eq(reviews.id, reviewId)).limit(1);
-    if (!review) return;
+    if (!review?.authorId) return;
     await dm(review.subjectId, `${escapeHtml(await nameOf(review.authorId))} wrote a review of you: ${siteUrl(`/members/${review.subjectId}`)}`);
     const [subject] = await getDb().select({ memberStatus: users.memberStatus }).from(users)
       .where(eq(users.id, review.subjectId)).limit(1);
@@ -291,6 +291,14 @@ export async function onStayFeedbackFlagged(feedbackId: number) {
     const text = `A member said something wasn't right about a stay. Have a look${hqLink(`/admin?view=reports&supportTab=stays#feedback-${feedbackId}`)}`;
     const admins = await getDb().select({ id: users.id }).from(users).where(eq(users.isAdmin, true));
     for (const a of admins) await dm(a.id, text);
+  });
+}
+
+/** A guest asked us to look at a stay the host didn't confirm. The details stay in SimbaCasa HQ. */
+export async function onStayClaimForTeam() {
+  await quietly("tell the admins about an unconfirmed stay", async () => {
+    const admins = await getDb().select({ id: users.id }).from(users).where(eq(users.isAdmin, true));
+    for (const a of admins) await dm(a.id, `A guest asked us to look at a stay their host hasn't confirmed. Have a look${hqLink("/admin/operations?tab=connections")}`);
   });
 }
 

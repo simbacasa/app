@@ -4,6 +4,7 @@ import { ExperienceWindow } from "@/components/experience-window";
 import { currentUser, isMember } from "@/lib/session";
 import { requireMarketplaceAdmission } from "@/lib/access";
 import { experienceForParticipant, publishedPair } from "@/lib/home-sharing-experiences";
+import { openWriterQuestion } from "@/lib/review-reports";
 import { formatDay, formatRange, fromDayNumber, todayInBerlin } from "@/lib/dates";
 
 export const metadata = { title: "Your home-sharing experience · SimbaCasa" };
@@ -20,7 +21,7 @@ export default async function ExperiencePage({ params, searchParams }: { params:
   const experience = await experienceForParticipant(id.data, viewer.id);
   if (!experience) notFound();
   const { other, available, asHost, own, window, city, periods, denied, free } = experience;
-  const reviews = await publishedPair(id.data, viewer.id, other.id);
+  const [reviews, question] = await Promise.all([publishedPair(id.data, viewer.id, other.id), own ? openWriterQuestion(id.data, viewer.id) : null]);
   const today = todayInBerlin();
   const dates = periods.map(period => ({
     id: period.id,
@@ -44,6 +45,6 @@ export default async function ExperiencePage({ params, searchParams }: { params:
     reviewOpensOn={window && today < window.end ? formatDay(window.end) : null}
     initial={own ? { answers: own.answers, recommendation: own.recommendation, body: own.body } : undefined}
     published={Boolean(own && !denied.other && (own.published_at || (window && todayInBerlin() >= window.deadline)))}
-    reviews={reviews}
+    reviews={reviews} ownHidden={Boolean(own?.hidden_at)} question={question}
     reportHref={!other.id ? null : `/stays/${periods.find(period => !period.cancelled_at)?.id ?? periods[0].id}/feedback?concern=1`} />;
 }

@@ -2,7 +2,7 @@ import { offerHasAvailability } from "@/lib/post-discovery";
 import { publishingTelegramErrorResponse, requirePublishingTelegram } from "@/lib/telegram-username";
 import { checkNewListingPhotos } from "@/lib/photo-validation";
 import { removeAddressesFromListing } from "@/lib/address-check";
-import { coveredNights, holdOfferNights } from "@/lib/stay-dates";
+import { bookOpenNights, coveredNights, holdOfferNights } from "@/lib/stay-dates";
 import { randomUUID } from "node:crypto";
 import { comparableCopy, keepsLaunchOffer, offerCorrection } from "@/lib/listing-edit-entitlement";
 import { and, eq, gt, isNull, lt, or } from "drizzle-orm";
@@ -16,7 +16,7 @@ import { availabilityBlocks, flexibleDays, listingPhotos, listings, stays } from
 import { publishingRightsResponse } from "@/lib/publishing-rights";
 import { deleteOwnPost } from "@/lib/reported-post";
 import { publishWithinLimit, postLimitResponse, withPostOwnerLock, type Tx } from "@/lib/post-limits";
-import { mergeBlocks, pruneFlexibleDays, removeBookedNights } from "@/lib/blocks";
+import { mergeBlocks } from "@/lib/blocks";
 import { listingSchemaForEdit } from "@/lib/validation";
 import {
   saveListing, getListing, setListingStatus,
@@ -258,26 +258,7 @@ export async function PATCH(
           if (coverage === "partial" && !open.some((block) =>
             block.startDay < endDay! && startDay! < block.endDay)) return false;
           if ((await recorded(periods)).length) return "overlap" as const;
-          const remaining = coverage === "full" ? [] : periods.reduce((blocks, period) => removeBookedNights(blocks, period), open);
-          const flexible = await tx.select({ day: flexibleDays.day }).from(flexibleDays)
-            .where(eq(flexibleDays.listingId, id));
-          await tx.delete(availabilityBlocks).where(eq(availabilityBlocks.listingId, id));
-          if (remaining.length) await tx.insert(availabilityBlocks).values(remaining.map((block) => ({ ...block, listingId: id })));
-          await tx.delete(flexibleDays).where(eq(flexibleDays.listingId, id));
-          const keptDays = pruneFlexibleDays(flexible.map(({ day }) => day), remaining);
-          if (keptDays.length) await tx.insert(flexibleDays).values(keptDays.map((day) => ({ listingId: id, day })));
-          if (remaining.some((block) => block.endDay > todayInBerlin())) {
-            const bookedOpenDates = previous.some((block) => periods.some((period) =>
-              period.startDay < block.endDay && block.startDay < period.endDay));
-            await tx.update(listings).set({
-              updatedAt: Date.now(),
-              matchChangedAt: Date.now(),
-              ...(current.fixedStayCents !== null ? { status: "paused" as const, pausedReason: "pricing_review" as const } : {}),
-              ...(bookedOpenDates ? { availabilityConfirmedAt: new Date() } : {}),
-            }).where(eq(listings.id, id));
-          } else {
-            await setListingStatus(id, user.id, "taken", tx);
-          }
+          await bookOpenNights(tx, { id, hostId: user.id, fixedStayCents: current.fixedStayCents }, periods);
           if (guest && coverage === "full") {
             let firstStayId: number | null = null;
             const arrangementId = randomUUID();
