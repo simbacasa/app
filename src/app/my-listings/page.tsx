@@ -157,7 +157,7 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
                     </p>
                   </div>
                 </div>
-                <Link href={withMyPostsOrigin(`/stays/${s.id}/review`, from)} className="btn btn-gold w-full mt-4">
+                <Link href={withMyPostsOrigin(`/stays/${s.id}/review`, from)} className="btn btn-primary w-full mt-4">
                   Write a review
                 </Link>
               </article>

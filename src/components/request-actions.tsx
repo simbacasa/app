@@ -111,7 +111,7 @@ export function RequestActions({ id, share, from, management = false, status, da
           {editLink}
           {share}
           <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => updateStatus({ status: "paused" })}>Pause search</button>
-          <button type="button" onClick={() => setConfirming(true)} className={management ? "btn btn-butter" : "btn btn-gold"}>
+          <button type="button" onClick={() => setConfirming(true)} className={management ? "btn btn-butter" : "btn btn-primary"}>
             {language === "de" ? "Ich habe ein Zuhause gefunden" : "I've found a home"}
           </button>
         </div>
@@ -121,7 +121,7 @@ export function RequestActions({ id, share, from, management = false, status, da
             <div className="btn-row">
               <button type="button" onClick={closeConfirmation} disabled={busy} className="btn btn-secondary">{copy.cancel}</button>
               <button type="button" onClick={() => updateStatus(partial ? { operation: "cover", start, end, ...found } : { operation: "cover_all", ...found })}
-                disabled={busy || !home || (partial && (!start || !end || end <= start)) || (needsDates && !datesReady(stay, openEnded))} className="btn btn-gold">
+                disabled={busy || !home || (partial && (!start || !end || end <= start)) || (needsDates && !datesReady(stay, openEnded))} className="btn btn-primary">
                 {busy ? copy.saving : copy.confirmFound}
               </button>
             </div>

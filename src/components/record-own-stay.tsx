@@ -40,7 +40,7 @@ export function RecordOwnStay() {
     {open && <RetroDialog title="Your stay" onClose={close} busy={busy} lockScroll footer={<div className="btn-row">
       {note ? <button type="button" className="btn btn-primary" onClick={close}>Done</button> : <>
         <button type="button" className="btn btn-secondary" disabled={busy} onClick={close}>Cancel</button>
-        <button type="button" className="btn btn-gold" disabled={busy || !home || !datesReady(dates)} onClick={() => void save()}>{busy ? "Sending…" : "Ask them to confirm"}</button>
+        <button type="button" className="btn btn-primary" disabled={busy || !home || !datesReady(dates)} onClick={() => void save()}>{busy ? "Sending…" : "Ask the host"}</button>
       </>}
     </div>}>
       {note ? <p role="status">{note}</p> : <>

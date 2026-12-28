@@ -41,9 +41,9 @@ export function StayClaimWindow({ id, asHost, name, image, title, dates, change,
   const hostCanAnswer = asHost && state !== "closed";
   const footer = hostCanAnswer ? <div className="btn-row">
     {declinedByHost ? <button type="button" className="btn btn-secondary" disabled={busy} onClick={leave}>My Posts</button>
-      : <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void answer({ action: "decline" })}>This isn’t right</button>}
-    <button type="button" className="btn btn-gold" disabled={busy || Boolean(editing && period && !datesReady(period, openEnded))}
-      onClick={() => void answer({ action: "confirm", ...(editing ? period : {}) })}>{busy ? "Saving…" : "Yes, confirm the stay"}</button>
+      : <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void answer({ action: "decline" })}>Not right</button>}
+    <button type="button" className="btn btn-primary" disabled={busy || Boolean(editing && period && !datesReady(period, openEnded))}
+      onClick={() => void answer({ action: "confirm", ...(editing ? period : {}) })}>{busy ? "Saving…" : "Confirm stay"}</button>
   </div> : canAskTeam ? <div className="btn-row">
     <button type="button" className="btn btn-secondary" disabled={busy} onClick={leave}>Not now</button>
     <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void answer({ action: "ask-team", note })}>{busy ? "Sending…" : "Ask our team"}</button>

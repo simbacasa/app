@@ -164,7 +164,7 @@ function WhoIsStaying({ listingId, openEnded, fixedPrice, language, suggestedGue
     <RetroDialog title={openEnded ? "Mark as rented" : copy.providerTitle} onClose={onCancel} busy={busy} footer={
         <div className="btn-row">
           <button type="button" onClick={onCancel} disabled={busy} className="btn btn-secondary">Cancel</button>
-          <button type="button" disabled={busy || choice === null || !dates} className="btn btn-gold"
+          <button type="button" disabled={busy || choice === null || !dates} className="btn btn-primary"
                   onClick={() => choice && dates && onConfirm(choice, dates)}>
             {busy ? copy.saving : openEnded ? "Mark as rented" : copy.confirmConnection}
           </button>

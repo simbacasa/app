@@ -49,11 +49,11 @@ export function OutcomeWindow({ id, kind, title, city, dates, saidNo, sayNo }: {
 
   return <RetroDialog title={kind === "offer" ? "Your home" : "Your search"} onClose={leave} busy={busy} lockScroll footer={<div className="btn-row">
     {step === "ask" ? <>
-      <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void send({ answer: "no" }, "no")}>No, not this time</button>
-      <button type="button" className="btn btn-gold" disabled={busy} onClick={() => setStep("who")}>{kind === "offer" ? "Yes, someone stayed" : "Yes, I found a home"}</button>
+      <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void send({ answer: "no" }, "no")}>Not this time</button>
+      <button type="button" className="btn btn-primary" disabled={busy} onClick={() => setStep("who")}>Yes, I did</button>
     </> : step === "who" ? <>
       <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => { setError(""); setStep("ask"); }}>Back</button>
-      <button type="button" className="btn btn-gold" disabled={busy || !choice || (needsDates && !datesReady(period))} onClick={save}>{busy ? "Saving…" : "Save"}</button>
+      <button type="button" className="btn btn-primary" disabled={busy || !choice || (needsDates && !datesReady(period))} onClick={save}>{busy ? "Saving…" : "Save"}</button>
     </> : <button type="button" className="btn btn-primary" onClick={leave}>My Posts</button>}
   </div>}>
     {step === "ask" ? <div className="space-y-3">

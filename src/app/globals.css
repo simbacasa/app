@@ -439,6 +439,8 @@
     grid-auto-columns: minmax(0, 1fr);
     gap: 0.5rem;
   }
+  /* Short labels stay on one line on a 320px phone. */
+  .btn-row > .btn { padding-inline: 0.5rem; }
 
   /* A panel that slides up over the page: an edge, a shadow and a handle so
      it reads as something on top, not part of the page. */
