@@ -25,7 +25,7 @@ export async function checkNewListingPhotos(keys: string[], existing: string[] =
   for (const key of keys) {
     if (previous.has(key)) continue;
     const photo = await readListingPhoto(key);
-    if (!photo.ok && photo.status !== 404) throw new Error("Could not check the uploaded photograph.");
+    if (!photo.ok && photo.status !== 404) throw new Error("Could not check the uploaded photo.");
     if (!photo.ok || photo.headers.get("content-type") !== "image/jpeg"
       || Number(photo.headers.get("content-length")) > MAX_PHOTO_BYTES) {
       // Not awaited: Next copies fetch bodies, so cancelling one can wait forever.

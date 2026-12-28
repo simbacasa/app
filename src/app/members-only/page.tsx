@@ -30,14 +30,14 @@ export default async function MembersOnlyPage({ searchParams }: {
         <div className="px-5 py-6 sm:px-7">
           <h1 id="members-only-title" className="v6-h2 text-petrol">{gate.line}</h1>
           <p className="mt-2 text-sm leading-relaxed text-ink-muted">
-            SimbaCasa is a members-only group. New here? Signing in with Telegram
-            starts your application, a few simple steps.
+            SimbaCasa is an invitation-only community. New here? You can apply with an
+            invite from a member or if you’re already in our Telegram group.
           </p>
           <Link href={gate.signIn} className="btn btn-primary mt-5">Sign in</Link>
         </div>
       </section>
       <Link href={gate.key === "share" ? "/" : gate.key === "search" ? "/explore" : gate.key ? "/explore" : gate.path} className="v6-link mt-5 inline-flex min-h-11 items-center gap-1 text-sm">
-        <span aria-hidden>‹</span> {gate.key === "share" || gate.key === "search" ? "Back" : gate.key ? "Back to Explore" : "Back to the home"}
+        <span aria-hidden>‹</span> {gate.key === "share" || gate.key === "search" ? "Back" : gate.key ? "Back to Explore" : "Back"}
       </Link>
     </div>
   );

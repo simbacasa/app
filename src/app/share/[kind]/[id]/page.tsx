@@ -52,7 +52,7 @@ export default async function SharedPostPage({ params }: Props) {
       <div className="bg-paper p-2">
         {/* Public cover is deliberately served directly so Next's image cache cannot keep a withdrawn cover. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        {offers && !post.cover ? <IllustratedHomeOffer city={post.city} country={post.country} /> : <img src={post.cover ?? sharingIllustration(post)} alt={post.cover ? "Cover photograph of the home" : "SimbaCasa home illustration"} className="block aspect-[4/3] w-full object-contain" />}
+        {offers && !post.cover ? <IllustratedHomeOffer city={post.city} country={post.country} /> : <img src={post.cover ?? sharingIllustration(post)} alt={post.cover ? "Cover photo of the home" : "SimbaCasa home illustration"} className="block aspect-[4/3] w-full object-contain" />}
       </div>
       <div className="min-w-0 space-y-3">
         <h1 className="v6-h1 break-words">{post.title}</h1>

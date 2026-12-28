@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "SimbaCasa",
     short_name: "SimbaCasa",
-    description: "Short-term housing, shared within our community.",
+    description: "Home sharing within a curated community.",
     start_url: "/",
     display: "standalone",
     background_color: "#fdfcfa",

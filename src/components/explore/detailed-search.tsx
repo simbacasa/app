@@ -41,7 +41,7 @@ export function DetailedSearch({ tab, label = "Detailed search", quiet = false, 
         )}
       </button>
       {open && (
-        <RetroDialog title={homepage ? (tab === "homes" ? "Find a home" : "Find a guest") : label} onClose={() => setOpen(false)}
+        <RetroDialog title={homepage ? (tab === "homes" ? "Find a home" : "Find home seekers") : label} onClose={() => setOpen(false)}
                      framed compactFrame lockScroll bodyClassName="px-0 text-left"
                      footer={<div className="flex flex-wrap justify-end gap-2">
                        {!homepage && <button type="reset" form={formId} className="btn btn-secondary retro-compact-control">{locale === "de" ? "Filter zurücksetzen" : "Reset filters"}</button>}

@@ -41,7 +41,7 @@ export function EditProfileTrigger({ profile, next, editProfile, photograph = fa
     requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true }));
   }
   return <>
-    <button ref={trigger} type="button" aria-haspopup="dialog" aria-label={photograph ? (de ? "Profilfoto hinzufügen" : "Add a profile photograph") : undefined}
+    <button ref={trigger} type="button" aria-haspopup="dialog" aria-label={photograph ? (de ? "Profilfoto hinzufügen" : "Add a profile photo") : undefined}
       className={photograph ? "block w-full cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2" : introduction ? "v6-link inline-flex min-h-11 items-center text-sm" : "btn btn-primary"}
       onClick={() => setOpen(true)}>
       {photograph ? <ProfileSticker name={profile.name ?? "Your name"} preferences={profile.profileSticker} /> : introduction ? (de ? "Vorstellung hinzufügen" : "Add an introduction") : (de ? "Profil bearbeiten" : "Edit profile")}
@@ -165,7 +165,7 @@ export function ProfileAccountActions({ telegramHandle, telegramLinked, isBanned
           <section aria-labelledby="account-telegram">
             <h3 id="account-telegram" className="v6-h2">Telegram</h3>
             <p className="mt-1 text-sm">{telegramLinked ? (de ? "Telegram-Konto verbunden." : "Telegram account connected.") : (de ? "Telegram-Konto nicht verbunden." : "Telegram account not connected.")}</p>
-            <p className="mt-1 text-sm text-ink-muted">{telegramHandle ? `${de ? "Kontaktname" : "Contact username"}: ${telegramHandle}` : (de ? "Ein Telegram-Nutzername ist optional. Ohne ihn können dir Mitglieder dort keine Direktnachrichten senden." : "A Telegram username is optional. Without one, members can’t message you directly through Telegram.")}</p>
+            <p className="mt-1 text-sm text-ink-muted">{telegramHandle ? `${de ? "Kontaktname" : "Contact username"}: ${telegramHandle}` : (de ? "Zum Veröffentlichen brauchst du einen Telegram-Nutzernamen. Ohne ihn können dir Mitglieder dort keine Direktnachrichten senden." : "You need a Telegram username to publish a post. Without one, members can’t message you on Telegram.")}</p>
             <p className="mt-1 text-sm text-ink-muted">{de ? "Ändere deinen Nutzernamen in den Telegram-Einstellungen und melde dich erneut mit Telegram an, um ihn hier zu übernehmen." : "Add or change your username in Telegram under Settings, then sign in with Telegram to sync it here."}</p>
             <Link href={de ? "/sign-in?next=%2Fprofile%3Flang%3Dde&lang=de" : "/sign-in?next=%2Fprofile"} className="v6-link inline-flex min-h-11 items-center">{telegramLinked ? (de ? "Telegram-Daten aktualisieren" : "Sync Telegram details") : (de ? "Telegram verbinden" : "Connect Telegram")}</Link>
           </section>

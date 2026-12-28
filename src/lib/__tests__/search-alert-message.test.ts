@@ -23,14 +23,14 @@ describe("search alert communication", () => {
     expect(subject).toBe("A home matching your search in Berlin");
     expect(html).toContain("A home matching your search in Berlin.");
     expect(html).toContain("search-alert-berlin.png");
-    expect(html).toContain(">View listing ›<");
+    expect(html).toContain(">View home ›<");
     expect(html).toContain(`bgcolor="${postCategoryColour.offer}"`);
     expect(html).toContain("A home in Berlin");
     expect(html).not.toContain("An attic");
     // Home photos and drawings stay out: a message outlives the post.
     expect(html).not.toMatch(/shared-cover|api\/sharing|illustrations\//);
     expect(html).toContain("Born in Berlin");
-    expect(text).toContain("Based on your Home Search for 17–24 May 2027.");
+    expect(text).toContain("Based on your home search for 17–24 May 2027.");
     expect(text).toContain("17–24 May 2027 · 7 nights\n€350 total\n€850 / month\nRefundable deposit: €400");
     expect(text).toContain(`Turn off alerts: ${stopUrl}`);
     expect(html).toContain(`href="${stopUrl}"`);
@@ -56,7 +56,7 @@ describe("search alert communication", () => {
     expect(html).toContain('search-alert-noticeglobe.png');
     expect(html).toContain(">View matching searches<");
     expect(html).toContain(`bgcolor="${postCategoryColour.search}"`);
-    expect(html).not.toContain(">View listing<");
+    expect(html).not.toContain(">View home<");
     expect(text).toContain("View matching searches:");
     expect(searchAlertCopy({ ...message, listings: [home, home] }).all.url).toContain("/explore?mine=7");
   });
@@ -67,7 +67,7 @@ describe("search alert communication", () => {
     expect(message.link_preview_options).toEqual({ is_disabled: true });
     expect(message.text).toContain("From 1 March 2027 · Open-ended");
     expect(message.text).not.toContain("7-night stay");
-    expect(message.reply_markup.inline_keyboard.flat().map(button => button.text)).toEqual(["View listing", "Manage alerts", "Turn off alerts"]);
+    expect(message.reply_markup.inline_keyboard.flat().map(button => button.text)).toEqual(["View home", "Manage alerts", "Turn off alerts"]);
     expect(message.reply_markup.inline_keyboard[1][1].url).toBe(stopUrl);
   });
 

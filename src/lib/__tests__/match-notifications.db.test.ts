@@ -451,7 +451,7 @@ it.skipIf(!hasTestDatabase)("requires a delivery channel and sends a deduplicate
   expect(mail[1].idempotency_key).toBe(mail[0].idempotency_key);
   expect(mail[1].subject).toMatch(/^A home matching your search in /u);
   expect(mail[1].htmlbody).toContain("/search-alerts/stop?token=");
-  expect(mail[1].textbody).toContain("Based on your Home Search for");
+  expect(mail[1].textbody).toContain("Based on your home search for");
   expect(mail[1].htmlbody).not.toMatch(/shared-cover|api\/sharing|altbau-main/);
   expect(mail[1].htmlbody).toContain("See all matching homes");
   expect(mail[1].htmlbody).toContain("/my-listings");
@@ -525,7 +525,7 @@ it.skipIf(!hasTestDatabase)("renders the instant email with priced stay and sepa
   expect(mail).toHaveLength(1);
   expect(mail[0].subject).toBe("A home matching your search in Berlin");
   expect(mail[0].htmlbody).toContain("A home matching your search in Berlin.");
-  expect(mail[0].textbody).toContain("Based on your Home Search for");
+  expect(mail[0].textbody).toContain("Based on your home search for");
   expect(mail[0].textbody).toContain("€650 total");
   expect(mail[0].textbody).toContain("Refundable deposit: €250");
   expect(mail[0].textbody).toMatch(/Turn off alerts: \S+\/search-alerts\/stop\?token=\d+\.[\w-]{43}/);

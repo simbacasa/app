@@ -12,8 +12,8 @@ describe("utilities disclosures", () => {
   it("shares only a clear amount or a reference to the listing", () => {
     expect(telegramMandatoryCosts("None")).toBe("No mandatory additional costs");
     expect(telegramMandatoryCosts("Electricity at €20 per week. Collect keys at 12 Sample Street."))
-      .toBe("Mandatory additional costs: €20 per week. Details on the listing.");
-    expect(telegramMandatoryCosts("Between €20–€40, ask me")).toBe("See listing for mandatory additional costs");
+      .toBe("Mandatory additional costs: €20 per week. Details in the post.");
+    expect(telegramMandatoryCosts("Between €20–€40, ask me")).toBe("See the post for mandatory additional costs");
     expect(telegramMandatoryCosts(null)).toBeNull();
   });
 });

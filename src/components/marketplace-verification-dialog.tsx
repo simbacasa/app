@@ -63,7 +63,7 @@ export function MarketplaceVerificationDialog({ step }: { step: VerificationStep
         <h2 className="display text-2xl">{de ? "Werde Teil der SimbaCasa-Community." : "Join the SimbaCasa community."}</h2>
         <p className="text-sm leading-relaxed">{de
           ? "SimbaCasa ist eine ausgewählte Community. Sobald dein Antrag angenommen und dein Konto aktiviert ist, kannst du alle Beiträge ansehen und andere Mitglieder kontaktieren."
-          : "SimbaCasa is a curated community. Once your application has been approved and your account activated, you can explore all postings and connect with other members."}</p>
+          : "SimbaCasa is a curated community. Once your application has been approved and your account activated, you can explore all posts and connect with other members."}</p>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <a className="btn btn-primary" href={destination ? marketplaceOnboardingHref(destination, de) : undefined}>
             {primary[step][de ? 1 : 0]}

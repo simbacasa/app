@@ -27,6 +27,6 @@ export function telegramMandatoryCosts(value: string | null): string | null {
   if (!mandatoryCostDetails(disclosure)) return "No mandatory additional costs";
   const amounts = [...disclosure.matchAll(/(?:[€£$]\s?\d{1,5}(?:[.,]\d{2})?|\b\d{1,5}(?:[.,]\d{2})?\s?(?:EUR|GBP|USD|€|£|\$))(?![\d.,-])(?:\s+(?:once|per (?:night|week|month|stay)|\/\s*(?:night|week|month|stay)))?/gi)];
   return amounts.length === 1 && !/[~≈–—−]/.test(disclosure) && !/\d\s*-\s*[€£$\d]/.test(disclosure)
-    ? `Mandatory additional costs: ${amounts[0][0]}. Details on the listing.`
-    : "See listing for mandatory additional costs";
+    ? `Mandatory additional costs: ${amounts[0][0]}. Details in the post.`
+    : "See the post for mandatory additional costs";
 }

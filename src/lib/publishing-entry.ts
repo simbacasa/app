@@ -45,8 +45,8 @@ export async function publishingEntry(kind: PublishingKind, raw: URLSearchParams
     action: { href: `/join/activate?${next}`, label: "Activate your profile" },
   } };
   if (!isMember(user)) return { requirement: {
-    title: "Membership approval needed",
-    message: "An admin needs to approve your membership before you can publish.",
+    title: "Your application is under review",
+    message: "Our team needs to approve your application before you can publish.",
     action: { href: `/join?${next}`, label: "Check application status" },
   } };
   const needsVerification = needsIdCheckToPublish(user);

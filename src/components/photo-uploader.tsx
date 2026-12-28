@@ -92,7 +92,7 @@ export function PhotoUploader({
     setBusy(true);
     onBusyChange(true);
     setFailed(null);
-    if (files.length > room) setError(`Only ${room} more photographs can be added.`);
+    if (files.length > room) setError(`Only ${room} more photos can be added.`);
     const unsuccessful: File[] = [];
     const added: string[] = [];
     const newPreviews: Record<string, string> = {};
@@ -179,13 +179,13 @@ export function PhotoUploader({
   return (
     <div ref={uploader}>
       <span className="sr-only" role="status">{orderStatus}</span>
-      <p className="mb-2 text-sm text-petrol">{de ? "Wähle ein paar Fotos, die einen Eindruck von deinem Zuhause vermitteln. Querformat eignet sich am besten." : "Choose a few photographs that give people a feeling for your space. Landscape photographs work best."}</p>
+      <p className="mb-2 text-sm text-petrol">{de ? "Wähle ein paar Fotos, die einen Eindruck von deinem Zuhause vermitteln. Querformat eignet sich am besten." : "Choose a few photos that give people a feeling for your space. Landscape photos work best."}</p>
       {showPublishingRequirement && <p id="publishing-photo-requirement" tabIndex={-1} className="mb-2 text-sm text-ink-muted">
         {de ? "Füge vor dem Veröffentlichen mindestens ein Foto deines Zuhauses hinzu." : OFFER_PHOTO_REQUIRED}
       </p>}
-      <p className="mb-2 text-xs text-ink-muted">{de ? "Empfohlen: Querformat in 3:2 oder 4:3. Hochformat und quadratische Fotos sind auch möglich." : "Landscape in 3:2 or 4:3 works best. Portrait and square photographs are welcome too."}</p>
+      <p className="mb-2 text-xs text-ink-muted">{de ? "Empfohlen: Querformat in 3:2 oder 4:3. Hochformat und quadratische Fotos sind auch möglich." : "Landscape in 3:2 or 4:3 works best. Portrait and square photos are welcome too."}</p>
       {keys.length > 0 && <p className="retro text-lg text-petrol" aria-live="polite">
-        {String(keys.length).padStart(2, "0")} / {MAX_PHOTOS_PER_LISTING} photographs
+        {String(keys.length).padStart(2, "0")} / {MAX_PHOTOS_PER_LISTING} photos
       </p>}
       {keys.length > 0 && (
         <div ref={grid} className={styles.grid}>
@@ -294,18 +294,18 @@ export function PhotoUploader({
           void addFiles(event.dataTransfer.files);
         }}>
         <PixelIcon name="photo" size={24} />
-        <span>{de ? "Zieh deine Fotos hierher" : "Drag your photographs here"}</span>
+        <span>{de ? "Zieh deine Fotos hierher" : "Drag your photos here"}</span>
         <span className="text-xs text-ink-muted">{de ? "oder" : "or"}</span>
         <button type="button" className="btn btn-primary" disabled={!canAdd} onClick={() => gallery.current?.click()}>
-          {busy ? "Uploading…" : de ? "+ Fotos auswählen" : "+ Choose photographs"}
+          {busy ? "Uploading…" : de ? "+ Fotos auswählen" : "+ Choose photos"}
         </button>
       </div>
       <div className={styles.touchActions}>
         <button type="button" className="btn btn-primary" disabled={!canAdd} onClick={() => gallery.current?.click()}>
-          {busy ? "Uploading…" : de ? "Fotos hinzufügen" : "Add photographs"}
+          {busy ? "Uploading…" : de ? "Fotos hinzufügen" : "Add photos"}
         </button>
         <button type="button" className="btn btn-secondary" disabled={!canAdd} onClick={() => camera.current?.click()}>
-          {de ? "Foto aufnehmen" : "Take a photograph"}
+          {de ? "Foto aufnehmen" : "Take a photo"}
         </button>
       </div>
       {progress && <Notification icon="post" className="mt-2">{progress}</Notification>}
@@ -314,7 +314,7 @@ export function PhotoUploader({
         <button type="button" className="v6-link min-h-11" onClick={() => { setFailed(null); setError(null); onUploadFailure?.(false); }}>Dismiss</button>
       </div>}
       <p className="mt-2 text-xs text-ink-faint">
-        {de ? `Bis zu ${MAX_PHOTOS_PER_LISTING} Fotos · je 20 MB` : `Up to ${MAX_PHOTOS_PER_LISTING} photographs · 20 MB each`}
+        {de ? `Bis zu ${MAX_PHOTOS_PER_LISTING} Fotos · je 20 MB` : `Up to ${MAX_PHOTOS_PER_LISTING} photos · 20 MB each`}
       </p>
       {error && <RetroError className="mt-1.5">{error}</RetroError>}
     </div>

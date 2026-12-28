@@ -29,12 +29,12 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
       return Response.json({ error: "Offer not found." }, { status: 404 });
     }
     const parsed = update.safeParse(await request.json().catch(() => null));
-    if (!parsed.success) return Response.json({ error: "Check your photographs and try again." }, { status: 400 });
+    if (!parsed.success) return Response.json({ error: "Check your photos and try again." }, { status: 400 });
     const { original, next } = parsed.data;
     const photoError = listingPhotoError(next.keys, member.id, listing.photoKeys, true);
     if (photoError) return Response.json({ error: photoError }, { status: 400 });
     if (!await checkNewListingPhotos(next.keys, listing.photoKeys)) {
-      return Response.json({ error: "Some photographs could not be verified. Upload them again before saving." }, { status: 400 });
+      return Response.json({ error: "Some photos could not be verified. Upload them again before saving." }, { status: 400 });
     }
 
     const saved = await withPostOwnerLock(member.id, async tx => {
@@ -74,11 +74,11 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
       return true;
     });
     if (saved === "photo-required") return Response.json({ error: OFFER_PHOTO_REQUIRED }, { status: 400 });
-    if (!saved) return Response.json({ error: "These photographs have changed. Reopen the editor before saving." }, { status: 409 });
+    if (!saved) return Response.json({ error: "These photos have changed. Reopen the editor before saving." }, { status: 409 });
 
     after(() => syncListingPost(id));
     return Response.json({ id });
   } catch (error) {
-    return authErrorResponse(error) ?? publishingRightsResponse(error) ?? Response.json({ error: "Couldn’t save the photographs. Try again." }, { status: 500 });
+    return authErrorResponse(error) ?? publishingRightsResponse(error) ?? Response.json({ error: "Couldn’t save the photos. Try again." }, { status: 500 });
   }
 }

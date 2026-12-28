@@ -56,7 +56,7 @@ export function OfferPhotoEditor({ id, photoKeys, framing, framings, city, count
       setDraft(null);
       router.refresh();
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "Couldn’t save the photographs. Try again.");
+      setError(failure instanceof Error ? failure.message : "Couldn’t save the photos. Try again.");
     } finally {
       setSaving(false);
     }
@@ -83,7 +83,7 @@ export function OfferPhotoEditor({ id, photoKeys, framing, framings, city, count
       compactFooter footerClassName="sm:hidden"
       footer={<div className="flex flex-wrap justify-end gap-2">{actions}</div>}>
       <form id={formId} className="space-y-4" onSubmit={save} aria-busy={saving || uploading}>
-        {keepPhoto && <p className="text-sm text-ink-muted">Keep at least one photograph of your home. Use Replace photo to change the last one.</p>}
+        {keepPhoto && <p className="text-sm text-ink-muted">Keep at least one photo of your home. Use Replace photo to change the last one.</p>}
         <PhotoUploader keepPhoto={keepPhoto} keys={draft.keys} framing={draft.framing} framings={draft.framings} onBusyChange={setUploading}
           onChange={(keys, framing, framings) => setDraft({ keys, framing, framings })} />
         {draft.keys.length === 0 && <div className="max-w-40"><IllustratedHomeOffer city={city} country={country} compact /></div>}

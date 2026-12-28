@@ -8,7 +8,7 @@ import { ProfileSticker } from "./profile-sticker";
 
 const copy = {
   en: {
-    heading: "Home sharing experiences", guide: "Move-in, move-out and handover",
+    heading: "Home-sharing experiences", guide: "Move-in, move-out and handover",
     cancelled: "Cancelled", denied: "Didn’t take place", putBack: "Put dates back", outside: "Someone outside SimbaCasa", partlyCancelled: "Some dates cancelled", ended: "Stay ended", confirmed: "Confirmed",
     view: "View experience", open: "Open experience", from: "Move-in", until: "Move-out", unknown: "Dates not recorded",
   },

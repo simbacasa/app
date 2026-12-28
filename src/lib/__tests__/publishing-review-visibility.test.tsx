@@ -16,9 +16,9 @@ it("keeps the unchecked public-sharing setting before the Home Offer guide", () 
   expect(html.indexOf("Allow sharing beyond the community")).toBeLessThan(html.indexOf("#trust-goes-both-ways"));
 });
 
-it("describes Search Alerts from the seeker's perspective and retains the viewing guide", () => {
+it("describes search alerts from the seeker's perspective and retains the viewing guide", () => {
   const html = renderToStaticMarkup(<ReviewPrivacy />);
-  expect(html).toContain("If you turn on Search Alerts, you can receive notifications about matching homes");
+  expect(html).toContain("If you turn on search alerts, you can receive notifications about matching homes");
   expect(html).toContain('#safe-home-viewing"');
   expect(html).toContain(">Home Sharing Guide</a>");
 });

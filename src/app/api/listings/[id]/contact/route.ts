@@ -10,7 +10,7 @@ export async function POST(
     const user = await requireMarketplaceContact();
     const listingId = Number((await params).id);
     if (!Number.isInteger(listingId)) {
-      return Response.json({ error: "Unknown listing." }, { status: 400 });
+      return Response.json({ error: "Unknown post." }, { status: 400 });
     }
 
     const outcome = await revealContact(listingId, user.id);

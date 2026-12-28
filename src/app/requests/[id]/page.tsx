@@ -162,7 +162,7 @@ export default async function RequestPage({ params, searchParams }: {
       {isOwner && status === "open" && <MembershipEndedNotice userId={viewer.id} kind="search" id={id} locale={locale} />}
       {isOwner && justPosted && status === "open" && (
         <Moment postKind="search" title="Your search is up." className="mb-6 max-w-md">
-          Your search is on Explore under Home seekers. Approved members can see it and members with verified identities can get in touch. See homes that fit your search below.
+          Your search is on Explore under Home seekers. Other members can see it and get in touch on Telegram. See homes that fit your search below.
         </Moment>
       )}
       <div className={styles.layout} data-has-person={Boolean((seeker && profileHref) || (!isOwner && status === "open"))}>

@@ -239,7 +239,7 @@ export function ListingsMap({
       el.textContent = pin.advertisedPrice || (pin.fixedStayPrice ? `${formatMoney(pin.fixedStayPrice.cents, pin.currency)} total`
         : formatMoney(pin.pricePerNightCents, pin.currency));
       if (pin.costQualification) el.title = pin.costQualification;
-      el.setAttribute("aria-label", [`View listing: ${pin.title}`, el.textContent, pin.costQualification].filter(Boolean).join(" · "));
+      el.setAttribute("aria-label", [`View home: ${pin.title}`, el.textContent, pin.costQualification].filter(Boolean).join(" · "));
       el.onclick = () => {
         if (onPinClickRef.current) onPinClickRef.current(pin.id);
         else window.location.href = `/listing/${pin.id}`;

@@ -114,7 +114,7 @@ export class ContactRequiredError extends Refusal {
   constructor() { super("Set a Telegram username first, so people can reach you."); }
 }
 export class MembershipRequiredError extends Refusal {
-  constructor() { super("An admin needs to approve your membership first."); }
+  constructor() { super("Our team needs to approve your application first."); }
 }
 class OnboardingRequiredError extends Refusal {
   constructor() { super("Complete your profile and accept the House Rules first."); }

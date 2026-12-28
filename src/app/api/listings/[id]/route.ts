@@ -37,7 +37,7 @@ export async function GET(
     const [listing] = await getDb().select({ hostId: listings.hostId, status: listings.status })
       .from(listings).where(eq(listings.id, id)).limit(1);
     if (listing?.hostId !== user.id || listing.status !== "published") {
-      return Response.json({ error: "No active listing found." }, { status: 404 });
+      return Response.json({ error: "No active post found." }, { status: 404 });
     }
 
     const query = new URL(request.url).searchParams.get("guest") ?? "";
@@ -62,7 +62,7 @@ export async function PUT(
     const existing = await getListing(id);
     if (!existing) return Response.json({ error: "Not found." }, { status: 404 });
     if (existing.hostId !== user.id) {
-      return Response.json({ error: "That isn't your listing." }, { status: 403 });
+      return Response.json({ error: "That isn't your post." }, { status: 403 });
     }
     // An admin hid it: saving must not put it back up.
     if (existing.status === "hidden") {
@@ -94,7 +94,7 @@ export async function PUT(
     if (!geo.ok) return Response.json({ error: geo.message }, { status: 400 });
 
     if (!await checkNewListingPhotos(parsed.data.photoKeys, existing.photoKeys)) {
-      return Response.json({ error: "One or more photographs could not be verified. Upload them again before saving." }, { status: 400 });
+      return Response.json({ error: "One or more photos could not be verified. Upload them again before saving." }, { status: 400 });
     }
 
     // Exact addresses written into the text come out before the post is saved.
@@ -143,7 +143,7 @@ export async function PUT(
   }
 }
 
-const HIDDEN_BY_ADMIN = "An admin has hidden this place. Ask an admin before putting it back up.";
+const HIDDEN_BY_ADMIN = "Our team has hidden this post. Contact us before you put it back online.";
 
 class MissingOfferPhotoError extends Refusal {}
 
@@ -335,7 +335,7 @@ export async function DELETE(
     const existing = await getListing(id);
     if (!existing) return Response.json({ error: "Not found." }, { status: 404 });
     if (existing.hostId !== user.id) {
-      return Response.json({ error: "That isn't your listing." }, { status: 403 });
+      return Response.json({ error: "That isn't your post." }, { status: 403 });
     }
 
     // Cascades to blocks, flexible days and photos via the schema's foreign keys.

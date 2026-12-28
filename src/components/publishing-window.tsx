@@ -134,8 +134,8 @@ export function PublishingWindow({ kind, entry, error, onClose, onNavigate = onC
   }
 
   const saveDisabled = busy || uploading || draft.status === "saving" || closingBusy || !draft.snapshot;
-  const statusText = uploading ? "Uploading photographs…" : draft.status === "saving" ? "Saving…" :
-    draft.status === "error" ? draft.failure : uploadFailed ? "Some photographs didn’t upload." : dirty ? "Unsaved changes" :
+  const statusText = uploading ? "Uploading photos…" : draft.status === "saving" ? "Saving…" :
+    draft.status === "error" ? draft.failure : uploadFailed ? "Some photos didn’t upload." : dirty ? "Unsaved changes" :
     draft.status === "saved" || ready?.accountDraft ? "Draft saved" : "";
   const draftControls = ready ? {
     draftSnapshot: ready.accountDraft?.snapshot, onSnapshot: draft.capture,
@@ -210,7 +210,7 @@ export function PublishingWindow({ kind, entry, error, onClose, onNavigate = onC
           onClick={() => void (confirmDiscard ? discardDraft() : saveAndClose())}>{confirmDiscard ? "Discard draft" : "Save & close"}</button>
       </div>}>
       <p>{confirmDiscard ? "This permanently deletes the draft from My Posts." : "You can pick up where you left off in My Posts."}</p>
-      {!confirmDiscard && uploadFailed && <p className="mt-2 text-sm">Photographs that failed to upload won’t be saved.</p>}
+      {!confirmDiscard && uploadFailed && <p className="mt-2 text-sm">Photos that failed to upload won’t be saved.</p>}
       {!confirmDiscard && <button type="button" className="v6-link min-h-11" disabled={closingBusy} onClick={() => setConfirmDiscard(true)}>Discard draft</button>}
       {closingError && <p role="alert" className="mt-2">{closingError}</p>}
     </RetroDialog>}

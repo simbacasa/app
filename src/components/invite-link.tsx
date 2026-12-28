@@ -119,7 +119,7 @@ export function InvitePanel({ standalone = false }: { standalone?: boolean }) {
             </ul>
           </>
         ) : <p className="text-ink-muted">No one has joined through your invitation yet.</p>)}
-        {url && <p className="mt-2 text-ink-muted">Don&apos;t recognise someone? You can regenerate your invitation link.</p>}
+        {url && <p className="mt-2 text-ink-muted">Don&apos;t recognise someone? You can replace your invitation link.</p>}
         {url && (confirming ? (
           <div className="mt-2">
             <p className="text-ink-muted">Replacing your link will make the old one stop working.</p>
@@ -128,7 +128,7 @@ export function InvitePanel({ standalone = false }: { standalone?: boolean }) {
               <button type="button" className="btn btn-primary" disabled={busy} onClick={regenerate}>Replace link</button>
             </div>
           </div>
-        ) : <button type="button" className="v6-link min-h-11" onClick={() => setConfirming(true)}>Regenerate link</button>)}
+        ) : <button type="button" className="v6-link min-h-11" onClick={() => setConfirming(true)}>Replace link</button>)}
       </details>
       {invitation && <SharedInvitationInbox />}
       <p className="text-sm text-ink-muted">Invite people you know and trust.</p>

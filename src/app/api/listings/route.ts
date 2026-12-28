@@ -87,7 +87,7 @@ export async function POST(request: Request) {
     }
 
     if (!await checkNewListingPhotos(parsed.data.photoKeys)) {
-      return Response.json({ error: "One or more photographs could not be verified. Upload them again before saving." }, { status: 400 });
+      return Response.json({ error: "One or more photos could not be verified. Upload them again before saving." }, { status: 400 });
     }
 
     // Exact addresses written into the text come out before the post is saved.

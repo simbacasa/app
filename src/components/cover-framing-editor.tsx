@@ -27,8 +27,8 @@ export function CoverFramingEditor({ src, framing, de, onClose, onSave }: {
           onSave(position.x === 50 && position.y === 50 ? null : position)}>{de ? "Ausschnitt speichern" : "Save framing"}</button>
       </div>
     </div>}>
-    <p className="mb-2 text-sm">{de ? "Ziehe das Foto, um den Ausschnitt anzupassen." : "Drag the photograph to adjust its framing."}</p>
-    <div role="group" aria-label={de ? "Passe den Ausschnitt mit den Pfeiltasten an." : "Cover framing. Use the arrow keys to reposition the photograph."} tabIndex={0}
+    <p className="mb-2 text-sm">{de ? "Ziehe das Foto, um den Ausschnitt anzupassen." : "Drag the photo to adjust its framing."}</p>
+    <div role="group" aria-label={de ? "Passe den Ausschnitt mit den Pfeiltasten an." : "Cover framing. Use the arrow keys to reposition the photo."} tabIndex={0}
       className="mx-auto aspect-[4/3] w-full max-w-md touch-none cursor-grab overflow-hidden border border-petrol active:cursor-grabbing"
       onPointerDown={event => {
         const photo = image.current;
@@ -56,7 +56,7 @@ export function CoverFramingEditor({ src, framing, de, onClose, onSave }: {
         setPosition(previous => ({ x: clamp(previous.x + delta[0] * 5), y: clamp(previous.y + delta[1] * 5) }));
       }}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img ref={image} alt={de ? "Vorschau des Titelbilds" : "Cover photograph preview"} src={src} draggable={false}
+      <img ref={image} alt={de ? "Vorschau des Titelbilds" : "Cover photo preview"} src={src} draggable={false}
         className="block h-full w-full select-none object-cover" style={{ objectPosition: coverPosition(position) }} />
     </div>
   </RetroDialog>;

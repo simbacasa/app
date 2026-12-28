@@ -50,7 +50,7 @@ const messages = {
     ["Jemand möchte dazukommen! 🦁", "Die Person hat deinen Beitrag gesehen und dich um eine Einladung gebeten. Schau dir die Anfrage an und entscheide, ob du sie einladen möchtest.", "Anfrage ansehen", "/invite"],
   ],
   connectedHost: [
-    ["A home shared. 🦁", "Thanks for sharing a little part of your world.", "My posts", "/my-listings"],
+    ["A home shared. 🦁", "Thanks for sharing a little part of your world.", "My Posts", "/my-listings"],
     ["Ein Zuhause geteilt. 🦁", "Danke, dass du ein kleines Stück deiner Welt teilst.", "Meine Beiträge", "/my-listings"],
   ],
   offer: [

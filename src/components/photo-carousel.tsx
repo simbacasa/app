@@ -12,7 +12,7 @@ import { DateStamp } from "./brand/snapshot";
 
 const galleryCopy = {
   en: {
-    title: "Home photographs", previous: "Previous photo", next: "Next photo", close: "Close gallery",
+    title: "Home photos", previous: "Previous photo", next: "Next photo", close: "Close gallery",
     photo: (index: number, count: number) => `Photo ${index} of ${count}`,
     view: (index: number) => `View photo ${index}`, fullscreen: "Open full-screen gallery",
   },

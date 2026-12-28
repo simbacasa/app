@@ -20,7 +20,7 @@ export function draftSnapshotError(kind: PostKind, snapshot: DraftSnapshot, owne
   const keys = snapshot.photoKeys;
   if (keys === undefined) return null;
   if (kind !== "offer" || !Array.isArray(keys) || keys.some(key => typeof key !== "string")) {
-    return "Check the photographs in this draft.";
+    return "Check the photos in this draft.";
   }
   return listingPhotoError(keys, ownerId, [], true);
 }

@@ -175,7 +175,7 @@ describe.skipIf(!hasTestDatabase)("moderation safeguards", () => {
     expect(row.reason.match(/Asks for a deposit/g)).toHaveLength(1);
     expect(mocks.mail.mock.calls.map(call => [call[0], call[2]])).toEqual([
       [`support:report:${row.id}`, "New report: Already taken, or the owner doesn’t reply"],
-      [`support:report:${row.id}:2`, "Reported again: Scam or fake listing"],
+      [`support:report:${row.id}:2`, "Reported again: Scam or fake post"],
     ]);
   });
 

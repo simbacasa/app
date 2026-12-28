@@ -355,7 +355,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
       {typeof raw.posted === "string" && /^\d+$/.test(raw.posted) && viewer && (
         <Moment title={tab === "people" ? "Your home is on the map!" : "Your search is on the map!"} className="mt-5 max-w-xl" postKind={tab === "people" ? "offer" : "search"}>
           {tab === "people"
-            ? "Here's who's looking, best fit with your home first. Only members can get in touch."
+            ? "Here's who's looking, best fit with your home first."
             : "Homes that best fit your search appear first. Members with a suitable home can find your search too."}{" "}
           <Link href={tab === "people" ? `/listing/${raw.posted}` : `/requests/${raw.posted}`} className="v6-link">
             {tab === "people" ? "See your post" : "See your search"}
@@ -364,7 +364,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
             <SharePost path={publishedSharePath} title={tab === "people" ? "Share your home offer" : "Share your home search"} />
           </div>}
           {launchPost && <p className="mt-3">
-            This post can stay live through its dates. If you’d like to support SimbaCasa,{" "}
+            It stays free, even after our free launch. If you’d like to support SimbaCasa,{" "}
             <Link href="/membership" className="v6-link">explore membership</Link>.
           </p>}
         </Moment>

@@ -18,7 +18,7 @@ export async function PUT(request: Request) {
     const user = await requireUser();
     const multipart = request.headers.get("content-type")?.startsWith("multipart/form-data");
     if (multipart && Number(request.headers.get("content-length")) > 550 * 1024) {
-      return Response.json({ error: "That profile photograph is too large." }, { status: 413 });
+      return Response.json({ error: "That profile photo is too large." }, { status: 413 });
     }
     const form = multipart ? await request.formData() : null;
     const parsed = profileSchema.safeParse(form ? JSON.parse(String(form.get("profile"))) : await request.json());
@@ -48,10 +48,10 @@ export async function PUT(request: Request) {
     if (form) {
       const photo = form.get("photo");
       if (!(photo instanceof File) || photo.type !== "image/jpeg" || photo.size < 4 || photo.size > 512 * 1024) {
-        return Response.json({ error: "Choose a valid profile photograph." }, { status: 400 });
+        return Response.json({ error: "Choose a valid profile photo." }, { status: 400 });
       }
       if (!await validAvatarPhoto(photo)) {
-        return Response.json({ error: "Choose a valid square profile photograph." }, { status: 400 });
+        return Response.json({ error: "Choose a valid square profile photo." }, { status: 400 });
       }
       const key = photoKey(0, "image/jpeg").replace("listings/0/", "avatars/");
       const signed = await createUploadUrl(key, "image/jpeg");

@@ -12,7 +12,7 @@ export const reportCategoriesByKind = {
 } as const satisfies Record<ReportKind, readonly ReportCategory[]>;
 
 const labels = {
-  scam: ["Scam or fake listing", "Betrug oder gefälschter Beitrag"],
+  scam: ["Scam or fake post", "Betrug oder gefälschter Beitrag"],
   outdated: ["Already taken, or the owner doesn’t reply", "Schon vergeben oder keine Antwort"],
   no_permission: ["Not allowed to be rented out", "Keine Erlaubnis zur Vermietung"],
   commercial_offer: ["Holiday flat or agency", "Ferienunterkunft oder Maklerangebot"],

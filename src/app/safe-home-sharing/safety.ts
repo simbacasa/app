@@ -3,7 +3,7 @@ export const safety = {
     trust: "Trust goes both ways.",
     safeguards: [
       "SimbaCasa reviews applications before approving members.",
-      "Members need to verify their identity before contacting another member through SimbaCasa.",
+      "Every member verifies their identity before they can see posts or contact anyone.",
       "Public previews keep member details and exact addresses private. Share an address privately when arranging a viewing.",
     ],
     rules: "Read our House Rules",
@@ -28,7 +28,7 @@ export const safety = {
     trust: "Vertrauen beruht auf Gegenseitigkeit.",
     safeguards: [
       "SimbaCasa prüft Bewerbungen, bevor Mitglieder freigeschaltet werden.",
-      "Bevor Mitglieder über SimbaCasa andere Mitglieder kontaktieren, müssen sie ihre Identität bestätigen.",
+      "Alle Mitglieder bestätigen ihre Identität, bevor sie Beiträge sehen oder andere kontaktieren können.",
       "In öffentlichen Beitragsvorschauen bleiben Mitgliedsdaten und genaue Adressen privat. Teile die genaue Adresse direkt mit der anderen Person, wenn ihr eine Besichtigung vereinbart.",
     ],
     rules: "Unsere Hausregeln lesen",

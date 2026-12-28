@@ -271,7 +271,7 @@ export default async function ListingPage({ params, searchParams }: {
 
       {isOwner && viewer.idCheckStatus === "verified" && justPosted && listing.status === "published" && (
         <Moment postKind="offer" title="Your home is up." className="mb-6 max-w-md">
-          It&apos;s on the board now. People searching your dates will find it
+          It&apos;s on the NoticeGlobe now. Members searching your dates will find it
           and can say hello on Telegram.
         </Moment>
       )}

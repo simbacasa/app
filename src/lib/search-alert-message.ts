@@ -38,8 +38,8 @@ export function searchAlertCopy(message: SearchAlertMessage) {
   const telegramHeadline = single ? `A new home${place}.` : `${count} new homes${place}.`;
   const stay = message.listings[0]?.matchedStay;
   const intro = single && stay && !stay.flexible
-    ? `Based on your Home Search for ${stay.dates}.`
-    : single ? "This home fits your saved Home Search."
+    ? `Based on your home search for ${stay.dates}.`
+    : single ? "This home fits your saved home search."
       : `${count} homes match your saved search criteria.`;
   const request = message.listings[0]?.requestId;
   const oneSearch = request !== undefined && message.listings.every(item => item.requestId === request);
@@ -101,7 +101,7 @@ ${item.summary}
 ${item.url}`)] : []),
     overflow.remaining > 0 ? `${overflow.remaining} more in your matching results.` : "",
     message.frequency === "digest" ? `${searchAlertEmailAction(copy)}: ${copy.all.url}` : "",
-    `Manage Search Alerts: ${copy.manage}\nTurn off alerts: ${copy.optOut}`, searchAlertClosing,
+    `Manage search alerts: ${copy.manage}\nTurn off alerts: ${copy.optOut}`, searchAlertClosing,
   ].filter(Boolean).join("\n\n");
 }
 
@@ -122,7 +122,7 @@ export function searchAlertTelegram(message: SearchAlertMessage) {
     `<b>${escapeHtml(shorten(item.title, 140))}</b>`,
     ...[`📍 ${shorten(item.location, 160)} · ${item.type}`, `📅 ${compactDates(item.dates)}`, item.price, item.estimate, item.qualification, item.deposit]
       .filter((line): line is string => Boolean(line)).map(escapeHtml),
-    ...(single ? [] : [`<a href="${escapeHtml(item.url)}">View listing</a>`]),
+    ...(single ? [] : [`<a href="${escapeHtml(item.url)}">View home</a>`]),
   ].join("\n");
   const entries: string[] = [];
   let length = 0;
@@ -138,7 +138,7 @@ export function searchAlertTelegram(message: SearchAlertMessage) {
     text: [`<b>${escapeHtml(copy.telegramHeadline)}</b>`, ...entries, hidden ? `${hidden} more in your matching results.` : "",
       single ? "Matches your saved search criteria." : ""].filter(Boolean).join("\n\n"),
     parse_mode: "HTML", link_preview_options: { is_disabled: true },
-    reply_markup: { inline_keyboard: [[single ? { text: "View listing", url: first.url } : { text: copy.all.label, url: copy.all.url }], settings] },
+    reply_markup: { inline_keyboard: [[single ? { text: "View home", url: first.url } : { text: copy.all.label, url: copy.all.url }], settings] },
   };
 }
 

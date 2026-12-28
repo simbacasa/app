@@ -53,7 +53,7 @@ export function HeaderBar({ viewer }: { viewer: HeaderViewer }) {
       if (error) throw new Error();
       window.location.assign("/");
     } catch {
-      setLogoutError("Couldn’t log out. Please try again.");
+      setLogoutError("Couldn’t sign out. Please try again.");
       setLoggingOut(false);
     }
   }
@@ -205,7 +205,7 @@ export function HeaderBar({ viewer }: { viewer: HeaderViewer }) {
                     <button type="button" onClick={logOut} disabled={loggingOut}
                             className={`${menuLink} disabled:opacity-60`}>
                       <CommunityMenuIcon kind="exit" />
-                      {locale === "de" ? (loggingOut ? "Abmelden …" : "Abmelden") : (loggingOut ? "Logging out…" : "Log out")}
+                      {locale === "de" ? (loggingOut ? "Abmelden …" : "Abmelden") : (loggingOut ? "Signing out…" : "Sign out")}
                     </button>
                     {logoutError && <RetroError className="mb-2">{logoutError}</RetroError>}
                   </div>

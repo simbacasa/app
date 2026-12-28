@@ -2,7 +2,7 @@ import { PublishingRoute } from "@/components/publishing-route";
 import { publishingEntry } from "@/lib/publishing-entry";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Look for a place · SimbaCasa" };
+export const metadata = { title: "Post your search · SimbaCasa" };
 
 export default async function NewPostPage({ searchParams }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;

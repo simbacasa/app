@@ -19,7 +19,7 @@ export function membershipNoticeCopy(kind: MembershipNotice, de: boolean, d: Not
   }).format(new Date(value)) : "";
   const end = format(d.end);
   const grace = format(d.grace);
-  const posts = de ? "Meine Beiträge" : "My posts";
+  const posts = de ? "Meine Beiträge" : "My Posts";
   const membership = de ? "Meine Mitgliedschaft" : "My membership";
   const explore = de ? "Mitgliedschaft entdecken" : "Explore membership";
   const byKind: Record<MembershipNotice, [string, string, string, string]> = {

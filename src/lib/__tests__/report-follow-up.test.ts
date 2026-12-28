@@ -8,7 +8,7 @@ it("adds something new and keeps the more serious category", () => {
   const second = addToReport(first, { category: "scam", details: "Wants money first" }, "offer", now)!;
   expect(second).toEqual({
     category: "scam",
-    reason: "First reported as: Already taken, or the owner doesn’t reply\n\nReported again on 27 December 2026:\nScam or fake listing\nWants money first",
+    reason: "First reported as: Already taken, or the owner doesn’t reply\n\nReported again on 27 December 2026:\nScam or fake post\nWants money first",
   });
   expect(addToReport(second, { category: "scam", details: "Wants money first" }, "offer", now)).toBeNull();
   expect(addToReport(second, { category: "outdated", details: "" }, "offer", now)).toBeNull();

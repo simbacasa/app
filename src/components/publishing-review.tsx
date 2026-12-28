@@ -49,8 +49,8 @@ export function ReviewPrivacy({ offer, children }: {
       Your post is visible to signed-in, verified SimbaCasa members.{" "}
       We also share its main details in our Telegram group with a link, without your name, contact details or photos.{" "}
       {offer
-        ? "Members with matching searches can receive notifications via Telegram or email if they’ve enabled Search Alerts."
-        : "If you turn on Search Alerts, you can receive notifications about matching homes via Telegram or email."}
+        ? "Members with matching searches can receive notifications via Telegram or email if they’ve enabled search alerts."
+        : "If you turn on search alerts, you can receive notifications about matching homes via Telegram or email."}
     </p>
     {children}
     <a className="v6-link inline-flex min-h-11 items-center underline"

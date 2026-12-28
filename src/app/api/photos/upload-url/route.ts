@@ -23,7 +23,7 @@ export async function POST(request: Request) {
     }
 
     if (purpose !== "avatar" && contentType !== "image/jpeg") {
-      return Response.json({ error: "Listing photographs must be optimised before uploading." }, { status: 400 });
+      return Response.json({ error: "Listing photos must be optimised before uploading." }, { status: 400 });
     }
     const key = purpose === "avatar"
       ? photoKey(0, contentType).replace("listings/0/", "avatars/")

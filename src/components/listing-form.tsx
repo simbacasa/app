@@ -372,7 +372,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
       return;
     }
 
-    if (photosBusy) { issue("publishing-photos", "Wait for your photographs to finish uploading."); return; }
+    if (photosBusy) { issue("publishing-photos", "Wait for your photos to finish uploading."); return; }
     if (!photoKeys.length) { issue("publishing-photo-requirement", OFFER_PHOTO_REQUIRED); return; }
 
     if (openEnded && !openStart) {
@@ -736,7 +736,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
           {de ? `Vorgeschlagener Stadtteil: ${neighbourhood}. Bitte bestätige zuerst die Stadt.`
             : `Suggested neighbourhood: ${neighbourhood}. Confirm the city first.`}
         </p>}
-        <p className="text-xs italic text-ink-muted">{de ? "Deine genaue Adresse bleibt privat." : "Your exact address stays private."}</p>
+        <p className="text-xs italic text-ink-muted">{de ? "Bitte nenne hier nicht deine genaue Adresse. Du kannst sie später privat teilen." : "Please leave out your exact address. You can share it privately later."}</p>
       </Section>
         <Section title={de ? "Zeig uns dein Zuhause." : "Show us your home."}><div id="publishing-photos">
           <PhotoUploader showPublishingRequirement keepPhoto={existing?.status === "published"} keys={photoKeys} framing={propertyDetails.coverFraming} framings={propertyDetails.photoFramings}
@@ -893,7 +893,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
               options={[{ value: "no", label: "No" }, { value: "yes", label: "Yes" }]} />
           </label>
           {utilityStatus && utilityStatus !== "included" && <p className="text-xs text-ink-muted sm:col-span-2">
-            The listing will show that {utilityStatus === "partly_included" ? "some utilities are excluded" : "utilities are excluded"} from the rent.
+            Your post will show that {utilityStatus === "partly_included" ? "some utilities are excluded" : "utilities are excluded"} from the rent.
             If any separate utility charges are mandatory, choose “Yes” for additional mandatory costs and add them.
           </p>}
           {hasAdditionalMandatoryCosts && <>
