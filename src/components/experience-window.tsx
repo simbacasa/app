@@ -7,6 +7,7 @@ import { againLabel, ResponseIcon } from "./experience-breakdown";
 import { patchReview, ReviewActions } from "./review-actions";
 import { CONCERN_DETAILS_MAX, concernTopics, experienceAnswerLabels, experienceQuestions, SIDE_MAX, type ConcernTopic, type ExperienceAnswer } from "@/lib/experience-questions";
 import { ListingPhotograph } from "./listing-photograph";
+import { ThanksScene } from "./home-scenes";
 import { ProfileSticker } from "./profile-sticker";
 import type { StickerPreferences } from "@/lib/profile-sticker";
 import { RetroDialog } from "./v6/retro-dialog";
@@ -161,6 +162,8 @@ export function ExperienceWindow({ id, viewerId, profileHref, name, image, profi
     footer={showReview && !status ? <button className="btn btn-primary w-full sm:w-auto" form="experience-review"
       disabled={busy || !draft.recommendation || (needsWords && !draft.body.trim())}>Share your experience ›</button> : undefined}>
     {status ? <div className="space-y-3">
+      {/* Only after a good stay. Anyone who had a bad one shouldn’t get a heart. */}
+      {draft.recommendation === "absolutely" && concernSent === null && <ThanksScene />}
       <h1 className="v6-h2">Thanks for sharing your experience.</h1>
       <p>Your experience helps us build a community where everyone can feel a little more at home.</p>
       <p role="status">{status === "published" ? "Your experience has been published." : `Your review stays private until you’ve both submitted. If only you submit, it becomes visible to approved members on ${reviewDeadline}. You can edit it from My Posts until it’s published.`}</p>
