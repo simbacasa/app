@@ -1,4 +1,5 @@
 import { ListingInfoIcon } from "@/components/listing-info-icon";
+import { listingStayLength } from "@/lib/listing-detail-copy";
 import { formatOpenEnded } from "@/lib/open-ended-availability";
 import { HomeSwapIndicator } from "@/components/home-swap-indicator";
 import { publishedSearchHomeTypes } from "@/lib/home-type-copy";
@@ -51,6 +52,9 @@ export function PersonRow({ request, member, viewer, href, locale = "en", match,
     duration,
     request.datesFlexible ? (de ? "Flexibler Einzug" : "Flexible move-in") : null,
   ].filter(Boolean).join(" · ");
+  const dateNote = first ? secondaryDates
+    : request.openEndedMinimumNights ? listingStayLength(request.openEndedMinimumNights, null, locale) : null;
+  const swap = identity && request.swapListingId != null ? <HomeSwapIndicator locale={locale} /> : null;
   const portrait = <ProfileSticker size={discovery ? "medium" : "full"} name={name} image={identity?.image} preferences={identity?.profileSticker}
     className={discovery ? undefined : "mx-auto max-w-40"} />;
   const headingClass = "public-card-title flex min-w-0 items-start gap-1 text-petrol-deep no-underline underline-offset-2";
@@ -72,26 +76,28 @@ export function PersonRow({ request, member, viewer, href, locale = "en", match,
         {where && <p className="mt-1 flex min-w-0 items-center gap-1 text-sm text-ink-muted" title={where}>
           <ListingInfoIcon name="location" /><span className="truncate">{where}</span>
         </p>}
-        {request.checkOut === null && <p className="mt-1 flex items-start gap-1 text-sm text-petrol">
+        {request.checkOut === null && <p className="mt-1 flex items-start gap-1 text-sm text-petrol" data-card-slot="dates">
           <ListingInfoIcon name="dates" />
-          <span>{formatOpenEnded(request.checkIn, request.openEndedMinimumNights, locale)}</span>
+          <span>{formatOpenEnded(request.checkIn, homepage ? request.openEndedMinimumNights : null, locale)}</span>
         </p>}
-        {first && <p className="mt-1 flex items-start gap-1 text-sm text-petrol">
+        {first && <p className="mt-1 flex items-start gap-1 text-sm text-petrol" data-card-slot="dates">
           <ListingInfoIcon name="dates" />
           <span>{compactDateRange(first.startDay, first.endDay, locale)}
-            {secondaryDates && <span className={discovery ? "block text-xs text-ink-muted" : undefined}>
+            {homepage && secondaryDates && <span className={discovery ? "block text-xs text-ink-muted" : undefined}>
               {discovery ? "" : " · "}{secondaryDates}
             </span>}
           </span>
         </p>}
-        {identity && request.swapListingId != null && <div className="mt-1"><HomeSwapIndicator locale={locale} /></div>}
-        {budget && <p className="mt-1 text-sm font-semibold monetary-amount text-ink">{de ? "Bis" : "Up to"} {budget}{approximateBudget && <span className="font-normal text-ink-muted"> ({approximateBudget})</span>}</p>}
+        {!homepage && <p className="pl-7 text-xs text-ink-muted" data-card-slot="date-note">{dateNote || null}</p>}
+        {homepage ? swap && <div className="mt-1">{swap}</div> : <div data-card-slot="swap">{swap}</div>}
+        {budget ? <p className="mt-1 text-sm font-semibold monetary-amount text-ink">{de ? "Bis" : "Up to"} {budget}{approximateBudget && <span className="font-normal text-ink-muted"> ({approximateBudget})</span>}</p>
+          : !homepage && <p className="mt-1 text-sm" data-card-slot="budget" />}
         {discovery && !previewOnly && <Link prefetch={false} href={destination} tabIndex={-1} data-listing-trigger data-postcard-action
           className="relative z-10 mt-1 inline-flex min-h-11 items-center v6-link font-retro">
           {de ? "Wohnungsgesuch ansehen ›" : "View home search ›"}
         </Link>}
-        {!homepage && match && <div className="relative z-10" data-seeker-tools>{match}</div>}
-        {!homepage && <div className="relative z-10 self-start empty:hidden" data-seeker-tools>
+        {!homepage && <div className="relative z-10" data-seeker-tools data-card-slot="match">{match}</div>}
+        {!homepage && <div className="relative z-10 self-start empty:hidden" data-seeker-tools data-seeker-contact>
           <PreviewContactRow actionsOnly compact kind="search" listingId={request.id} member={member} viewer={viewer} locale={locale} />
         </div>}
       </div>
