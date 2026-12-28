@@ -22,7 +22,7 @@ The older public reviews feature (REVIEWS_ENABLED) stays off and untouched.
 
 - Section **After stays**: every answer, open flags first, then newest first.
   Each answer shows who wrote it, about whom, the note, and the place and dates, with links to both member records and the offer in HQ. It says when the stay was cancelled.
-- **Something wasn't right** opens a flag: it is marked in red with a **Close concern** button, which records who closed it, when and one of
+- **Something wasn't right** opens a flag: it is marked "To look at", with a **Close concern** button, which records who closed it, when and one of
   three fixed outcomes. The HQ log keeps only the outcome, because it outlasts the concern. The admin header shows the number of open flags.
 - **Keep for a legal claim** needs the reason and a review day within a year. On that day the concern is back among the open flags.
 - When a flag opens, every admin gets a private bot message with a link to it. Names, the home and the note stay in HQ, not in Telegram.

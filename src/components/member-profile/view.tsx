@@ -72,6 +72,7 @@ export async function MemberProfile({ id, lang, owner, next, editProfile }: {
   const firstName = person.name?.trim().split(/\s+/)[0] || (de ? "Ein Mitglied" : "A member");
   const sharedAnswers = answeredProfilePrompts(person.profileAnswers);
   const bio = person.bio?.trim();
+  const reviewName = isSelf ? "you" : person.name?.trim().split(/\s+/)[0] || "this member";
   const publicSocialLabel = socialLabel(person.socialUrl);
   const db = getDb();
   const today = todayInBerlin();
@@ -251,8 +252,8 @@ export async function MemberProfile({ id, lang, owner, next, editProfile }: {
           {" · "}{reviews.length} published {reviews.length === 1 ? "review" : "reviews"}
         </p>}
         {reviews.length === 0 && <p className="mt-2 text-sm text-ink-muted">No experiences have been shared here yet.</p>}
-        {reviews.length > 0 && <ExperienceBreakdown counts={experienceCounts(reviews)} personal />}
-        <ExperienceStories reviews={reviews} ownProfile={isSelf} />
+        <ExperienceBreakdown counts={experienceCounts(reviews)} name={reviewName} as="both" />
+        <ExperienceStories reviews={reviews} name={reviewName} ownProfile={isSelf} />
       </section>}
       {owner && <section className="mt-6 sm:mt-8">
         <h2 className="v6-h2">{de ? "Dein Konto" : "Your account"}</h2>
