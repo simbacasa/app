@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { ClaimState } from "@/lib/stay-claims";
 import { Avatar } from "./avatar";
+import { KeysScene } from "./keys-scene";
 import { datesReady, StayDateFields } from "./stay-date-fields";
 import { RetroDialog } from "./v6/retro-dialog";
 import { RetroError } from "./v6/retro-error";
@@ -63,6 +64,8 @@ export function StayClaimWindow({ id, asHost, name, image, title, dates, change,
     : `We’ve asked ${name} to confirm your stay and we’ll let you know. If there’s no answer after three days, our team can help.`;
 
   return <RetroDialog title={asHost ? "Your guest" : "Your stay"} onClose={leave} busy={busy} writing={canAskTeam} page lockScroll footer={footer}>
+    {/* The key waits for the host's yes. Anything that went wrong gets no picture. */}
+    {state === "waiting" && !declinedByHost && <KeysScene picked={false} />}
     <div className="space-y-4">
       <div className="flex items-center gap-3">
         <Avatar name={name} image={image} size={48} />
