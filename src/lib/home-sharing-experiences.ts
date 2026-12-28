@@ -5,15 +5,12 @@ import { mergeBlocks, removeBookedNights } from "./blocks";
 import { todayInBerlin } from "./dates";
 
 export const reviewWindowDays = 14;
-const reviewFields = z.object({
-  answers: z.array(z.enum(["yes", "partly", "no"]).nullable()).length(4),
+export const experienceReview = z.object({
+  answers: z.array(z.enum(["yes", "partly", "no"])).length(4),
   recommendation: z.enum(["absolutely", "maybe", "no"]),
   body: z.string().trim().max(1000),
 });
-/** "Maybe" and "No" are public, so they come with a few words. */
-const saysWhy = (review: { recommendation: string; body: string }) => review.recommendation === "absolutely" || review.body.length > 0;
-export const experienceReview = reviewFields.refine(saysWhy);
-export const confirmedExperienceReview = reviewFields.extend({ stayHappened: z.literal(true) }).refine(saysWhy);
+export const confirmedExperienceReview = experienceReview.extend({ stayHappened: z.literal(true) });
 export type ExperienceReview = z.infer<typeof experienceReview>;
 type Period = { id: number; starts_on: number | null; ends_on: number | null; cancelled_at: Date | null };
 type ArrangementPeriod = Period & {
@@ -65,8 +62,8 @@ export async function experienceForParticipant(arrangement: string, member: stri
   const [first] = periods;
   const asHost = first.host_id === member;
   const today = todayInBerlin();
-  const [own] = await db<{ answers: ExperienceReview["answers"]; recommendation: ExperienceReview["recommendation"]; body: string; published_at: Date | null; hidden_at: Date | null }[]>`
-    SELECT answers,recommendation,body,published_at,hidden_at FROM reviews
+  const [own] = await db<{ answers: ExperienceReview["answers"]; recommendation: ExperienceReview["recommendation"]; body: string; published_at: Date | null }[]>`
+    SELECT answers,recommendation,body,published_at FROM reviews
     WHERE arrangement_id=${arrangement} AND author_id=${member}
   `;
   // A suspended or deleted member keeps no name or picture here. The dates and the way to the team stay.
@@ -110,8 +107,7 @@ export async function submitExperience(arrangement: string, member: string, inpu
       INSERT INTO reviews (stay_id,arrangement_id,author_id,subject_id,body,answers,recommendation)
       VALUES (${current.periods[0].id},${arrangement},${member},${current.other.id},${input.body},${JSON.stringify(input.answers)}::text::jsonb,${input.recommendation})
       ON CONFLICT (arrangement_id, author_id) DO UPDATE SET
-        body=excluded.body,answers=excluded.answers,recommendation=excluded.recommendation,
-        hq_seen_at=CASE WHEN reviews.recommendation='no' THEN reviews.hq_seen_at END
+        body=excluded.body,answers=excluded.answers,recommendation=excluded.recommendation
     `;
     const [other] = await tx`SELECT id FROM reviews WHERE arrangement_id=${arrangement} AND author_id=${current.other.id}`;
     if (!other) return "waiting";
@@ -191,19 +187,14 @@ Promise<"changed" | "unchanged" | "closed" | "invalid"> {
   });
 }
 
-/** A former member's review `r`, unless the person it's about says that the stay never took place. */
-const keptAndShown = (db: Sql) => db`(r.kept_end_day IS NOT NULL AND NOT EXISTS (
-  SELECT 1 FROM stays gone WHERE gone.arrangement_id=r.arrangement_id AND gone.cancelled_at IS NULL AND gone.denied))`;
-
 export type PublishedExperience = Awaited<ReturnType<typeof publishedExperiences>>[number];
 
 export async function publishedExperiences(member: string, listingId?: number, arrangement?: string) {
   const today = todayInBerlin();
   const db = getSql();
   return db<{
-    id: number; arrangement_id: string; body: string; recommendation: ExperienceReview["recommendation"]; reply: string | null;
-    /** Null: a former member. */
-    author_id: string | null; author_name: string | null; author_image: string | null; author_sticker: StickerPreferences | null; by_host: boolean; end_day: number;
+    id: number; body: string; recommendation: ExperienceReview["recommendation"];
+    author_id: string; author_name: string | null; author_image: string | null; author_sticker: StickerPreferences | null; by_host: boolean; end_day: number;
   }[]>`
     WITH ended AS (
       SELECT arrangement_id,max(ends_on)::integer AS end_day,max(host_id) AS host_id
@@ -213,36 +204,26 @@ export async function publishedExperiences(member: string, listingId?: number, a
         ${listingId === undefined ? db`` : db`AND bool_and(listing_id IS NOT DISTINCT FROM ${listingId}::integer)
           AND bool_and(host_id=${member})`}
     )
-    SELECT r.id,r.arrangement_id,r.body,r.recommendation,r.reply,r.author_id,split_part(trim(u.name),' ',1) AS author_name,u.image AS author_image,u.profile_sticker AS author_sticker,
-      coalesce(r.kept_by_host,r.author_id=e.host_id) AS by_host,coalesce(r.kept_end_day,e.end_day) AS end_day
-    FROM reviews r LEFT JOIN ended e ON e.arrangement_id=r.arrangement_id LEFT JOIN users u ON u.id=r.author_id
-    WHERE r.subject_id=${member} AND r.hidden_at IS NULL ${arrangement === undefined ? db`` : db`AND r.arrangement_id=${arrangement}`}
-      AND CASE WHEN r.author_id IS NULL THEN ${keptAndShown(db)}
-          ${listingId === undefined ? db`` : db`AND r.kept_listing_id=${listingId} AND NOT r.kept_by_host`}
-        ELSE e.arrangement_id IS NOT NULL AND u.member_status='member' AND NOT u.is_banned
-          ${listingId === undefined ? db`` : db`AND r.author_id<>e.host_id
-            AND EXISTS (SELECT 1 FROM stays s WHERE s.arrangement_id=r.arrangement_id
-              AND s.guest_id=r.author_id AND s.cancelled_at IS NULL)`} END
-      AND (r.published_at IS NOT NULL OR coalesce(r.kept_end_day,e.end_day)+${reviewWindowDays}<=${today})
-    ORDER BY coalesce(r.kept_end_day,e.end_day) DESC,r.id DESC
+    SELECT r.id,r.body,r.recommendation,r.author_id,split_part(trim(u.name),' ',1) AS author_name,u.image AS author_image,u.profile_sticker AS author_sticker,
+      r.author_id=e.host_id AS by_host,e.end_day
+    FROM reviews r JOIN ended e ON e.arrangement_id=r.arrangement_id JOIN users u ON u.id=r.author_id
+    WHERE r.subject_id=${member} AND r.hidden_at IS NULL AND u.member_status='member' AND NOT u.is_banned
+      ${listingId === undefined ? db`` : db`AND r.author_id<>e.host_id
+        AND EXISTS (SELECT 1 FROM stays s WHERE s.arrangement_id=r.arrangement_id
+          AND s.guest_id=r.author_id AND s.cancelled_at IS NULL)`}
+      AND (r.published_at IS NOT NULL OR e.end_day+${reviewWindowDays}<=${today})
+    ORDER BY e.end_day DESC,r.id DESC
   `;
 }
 
 /** What the two wrote about each other in one stay, once it's published. The same rules as on their profiles. */
 export async function publishedPair(arrangement: string, member: string, other: string | null) {
+  if (!other) return { own: null, theirs: null };
   const [[own], [theirs]] = await Promise.all([
-    other ? publishedExperiences(other, undefined, arrangement) : [], publishedExperiences(member, undefined, arrangement),
+    publishedExperiences(other, undefined, arrangement), publishedExperiences(member, undefined, arrangement),
   ]);
-  const text = (review?: PublishedExperience) => review ? { id: review.id, body: review.body, recommendation: review.recommendation, reply: review.reply } : null;
+  const text = (review?: PublishedExperience) => review ? { body: review.body, recommendation: review.recommendation } : null;
   return { own: text(own), theirs: text(theirs) };
-}
-
-/** The one public reply to a review about this member. It can be reworded, and an empty one takes it back. */
-export async function replyToReview(id: number, member: string, reply: string) {
-  if (!(await publishedExperiences(member)).some(review => review.id === id)) return false;
-  await getSql()`UPDATE reviews SET reply=${reply || null},replied_at=${reply ? new Date().toISOString() : null}
-    WHERE id=${id} AND subject_id=${member}`;
-  return true;
 }
 
 export async function completedExperienceCount(member: string) {
@@ -252,18 +233,9 @@ export async function completedExperienceCount(member: string) {
       WHERE arrangement_id IS NOT NULL AND guest_id IS NOT NULL AND cancelled_at IS NULL AND NOT denied
         AND (host_id=${member} OR guest_id=${member})
       GROUP BY arrangement_id HAVING count(ends_on)=count(*) AND max(ends_on)<=${todayInBerlin()}
-      UNION SELECT r.arrangement_id FROM reviews r WHERE r.subject_id=${member} AND r.author_id IS NULL AND ${keptAndShown(getSql())}
-        AND r.kept_end_day<=${todayInBerlin()}
     ) AS completed
   `;
   return Number(result.total);
-}
-
-/** "No" answers nobody in HQ has looked at yet. */
-export async function unseenNoCount() {
-  const [row] = await getSql()<{ total: number }[]>`SELECT count(*)::integer AS total FROM reviews
-    WHERE arrangement_id IS NOT NULL AND recommendation='no' AND hq_seen_at IS NULL`;
-  return row.total;
 }
 
 /** Stays one person reviewed and the other says never happened. HQ decides whether they count. */
@@ -339,40 +311,26 @@ export async function listMemberArrangements(member: string, showMemberDetails: 
   `;
 }
 
-/** Who to ask for a review today: when the stay ends, and once more three days before the window closes. */
 export async function experienceNotices(today: number, limit: number) {
-  return getSql()<{ id: string; user_id: string; as_host: boolean; end_day: number; kind: "invite" | "reminder" }[]>`
+  return getSql()<{ id: string; user_id: string; telegram_id: number; as_host: boolean; end_day: number; kind: "invite" | "reminder" }[]>`
     WITH eligible AS (
-      SELECT arrangement_id AS id, max(host_id) AS host_id,max(guest_id) AS guest_id,max(ends_on) AS end_day,
-        CASE WHEN max(ends_on)<=${today - 11} THEN 'reminder' ELSE 'invite' END AS kind
+      SELECT arrangement_id AS id, max(host_id) AS host_id,max(guest_id) AS guest_id,max(ends_on) AS end_day
       FROM stays WHERE arrangement_id IS NOT NULL AND cancelled_at IS NULL AND NOT denied AND guest_id IS NOT NULL
       GROUP BY arrangement_id
       HAVING count(ends_on)=count(*) AND max(ends_on)<=${today} AND max(ends_on)>${today - reviewWindowDays}
     )
-    SELECT e.id,u.id AS user_id,u.id=e.host_id AS as_host,e.end_day,e.kind
+    SELECT e.id,u.id AS user_id,u.telegram_id,u.id=e.host_id AS as_host,e.end_day,
+      CASE WHEN sent.outcome='sent' THEN 'reminder' ELSE 'invite' END AS kind
     FROM eligible e
     JOIN users u ON u.id IN (e.host_id,e.guest_id)
     JOIN users other ON other.id=CASE WHEN u.id=e.host_id THEN e.guest_id ELSE e.host_id END
-    WHERE u.member_status='member' AND NOT u.is_banned AND other.member_status='member' AND NOT other.is_banned
+    LEFT JOIN bot_notices sent ON sent.user_id=u.id AND sent.notice_key='experience:'||e.id||':invite'
+    WHERE u.member_status='member' AND NOT u.is_banned AND u.telegram_id IS NOT NULL AND u.bot_dm_status IS DISTINCT FROM 'blocked'
+      AND other.member_status='member' AND NOT other.is_banned
       AND NOT EXISTS (SELECT 1 FROM reviews r WHERE r.arrangement_id=e.id AND r.author_id=u.id)
-      AND NOT EXISTS (SELECT 1 FROM bot_notices sent WHERE sent.user_id=u.id AND sent.outcome<>'blocked'
-        AND sent.notice_key='experience:'||e.id||':'||e.kind)
+      AND (sent.user_id IS NULL OR (sent.outcome='sent' AND e.end_day<=${today - 11} AND NOT EXISTS (
+        SELECT 1 FROM bot_notices reminder WHERE reminder.user_id=u.id AND reminder.notice_key='experience:'||e.id||':reminder'
+      )))
     ORDER BY e.end_day LIMIT ${limit}
-  `;
-}
-
-/** The last week's review news: someone is waiting for the other's review, or reviews became visible. */
-export async function recentReviewNews(today: number) {
-  return getSql()<{ id: string; out: boolean }[]>`
-    WITH ended AS (
-      SELECT arrangement_id,max(ends_on)::integer AS end_day FROM stays
-      WHERE arrangement_id IS NOT NULL AND cancelled_at IS NULL AND NOT denied
-      GROUP BY arrangement_id HAVING count(ends_on)=count(*)
-    )
-    SELECT r.arrangement_id AS id,bool_or(r.published_at IS NOT NULL OR coalesce(r.kept_end_day,e.end_day)+${reviewWindowDays}<=${today}) AS out
-    FROM reviews r LEFT JOIN ended e ON e.arrangement_id=r.arrangement_id
-    WHERE coalesce(r.kept_end_day,e.end_day) IS NOT NULL AND (coalesce(r.published_at,r.created_at)>now()-interval '7 days'
-      OR (r.published_at IS NULL AND coalesce(r.kept_end_day,e.end_day)+${reviewWindowDays} BETWEEN ${today - 7} AND ${today}))
-    GROUP BY r.arrangement_id
   `;
 }

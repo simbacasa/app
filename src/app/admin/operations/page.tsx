@@ -7,8 +7,6 @@ import { hqActionLabel, hqNoticeLabel, hqPostKeyLabel, hqReasonLabel, hqStatusLa
 import { freePostingText } from "@/lib/launch-copy";
 import { postModerationHistory } from "@/lib/post-moderation";
 import { hidingReasons, isHidingReason } from "@/lib/post-moderation-policy";
-import { experienceAnswerLabels, experienceQuestions } from "@/lib/experience-questions";
-import { againLabel } from "@/components/experience-breakdown";
 import { reviewWindowDays, type ExperienceReview } from "@/lib/home-sharing-experiences";
 import { z } from "zod";
 import { HqActions } from "@/components/admin-actions";
@@ -154,7 +152,6 @@ export default async function HqOperationsPage({ searchParams }: { searchParams:
   } else if (section === "experiences") {
     const selected = z.uuid().safeParse(arrangement);
     const disputed = status === "disputed";
-    const unseenNo = status === "no";
     const [arrangements, metrics, history] = await Promise.all([
       arrangement !== undefined && !selected.success ? [] : db<{
         id: string; title: string; host: string | null; guest: string | null;
@@ -176,8 +173,7 @@ export default async function HqOperationsPage({ searchParams }: { searchParams:
             ${selected.success ? db`AND s.arrangement_id=${selected.data}` : db``}
           GROUP BY s.arrangement_id
         )
-        SELECT * FROM grouped a WHERE ${disputed ? db`cardinality(a.denied_by)>0 AND` : unseenNo ? db`` : db`a.completed OR`}
-          EXISTS (SELECT 1 FROM reviews r WHERE r.arrangement_id=a.id ${unseenNo ? db`AND r.recommendation='no' AND r.hq_seen_at IS NULL` : db``})
+        SELECT * FROM grouped a WHERE ${disputed ? db`cardinality(a.denied_by)>0 AND` : db`a.completed OR`} EXISTS (SELECT 1 FROM reviews r WHERE r.arrangement_id=a.id)
         ORDER BY a.end_day DESC NULLS LAST, a.id LIMIT ${pageSize + 1} OFFSET ${selected.success ? 0 : offset}
       `,
       db`
@@ -191,9 +187,6 @@ export default async function HqOperationsPage({ searchParams }: { searchParams:
         )
         SELECT p.role,count(*)::integer AS eligible,count(r.id)::integer AS submitted,
           count(*) FILTER (WHERE r.recommendation='absolutely')::integer AS again,
-          count(*) FILTER (WHERE r.answers->>2 IS NOT NULL)::integer AS communication_answers,
-          count(*) FILTER (WHERE r.answers->>3 IS NOT NULL)::integer AS fairness_answers,
-          count(*) FILTER (WHERE r.answers->>0 IS NOT NULL OR r.answers->>3 IS NOT NULL)::integer AS care_answers,
           count(*) FILTER (WHERE r.answers->>2 IN ('partly','no'))::integer AS communication,
           count(*) FILTER (WHERE p.role='guest' AND r.answers->>3 IN ('partly','no'))::integer AS fairness,
           count(*) FILTER (WHERE p.role='host' AND (r.answers->>0 IN ('partly','no') OR r.answers->>3 IN ('partly','no')))::integer AS care
@@ -201,20 +194,20 @@ export default async function HqOperationsPage({ searchParams }: { searchParams:
         GROUP BY p.role
       `,
       db`SELECT actor_id,action,target,reason,created_at FROM hq_audit
-         WHERE action IN ('experience-hide','experience-restore','experience-remove-reply','experience-seen','stay-counts') ORDER BY created_at DESC LIMIT 100`,
+         WHERE action IN ('experience-hide','experience-restore','stay-counts') ORDER BY created_at DESC LIMIT 100`,
     ]);
     const displayed = arrangements.slice(0, pageSize);
     const arrangementIds = displayed.map(row => row.id);
     const [reviews, concerns] = arrangementIds.length ? await Promise.all([
       db<{
         id: number; arrangement_id: string; by_host: boolean; answers: ExperienceReview["answers"];
-        recommendation: ExperienceReview["recommendation"]; body: string; reply: string | null; author: string | null; subject: string | null; hq_seen_at: Date | null;
+        recommendation: ExperienceReview["recommendation"]; body: string; author: string | null;
         author_visible: boolean; created_at: Date; published_at: Date | null; hidden_at: Date | null;
       }[]>`
-        SELECT r.id,r.arrangement_id,coalesce(r.kept_by_host,r.author_id=s.host_id) AS by_host,r.answers,r.recommendation,r.body,r.reply,r.hq_seen_at,
-          coalesce(u.name,'Former member') AS author,about.name AS subject,r.author_id IS NULL OR (u.member_status='member' AND NOT u.is_banned) AS author_visible,
+        SELECT r.id,r.arrangement_id,r.author_id=s.host_id AS by_host,r.answers,r.recommendation,r.body,
+          u.name AS author,u.member_status='member' AND NOT u.is_banned AS author_visible,
           r.created_at,r.published_at,r.hidden_at
-        FROM reviews r JOIN stays s ON s.id=r.stay_id LEFT JOIN users u ON u.id=r.author_id JOIN users about ON about.id=r.subject_id
+        FROM reviews r JOIN stays s ON s.id=r.stay_id JOIN users u ON u.id=r.author_id
         WHERE r.arrangement_id IN ${db(arrangementIds)} ORDER BY r.created_at,r.id
       `,
       db<{ id: number; arrangement_id: string }[]>`
@@ -226,7 +219,7 @@ export default async function HqOperationsPage({ searchParams }: { searchParams:
     const reviewTimestamp = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Berlin" });
     const proportion = (value: number, total: number) => total ? `${Math.round(100 * value / total)}% (${value}/${total})` : "No responses";
     body = <>
-      {(arrangement !== undefined || disputed || unseenNo) && <Link className="v6-link" href={operationsUrl("experiences")}>All stay reviews</Link>}
+      {(arrangement !== undefined || disputed) && <Link className="v6-link" href={operationsUrl("experiences")}>All stay reviews</Link>}
       {displayed.length === 0 && <p className="my-4 text-ink-muted">No reviewable stays found.</p>}
       <div className="my-4 space-y-4">{displayed.map(stay => {
         const deadline = stay.completed && stay.end_day !== null ? stay.end_day + reviewWindowDays : null;
@@ -265,18 +258,7 @@ export default async function HqOperationsPage({ searchParams }: { searchParams:
                 {published && !stay.denied_by.length && <p>Publication {row.published_at ? reviewTimestamp.format(new Date(row.published_at))
                   : deadline !== null ? <>{formatDay(deadline)} · Review window ended</> : null}</p>}
                 {visibility === "Awaiting publication" && deadline !== null && <p>Publishes when both review or on {formatDay(deadline)}.</p>}
-                <p className="font-medium">{againLabel(row.recommendation, row.subject?.trim().split(/\s+/)[0] || "this member", row.by_host ? "guest" : "host")}</p>
-                {row.body && <p className="whitespace-pre-wrap break-words">{row.body}</p>}
-                {row.reply && <p className="whitespace-pre-wrap break-words">Reply: {row.reply}</p>}
-                {row.answers.some(Boolean) && <dl className="text-ink-muted">{experienceQuestions[row.by_host ? "host" : "guest"].map((question, index) => {
-                  const answer = row.answers[index];
-                  return answer && <div key={question}><dt className="inline">{question}</dt> <dd className="inline font-medium text-ink">{experienceAnswerLabels[answer]}</dd></div>;
-                })}</dl>}
-                {hqCanWrite(admin) && row.recommendation === "no" && !row.hq_seen_at && <form method="post" action="/api/admin/experiences">
-                  <input type="hidden" name="id" value={row.id} />
-                  <input type="hidden" name="action" value="seen" />
-                  <button className="btn btn-primary">I’ve looked at this “No”</button>
-                </form>}
+                <p className="whitespace-pre-wrap break-words">{row.answers.join(" · ")}<br />{row.recommendation}<br />{row.body}</p>
                 {hqCanWrite(admin) && <details>
                   <summary className="cursor-pointer">Moderation actions</summary>
                   <form method="post" action="/api/admin/experiences" className="mt-2">
@@ -285,12 +267,6 @@ export default async function HqOperationsPage({ searchParams }: { searchParams:
                     <label className="block text-sm">Reason<input name="reason" className="field" maxLength={500} required /></label>
                     <button className="btn btn-secondary mt-2">{row.hidden_at ? "Restore review" : "Hide review"}</button>
                   </form>
-                  {row.reply && <form method="post" action="/api/admin/experiences" className="mt-2">
-                    <input type="hidden" name="id" value={row.id} />
-                    <input type="hidden" name="action" value="remove-reply" />
-                    <label className="block text-sm">Reason<input name="reason" className="field" maxLength={500} required /></label>
-                    <button className="btn btn-secondary mt-2">Remove reply</button>
-                  </form>}
                 </details>}
               </div>;
             })}
@@ -303,8 +279,8 @@ export default async function HqOperationsPage({ searchParams }: { searchParams:
       <h2 className="v6-h2 mt-5">Community feedback</h2>
       <Table columns={["Role","Participation","Would share again","Communication concerns","Fairness concerns","Care concerns"]}
         rows={metrics.map(row => [row.role,proportion(row.submitted,row.eligible),proportion(row.again,row.submitted),
-          proportion(row.communication,row.communication_answers),row.role === "guest" ? proportion(row.fairness,row.fairness_answers) : "Guest question",
-          row.role === "host" ? proportion(row.care,row.care_answers) : "Host questions"])} />
+          proportion(row.communication,row.submitted),row.role === "guest" ? proportion(row.fairness,row.submitted) : "Guest question",
+          row.role === "host" ? proportion(row.care,row.submitted) : "Host questions"])} />
       <h2 className="v6-h2 mt-5">Moderation history</h2>
       <Table columns={["Review","Action","Staff","Reason","Date"]} rows={history.map(row => [row.target,hqActionLabel(row.action),row.actor_id,row.reason,date(row.created_at)])} />
     </>;

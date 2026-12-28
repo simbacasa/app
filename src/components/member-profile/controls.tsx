@@ -203,7 +203,7 @@ export function ProfileAccountActions({ telegramHandle, telegramLinked, isBanned
         {!isBanned && <section className="border-t border-line pt-3">
           {confirming ? <>
             <h3 className="v6-h2">{de ? "Konto endgültig löschen?" : "Delete your account permanently?"}</h3>
-            <p className="mt-1 text-sm text-ink-muted">{de ? "Dein Profil, deine Angebote, Gesuche, Fotos und zugehörigen Telegram-Beiträge werden gelöscht. Bewertungen, die du geschrieben hast, bleiben ohne deinen Namen und dein Foto stehen. Bewertungen über dich werden gelöscht. Meldungen über andere Personen bleiben ohne deinen Namen erhalten." : "Your profile, homes, searches, photos and their posts in the Telegram group are removed. Reviews you wrote stay without your name and photo. Reviews about you are deleted. Reports you sent about others are kept without your name."}</p>
+            <p className="mt-1 text-sm text-ink-muted">{de ? "Dein Profil, deine Angebote, Gesuche, Fotos und zugehörigen Telegram-Beiträge werden gelöscht. Meldungen über andere Personen bleiben ohne deinen Namen erhalten." : "Your profile, homes, searches, photos and their posts in the Telegram group are removed. Reports you sent about others are kept without your name."}</p>
             {paidMembership && <div className="mt-3 space-y-2 border border-petrol bg-paper p-3 text-sm">
               <p className="font-medium">{de ? "Deine Mitgliedschaft endet sofort. Nicht genutzte Tage erstatten wir nicht." : "Your membership ends straight away and we don’t refund unused days."}</p>
               <p>{de ? <>Möchtest du die bezahlte Zeit noch nutzen? Dann <Link href="/membership/cancel?lang=de" className="v6-link">kündige</Link> und lösche dein Konto später.</>
