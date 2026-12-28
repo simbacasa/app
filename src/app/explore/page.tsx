@@ -1,7 +1,7 @@
 import { catchUpOnVisit } from "@/lib/catch-up";
 import { after } from "next/server";
-import { SharePost } from "@/components/post-sharing";
-import { activeSharedPostOwner } from "@/lib/shared-posts";
+import { ShareOwnPost } from "@/components/post-sharing";
+import { shareablePosts } from "@/lib/shared-posts";
 import { accommodationQuote, browsingRate, recurringCostsUnknown } from "@/lib/accommodation-cost";
 import { budgetPerNight, withinBudget } from "@/lib/pricing";
 import { convertIndicative, searchCurrencyFor } from "@/lib/exchange-rates";
@@ -108,7 +108,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
   const today = todayInBerlin();
   const de = locale === "de";
   let launchPost = false;
-  let publishedSharePath: string | null = null;
+  let ownSharing: boolean | undefined;
   if (viewer && typeof raw.posted === "string" && /^\d+$/.test(raw.posted)) {
     const id = Number(raw.posted);
     if (Number.isSafeInteger(id) && id <= 2_147_483_647) {
@@ -119,7 +119,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
           .where(and(eq(housingRequests.id, id), eq(housingRequests.seekerId, viewer.id)));
       launchPost = post?.free ?? false;
       const kind = tab === "people" ? "offer" : "search";
-      if (post && await activeSharedPostOwner(kind, id) === viewer.id) publishedSharePath = `/share/${kind}/${id}`;
+      if (post) ownSharing = (await shareablePosts(kind === "offer" ? [id] : [], kind === "search" ? [id] : []))[kind].get(id);
     }
   }
 
@@ -360,8 +360,8 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
           <Link href={tab === "people" ? `/listing/${raw.posted}` : `/requests/${raw.posted}`} className="v6-link">
             {tab === "people" ? "See your post" : "See your search"}
           </Link>
-          {publishedSharePath && <div>
-            <SharePost path={publishedSharePath} title={tab === "people" ? "Share your home offer" : "Share your home search"} />
+          {ownSharing !== undefined && <div className="mt-3">
+            <ShareOwnPost kind={tab === "people" ? "offer" : "search"} id={Number(raw.posted)} isPublic={ownSharing} title={tab === "people" ? "Share your home offer" : "Share your home search"} />
           </div>}
           {launchPost && <p className="mt-3">
             This post can stay live through its dates. If you’d like to support SimbaCasa,{" "}

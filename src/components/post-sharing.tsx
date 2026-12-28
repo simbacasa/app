@@ -1,28 +1,108 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { RetroDialog } from "./v6/retro-dialog";
 import type { SharedPostKind } from "@/lib/shared-posts";
 import { sharingImagePath, type PersonalArtwork } from "@/lib/sharing-paths";
 
+function ShareIcon() {
+  return <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" shapeRendering="crispEdges">
+    <path d="M9 1h2v2h2v2h-2v2H9V7H6v1H4v2H2v3H1V9h1V7h2V5h2V4h3z" />
+  </svg>;
+}
+
+/** Share a post that anyone may already see. */
 export function SharePost({ path, title, detail }: { path: string; title: string; detail?: string }) {
   const [open, setOpen] = useState(false);
   const kind = path.startsWith("/share/search/") ? "search" : "offer";
   return <>
     <button type="button" className="v6-link inline-flex min-h-11 items-center gap-2 text-sm" aria-haspopup="dialog"
       onClick={() => setOpen(true)}>
-      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" shapeRendering="crispEdges">
-        <path d="M9 1h2v2h2v2h-2v2H9V7H6v1H4v2H2v3H1V9h1V7h2V5h2V4h3z" />
-      </svg>
+      <ShareIcon />
       Share post
     </button>
-    {open && <ShareWindow kind={kind} path={path} title={title} detail={detail} onClose={() => setOpen(false)} />}
+    {open && <RetroDialog title="Share post" onClose={() => setOpen(false)} wide lockScroll seafoam compactTitleBar>
+      <ShareOptions kind={kind} path={path} title={title} detail={detail} />
+    </RetroDialog>}
   </>;
 }
 
+/** Share your own post. Until the owner has said yes, only members can open its link. */
+export function ShareOwnPost({ kind, id, title, detail, isPublic, className = "btn btn-secondary" }: {
+  kind: SharedPostKind; id: number; title: string; detail?: string; isPublic: boolean; className?: string;
+}) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [everyone, setEveryone] = useState(isPublic);
+  const [saved, setSaved] = useState(isPublic);
+  const [choosing, setChoosing] = useState(!isPublic);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  // The edit form can change it too.
+  if (saved !== isPublic) {
+    setSaved(isPublic);
+    setEveryone(isPublic);
+  }
+
+  function start() {
+    setChoosing(!everyone);
+    setError("");
+    setOpen(true);
+  }
+
+  async function choose(next: boolean) {
+    setError("");
+    if (next !== everyone) {
+      setBusy(true);
+      try {
+        const response = await fetch(`/api/post-sharing/${kind}/${id}`, {
+          method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ isPublic: next }),
+        });
+        if (!response.ok) throw new Error();
+        setEveryone(next);
+        router.refresh();
+      } catch {
+        setError("Couldn’t change that. Please try again.");
+        return;
+      } finally { setBusy(false); }
+    }
+    setChoosing(false);
+  }
+
+  return <>
+    <button type="button" className={`${className} gap-2`} aria-haspopup="dialog" aria-label={`Share ${title}`} onClick={start}>
+      <ShareIcon /> Share
+    </button>
+    {open && <RetroDialog title="Share post" onClose={() => { if (!busy) setOpen(false); }} busy={busy} wide lockScroll seafoam compactTitleBar>
+      {choosing ? <div className="space-y-3">
+        <h2 className="v6-h2">Who can open your link?</h2>
+        <button type="button" className={choiceClass} disabled={busy} onClick={() => void choose(true)}>
+          <span className="block font-medium text-petrol">Anyone with the link</span>
+          <span className="block text-sm text-ink-muted">Friends outside SimbaCasa see a short preview of your post. Your profile, address and contact details stay private.</span>
+        </button>
+        <button type="button" className={choiceClass} disabled={busy} onClick={() => void choose(false)}>
+          <span className="block font-medium text-petrol">SimbaCasa members only</span>
+          <span className="block text-sm text-ink-muted">People need to sign in to see your post.{everyone && " Your public link stops working, but copies already shared may remain."}</span>
+        </button>
+        {error && <p role="alert" className="text-sm">{error}</p>}
+      </div> : <ShareOptions kind={kind} path={everyone ? `/share/${kind}/${id}` : kind === "offer" ? `/listing/${id}` : `/requests/${id}`}
+        title={title} detail={detail} membersOnly={!everyone} audience={<p className="flex flex-wrap items-center gap-x-2 text-sm">
+          {everyone ? "Anyone with the link can see a short preview." : "Only SimbaCasa members can open this link."}
+          <button type="button" className="v6-link min-h-11" onClick={() => setChoosing(true)}>Change</button>
+        </p>} />}
+    </RetroDialog>}
+  </>;
+}
+
+const choiceClass = "block w-full space-y-1 border border-line-strong bg-paper px-4 py-3 text-left hover:border-petrol hover:bg-petrol-tint focus-visible:outline-2";
+
 const artworkLabels = { illustration: "SimbaCasa illustration", photo: "My profile picture", lion: "My little lion" } as const;
 
-function ShareWindow({ kind, path, title, detail, onClose }: { kind: SharedPostKind; path: string; title: string; detail?: string; onClose: () => void }) {
+function ShareOptions({ kind, path, title, detail, audience, membersOnly = false }: {
+  kind: SharedPostKind; path: string; title: string; detail?: string; audience?: ReactNode; membersOnly?: boolean;
+}) {
   const url = new URL(path, window.location.origin).href;
   const [message, setMessage] = useState("");
   const [options, setOptions] = useState<PersonalArtwork[]>([]);
@@ -113,20 +193,21 @@ function ShareWindow({ kind, path, title, detail, onClose }: { kind: SharedPostK
   const image = artwork === "illustration" ? sharingImagePath(path, "portrait")
     : preview?.artwork === artwork ? preview.url : undefined;
 
-  return <RetroDialog title="Share post" onClose={onClose} wide lockScroll seafoam compactTitleBar>
-    <div className="space-y-4">
+  return <div className="space-y-4">
       <div><h2 className="v6-h2 break-words">{title}</h2>{detail && <p className="text-sm text-ink-muted">{detail}</p>}</div>
       <section className="space-y-2" aria-label="Share link">
         <h3 className="v6-h3">Share link</h3>
+        {audience}
         <input ref={linkField} aria-label="Post link" className="field text-sm" readOnly value={url} onFocus={event => event.currentTarget.select()} />
         <div className="flex flex-wrap gap-2">
-          <button type="button" className="btn btn-secondary" onClick={() => void share(false)}>Copy link</button>
+          <button type="button" className="btn btn-primary" onClick={() => void share(false)}>Copy link</button>
           <a className="btn btn-secondary" target="_blank" rel="noopener noreferrer" href={`https://wa.me/?text=${encodeURIComponent(url)}`}>WhatsApp</a>
           <a className="btn btn-secondary" target="_blank" rel="noopener noreferrer" href={`https://t.me/share/url?url=${encodeURIComponent(url)}`}>Telegram</a>
           {typeof navigator.share === "function" && <button type="button" className="btn btn-secondary" onClick={() => void share(true)}>Share…</button>}
         </div>
+        {message && <p role="status" className="text-sm">{message}</p>}
       </section>
-      <section className="space-y-2" aria-label="Share image">
+      {!membersOnly && <section className="space-y-2" aria-label="Share image">
         <h3 className="v6-h3">Share image</h3>
         <div className="grid items-start grid-cols-[minmax(66px,28%)_minmax(0,1fr)] gap-2 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-4">
           <div className="aspect-[4/5] grid place-items-center bg-paper">
@@ -154,10 +235,8 @@ function ShareWindow({ kind, path, title, detail, onClose }: { kind: SharedPostK
             <p className="text-sm text-ink-muted">For Instagram Stories, save the story and add the copied post link with Instagram’s link sticker.</p>
           </div>
         </div>
-      </section>
-      {message && <p role="status" className="text-sm">{message}</p>}
-    </div>
-  </RetroDialog>;
+      </section>}
+    </div>;
 }
 
 export function RequestPostInvitation({ kind, postId }: { kind: SharedPostKind; postId: number }) {

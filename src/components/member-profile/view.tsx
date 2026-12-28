@@ -13,6 +13,10 @@ import { publishedSearchHomeTypes } from "@/lib/home-type-copy";
 import { formatOpenEnded } from "@/lib/open-ended-availability";
 import { formatFlexibleDuration } from "@/lib/flexible-search";
 import { requestPeriods } from "@/lib/request-periods";
+import { ShareOwnPost } from "@/components/post-sharing";
+import { PostEditLink } from "@/components/post-edit-link";
+import { postEditorHref } from "@/lib/my-posts-navigation";
+import type { SharedPostKind } from "@/lib/shared-posts";
 import { MemberListingRow } from "@/components/member-listing-row";
 import { todayInBerlin } from "@/lib/dates";
 import { formatRate, readFixedStayPrice } from "@/lib/pricing";
@@ -77,7 +81,7 @@ export async function MemberProfile({ id, lang, owner, next, editProfile }: {
     showExperiences ? publishedExperiences(id) : [],
     showExperiences ? completedExperienceCount(id) : 0,
     db.select({
-      id: listings.id, title: listings.title, address: listings.address, neighbourhood: listings.neighbourhood, city: listings.city, country: listings.country,
+      id: listings.id, isPublic: listings.allowPublicSharing, title: listings.title, address: listings.address, neighbourhood: listings.neighbourhood, city: listings.city, country: listings.country,
       currency: listings.currency, openEndedStartDay: listings.openEndedStartDay, minNights: listings.minNights, fixedStayCents: listings.fixedStayCents,
       fixedStayStartDay: listings.fixedStayStartDay, fixedStayEndDay: listings.fixedStayEndDay, priceNightCents: listings.priceNightCents,
       priceWeekCents: listings.priceWeekCents, priceMonthCents: listings.priceMonthCents,
@@ -86,7 +90,7 @@ export async function MemberProfile({ id, lang, owner, next, editProfile }: {
     }).from(listings).innerJoin(users, eq(listings.hostId, users.id))
       .where(and(eq(listings.hostId, id), liveOfferFilter(today)))
       .orderBy(desc(listings.createdAt), desc(listings.id)),
-    db.select({ request: requestFields }).from(housingRequests).innerJoin(users, eq(housingRequests.seekerId, users.id))
+    db.select({ request: requestFields, isPublic: housingRequests.allowPublicSharing }).from(housingRequests).innerJoin(users, eq(housingRequests.seekerId, users.id))
       .where(and(eq(housingRequests.seekerId, id), liveSearchFilter(today)))
       .orderBy(desc(housingRequests.createdAt), desc(housingRequests.id)),
     owner && !owner.isBanned ? loadPersonalMembership(id) : null,
@@ -119,6 +123,12 @@ export async function MemberProfile({ id, lang, owner, next, editProfile }: {
     offers: isSelf ? "Homes I’m sharing." : `Homes ${firstName} is sharing.`,
     searches: isSelf ? "Homes I’m looking for." : `Homes ${firstName} is looking for.`,
   };
+
+  const ownActions = (kind: SharedPostKind, postId: number, title: string, city: string, isPublic: boolean) => isSelf && <>
+    <PostEditLink href={postEditorHref(kind === "offer" ? `/listing/${postId}` : `/requests/${postId}`, null, "profile", de)}
+      aria-label={`${de ? "Bearbeiten" : "Edit"}: ${title}`} className="btn btn-secondary">{de ? "Bearbeiten" : "Edit"}</PostEditLink>
+    <ShareOwnPost kind={kind} id={postId} title={title} detail={city} isPublic={isPublic} />
+  </>;
 
   const showSupport = Boolean(owner && !owner.isBanned && supportPreviewEnabled());
 
@@ -202,7 +212,8 @@ export async function MemberProfile({ id, lang, owner, next, editProfile }: {
                     startDay: Math.max(period.startDay, today), endDay: period.endDay,
                   }))}
                   preferences={place.openEndedStartDay != null ? formatOpenEnded(place.openEndedStartDay, place.minNights, locale) : undefined}
-                  price={formatAdvertisedPrice({ ...place, fixedStayPrice: fixed }, place.currency, locale) || null} locale={locale} />
+                  price={formatAdvertisedPrice({ ...place, fixedStayPrice: fixed }, place.currency, locale) || null} locale={locale}
+                  actions={ownActions("offer", place.id, place.title, place.city, place.isPublic)} />
               );
             })} de={de} />
         </section>
@@ -211,7 +222,7 @@ export async function MemberProfile({ id, lang, owner, next, editProfile }: {
       {searches.length > 0 && (
         <section className="mt-4 sm:mt-5">
           <h2 className="v6-h2">{headings.searches}</h2>
-          <ProfilePostList items={searches.map(({ request }) => (
+          <ProfilePostList items={searches.map(({ request, isPublic }) => (
               <MemberListingRow key={request.id} href={`/requests/${request.id}${localeQuery}`}
                 title={searchTitles[request.roomType]}
                 location={[...request.areas.filter((area) => area !== request.city), request.city].join(", ")}
@@ -225,7 +236,7 @@ export async function MemberProfile({ id, lang, owner, next, editProfile }: {
                 ].filter(Boolean).join(" · ")}
                 price={request.maxBudgetCents !== null && request.budgetPeriod
                   ? `${de ? "Bis zu" : "Up to"} ${formatRate(request.maxBudgetCents, request.budgetPeriod, request.currency)}` : null}
-                locale={locale} />
+                locale={locale} actions={ownActions("search", request.id, `Looking for a home in ${request.city}`, request.city, isPublic)} />
             ))} de={de} />
         </section>
       )}

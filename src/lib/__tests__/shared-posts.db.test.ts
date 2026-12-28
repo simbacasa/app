@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { getSql } from "@/db";
 import { createListing, createRequest, createUser, hasTestDatabase, testSql } from "@/test/db-fixtures";
-import { activeSharedPostOwner, loadSharedPost, shareablePosts, sharedCoverKey } from "../shared-posts";
+import { activeSharedPostOwner, loadSharedPost, setPublicSharing, shareablePosts, sharedCoverKey } from "../shared-posts";
 import { answerSharedInvitation, beginSharedInvitation, sharedInvitationInbox, verifySharedInvitation } from "../shared-invitation-requests";
 import { sendAccountEmail } from "../billing-email";
 import { findInviter } from "../invites";
@@ -40,10 +40,14 @@ it.skipIf(!hasTestDatabase)("shares only public offer and search data and stops 
   expect(await loadSharedPost("search", search)).toBeNull();
   expect(await sharedCoverKey(offer)).toBeNull();
   expect(await activeSharedPostOwner("offer", offer)).toBeNull();
-  expect(await shareablePosts([offer], [search])).toEqual({ offer: new Set(), search: new Set() });
-  await db`update listings set allow_public_sharing=true where id=${offer}`;
-  await db`update housing_requests set allow_public_sharing=true where id=${search}`;
-  expect(await shareablePosts([offer], [search])).toEqual({ offer: new Set([offer]), search: new Set([search]) });
+  expect(await shareablePosts([offer], [search])).toEqual({ offer: new Map([[offer, false]]), search: new Map([[search, false]]) });
+  expect(await setPublicSharing("offer", offer, other, true)).toBe(false);
+  expect(await setPublicSharing("search", search, other, true)).toBe(false);
+  expect(await loadSharedPost("offer", offer)).toBeNull();
+  expect(await loadSharedPost("search", search)).toBeNull();
+  expect(await setPublicSharing("offer", offer, host, true)).toBe(true);
+  expect(await setPublicSharing("search", search, host, true)).toBe(true);
+  expect(await shareablePosts([offer], [search])).toEqual({ offer: new Map([[offer, true]]), search: new Map([[search, true]]) });
   expect(await loadSharedPost("offer", offer)).toMatchObject({
     title: "Light-filled Templin room", place: "Berlin · Lake district", price: expect.stringContaining("40"),
     people: "Up to 2 people", cover: `/api/shared-cover/${offer}`,
@@ -58,6 +62,7 @@ it.skipIf(!hasTestDatabase)("shares only public offer and search data and stops 
   expect(await loadSharedPost("offer", offer)).toBeNull();
   await db`update listings set allow_public_sharing=true where id=${offer}`;
   await db`update listings set status='paused' where id=${offer}`;
+  expect((await shareablePosts([offer], [])).offer.size).toBe(0);
   expect(await loadSharedPost("offer", offer)).toBeNull();
   expect(await sharedCoverKey(offer)).toBeNull();
   await db`update listings set status='published' where id=${offer}`;
