@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { MyPostsLink } from "@/components/my-posts-back";
 import { Notification } from "@/components/v6/notification";
-import { TOO_MANY_LISTINGS } from "@/lib/listing-rules";
+import { HOME_IN_CITY_ALREADY, TOO_MANY_LISTINGS } from "@/lib/listing-rules";
 import type { PublishingKind } from "@/lib/publishing-types";
 import { TOO_MANY_SEARCHES } from "@/lib/request-rules";
 
@@ -38,6 +38,12 @@ export function PutBackRefusal({ kind, failure, linkToPosts = false, className }
   if (failure.error === TOO_MANY_LISTINGS || failure.error === TOO_MANY_SEARCHES) {
     return <Notification tone="error" className={className} title={`You already have two ${posts[kind]} online.`}>
       <p>To put this one back up, pause one of your two {posts[kind]} first.</p>
+      {linkToPosts && <MyPostsLink className="btn btn-secondary mt-3">Manage my posts</MyPostsLink>}
+    </Notification>;
+  }
+  if (failure.error === HOME_IN_CITY_ALREADY) {
+    return <Notification tone="error" className={className} title="You already have a home online in this city.">
+      <p>To put this one back up, pause the other one first.</p>
       {linkToPosts && <MyPostsLink className="btn btn-secondary mt-3">Manage my posts</MyPostsLink>}
     </Notification>;
   }

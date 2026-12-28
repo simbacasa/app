@@ -14,6 +14,8 @@ export const MAX_ACTIVE_LISTINGS = 2;
 export const TOO_MANY_LISTINGS =
   "You already have two homes online. Take one offline first.";
 
+export const HOME_IN_CITY_ALREADY = "You already have an active home offer in this city.";
+
 /**
  * At most this many new posts in 24 hours per member, homes and searches together (Boris, 27 Dec 2026).
  * Each one goes to the Telegram group. Putting a closed post back up counts, and deleting one doesn't give it back.

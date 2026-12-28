@@ -16,7 +16,7 @@ import { listingGraceExists, paidListingVisibility } from "./listing-visibility-
 import { and, count, eq, gt, ne, sql } from "drizzle-orm";
 import { getDb, getServiceDb } from "@/db";
 import { availabilityBlocks, housingRequests, listingPublicationEntitlements, listings, publicationAttempts, users } from "@/db/schema";
-import { MAX_ACTIVE_LISTINGS, MAX_NEW_POSTS_A_DAY, TOO_MANY_LISTINGS, TOO_MANY_NEW_POSTS } from "./listing-rules";
+import { HOME_IN_CITY_ALREADY, MAX_ACTIVE_LISTINGS, MAX_NEW_POSTS_A_DAY, TOO_MANY_LISTINGS, TOO_MANY_NEW_POSTS } from "./listing-rules";
 import { MAX_ACTIVE_SEARCHES, TOO_MANY_SEARCHES } from "./request-rules";
 import { todayInBerlin } from "./dates";
 import { clearPause, publishingNow } from "./publishing-rights";
@@ -43,7 +43,7 @@ export class DailyPostLimitError extends Refusal {
 }
 
 export class OfferCityLimitError extends Refusal {
-  constructor() { super("You already have an active home offer in this city."); }
+  constructor() { super(HOME_IN_CITY_ALREADY); }
 }
 
 export async function activeOfferInCity(db: Executor, userId: string, city: string, country: string, exceptId?: number) {
