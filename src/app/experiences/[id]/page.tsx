@@ -34,7 +34,7 @@ export default async function ExperiencePage({ params, searchParams }: { params:
   }));
   const applicable = periods.filter(period => !period.cancelled_at);
   const started = applicable.some(period => period.starts_on === null || period.starts_on <= today);
-  return <ExperienceWindow id={id.data} viewerId={viewer.id} name={other.name} image={other.image} profileSticker={other.profileSticker}
+  return <ExperienceWindow id={id.data} viewerId={viewer.id} profileHref={available && other.id ? `/members/${encodeURIComponent(other.id)}` : null} name={other.name} image={other.image} profileSticker={other.profileSticker}
     city={city} dates={dates} asHost={asHost} reviewOpen={Boolean(window?.open && !own?.published_at && available)}
     denied={denied} canDeny={applicable.length > 0 && !own && !periods.some(period => period.hq_confirmed_at) && (!asHost || started) && !(window && today >= window.deadline)}
     available={available} askWhatsWrong={wrong === "1"} free={free.flatMap(period => period.nights.map(night => formatRange(night.startDay, night.endDay)))}

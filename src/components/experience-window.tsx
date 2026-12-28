@@ -16,9 +16,9 @@ const questions = {
 const answerChoices = [["yes", "Yes"], ["partly", "Partly"], ["no", "No"]] as const;
 const recommendationChoices = [["absolutely", "Absolutely"], ["maybe", "Maybe"], ["no", "No"]] as const;
 
-export function ExperienceWindow({ id, viewerId, name, image, profileSticker, city, dates, asHost, reviewOpen, reviewDeadline, reviewOpensOn, initial, published, reportHref,
+export function ExperienceWindow({ id, viewerId, profileHref, name, image, profileSticker, city, dates, asHost, reviewOpen, reviewDeadline, reviewOpensOn, initial, published, reportHref,
   denied, canDeny, askWhatsWrong, free, rented, available }: {
-  id: string; viewerId: string; name: string; image: string | null; profileSticker: StickerPreferences | null; city: string | null;
+  id: string; viewerId: string; profileHref: string | null; name: string; image: string | null; profileSticker: StickerPreferences | null; city: string | null;
   dates: { id: number; label: string; cancelled: boolean; canCancel: boolean; change: { startsOn: string; endsOn: string; earliestEnd: string } | null }[];
   asHost: boolean; reviewOpen: boolean; reviewDeadline: string | null; reviewOpensOn: string | null; initial?: ExperienceReview; published: boolean; reportHref: string | null;
   /** Who told us that the stay didn't take place. */
@@ -103,7 +103,9 @@ export function ExperienceWindow({ id, viewerId, name, image, profileSticker, ci
     </div> : <div className="space-y-4">
       <h1 className="v6-h2">{showReview ? (asHost ? "How was sharing your home?" : "How was your stay?") : "Your stay details"}</h1>
       <div className="flex items-start gap-4">
-        <ProfileSticker size="compact" name={name} image={image} preferences={profileSticker} />
+        {profileHref ? <Link href={profileHref} aria-label={`View ${name}’s profile`} className="block w-24 max-w-[40%] flex-none">
+          <ProfileSticker size="compact" name={name} image={image} preferences={profileSticker} />
+        </Link> : <ProfileSticker size="compact" name={name} image={image} preferences={profileSticker} />}
         <div className="min-w-0 flex-1 space-y-1">
           {city && <p className="v6-h2 text-petrol">{city}</p>}
           <ul className="text-sm text-ink-muted">{dates.map(date => <li key={date.id}>

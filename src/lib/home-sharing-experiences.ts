@@ -242,9 +242,13 @@ export type MemberArrangement = {
   denied: boolean;
   /** This member shares the home, and dates of it are free again. */
   dates_free: boolean;
+  /** The stay is over, reviews are open and this member hasn't written theirs. */
+  review_due: boolean;
+  as_host: boolean;
   outside: boolean;
   dates: Pick<Period, "id" | "starts_on" | "ends_on">[];
   photo_key: string | null;
+  other_id: string | null;
   other_name: string | null;
   other_image: string | null;
   other_sticker: StickerPreferences | null;
@@ -265,6 +269,7 @@ export async function listMemberArrangements(member: string, showMemberDetails: 
         max(ends_on) FILTER (WHERE cancelled_at IS NULL) AS end_day,
         count(*)::integer AS periods, count(cancelled_at)::integer AS cancelled,
         bool_or(denied AND cancelled_at IS NULL) AS denied, coalesce(bool_or(free_again),false) AS dates_free, bool_or(guest_outside) AS outside,
+        bool_or(host_id=${member}) AS as_host, bool_or(cancelled_at IS NULL AND ends_on IS NULL) AS end_unknown,
         max(created_at) AS created_at,
         (array_agg(listing_id ORDER BY cancelled_at NULLS FIRST, starts_on NULLS LAST, id)
           FILTER (WHERE listing_id IS NOT NULL))[1] AS listing_id,
@@ -276,9 +281,11 @@ export async function listMemberArrangements(member: string, showMemberDetails: 
       FROM participant_periods
       GROUP BY arrangement_id ORDER BY max(created_at) DESC, arrangement_id LIMIT 50
     )
-    SELECT a.id, a.title, a.end_day, a.periods, a.cancelled, a.denied, a.dates_free, a.outside,
+    SELECT a.id, a.title, a.end_day, a.periods, a.cancelled, a.denied, a.dates_free, a.outside, a.as_host,
+      coalesce(other.id IS NOT NULL AND NOT a.denied AND NOT a.end_unknown AND a.end_day<=${today} AND a.end_day>${today - reviewWindowDays}
+        AND NOT EXISTS (SELECT 1 FROM reviews r WHERE r.arrangement_id=a.id AND r.author_id=${member}),false) AS review_due,
       coalesce(a.active_dates, a.recorded_dates) AS dates,
-      photo.r2_key AS photo_key, split_part(trim(other.name),' ',1) AS other_name,
+      photo.r2_key AS photo_key, other.id AS other_id, split_part(trim(other.name),' ',1) AS other_name,
       other.image AS other_image, other.profile_sticker AS other_sticker
     FROM arrangements a
     LEFT JOIN users other ON ${showMemberDetails} AND other.id=a.other_id

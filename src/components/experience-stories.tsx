@@ -15,17 +15,17 @@ export function ExperienceStories({ reviews, hostName, showAll = false, ownProfi
   const stories = (entries: readonly Review[]) => entries.map(review =>
     <ExperienceStory review={review} hostName={hostName} ownProfile={ownProfile} key={review.id} />);
   return <>
-    <div className="mt-3 space-y-3">{stories(showAll ? reviews : reviews.slice(0, 3))}</div>
+    <div className="mt-2 space-y-2">{stories(showAll ? reviews : reviews.slice(0, 3))}</div>
     {!showAll && reviews.length > 3 && (
       <ExperienceStoriesDialog count={reviews.length}>
-        <div className="space-y-4 sm:space-y-5">{stories(reviews)}</div>
+        <div className="space-y-3">{stories(reviews)}</div>
       </ExperienceStoriesDialog>
     )}
   </>;
 }
 
 function ExperienceStory({ review, hostName, ownProfile }: { review: Review; hostName?: string; ownProfile: boolean }) {
-  const month = new Date(fromDayNumber(review.end_day)).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
+  const month = new Date(fromDayNumber(review.end_day)).toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" });
   const recommendation = hostName ? {
     absolutely: `Would stay with ${hostName} again.`,
     maybe: `Might stay with ${hostName} again.`,
@@ -39,19 +39,21 @@ function ExperienceStory({ review, hostName, ownProfile }: { review: Review; hos
   const role = review.by_host
     ? ownProfile ? "Hosted you" : "Hosted this member"
     : ownProfile ? "Stayed at your home" : "Stayed at their home";
-  return <article className="grid min-w-0 grid-cols-[minmax(0,4.75rem)_minmax(0,1fr)] items-start gap-3 bg-paper px-2 py-2.5 sm:grid-cols-[minmax(0,6.75rem)_minmax(0,1fr)] sm:gap-4 sm:px-4">
-    <Link href={`/members/${encodeURIComponent(review.author_id)}`} aria-label={`View ${author}’s profile`} className="block min-w-0">
-      <ProfileSticker size="medium" name={author} image={review.author_image} preferences={review.author_sticker} />
+  const profile = `/members/${encodeURIComponent(review.author_id)}`;
+  return <article className="group/review grid min-w-0 max-w-2xl grid-cols-[clamp(3.75rem,21vw,6.5rem)_minmax(0,1fr)] items-start gap-2.5 px-2 py-2 sm:gap-3">
+    <Link href={profile} tabIndex={-1} aria-hidden="true" className="block min-w-0">
+      <ProfileSticker name={author} image={review.author_image} preferences={review.author_sticker} showName={false} />
     </Link>
-    <div className="contents sm:block sm:min-w-0 sm:space-y-2">
-      <p className="min-w-0 self-center font-retro text-lg leading-tight text-ink-muted [overflow-wrap:anywhere]">{hostName ? "Stayed at this home" : role} · {month}</p>
-      <div className="col-span-2 min-w-0 space-y-2 [overflow-wrap:anywhere]">
-        {review.body && <ExperienceReflection text={review.body} />}
-        <p className="flex items-start gap-2 text-sm text-petrol">
-          <span className="mt-0.5 shrink-0"><ResponseIcon response={review.recommendation} /></span>
-          {recommendation[review.recommendation]}
-        </p>
-      </div>
+    <div className="min-w-0 [overflow-wrap:anywhere]">
+      <h3><Link href={profile} aria-label={`View ${author}’s profile`} className="display inline-flex min-h-7 items-center gap-1.5 text-lg leading-tight text-petrol underline-offset-2 hover:underline focus-visible:underline group-has-[a:hover]/review:underline">
+        {author}<span aria-hidden="true">›</span>
+      </Link></h3>
+      <p className="text-sm leading-snug text-ink-muted">{hostName ? "Stayed at this home" : role} · {month}</p>
+      {review.body && <div className="mt-1.5"><ExperienceReflection text={review.body} /></div>}
+      <p className="mt-1.5 flex items-start gap-2 text-sm text-petrol">
+        <span className="mt-0.5 shrink-0"><ResponseIcon response={review.recommendation} /></span>
+        {recommendation[review.recommendation]}
+      </p>
     </div>
   </article>;
 }

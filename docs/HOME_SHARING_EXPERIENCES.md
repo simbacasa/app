@@ -107,3 +107,8 @@ Dry-run the mapping and affected row counts first. Verify Explore, NoticeGlobe, 
 Confirm the city using the country-labelled autocomplete. The recognised neighbourhood list is optional and appears only when supported. An extracted city and neighbourhood are hints until the member confirms the city. Listings show neighbourhood and city, or city and country for city-only offers. Maps use an area overlay. Existing currency and Telegram routing continue to use the resolved country and public city location.
 
 The local Brand Lab offer-location page compares the real form with a known neighbourhood, a city-only choice and a labelled synthetic extraction result. The refined NoticeGlobe comparison supports original, daylight and daylight-with-thread modes with a fixed UTC time and orientation. The symbolic thread uses no member data and stops during discovery or direct globe interaction.
+
+## Where members find their experiences
+
+- Profiles list reviews on the page background, like the homes above them. The photo and first name lead to that member's profile, also in the stay window and on My Posts. The summary leaves out answers nobody gave.
+- **My Posts** shows the member's own stays below their homes and searches. A note at the top appears only while a review can be written or dates of a stay are free again.

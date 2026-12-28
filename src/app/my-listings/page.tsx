@@ -17,7 +17,7 @@ import { formatAdvertisedPrice } from "@/lib/accommodation-cost";
 import { ProfileSticker } from "@/components/profile-sticker";
 import { coverPosition, propertyDetailsSchema } from "@/lib/property-details";
 import { Notification } from "@/components/v6/notification";
-import { MyPostExperiences } from "@/components/my-post-experiences";
+import { ExperiencesToDo, MyPostExperiences } from "@/components/my-post-experiences";
 import { listMemberArrangements } from "@/lib/home-sharing-experiences";
 import { requireMarketplaceAdmission } from "@/lib/access";
 import type { ReactNode } from "react";
@@ -113,7 +113,7 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
         <Notification tone="success" className="mb-8">Thank you. The SimbaCasa team will read it.</Notification>
       )}
 
-      <MyPostExperiences arrangements={arrangements} locale={language} today={today} />
+      <ExperiencesToDo arrangements={arrangements} locale={language} />
       {/* Private check-in after a stay: only the team sees the answers (docs/STAY_FEEDBACK.md). */}
       {feedback.length > 0 && (
         <section aria-label="After your stays" className="mb-12 space-y-3">
@@ -225,6 +225,7 @@ export default async function MyListingsPage({ searchParams }: { searchParams: P
           <Drafts kind="search" drafts={drafts} />
         </MyPostsScene>
       </div>
+      <MyPostExperiences arrangements={arrangements} locale={language} today={today} />
     </div>
   );
 }
