@@ -294,6 +294,14 @@ export async function onStayFeedbackFlagged(feedbackId: number) {
   });
 }
 
+/** A guest asked us to look at a stay the host didn't confirm. The details stay in SimbaCasa HQ. */
+export async function onStayClaimForTeam() {
+  await quietly("tell the admins about an unconfirmed stay", async () => {
+    const admins = await getDb().select({ id: users.id }).from(users).where(eq(users.isAdmin, true));
+    for (const a of admins) await dm(a.id, `A guest asked us to look at a stay their host hasn't confirmed. Have a look${hqLink("/admin/operations?tab=connections")}`);
+  });
+}
+
 /* ------------------------------------------------------------ the webhook */
 
 export interface TelegramUpdate {

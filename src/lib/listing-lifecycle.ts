@@ -2,6 +2,7 @@ import { and, eq, gt, inArray, lte, sql } from "drizzle-orm";
 import { getSql } from "@/db";
 import { availabilityBlocks, flexibleDays, housingRequests, listings } from "@/db/schema";
 import { todayInBerlin } from "./dates";
+import { askAboutOutcome } from "./post-outcomes";
 import { withPostOwnerLock } from "./post-limits";
 import { getRequest } from "./requests";
 import { requestPeriods } from "./request-periods";
@@ -36,6 +37,7 @@ export async function expireListingPeriods(today = todayInBerlin()) {
           checkOut: fallback?.endDay ?? request.checkOut,
           ...(expired ? { status: "expired" as const, pausedReason: null } : {}),
         }).where(eq(housingRequests.id, post.id));
+        if (expired) await askAboutOutcome(tx, post, open);
         return true;
       }
 
@@ -44,7 +46,7 @@ export async function expireListingPeriods(today = todayInBerlin()) {
       if (!offer) return false;
       const removed = await tx.delete(availabilityBlocks)
         .where(and(eq(availabilityBlocks.listingId, post.id), lte(availabilityBlocks.endDay, today)))
-        .returning({ id: availabilityBlocks.id });
+        .returning({ startDay: availabilityBlocks.startDay, endDay: availabilityBlocks.endDay });
       await tx.delete(flexibleDays).where(and(eq(flexibleDays.listingId, post.id), sql`NOT EXISTS (
         SELECT 1 FROM ${availabilityBlocks} WHERE ${availabilityBlocks.listingId}=${post.id}
         AND ${availabilityBlocks.startDay}<=${flexibleDays.day} AND ${availabilityBlocks.endDay}>${flexibleDays.day}
@@ -55,6 +57,7 @@ export async function expireListingPeriods(today = todayInBerlin()) {
         .set({ status: "archived", pausedReason: null })
         .where(and(eq(listings.id, post.id), inArray(listings.status, ["published", "paused"])))
         .returning({ id: listings.id });
+      if (archived.length) await askAboutOutcome(tx, post, removed);
       return removed.length > 0 || archived.length > 0;
     });
     if (touched) changed.push(post);

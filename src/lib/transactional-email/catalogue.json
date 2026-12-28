@@ -739,6 +739,106 @@
       "preheader": "Tell us if it did take place."
     }
   },
+  "stay-question": {
+    "en": {
+      "label": "Is this your guest?",
+      "subject": "Is this your guest?",
+      "heading": "Is this your guest?",
+      "intro": "A member told us they found a home with you. Please confirm it if that’s right.",
+      "action": "Have a look",
+      "window": "Your guest",
+      "preheader": "Tell us if the home and the dates are right."
+    },
+    "de": {
+      "label": "Is this your guest?",
+      "subject": "Is this your guest?",
+      "heading": "Is this your guest?",
+      "intro": "A member told us they found a home with you. Please confirm it if that’s right.",
+      "action": "Have a look",
+      "window": "Your guest",
+      "preheader": "Tell us if the home and the dates are right."
+    }
+  },
+  "stay-answer": {
+    "en": {
+      "label": "Stay not confirmed",
+      "subject": "Your stay isn’t confirmed yet",
+      "heading": "Your stay isn’t confirmed yet.",
+      "intro": "We couldn’t confirm the stay you told us about.",
+      "action": "Have a look",
+      "window": "Your stay",
+      "preheader": "See what you can do."
+    },
+    "de": {
+      "label": "Stay not confirmed",
+      "subject": "Your stay isn’t confirmed yet",
+      "heading": "Your stay isn’t confirmed yet.",
+      "intro": "We couldn’t confirm the stay you told us about.",
+      "action": "Have a look",
+      "window": "Your stay",
+      "preheader": "See what you can do."
+    }
+  },
+  "stay-added": {
+    "en": {
+      "label": "Stay recorded by our team",
+      "subject": "We recorded a stay at your home",
+      "heading": "We recorded a stay at your home.",
+      "intro": "Our team recorded a stay at your home. If this isn’t right, write to us.",
+      "action": "See the stay",
+      "window": "Your guest",
+      "preheader": "See the home and the dates."
+    },
+    "de": {
+      "label": "Stay recorded by our team",
+      "subject": "We recorded a stay at your home",
+      "heading": "We recorded a stay at your home.",
+      "intro": "Our team recorded a stay at your home. If this isn’t right, write to us.",
+      "action": "See the stay",
+      "window": "Your guest",
+      "preheader": "See the home and the dates."
+    }
+  },
+  "home-outcome": {
+    "en": {
+      "label": "Did you find someone?",
+      "subject": "Did you find someone?",
+      "heading": "Did you find someone?",
+      "intro": "The dates of your home have passed. Did someone stay with you?",
+      "action": "Answer",
+      "window": "Your home",
+      "preheader": "Tell us who stayed with you."
+    },
+    "de": {
+      "label": "Did you find someone?",
+      "subject": "Did you find someone?",
+      "heading": "Did you find someone?",
+      "intro": "The dates of your home have passed. Did someone stay with you?",
+      "action": "Answer",
+      "window": "Your home",
+      "preheader": "Tell us who stayed with you."
+    }
+  },
+  "search-outcome": {
+    "en": {
+      "label": "Did you find a home?",
+      "subject": "Did you find a home?",
+      "heading": "Did you find a home?",
+      "intro": "The dates of your search have passed. Did you find a place to stay?",
+      "action": "Answer",
+      "window": "Your search",
+      "preheader": "Tell us whose home it was."
+    },
+    "de": {
+      "label": "Did you find a home?",
+      "subject": "Did you find a home?",
+      "heading": "Did you find a home?",
+      "intro": "The dates of your search have passed. Did you find a place to stay?",
+      "action": "Answer",
+      "window": "Your search",
+      "preheader": "Tell us whose home it was."
+    }
+  },
   "membership-continued": {
     "en": {
       "label": "Cancellation withdrawn",

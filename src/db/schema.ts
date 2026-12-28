@@ -656,6 +656,45 @@ export const stayOfferNights = pgTable("stay_offer_nights", {
   check("stay_offer_nights_order", sql`${t.endDay} > ${t.startDay}`),
 ]);
 
+/** A stay the guest told us about. It becomes a row in `stays` once the host, or our team, confirms it. */
+export const stayClaims = pgTable("stay_claims", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  guestId: text("guest_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  hostId: text("host_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  listingId: integer("listing_id").references(() => listings.id, { onDelete: "set null" }),
+  listingTitle: text("listing_title").notNull(),
+  /** Day numbers. No endDay: the move-out day isn't known yet. */
+  periods: jsonb("periods").$type<{ startDay: number; endDay: number | null }[]>().notNull(),
+  answer: text("answer", { enum: ["confirmed", "declined"] }),
+  answeredBy: text("answered_by", { enum: ["host", "team"] }),
+  answeredAt: timestamp("answered_at", { withTimezone: true }),
+  /** The stay it became. */
+  arrangementId: uuid("arrangement_id"),
+  teamAskedAt: timestamp("team_asked_at", { withTimezone: true }),
+  teamNote: text("team_note"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("idx_stay_claims_host").on(t.hostId), index("idx_stay_claims_guest").on(t.guestId),
+  check("stay_claims_two_people", sql`${t.guestId} <> ${t.hostId}`),
+]);
+
+/** "Did you find someone?", asked once when a post's last dates have passed and no stay was recorded. */
+export const postOutcomes = pgTable("post_outcomes", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  listingId: integer("listing_id").unique().references(() => listings.id, { onDelete: "cascade" }),
+  requestId: integer("request_id").unique().references(() => housingRequests.id, { onDelete: "cascade" }),
+  /** The post's last dates. */
+  startDay: integer("start_day").notNull(),
+  endDay: integer("end_day").notNull(),
+  answer: text("answer", { enum: ["yes", "no"] }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("idx_post_outcomes_user").on(t.userId),
+  check("post_outcomes_one_post", sql`num_nonnulls(${t.listingId}, ${t.requestId}) = 1`),
+  check("post_outcomes_order", sql`${t.endDay} > ${t.startDay}`),
+]);
+
 /** Written only: with so few stays per person, a star rating says little. */
 export const reviews = pgTable("reviews", {
   id: serial("id").primaryKey(),

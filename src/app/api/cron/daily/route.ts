@@ -27,6 +27,7 @@ import { processDeletionCleanup } from "@/lib/account-deletion";
 import { runDataRetention } from "@/lib/data-retention";
 import { retryGroupAccess } from "@/lib/group-access";
 import { retryStayNews } from "@/lib/stay-news";
+import { askAboutEndedPosts, retryClaimNews } from "@/lib/stay-claim-news";
 import { sendMemberNotices } from "@/lib/member-notices";
 import { reportError } from "@/lib/report-error";
 
@@ -93,7 +94,10 @@ export async function GET(request: Request) {
   const invitationNotices = await step("sendInvitationNotices", sendInvitationNotices, null);
   await step("retryGroupAccess", retryGroupAccess, 0);
   await step("retryApplicationNews", () => retryApplicationNews(), undefined);
+  // Before the news about recorded stays: a confirmed claim has its own words for the guest.
+  await step("retryClaimNews", retryClaimNews, undefined);
   await step("retryStayNews", () => retryStayNews(), undefined);
+  const outcomesAsked = await step("askAboutEndedPosts", askAboutEndedPosts, null);
   await step("retrySharedInvitationNews", () => retrySharedInvitationNews(), undefined);
   await step("syncSuspendedRenewals", syncSuspendedRenewals, 0);
   const unpaidRenewalsEnded = await step("closeUnpaidRenewals", closeUnpaidRenewals, null);
@@ -127,6 +131,6 @@ export async function GET(request: Request) {
     reportError(null, "Daily job: cityArtwork");
   }
   return Response.json({
-    cityArtwork, failed, expiredIdentityEvidence, sandboxEvidenceQueued, expiredSafetyFlags, expired: expired.length, billingReconciliation, membershipVisibilityChanged: listingVisibility.length, reviewRequests, notices, unpaidRenewalsEnded, membershipEmails, membershipEmailDelivery, taxAlert, declarations, telegram, dataRetention, deletionCleanup, invitationNotices,
+    cityArtwork, failed, expiredIdentityEvidence, sandboxEvidenceQueued, expiredSafetyFlags, expired: expired.length, billingReconciliation, membershipVisibilityChanged: listingVisibility.length, reviewRequests, notices, outcomesAsked, unpaidRenewalsEnded, membershipEmails, membershipEmailDelivery, taxAlert, declarations, telegram, dataRetention, deletionCleanup, invitationNotices,
   }, { status: failed.length ? 500 : 200 });
 }

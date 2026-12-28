@@ -1,0 +1,87 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import type { ClaimState } from "@/lib/stay-claims";
+import { Avatar } from "./avatar";
+import { datesReady, StayDateFields } from "./stay-date-fields";
+import { RetroDialog } from "./v6/retro-dialog";
+import { RetroError } from "./v6/retro-error";
+
+/** A stay the guest told us about: the host answers here, and the guest sees where it stands. */
+export function StayClaimWindow({ id, asHost, name, image, title, dates, change, state, declinedByHost, canAskTeam, openEnded, over }: {
+  id: string; asHost: boolean; name: string; image: string | null; title: string; dates: string;
+  /** The host can put a single period right before confirming it. */
+  change: { startsOn: string; endsOn: string } | null;
+  state: Exclude<ClaimState, "confirmed">; declinedByHost: boolean; canAskTeam: boolean; openEnded: boolean;
+  /** The stay has ended. */
+  over: boolean;
+}) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [note, setNote] = useState("");
+  const [period, setPeriod] = useState(change);
+  // Only the host knows the move-out day of a home with fixed dates, so it has to be filled in.
+  const [editing, setEditing] = useState(Boolean(asHost && change && !change.endsOn && !openEnded));
+  const leave = () => router.push("/my-listings");
+
+  async function answer(body: object) {
+    setBusy(true); setError("");
+    try {
+      const response = await fetch(`/api/stay-claims/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const result = response.status === 204 ? null : await response.json().catch(() => null);
+      if (!response.ok) { setError(result?.error ?? "That didn’t go through. Try again."); return; }
+      if (result?.arrangement) router.push(`/experiences/${result.arrangement}`);
+      else if ("action" in body && body.action === "withdraw") leave();
+      else router.refresh();
+    } catch { setError("That didn’t go through. Try again."); } finally { setBusy(false); }
+  }
+
+  const hostCanAnswer = asHost && state !== "closed";
+  const footer = hostCanAnswer ? <div className="btn-row">
+    {declinedByHost ? <button type="button" className="btn btn-secondary" disabled={busy} onClick={leave}>My Posts</button>
+      : <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void answer({ action: "decline" })}>This isn’t right</button>}
+    <button type="button" className="btn btn-gold" disabled={busy || Boolean(editing && period && !datesReady(period, openEnded))}
+      onClick={() => void answer({ action: "confirm", ...(editing ? period : {}) })}>{busy ? "Saving…" : "Yes, confirm the stay"}</button>
+  </div> : canAskTeam ? <div className="btn-row">
+    <button type="button" className="btn btn-secondary" disabled={busy} onClick={leave}>Not now</button>
+    <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void answer({ action: "ask-team", note })}>{busy ? "Sending…" : "Ask our team"}</button>
+  </div> : <div className="btn-row"><button type="button" className="btn btn-primary" onClick={leave}>My Posts</button></div>;
+
+  const heading = asHost ? `${over ? "Was" : "Is"} ${name} your guest?` : state === "team" ? "Our team is having a look."
+    : state === "closed" ? "We couldn’t confirm your stay." : state === "declined" ? "Your stay isn’t confirmed." : `Waiting for ${name}.`;
+  const text = asHost
+    ? declinedByHost ? "You told us this isn’t right. If it was after all, you can still confirm it."
+      : state === "closed" ? "Our team had a look and didn’t record this stay."
+      : over ? `${name} told us they stayed with you. Once you confirm it, you can both write a review.`
+      : `${name} told us they found a home with you. Once you confirm it, these dates go offline and you can both write a review after the stay.`
+    : state === "team" ? "We’ll let you know as soon as there’s an answer."
+    : state === "closed" ? "If there’s something we should know, use Contact us in your profile."
+    : state === "declined" ? `${name} told us this one isn’t right. If you did agree on it, our team can have a look.`
+    : canAskTeam ? `${name} hasn’t answered yet. It may help to send them a message. Our team can also have a look.`
+    : `We’ve asked ${name} to confirm your stay and we’ll let you know. If there’s no answer after three days, our team can help.`;
+
+  return <RetroDialog title={asHost ? "Your guest" : "Your stay"} onClose={leave} busy={busy} lockScroll footer={footer}>
+    <div className="space-y-4">
+      <div className="flex items-center gap-3">
+        <Avatar name={name} image={image} size={48} />
+        <h1 className="v6-h2 text-petrol">{heading}</h1>
+      </div>
+      <div className="border border-line bg-paper p-3 [overflow-wrap:anywhere]">
+        <p className="display text-lg leading-tight text-petrol">{title}</p>
+        <p className="mt-1 text-sm text-ink-soft">{dates}</p>
+        {hostCanAnswer && period && (editing ? <StayDateFields className="mt-3" value={period} onChange={setPeriod} endOptional={openEnded} />
+          : <button type="button" className="v6-link min-h-11 text-sm" onClick={() => setEditing(true)}>Change the dates</button>)}
+      </div>
+      <p>{text}</p>
+      {canAskTeam && <label className="block"><span className="label">Anything our team should know? (optional)</span>
+        <textarea className="field" rows={3} maxLength={1000} value={note} onChange={event => setNote(event.target.value)}
+          placeholder="For example when you agreed on the stay" />
+      </label>}
+      {error && <RetroError>{error}</RetroError>}
+      {!asHost && state !== "closed" && <button type="button" className="v6-link min-h-11 text-sm" disabled={busy}
+        onClick={() => void answer({ action: "withdraw" })}>It was a different home. Take this back</button>}
+    </div>
+  </RetroDialog>;
+}

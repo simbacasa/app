@@ -8,6 +8,9 @@ import { formatRange, fromDayNumber } from "@/lib/dates";
 import type { Block } from "@/lib/matching";
 import { PublishingQuickStart } from "@/components/publishing-quick-start";
 
+import { HomePicker, type Choice } from "./member-picker";
+import { datesReady, StayDateFields } from "./stay-date-fields";
+import { claimNote } from "@/lib/stay-claim-copy";
 import { RetroDialog } from "./v6/retro-dialog";
 import { RetroError } from "./v6/retro-error";
 import { connectionCopy, type ConnectionLanguage } from "@/lib/connection-copy";
@@ -33,8 +36,14 @@ export function RequestActions({ id, share, from, management = false, status, da
   const router = useRouter();
   const [busy, setBusy] = useState(false);
 
-  const [connection, setConnection] = useState<{ partial: boolean } | null>(null);
+  const [home, setHome] = useState<Choice | null>(null);
+  const [stay, setStay] = useState({ startsOn: "", endsOn: "" });
+  const [connection, setConnection] = useState<{ partial: boolean; note?: string } | null>(null);
   const [failure, setFailure] = useState<PutBackFailure | null>(null);
+
+  // A search without fixed dates doesn't say when the stay is.
+  const needsDates = home?.kind === "member" && (flexible || openEnded);
+  const found = home?.kind === "member" ? { home: { listing: home.id, ...(needsDates ? stay : {}) } } : {};
 
   function closeConfirmation() {
     setConfirming(false);
@@ -42,7 +51,7 @@ export function RequestActions({ id, share, from, management = false, status, da
   }
 
   async function updateStatus(change: { status: "open" | "found" | "paused" } |
-    { operation: "cover" | "restore"; start: string; end: string } | { operation: "cover_all" }) {
+    ({ operation: "cover" | "restore"; start: string; end: string } | { operation: "cover_all" }) & { home?: object }) {
     setBusy(true);
     setFailure(null);
     try {
@@ -59,14 +68,14 @@ export function RequestActions({ id, share, from, management = false, status, da
       setConfirming(false);
       if (result?.connection) {
         if (result.complete) trackLaunchEvent("successful_home_connection");
-        setConnection({ partial: !result.complete });
+        setConnection({ partial: !result.complete, note: result.claim ? claimNote(result.claim) : undefined });
       }
       router.refresh();
     } catch { setFailure({ error: "Couldn’t update your post." }); }
     finally { setBusy(false); }
   }
 
-  if (connection) return <ConnectionConfirmation host={false} partial={connection.partial} language={language} onClose={() => setConnection(null)} />;
+  if (connection) return <ConnectionConfirmation host={false} partial={connection.partial} note={connection.note} language={language} onClose={() => setConnection(null)} />;
 
   // Like a place's card: Edit on the left (deleting is inside it), the one
   // action that matters on the right, in gold.
@@ -111,8 +120,8 @@ export function RequestActions({ id, share, from, management = false, status, da
           <RetroDialog title={copy.seekerTitle} busy={busy} onClose={closeConfirmation} footer={
             <div className="btn-row">
               <button type="button" onClick={closeConfirmation} disabled={busy} className="btn btn-secondary">{copy.cancel}</button>
-              <button type="button" onClick={() => updateStatus(partial ? { operation: "cover", start, end } : { operation: "cover_all" })}
-                disabled={busy || (partial && (!start || !end || end <= start))} className="btn btn-gold">
+              <button type="button" onClick={() => updateStatus(partial ? { operation: "cover", start, end, ...found } : { operation: "cover_all", ...found })}
+                disabled={busy || !home || (partial && (!start || !end || end <= start)) || (needsDates && !datesReady(stay, openEnded))} className="btn btn-gold">
                 {busy ? copy.saving : copy.confirmFound}
               </button>
             </div>
@@ -135,6 +144,9 @@ export function RequestActions({ id, share, from, management = false, status, da
                 </label>
               </div>}
             </fieldset>}
+            <HomePicker className="mt-4" choice={home} onChoose={setHome} />
+            {needsDates && <StayDateFields className="mt-4" value={stay} onChange={setStay} endOptional={openEnded} />}
+            {home?.kind === "member" && <p className="mt-3 text-sm">We’ll ask them to confirm it. Then you can both write a review after the stay.</p>}
             <p className="mt-3 text-sm text-ink-muted">{copy.paymentNote}</p>
             {failure && <RetroError className="mt-3">{failure.error}</RetroError>}
           </RetroDialog>

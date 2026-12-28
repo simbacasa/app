@@ -161,6 +161,11 @@ const rules: Rule[] = [
     }),
   },
   {
+    key: "stay-claims", title: "Stays guests told us about", period: keepFor.stayClaim,
+    records: sql`SELECT id::text AS id, '' AS owner, 'Stay at ' || listing_title AS label, greatest(created_at, answered_at, team_asked_at) AS since FROM stay_claims`,
+    table: [sql`stay_claims`, sql`id`],
+  },
+  {
     key: "contact-messages", title: "Solved contact messages", period: keepFor.solvedContactMessage,
     records: sql`SELECT m.id::text AS id, '' AS owner, initcap(m.topic) || ' message from ' || m.reply_email AS label, m.resolved_at AS since
       FROM support_requests m WHERE m.status = 'resolved' AND m.resolved_at IS NOT NULL`,

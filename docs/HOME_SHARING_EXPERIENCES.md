@@ -71,6 +71,22 @@ after the deadline is enforced by the profile query. The query projects the
 approved community fields explicitly. Telegram deduplication uses the existing
 notice records to distinguish the invitation from the reminder.
 
+## When the guest tells us first
+
+Decided by Boris on 28 Dec 2026. The code is in `src/lib/stay-claims.ts`, `src/lib/post-outcomes.ts` and `src/lib/stay-claim-news.ts` (migration 0096).
+
+- **"Whose home is it?"** is asked when a member marks a search as found. They pick a home they asked about, search by the host's
+  name or @username, or choose "Someone outside SimbaCasa". A guest without a search uses "Tell us whose home it is" on My Posts.
+- **The host confirms.** Until then it is a row in `stay_claims`, never in `stays`, so it doesn't count and can't be reviewed. Otherwise
+  anyone could claim a stay and review a stranger. The host can put the dates right first. A yes records the stay like any other and
+  takes the nights out of the offer. If the host records the same stay the usual way, the guest's request is settled with it.
+- **Our team helps** if the host says no or hasn't answered after three days. HQ shows these stays under Connections. A stay our team
+  records counts straight away and can't be undone by one of the two.
+- **"Did you find someone?"** goes out once when a home's or a search's last dates have passed and no stay, claim or found dates are
+  recorded. By Telegram, or by email if that fails, and on My Posts for 30 days. A yes leads to the same steps. A post that gets new
+  dates and ends again is asked about again. Posts without an end date aren't asked about.
+- Claims are deleted 12 months after the last answer, or with either account.
+
 ## Legal review before launch
 
 Prepare matched German and English amendments for the Privacy Notice and

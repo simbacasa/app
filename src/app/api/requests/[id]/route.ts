@@ -13,6 +13,9 @@ import { getDb } from "@/db";
 import { housingRequests } from "@/db/schema";
 import { requestSchema } from "@/lib/validation";
 import { todayInBerlin, toDayNumber } from "@/lib/dates";
+import { requestPeriods } from "@/lib/request-periods";
+import { claimPeriod, claimStay, StayClaimError } from "@/lib/stay-claims";
+import { tellAboutClaim } from "@/lib/stay-claim-news";
 import { SwapListingError } from "@/lib/swap";
 import { requireApprovedMember, requirePublisher, requirePublishingOnboarding, authErrorResponse } from "@/lib/session";
 
@@ -24,8 +27,10 @@ export async function PATCH(
   try {
     const user = await requireApprovedMember();
     const id = Number((await params).id);
-    const { status, operation, start, end } = (await request.json()) as {
+    const { status, operation, start, end, home } = (await request.json()) as {
       status?: string; operation?: unknown; start?: unknown; end?: unknown;
+      /** Whose home it is. The dates are only needed when the search has no fixed ones. */
+      home?: { listing?: unknown; startsOn?: unknown; endsOn?: unknown };
     };
     if (operation === "cover" || operation === "cover_all" || operation === "restore") {
       let period: { startDay: number; endDay: number } | null = null;
@@ -40,13 +45,26 @@ export async function PATCH(
           return Response.json({ error: "Choose a move-in and a later move-out date." }, { status: 400 });
         }
       }
-      const change = (tx: Tx) => changeSearchPeriod(id, user.id, operation, period, tx);
+      const change = async (tx: Tx) => {
+        const search = home && operation !== "restore" ? await getRequest(id, tx) : null;
+        const result = await changeSearchPeriod(id, user.id, operation, period, tx);
+        if (!search || !home) return { ...result, claim: null };
+        const today = todayInBerlin();
+        const dates = search.checkOut === null || search.flexibleDuration ? [claimPeriod(home.startsOn, home.endsOn)]
+          : period ? [period] : requestPeriods(search).filter(block => block.endDay > today)
+            .map(block => ({ startDay: Math.max(block.startDay, today), endDay: block.endDay }));
+        return { ...result, claim: await claimStay(tx, user.id, Number(home.listing), dates) };
+      };
       if (operation === "restore") requirePublishingOnboarding(user);
       const result = operation === "restore"
         ? await publishWithinLimit("search", user.id, { postId: id, isAlreadyActive: (tx) => isActive(tx, id), checkNewPublication: (tx) => requirePublishingTelegram(user, tx) }, change)
         : await withPostOwnerLock(user.id, change);
-      after(() => syncSearchPost(id));
-      return Response.json({ ok: true, connection: operation !== "restore", complete: result.complete });
+      const { claim } = result;
+      after(async () => {
+        await syncSearchPost(id);
+        if (claim?.kind === "asked") await tellAboutClaim(claim.id);
+      });
+      return Response.json({ ok: true, connection: operation !== "restore", complete: result.complete, claim });
     }
 
     if (status !== "open" && status !== "found" && status !== "closed" && status !== "paused") {
@@ -82,7 +100,7 @@ export async function PATCH(
     after(() => syncSearchPost(id));
     return Response.json({ ok: true, connection: status === "found" && existing.status !== "found", complete: status === "found" });
   } catch (error) {
-    if (error instanceof SearchPeriodError) return Response.json({ error: error.message }, { status: 400 });
+    if (error instanceof SearchPeriodError || error instanceof StayClaimError) return Response.json({ error: error.message }, { status: 400 });
     return authErrorResponse(error) ?? publishingTelegramErrorResponse(error) ?? postLimitResponse(error) ?? publishingRightsResponse(error) ?? Response.json(
       { error: "Couldn't update that." }, { status: 500 },
     );

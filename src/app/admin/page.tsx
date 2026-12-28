@@ -35,6 +35,7 @@ import { HOLD_MAX_DAYS } from "@/lib/concern-policy";
 import { identityLimitsReached } from "@/lib/identity-check-limits";
 import { aiFillLimitReached } from "@/lib/publishing-extraction-limit";
 import { recentReturnedPayments } from "@/lib/membership-returned-payment";
+import { claimsForTeam } from "@/lib/stay-claims";
 import { disputedStayCount } from "@/lib/home-sharing-experiences";
 import { feedbackForAdmin, MOOD_LABEL, openSupportCounts } from "@/lib/stay-feedback";
 import { formatDay, formatRange, fromDayNumber, toDayNumber, todayInBerlin } from "@/lib/dates";
@@ -192,6 +193,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const declarations = showDeclarations ? await getDb().select().from(membershipDeclarations)
     .orderBy(sql`case when ${membershipDeclarations.kind} = 'withdraw' and ${membershipDeclarations.reviewedAt} is null then 0 else 1 end`, desc(membershipDeclarations.submittedAt)).limit(50) : [];
   const openSupport = owner && showReports ? await openSupportCounts() : null;
+  const unconfirmedStays = owner && area === "overview" ? (await claimsForTeam()).length : 0;
   const disputedStays = owner && area === "overview" ? await disputedStayCount() : 0;
   const returnedPayments = owner && area === "overview" ? await recentReturnedPayments() : [];
   const identityLimits = canReadIdentity && area === "overview" ? await identityLimitsReached() : [];
@@ -317,6 +319,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       {openFlags > 0 && <p role="status" className="mt-3 border-2 border-delete bg-paper p-3">
         <strong>{openFlags === 1 ? "A member said something wasn’t right about a stay." : `${openFlags} times, members said something wasn’t right about a stay.`}</strong>{" "}
         <Link className="v6-link" href="/admin?view=reports&supportTab=stays">Have a look</Link>
+      </p>}
+      {unconfirmedStays > 0 && <p role="status" className="mt-3 border border-line bg-paper p-3">
+        {unconfirmedStays === 1 ? "A guest asked us to look at a stay their host didn’t confirm." : `Guests asked us to look at ${unconfirmedStays} stays their hosts didn’t confirm.`}{" "}
+        <Link className="v6-link" href="/admin/operations?tab=connections">Have a look</Link>
       </p>}
       {disputedStays > 0 && <p role="status" className="mt-3 border border-line bg-paper p-3">
         {disputedStays === 1 ? "Two members disagree on whether a stay took place." : `For ${disputedStays} stays, the two members disagree on whether they took place.`}{" "}

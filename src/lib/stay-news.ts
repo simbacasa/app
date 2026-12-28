@@ -1,6 +1,6 @@
 import { getSql } from "@/db";
 import { billingEmailAccepted } from "./billing-email";
-import { formatDay, formatRange } from "./dates";
+import { formatDay, formatRange, todayInBerlin } from "./dates";
 import { newsEmailKey, sendNewsEmail } from "./member-news";
 import { directMessagePayload, sendDirect, type DirectCopy } from "./telegram-direct";
 import type { EmailScenario } from "./transactional-email/render";
@@ -25,7 +25,7 @@ export function stayNewsCopy({ kind, toHost, by, title, periods, arrangement }: 
   const link = { button: "See the stay", path: `/experiences/${arrangement}` };
   switch (kind) {
     case "recorded": return { scenario: "stay-recorded", heading: "A home found. ☀️",
-      body: `${name} recorded your stay: ${stay}.\n\nMake yourself at home. If this isn’t right, please tell us.`,
+      body: `${name} recorded your stay: ${stay}.\n\n${periods.every(({ ends_on: end }) => end !== null && end <= todayInBerlin()) ? "" : "Make yourself at home. "}If this isn’t right, please tell us.`,
       ...link, second: { button: "This isn’t right", path: `${link.path}?wrong=1` } };
     case "cancelled": return { scenario: "stay-cancelled", heading: "A stay was cancelled.",
       body: `${name} cancelled the stay: ${stay}.${toHost ? "\n\nYou can put these dates back online." : ""}`, ...link };
