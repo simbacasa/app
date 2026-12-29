@@ -136,6 +136,7 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
 
   return (
     <div data-onboarding-payment={viewer ? true : undefined}
+      data-payment-step={viewer ? true : undefined}
       className={viewer ? "onboarding-panel" : "mx-auto max-w-4xl px-5 pt-1 pb-8 sm:px-8 sm:pt-6"} lang={locale}>
       <div className="flex flex-wrap items-center justify-between gap-x-4">
         <HistoryBack fallback="/">{de ? "Zurück" : "Back"}</HistoryBack>
