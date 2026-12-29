@@ -268,6 +268,15 @@
   }
   .on-petrol :focus-visible { outline-color: var(--color-gold); }
 
+  /* The hand on everything clickable, as on links. Browsers show an arrow on
+     buttons. Disabled controls and any cursor set by a component win. */
+  :is(button, [role="button"], summary, select, input:is([type="checkbox"], [type="radio"], [type="file"], [type="submit"], [type="button"])):not(:disabled, [aria-disabled="true"]),
+  ::file-selector-button,
+  label:has(input:is([type="checkbox"], [type="radio"], [type="file"]):not(:disabled)) {
+    cursor: pointer;
+  }
+  :disabled::file-selector-button { cursor: inherit; }
+
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
       animation-duration: 1ms !important;

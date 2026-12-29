@@ -189,7 +189,7 @@ export function JoinForm({ viewerId, code, continueHref, de = false, referred = 
           <input id="application-house-rules" className="mt-1 accent-petrol" name="accepted" type="checkbox"
             aria-label={agreement} defaultChecked={defaultAccepted} required />
           <span>
-            <label htmlFor="application-house-rules">{de ? "Ich akzeptiere die" : "I agree to the"}</label>{" "}
+            <label htmlFor="application-house-rules" className="cursor-pointer">{de ? "Ich akzeptiere die" : "I agree to the"}</label>{" "}
             <button type="button" ref={rulesTrigger} aria-haspopup="dialog" className="v6-link cursor-pointer" onClick={() => setRulesOpen(true)}>
               {de ? "Hausregeln" : "House Rules"}
             </button>{" "}
