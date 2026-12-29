@@ -46,7 +46,7 @@ const TRUST = [
 
 /** A shorter page with points to skim, only to compare the two locally: /about?length=short. */
 const SHORT_TRUST: Record<string, string> = {
-  "People behind the posts.": "See their profile, talk to them directly and then decide.",
+  "People behind the posts.": "See their profile, reach out to them directly and then decide.",
   "Looking out for each other.": "If something doesn't feel right, let us know.",
 };
 
