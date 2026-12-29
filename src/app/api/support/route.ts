@@ -8,6 +8,8 @@ import { applicationFormOrigin } from "@/lib/application-form-origin";
 import { supportContexts, supportTopicKeys } from "@/lib/support-topics";
 import { allowSupportSubmission } from "@/lib/support-rate";
 import { notifySupport } from "@/lib/support-notifications";
+import { passesBotCheck } from "@/lib/bot-check";
+import { botCheckFailed } from "@/lib/bot-check-copy";
 import { reportError } from "@/lib/report-error";
 
 const submission = z.object({
@@ -17,13 +19,14 @@ const submission = z.object({
   email: z.string().trim().toLowerCase().max(254).pipe(z.email()),
   context: z.enum(supportContexts).optional(),
   website: z.string().max(200).optional(),
+  botCheck: z.string().max(2048).optional(),
 });
 
 export async function POST(request: Request) {
   if (!applicationFormOrigin(request)) return Response.json({ error: "Reload the page and try again." }, { status: 403 });
   const parsed = submission.safeParse(await readSupportBody(request));
   if (!parsed.success) return Response.json({ error: "Choose a topic and enter a message and valid email address." }, { status: 400 });
-  const { id, topic, message, email, context, website } = parsed.data;
+  const { id, topic, message, email, context, website, botCheck } = parsed.data;
   if (website) return Response.json({ ok: true });
   try {
     const user = await currentUser();
@@ -31,6 +34,7 @@ export async function POST(request: Request) {
     if (await db.query.supportRequests.findFirst({ columns: { id: true }, where: (entry, { eq }) => eq(entry.id, id) })) {
       return Response.json({ ok: true });
     }
+    if (!await passesBotCheck(botCheck)) return Response.json({ error: botCheckFailed }, { status: 403 });
     if (!await allowSupportSubmission(request, user ? `account:${user.id}` : `email:${email}`, "contact")) {
       return Response.json({ error: "Too many messages. Please try again later." }, { status: 429 });
     }

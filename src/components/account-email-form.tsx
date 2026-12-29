@@ -1,13 +1,16 @@
 "use client";
 
 import { accountEmailUnavailableMessage } from "@/lib/account-email-copy";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { botCheckFailed, botCheckFailedDe } from "@/lib/bot-check-copy";
+import { botCheckToken } from "@/lib/bot-check-browser";
 import { useKeepChecking } from "./use-keep-checking";
 
 export function AccountEmailForm({ address, pending, initialAddress, refused, de = false }: { address?: string; pending?: string; initialAddress?: string; refused?: "waiting" | "failed" | null; de?: boolean }) {
   const [email, setEmail] = useState(pending || address || initialAddress || "");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const checkBox = useRef<HTMLDivElement>(null);
   const [awaiting, setAwaiting] = useState(pending);
   const notSent = de ? "Wir konnten die E-Mail gerade nicht senden. Bitte versuche es später noch einmal."
     : "We couldn’t send the email just now. Please try again later.";
@@ -20,14 +23,16 @@ export function AccountEmailForm({ address, pending, initialAddress, refused, de
     if (busy) return;
     setBusy(true);
     try {
+      const botCheck = await botCheckToken(checkBox.current);
       const response = await fetch("/api/account-email", {
-        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email, de }),
+        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email, de, botCheck }),
       });
       const result = await response.json();
       if ((response.ok && result.code !== "verified") || result.code === "not-sent" || result.code === "waiting") setAwaiting(email.trim().toLowerCase());
       setMessage(result.code === "verified" ? (de ? "Diese Adresse ist bereits bestätigt." : "This address is already verified.")
         : response.status === 409 && result.code === "unavailable"
           ? accountEmailUnavailableMessage(de)
+        : result.code === "bot-check" ? (de ? botCheckFailedDe : botCheckFailed)
         : result.code === "waiting" ? waiting
         : result.code === "not-sent" ? notSent
         : !response.ok ? (result.code === "wait"
@@ -46,6 +51,7 @@ export function AccountEmailForm({ address, pending, initialAddress, refused, de
       <input className="field" required autoComplete="email" type="email" maxLength={254} value={email} onChange={event => setEmail(event.target.value)} />
     </label>
     <p className="text-left text-sm text-ink-muted">{de ? "Damit dein Konto unabhängig von Telegram erreichbar bleibt." : "To keep your account accessible, independently of Telegram."}</p>
+    <div ref={checkBox} />
     <button className="btn btn-primary" type="submit" disabled={busy}>{pending === email
       ? (de ? "Bestätigung erneut senden" : "Resend confirmation") : (de ? "Bestätigungslink senden" : "Send confirmation link")}</button>
     {(confirmed || message || refused) && <p className="text-sm" role="status">{confirmed

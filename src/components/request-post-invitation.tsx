@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
+import { botCheckToken } from "@/lib/bot-check-browser";
 import { signIn } from "@/lib/auth-client";
 import type { SharedPostKind } from "@/lib/shared-posts";
 import { HelloScene } from "./hello-scene";
@@ -23,6 +24,7 @@ export function RequestPostInvitation({ kind, postId, telegram, asking, returned
   const failed = returned === "failed" && !asking;
   const [open, setOpen] = useState(Boolean(asking && returned) || failed);
   const [step, setStep] = useState<Step>(start);
+  const checkBox = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(failed ? "We couldn’t connect to Telegram. Please try again." : "");
 
@@ -50,9 +52,11 @@ export function RequestPostInvitation({ kind, postId, telegram, asking, returned
     setBusy(true);
     setError("");
     try {
+      // Only by email: Telegram already knows who is asking.
+      const botCheck = step === "email" ? await botCheckToken(checkBox.current) : undefined;
       const result = await fetch("/api/shared-invitations", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form, kind, postId, ...(step === "telegram" ? { with: "telegram" } : {}) }),
+        body: JSON.stringify({ ...form, kind, postId, botCheck, ...(step === "telegram" ? { with: "telegram" } : {}) }),
       });
       if (!result.ok) throw new Error((await result.json()).error);
       setStep(step === "telegram" ? "sent" : "check-email");
@@ -96,6 +100,7 @@ export function RequestPostInvitation({ kind, postId, telegram, asking, returned
         <label className="block"><span className="label">First name</span><input className="field" name="firstName" required autoComplete="given-name" maxLength={64} /></label>
         <label className="block"><span className="label">Email address</span><input type="email" className="field" name="email" required autoComplete="email" maxLength={254} /></label>
         {note}
+        <div ref={checkBox} />
         {problem}
         <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? "Sending…" : "Continue"}</button>
         {telegram && <div><button type="button" className={backLinkClass} disabled={busy} onClick={() => go("choose")}><BackChevron /> Back</button></div>}

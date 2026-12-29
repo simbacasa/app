@@ -2,6 +2,8 @@ import { z } from "zod";
 import { applicationFormOrigin } from "@/lib/application-form-origin";
 import { after } from "next/server";
 import { announceSharedInvitation, answerSharedInvitation, askWithTelegram, beginSharedInvitation, sharedInvitationInbox } from "@/lib/shared-invitation-requests";
+import { passesBotCheck } from "@/lib/bot-check";
+import { botCheckFailed } from "@/lib/bot-check-copy";
 import { authErrorResponse, requireActivatedMember, requireUser } from "@/lib/session";
 
 const headers = { "Cache-Control": "private, no-store" };
@@ -34,6 +36,7 @@ export async function POST(request: Request) {
   const parsed = input.safeParse(body);
   if (!parsed.success) return fail("Check your first name, email and note, then try again.", 400);
   try {
+    if (!await passesBotCheck(body.botCheck)) return fail(botCheckFailed, 403);
     const result = await beginSharedInvitation(request, origin, parsed.data);
     if (result === "limited") return fail("Please wait before making another request.", 429);
     if (result === "unavailable") return fail("Invitation requests are unavailable for this post right now.", 409);

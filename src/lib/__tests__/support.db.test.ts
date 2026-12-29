@@ -57,6 +57,16 @@ describe.skipIf(!hasTestDatabase)("support and reports", () => {
     expect((await submit(request(contact()))).status).toBe(429);
   });
 
+  it("saves nothing when the bot check fails", async () => {
+    session.user.mockResolvedValue(null);
+    vi.stubEnv("NEXT_PUBLIC_TURNSTILE_SITE_KEY", "site");
+    vi.stubEnv("TURNSTILE_SECRET_KEY", "secret");
+    const input = contact();
+    expect((await submit(request(input))).status).toBe(403);
+    vi.stubEnv("TURNSTILE_SECRET_KEY", "");
+    expect(await sql`SELECT id FROM support_requests WHERE id = ${input.id}`).toEqual([]);
+  });
+
   it("links applicants, keeps staff writes owner-only and recovers a credit-expired notification without resending accepted mail", async () => {
     session.jobs.length = 0;
     session.user.mockResolvedValue({ id: applicant, accountEmail: "applicant@example.test" });
