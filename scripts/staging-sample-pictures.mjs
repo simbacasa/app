@@ -13,9 +13,12 @@ const PEOPLE_PICTURES = {
   u_eli: lion("round-glasses"),
   u_finn: lion("sunglasses"),
   u_dara: lion("bucket-hat"),
+  // Two of the team's own test accounts, with Boris's OK (29 Dec 2026).
+  V4mARlR83vTuNK2sPqaoExLjCqO6ESjk: lion("relaxed"),
+  qGMGDtteKtiy1whVsKJ004NoI9dRrH16: lion("classic"),
 };
 const OTHER_LIONS = ["relaxed", "classic", "scarf", "headphones", "round-glasses", "sunglasses", "bucket-hat"].map(lion);
-/** Seeded accounts only. Ids of people who signed up are random and have no underscore. */
+/** Seeded accounts. Ids of people who signed up are random and have no underscore. */
 const INVENTED_PEOPLE = "^(u|demo)_[a-z_]+$";
 
 /** Seeded homes that showed the same room first: old gallery, and what they show now. */
@@ -31,7 +34,8 @@ const HOME_PHOTOS = [
 export async function addStagingSamplePictures(sql) {
   let people = 0, homes = 0;
   await sql.begin(async tx => {
-    const missing = await tx`select id from users where image is null and id ~ ${INVENTED_PEOPLE} order by id for update`;
+    const missing = await tx`select id from users where image is null
+      and (id ~ ${INVENTED_PEOPLE} or id = any(${Object.keys(PEOPLE_PICTURES)})) order by id for update`;
     let next = 0;
     for (const { id } of missing) {
       const image = PEOPLE_PICTURES[id] ?? OTHER_LIONS[next++ % OTHER_LIONS.length];
