@@ -66,8 +66,7 @@ export function IllustratedCard({ place, category, de, example }: { place: Place
       <div className="pt-2">
         {home && <h4 className="public-card-title text-petrol-deep">{title}</h4>}
         {from && <h4 className="public-card-title text-petrol-deep">{de ? `Aus ${from}` : `From ${from}`}</h4>}
-        {example && <p className="mt-1 text-sm text-ink-muted">{example.detail}</p>}
-        <p className={`mt-1 text-sm ${example ? "text-petrol" : "text-ink-muted"}`}>{caption}</p>
+        <p className="mt-1 text-sm text-ink-muted">{example ? `${example.detail} ${caption}` : caption}</p>
         {!example && <p className="mt-1 text-sm italic text-petrol">{de ? "Ein kleiner Tagtraum." : "A little daydream."}</p>}
       </div>
       {home && <div data-postcard-meta className="flex items-center">
