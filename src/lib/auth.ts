@@ -19,6 +19,7 @@ import { getDb } from "@/db";
 import * as schema from "@/db/schema";
 import { isTelegramConfigured } from "./env";
 import { devSignIn, isDevSignInEnabled } from "./dev-sign-in";
+import { telegramBrowserSignIn } from "./telegram-browser-auth";
 import {
   TELEGRAM_PROVIDER_ID, TELEGRAM_DISCOVERY_URL, TELEGRAM_SCOPES,
   telegramUserInfo, telegramIdentity, claimsFromStoredIdToken, type TelegramClaims,
@@ -101,7 +102,7 @@ export function getAuth() {
                   ? telegramUserInfo(claimsFromStoredIdToken(tokens.idToken) ?? {})
                   : null,
             }],
-          })]
+          }), telegramBrowserSignIn(process.env.TELEGRAM_CLIENT_ID!)]
         : []),
       ...(isDevSignInEnabled() ? [devSignIn()] : []),
       // Must stay last: it writes Set-Cookie headers for Next server actions.
