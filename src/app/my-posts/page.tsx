@@ -103,6 +103,9 @@ export default async function MyPostsPage({ searchParams }: { searchParams: Prom
     !post.expired && post.status === "paused" && (post.pausedReason === "confirmation" || post.pausedReason === "pricing_review"),
     post.status === "published" && !post.expired,
   );
+  // An alert's link names its search. Without one, only a single search with alerts can be meant.
+  const withAlerts = requests.filter(request => request.matchNotificationTransport);
+  const openAlerts = !linkMode ? undefined : linkedId ? Number(linkedId) : withAlerts.length === 1 ? withAlerts[0].id : undefined;
   const searchPriority = (post: typeof requests[number]) => {
     const status = effectiveStatus(post, today);
     return priority(status === "paused" && post.pausedReason === "confirmation", status === "open");
@@ -218,8 +221,10 @@ export default async function MyPostsPage({ searchParams }: { searchParams: Prom
                   attention={Boolean(grace || status === "paused")} price={budget} dates={formatRequestedPeriods(r, language)}
                   details={[publicPlace(r.city, r.areas), homeTypeCopy[language].options[r.roomType], `${r.guests} ${r.guests === 1 ? "person" : "people"}`]}
                   extra={<>
-                    <ManageSearchAlerts id={r.id} options={alerts}
-                      linkMode={linkedId ? linkedId === String(r.id) ? linkMode : undefined : r.matchNotificationTransport ? linkMode : undefined} initial={{ mode: r.matchNotificationMode, transport: r.matchNotificationTransport }} />
+                    {(live || status === "paused" || r.matchNotificationTransport) && <ManageSearchAlerts id={r.id} options={alerts}
+                      search={[r.city, formatRequestedPeriods(r, language)].filter(Boolean).join(" · ")}
+                      resting={status !== "open"} startOpen={openAlerts === r.id}
+                      initial={{ mode: r.matchNotificationMode, transport: r.matchNotificationTransport }} />}
                     {live && <Link href={`/explore?${ownSearchQuery(r)}`} className="v6-link inline-flex min-h-12 items-center">See matching homes</Link>}
                   </>}>
                   {status !== "hidden" && <RequestActions management share={shareable.search.has(r.id) && <ShareOwnPost kind="search" id={r.id} title={`Looking for a home in ${r.city}`} detail={r.city} isPublic={shareable.search.get(r.id)!} />} from={from} language={language} id={r.id} status={status}
@@ -314,6 +319,6 @@ function ManagedPost({ kind, title, href, cover, city, country, position, photoE
       <div className="min-w-0">{children}</div>
       {href && <Link href={href} className="v6-link inline-flex min-h-11 items-center text-sm">View post ›</Link>}
     </div>
-    {extra && <div className="mt-1 flex flex-wrap items-start gap-x-6">{extra}</div>}
+    {extra && <div className="mt-2 flex flex-wrap items-start gap-x-6">{extra}</div>}
   </article>;
 }

@@ -1,6 +1,9 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import { PixelIcon } from "@/components/brand/v2/analog";
+import { RetroDialog } from "@/components/v6/retro-dialog";
 import { reportPublishingIssue } from "@/lib/publishing-steps";
 import { SEARCH_ALERT_CONSENT, selectedNotificationChannels, type MatchNotificationMode, type MatchNotificationTransport, type MatchNotificationSelection } from "@/lib/match-notification-preference";
 
@@ -43,9 +46,11 @@ export function SearchAlertInvitation({ paused = false, onStatus }: {
   </div>;
 }
 
-export function SearchAlertFields({ id, options, value, onChange, onStatus }: {
+export function SearchAlertFields({ id, options, value, onChange, onStatus, withSwitch = true }: {
   id: string; options: SearchAlertOptions; value: SearchAlertChoice; onChange: (value: SearchAlertChoice) => void;
   onStatus?: (status: SearchAlertOptions) => void;
+  /** Off and On. The window on My Posts has its own button for turning alerts off. */
+  withSwitch?: boolean;
 }) {
   const [connectingTelegram, setConnectingTelegram] = useState(false);
   useSearchAlertStatus(connectingTelegram && !options.telegram, onStatus);
@@ -56,7 +61,7 @@ export function SearchAlertFields({ id, options, value, onChange, onStatus }: {
     onChange({ ...value, transport: next.length === 2 ? "both" : next[0] ?? null });
   }
   return <div className="space-y-2">
-    <fieldset className="flex items-center gap-1">
+    {withSwitch && <fieldset className="flex items-center gap-1">
       <legend className="sr-only">Search alerts</legend>
       {(["Off", "On"] as const).map(label => {
         const on = label === "On";
@@ -67,7 +72,7 @@ export function SearchAlertFields({ id, options, value, onChange, onStatus }: {
           {label}
         </label>;
       })}
-    </fieldset>
+    </fieldset>}
     <p className="text-sm text-ink-muted">Get notified when a new home matches your search.</p>
     {enabled && <>
       <fieldset id={`${id}-frequency`} data-validation-picker>
@@ -117,56 +122,83 @@ export function searchAlertIssue(value: SearchAlertChoice, options: SearchAlertO
     : "Connect Telegram or verify your account email to get search alerts." };
 }
 
-export function ManageSearchAlerts({ id, options: initialOptions, initial, linkMode }: {
-  id: number; options: SearchAlertOptions; initial: SearchAlertChoice; linkMode?: "manage" | "off";
+const channelNames = { email: "Email", telegram: "Telegram", both: "Email and Telegram" } as const;
+
+/** The alerts of one search on My Posts: a button that says how they stand and a window to change them. */
+export function ManageSearchAlerts({ id, search, resting = false, options: initialOptions, initial, startOpen = false }: {
+  id: number;
+  /** City and dates, because someone can have several searches. */
+  search: string;
+  /** The search is paused or over, so nothing is sent for now. */
+  resting?: boolean;
+  options: SearchAlertOptions; initial: SearchAlertChoice;
+  /** Someone came from the link in an alert. */
+  startOpen?: boolean;
 }) {
   const fieldsId = `search-alert-${id}`;
+  const router = useRouter();
   const [status, setStatus] = useState<SearchAlertOptions | null>(null);
   const options = status ?? initialOptions;
   const off: SearchAlertChoice = { mode: "off", transport: null };
-  const [saved, setSaved] = useState(initial.transport ? initial : off);
-  const [value, setValue] = useState(linkMode === "off" ? off : saved);
-  const [open, setOpen] = useState(Boolean(linkMode));
-  const [message, setMessage] = useState("");
+  const saved = initial.transport ? initial : off;
+  const on = saved.mode !== "off";
+  const unchosen: SearchAlertChoice = { mode: null, transport: null };
+  const [value, setValue] = useState(on ? saved : unchosen);
+  const [open, setOpen] = useState(startOpen);
+  const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
-  async function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const choice = options.membership ? value : off;
+  function start() {
+    setValue(on ? saved : unchosen);
+    setError("");
+    setOpen(true);
+  }
+
+  async function save(choice: SearchAlertChoice) {
     if (saving) return;
-    const issue = searchAlertIssue(choice, options);
-    if (issue) {
-      setMessage("");
-      reportPublishingIssue(event.currentTarget, `${fieldsId}-${issue.part}`, issue.message);
-      return;
-    }
     setSaving(true);
-    setMessage("");
+    setError("");
     try {
       const result = await fetch(`/api/requests/${id}/notifications`, {
         method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(choice),
       });
-      if (result.ok) setSaved(choice);
-      setMessage(result.ok ? "Search alerts saved." : "Couldn’t save your search alerts.");
+      if (!result.ok) throw new Error();
+      setOpen(false);
+      router.refresh();
     } catch {
-      setMessage("Couldn’t save your search alerts.");
+      setError("Couldn’t save your search alerts. Please try again.");
     } finally { setSaving(false); }
   }
-  return <details id={fieldsId} className="max-w-md" open={open} onToggle={event => setOpen(event.currentTarget.open)}>
-    <summary className="min-h-11 cursor-pointer py-3">
-      <span className="v6-link">Search alerts</span>
-      <span className="text-sm text-ink-muted">{" · "}
-        {saved.mode === "off" ? options.membership ? "Off" : "Included with membership" : !options.membership ? "Paused" : `${saved.mode === "daily" ? "Daily" : "Instant"} · ${saved.transport === "both" ? "Email & Telegram" : saved.transport === "email" ? "Email" : "Telegram"}`}
-      </span>
-    </summary>
-    {!options.membership ? <form onSubmit={save} className="space-y-3 pb-3">
-      <SearchAlertInvitation paused={saved.mode !== "off"} onStatus={setStatus} />
-      {saved.mode !== "off" && <button type="submit" className="btn btn-secondary" disabled={saving}>Turn off alerts</button>}
-      {message && <p role="status" className="text-sm">{message}</p>}
-    </form> : <form onSubmit={save} className="space-y-3 pb-3">
-      <SearchAlertFields id={fieldsId} options={options} value={value} onStatus={setStatus} onChange={choice => { setValue(choice); setMessage(""); }} />
-      <button type="submit" className="btn btn-primary" disabled={saving}>Save alerts</button>
-      {message && <p role="status" className="text-sm">{message}</p>}
-    </form>}
-  </details>;
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const issue = searchAlertIssue(value, options);
+    if (issue) reportPublishingIssue(event.currentTarget, `${fieldsId}-${issue.part}`, issue.message);
+    else void save(value);
+  }
+
+  const state = !on ? "Off" : !options.membership || resting ? "Paused"
+    : `${saved.mode === "daily" ? "Daily" : "Instant"}, ${channelNames[saved.transport!]}`;
+  const turnOff = on && <button type="button" className="btn btn-secondary" disabled={saving} onClick={() => void save(off)}>Turn off alerts</button>;
+
+  return <div id={fieldsId} className="scroll-mt-6">
+    <button type="button" className="btn btn-secondary gap-2" aria-haspopup="dialog" onClick={start}>
+      <PixelIcon name="bell" size={16} className="shrink-0" />
+      <span>Search alerts: <span role="status">{state}</span></span>
+    </button>
+    {open && <RetroDialog title="Search alerts" busy={saving} onClose={() => setOpen(false)}
+      footer={options.membership ? <div className="flex flex-wrap items-center gap-2">
+        <button type="submit" form={`${fieldsId}-form`} className="btn btn-primary" disabled={saving}>Save alerts</button>
+        {turnOff}
+      </div> : turnOff || undefined}>
+      <form id={`${fieldsId}-form`} noValidate onSubmit={submit} className="space-y-3">
+        <p className="v6-h3 text-petrol">{search}</p>
+        {options.membership && resting && <p className="text-sm">Your search isn’t online right now, so no alerts are sent. They start once it’s back up.</p>}
+        {options.membership
+          ? <SearchAlertFields id={fieldsId} withSwitch={false} options={options} value={value} onStatus={setStatus} onChange={choice => { setValue(choice); setError(""); }} />
+          : <SearchAlertInvitation paused={on} onStatus={setStatus} />}
+        {error && <p role="alert" className="text-sm">{error}</p>}
+      </form>
+    </RetroDialog>}
+  </div>;
 }
