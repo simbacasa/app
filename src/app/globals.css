@@ -3130,12 +3130,17 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
   display: block;
 }
 
-.app-scroll:has([data-onboarding-payment]) [data-membership-header] :is(.site-header-wordmark, .site-header-sign-in),
-.app-shell:has([data-onboarding-header], [data-onboarding-payment]) .app-taskbar {
+.app-scroll:has([data-onboarding-payment]) [data-membership-header] :is(.site-header-wordmark, .site-header-sign-in) {
   display: none;
 }
 
-.app-shell:has([data-onboarding-header], [data-onboarding-payment]) {
+/* Members keep the bottom menu everywhere except while choosing what to pay. */
+.app-shell:has([data-payment-step]) .app-taskbar {
+  display: none;
+}
+
+.app-shell:has([data-onboarding-header], [data-onboarding-payment]):not(:has(.app-taskbar)),
+.app-shell:has([data-payment-step]) {
   min-block-size: 100dvh;
 }
 
@@ -3168,11 +3173,13 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
 
 /* Keep narrow panels clear of the floating house menu. */
 @media (max-width: 50rem) {
-  [data-onboarding-header] + main:has(.onboarding-panel) {
+  [data-onboarding-header] + main:has(.onboarding-panel),
+  [data-membership-header] + main:has([data-onboarding-payment]) {
     padding-top: 4.25rem;
   }
 
-  [data-onboarding-header] + main .onboarding-panel:not(.onboarding-centred) {
+  [data-onboarding-header] + main .onboarding-panel:not(.onboarding-centred),
+  [data-membership-header] + main:has([data-onboarding-payment]) .onboarding-panel:not(.onboarding-centred) {
     margin-top: 0;
   }
 }
