@@ -21,14 +21,18 @@ const OTHER_LIONS = ["relaxed", "classic", "scarf", "headphones", "round-glasses
 /** Seeded accounts. Ids of people who signed up are random and have no underscore. */
 const INVENTED_PEOPLE = "^(u|demo)_[a-z_]+$";
 
-/** Seeded homes that showed the same room first: old gallery, and what they show now. */
+/** Seeded homes and their photos: the galleries they had before, and the one they show now. */
 const VIEWS = ["main", "second", "kitchen", "bath"];
-const photo = (gallery, view) => `samples/homes/${gallery}-${view}.jpg`;
+const gallery = (name, views = VIEWS) => views.map(view => `samples/homes/${name}-${view}.jpg`);
 const HOME_PHOTOS = [
-  // Bright room in a shared flat, Kreuzberg: starts in the kitchen.
-  { id: 31, was: "shared", now: ["kitchen", "main", "second", "bath"].map(view => photo("shared", view)) },
-  // Room in an old-build flat, Prenzlauer Berg: the old-build gallery, bedroom first.
-  { id: 32, was: "shared", now: ["second", "main", "kitchen", "bath"].map(view => photo("altbau", view)) },
+  // Bright room in a shared flat, Kreuzberg
+  { id: 31, was: [gallery("shared"), gallery("shared", ["kitchen", "main", "second", "bath"])], now: gallery("garden") },
+  // Room in an old-build flat, Prenzlauer Berg
+  { id: 32, was: [gallery("shared"), gallery("altbau", ["second", "main", "kitchen", "bath"])], now: gallery("parquet") },
+  // Compact flat, everything nearby, Friedrichshain
+  { id: 33, was: [gallery("studio")], now: gallery("compact") },
+  // Quiet room off the courtyard, Mitte
+  { id: 35, was: [gallery("shared")], now: gallery("courtyard") },
 ];
 
 export async function addStagingSamplePictures(sql) {
@@ -46,7 +50,8 @@ export async function addStagingSamplePictures(sql) {
       const [home] = await tx`select id from listings where id = ${id} and host_id ~ ${INVENTED_PEOPLE} for update`;
       if (!home) continue;
       const photos = await tx`select r2_key from listing_photos where listing_id = ${id} order by sort_order, id`;
-      if (photos.map(row => row.r2_key).join() !== VIEWS.map(view => photo(was, view)).join()) continue;
+      const current = photos.map(row => row.r2_key).join();
+      if (!was.some(keys => keys.join() === current)) continue;
       await tx`delete from listing_photos where listing_id = ${id}`;
       const rows = now.map((key, index) => ({ listing_id: id, r2_key: key, sort_order: index, created_at: Date.now() }));
       await tx`insert into listing_photos ${tx(rows, "listing_id", "r2_key", "sort_order", "created_at")}`;

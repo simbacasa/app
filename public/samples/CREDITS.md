@@ -21,7 +21,7 @@ Unsplash License. Sample imagery for design previews only; not SimbaCasa members
 
 ## Demo listing galleries
 
-The images in `homes/` are generated illustrations of fictional Berlin rentals, used only for development sample listings. Each gallery contains four views of one imagined home.
+The `altbau`, `shared` and `studio` images in `homes/` are generated illustrations of fictional Berlin rentals, used only for development sample listings. Each gallery contains four views of one imagined home.
 
 - `altbau` — a pre-war whole flat with parquet and high ceilings, showing the living room, bedroom, kitchen and bathroom.
 - `shared` — a room in a Berlin shared flat, showing two angles of the room and views of the shared kitchen and bathroom.
@@ -30,3 +30,26 @@ The images in `homes/` are generated illustrations of fictional Berlin rentals, 
 ## Demo member portraits
 
 `portrait-lea.jpg` and `portrait-sam.jpg` are generated pictures of people who don't exist (Canva, 29 December 2026). Staging shows them for two invented members.
+
+## Staging home photos
+
+The `garden`, `parquet`, `compact` and `courtyard` images in `homes/` are real photos from Flickr, found through the Open Images dataset and licensed [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/). They are cropped and resized, some are brightened. Staging shows them on four invented homes. They don't belong on real posts.
+
+| File | Title | Author | Source |
+| --- | --- | --- | --- |
+| `homes/garden-main.jpg` | "after-back bed room" | Tami Hills | https://www.flickr.com/photos/clutterbusters/2395036700 |
+| `homes/garden-second.jpg` | "DSCF7197" | thekirbster | https://www.flickr.com/photos/kirbyurner/16975169267 |
+| `homes/garden-kitchen.jpg` | "Our apartment: Kitchen 2" | Jess Pac | https://www.flickr.com/photos/7174132@N05/3435988774 |
+| `homes/garden-bath.jpg` | "Townewalk Homes - Bathroom" | Boffo Family of Companies | https://www.flickr.com/photos/boffoproperties/5082572558 |
+| `homes/parquet-main.jpg` | "IMG_4518" | Megan Robertson | https://www.flickr.com/photos/megrobertson/8375509472/ |
+| `homes/parquet-second.jpg` | "261" | Maggie Stephens | https://www.flickr.com/photos/maggiew/14082377517 |
+| `homes/parquet-kitchen.jpg` | "east11th_1" | Associated Fabrication | https://www.flickr.com/photos/associatedfabrication/3020281858 |
+| `homes/parquet-bath.jpg` | "3.365" | Wendy Berry | https://www.flickr.com/photos/twodolla/3168857844 |
+| `homes/compact-main.jpg` | "IMG_7927" | M Nemoianu | https://www.flickr.com/photos/86757740@N00/5845638985/ |
+| `homes/compact-second.jpg` | "Finito #2" | Luz | https://www.flickr.com/photos/nieve44/2820743608 |
+| `homes/compact-kitchen.jpg` | "Rental" | Ben Andrews | https://www.flickr.com/photos/bandrews/16269340471 |
+| `homes/compact-bath.jpg` | "Open-Space-big" | Thinking Tree | https://www.flickr.com/photos/dptr/51513586 |
+| `homes/courtyard-main.jpg` | "Mi lado de la cama" | Barbara M. | https://www.flickr.com/photos/cannnela/5354479041 |
+| `homes/courtyard-second.jpg` | "casa cosper" | kevin slavin | https://www.flickr.com/photos/slavin_fpo/194464243 |
+| `homes/courtyard-kitchen.jpg` | "Berkeley, California" | Sharon Hahn Darlin | https://www.flickr.com/photos/sharonhahndarlin/16567100720 |
+| `homes/courtyard-bath.jpg` | "1186 Greenwich St" | Brad Coy | https://www.flickr.com/photos/bradfordcoy/4393182016 |

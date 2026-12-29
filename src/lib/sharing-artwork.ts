@@ -32,7 +32,7 @@ export async function readSharedCover(id: number) {
   const key = await sharedCoverKey(id);
   if (!key) return null;
   if (isListingPhotoKey(key)) return boundedImage(await readListingPhoto(key), MAX_PHOTO_BYTES);
-  if (process.env.NODE_ENV === "development" && /^samples\/homes\/(altbau|shared|studio)-(main|second|kitchen|bath)\.jpg$/.test(key)) return publicAsset(key);
+  if (process.env.NODE_ENV === "development" && /^samples\/homes\/(altbau|shared|studio|garden|parquet|compact|courtyard)-(main|second|kitchen|bath)\.jpg$/.test(key)) return publicAsset(key);
   return null;
 }
 
