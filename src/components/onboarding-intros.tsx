@@ -17,7 +17,7 @@ export const exampleCards = () => EXAMPLES.map(([category, name, country, kind, 
   <IllustratedCard key={name} place={{ name, country }} category={category} de={false} example={{ kind, detail }} />);
 
 /** What someone sees after opening an invite link: the invitation, the walk and the sign-in at the door. */
-export function InvitationLanding({ inviter, signIn, children }: { inviter: string | null; signIn: ReactNode; children?: ReactNode }) {
+export function InvitationLanding({ inviter, code = null, signIn, children }: { inviter: string | null; code?: string | null; signIn: ReactNode; children?: ReactNode }) {
   return <HomepageStory examples={exampleCards()} invitation={{ inviter, opening: <>
     <h1 className="v6-display text-petrol" aria-label="You’re invited to SimbaCasa">
       {["You’re", "invited", "to"].map((word, i) => <Fragment key={word}>{i > 0 && " "}<span style={{ "--word": i } as CSSProperties}>{word}</span></Fragment>)}
@@ -26,7 +26,7 @@ export function InvitationLanding({ inviter, signIn, children }: { inviter: stri
       className="mx-auto h-auto" />
     <p className={styles.about}>Feeling Home, Wherever You Are!</p>
     {children}
-  </>, signIn, note: `We use Telegram so members can reach each other. ${inviter ?? "The member who invited you"} will be notified when you join.` }} />;
+  </>, signIn, globe: code ? `/?${new URLSearchParams({ invite: code, browse: "1" })}#noticeglobe-heading` : undefined, note: `We use Telegram so members can reach each other. ${inviter ?? "The member who invited you"} will be notified when you join.` }} />;
 }
 
 export function ApplicationIdentityIntro({ href }: { href: string }) {

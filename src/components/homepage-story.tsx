@@ -45,7 +45,7 @@ export function HomepageStory({ action = null, needsInvitation = false, guest = 
   /** Came to the homepage from their invite link and hasn't signed in yet. */
   guest?: boolean;
   /** For someone with an invite link: what they see first, a few imagined posts and the sign-in at the door. The lion is given their letter at the start and the key at the door. */
-  invitation?: { inviter: string | null; opening: ReactNode; signIn: ReactNode; /** Stays next to the sign-in, together with the Privacy Notice. */ note: string };
+  invitation?: { inviter: string | null; opening: ReactNode; signIn: ReactNode; /** The globe is only on the homepage. */ globe?: string; /** Stays next to the sign-in, together with the Privacy Notice. */ note: string };
   /** A few imagined posts. With them the homepage has the same walk as an invitation. */
   examples?: ReactNode[];
 }) {
@@ -393,6 +393,7 @@ export function HomepageStory({ action = null, needsInvitation = false, guest = 
               <div className={`flex flex-wrap justify-center ${calm ? "gap-x-3 sm:gap-x-6" : "gap-x-6"}`}>
                 <Link href="/about" className={doorLink}>More about SimbaCasa</Link>
                 <HouseRulesTrigger label={calm ? "House Rules" : "Our House Rules"} className={calm ? doorLinkText : undefined} />
+                {invitation?.globe && <Link href={invitation.globe} className={doorLink}>Explore the globe</Link>}
                 {invited && <Link href="/legal#privacy" className={doorLink}>Privacy Notice</Link>}
               </div>
             </div>

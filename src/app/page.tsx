@@ -59,6 +59,8 @@ export default async function HomePage({ searchParams }: {
   const invitation = inviter && invite && inviter.id !== viewer?.id
     ? noticeGlobeApplicationAction(viewer, locale, invite)
     : null;
+  // Someone invited has their own way in, also when the banner brings them here. Only the globe's link lets them look around.
+  if (!viewer && invitation && browse !== "1") redirect(invitation.href);
   if (signedIn && !admitted && viewer.memberStatus !== "rejected" && browse !== "1") {
     redirect(invitation?.href ?? onboardingEntryPath(viewer, verifyPost, locale === "de"));
   }

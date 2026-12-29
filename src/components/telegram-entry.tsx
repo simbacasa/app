@@ -22,8 +22,8 @@ type EntryProps = {
   comingHome?: boolean;
 };
 
-export function TelegramEntry({ next, errorReturn, failed, children, de = false, invited = false, embedded = false, groupEntry = false, autoStart = false, comingHome = false, inviterName = null }: EntryProps & { embedded?: boolean; invited?: boolean; inviterName?: string | null }) {
-  if (invited && !embedded && !de) return <InvitationLanding inviter={inviterName} signIn={
+export function TelegramEntry({ next, errorReturn, failed, children, de = false, invited = false, embedded = false, groupEntry = false, autoStart = false, comingHome = false, inviterName = null, inviteCode = null }: EntryProps & { inviteCode?: string | null; embedded?: boolean; invited?: boolean; inviterName?: string | null }) {
+  if (invited && !embedded && !de) return <InvitationLanding inviter={inviterName} code={inviteCode} signIn={
     <Suspense fallback={<p role="status">Loading sign-in options…</p>}>
       <TelegramEntryForm next={next} errorReturn={errorReturn} failed={failed} explainMessages autoStart={autoStart} invitationDesign />
     </Suspense>

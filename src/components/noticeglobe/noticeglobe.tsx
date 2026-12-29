@@ -200,7 +200,7 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
     const params = new URLSearchParams();
     if (de) params.set("lang", "de");
     if (live.mobileVerticalOffers) params.set("offerLayout", "vertical");
-    if (live.inviteCode) params.set("invite", live.inviteCode);
+    if (live.inviteCode) { params.set("invite", live.inviteCode); params.set("browse", "1"); }
     if (destination) {
       params.set("globeCity", destination.name);
       params.set("globeCountry", destination.country);
