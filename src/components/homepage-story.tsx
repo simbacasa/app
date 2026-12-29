@@ -114,6 +114,8 @@ export function HomepageStory({ action = null, needsInvitation = false, invitati
       if (pageScrollRegion() === document.documentElement) section.style.removeProperty("--screen");
       else section.style.setProperty("--screen", `${height}px`);
 
+      /** How far below the top edge the first stop of the homepage comes to stand. */
+      let rise = 0;
       /** The free space below a stop, which the next one may use. */
       let below = opening ? opening.offsetTop + opening.offsetHeight - (opening.lastElementChild as HTMLElement).offsetTop - (opening.lastElementChild as HTMLElement).offsetHeight : 0;
       for (const chapter of chapters) {
@@ -135,7 +137,7 @@ export function HomepageStory({ action = null, needsInvitation = false, invitati
           arrival.from = chapter.dataset.chapter === "door" ? blank / room + 0.08 : (arrival.cover ? arrival.picture : arrival.needs[0] ?? 0) / room;
         }
         // The first drawing follows right below the globe and rises to the middle, where the others already are.
-        if (chapter === early) chapter.style.setProperty("--rise", `${Math.max(20, Math.floor((room - tall) / 2) + 20)}px`);
+        if (!invited && chapter === chapters[0]) chapter.style.setProperty("--rise", `${rise = Math.max(20, Math.floor((room - tall) / 2) + 20)}px`);
       }
       const region = pageScrollRegion();
       const offset = region.scrollTop - (region === document.documentElement ? 0 : region.getBoundingClientRect().top);
@@ -147,10 +149,12 @@ export function HomepageStory({ action = null, needsInvitation = false, invitati
       // One thing at a time: nothing in the strip moves while a stop is read.
       if (calm) {
         path = [[0, GUEST_START]];
-        let from: number = GUEST_START, leaves = visitor ? top(chapters[0]) - room * 0.75 : 0;
+        let from: number = GUEST_START, leaves = 0;
         for (const chapter of chapters) {
           const to = STORY_STOPS[chapter.dataset.chapter as keyof typeof STORY_STOPS], start = top(chapter);
-          path.push([Math.min(leaves + room * 0.08, start - (visitor ? room * 0.1 + 40 : 40)), from], [start - room * 0.1, to]);
+          // The first stop of the homepage is in the middle while the globe is still leaving.
+          if (visitor && chapter === chapters[0]) path.push([Math.min(start - room * 0.6, start - rise - 60), from], [start - rise, to]);
+          else path.push([Math.min(leaves + room * 0.08, start - 40), from], [start - room * 0.1, to]);
           from = to;
           leaves = Math.max(start, start + chapter.offsetHeight - room);
         }
@@ -233,8 +237,8 @@ export function HomepageStory({ action = null, needsInvitation = false, invitati
           const hurry = 1 + 4 * clamp(calm ? gone / 0.3 : (past - 0.85) / 0.35, 0, 1);
           value = Math.max(value, Math.min(goal, start + seconds * hurry / (calm ? ARRIVAL.guest : ARRIVAL.seconds)));
         }
-        // The paper may still be changing its colour behind a drawing that is only half there.
-        if (value !== arrival.value || (calm && arrival.cover && value > 0 && value < ARRIVAL.picture)) { arrival.value = value; show(arrival); }
+        // The paper may still be changing its colour behind a drawing that is only half there or still to come.
+        if (value !== arrival.value || (calm && arrival.cover && past > 0 && value < ARRIVAL.picture)) { arrival.value = value; show(arrival); }
         // A chapter fades on its way out while the next one is already arriving.
         const next = calm ? arrivals[i + 1] : undefined;
         const fade = still.matches || (calm ? !next : !arrival.cover) ? 1
@@ -242,8 +246,8 @@ export function HomepageStory({ action = null, needsInvitation = false, invitati
         arrival.inner.style.opacity = fade === 1 ? "" : fade.toFixed(2);
       }
       if (calm) {
-        // Below the globe the paper stays the same until the globe is nearly gone.
-        const now = arrivals.findLast(({ top }, i) => position > top - stageRoom * (visitor && i === 0 ? 0.12 : 0.55))?.element.dataset.chapter ?? "";
+        // Below the globe the paper stays the same until the globe is gone.
+        const now = arrivals.findLast(({ top }, i) => position > top - stageRoom * (visitor && i === 0 ? 0.03 : 0.55))?.element.dataset.chapter ?? "";
         if (section.dataset.now !== now) section.dataset.now = now;
       }
       if (opening) opening.style.opacity = still.matches ? "" : (1 - clamp((position / stageRoom - 0.3) / 0.5, 0, 1)).toFixed(2);
@@ -262,10 +266,10 @@ export function HomepageStory({ action = null, needsInvitation = false, invitati
       /** Nobody waits for the lion: if the globe can't help or was scrolled past, it walks in from the left. */
       const walkIn = () => { land(); x = -44; };
       if (still.matches) { land(); return; }
-      if (position > path[2][0]) { walkIn(); return; }
+      if (jump !== "flying" && position > path[2][0] + stageRoom * 0.3) { walkIn(); return; }
       if (jump === "waiting") {
         const region = pageScrollRegion(), bottom = visibleHeight() + (region === document.documentElement ? 0 : region.getBoundingClientRect().top);
-        if (box.top > bottom - box.height * 0.65) return;
+        if (box.top > bottom - box.height * 0.4) return;
         jump = "asked";
         air = 0;
         window.dispatchEvent(new CustomEvent(CALL_FROM_BERLIN, { detail: { ready: (place: typeof pin) => {
@@ -383,7 +387,7 @@ export function HomepageStory({ action = null, needsInvitation = false, invitati
         <button type="button" onClick={() => goTo("home")} className="btn btn-primary !min-h-12">Come along <span aria-hidden="true" className={styles.down}>↓</span></button>
       </div>}
       {CHAPTERS.map(({ id, title, text, more, image }, i) => (
-        <Fragment key={id}><div data-chapter={id} data-first={(!calm && i === 0) || undefined} data-turned={(calm && i === 1) || undefined} className={styles.chapter}>
+        <Fragment key={id}><div data-chapter={id} data-first={(!invited && i === 0) || undefined} data-turned={(calm && i === 1) || undefined} className={styles.chapter}>
           <div className={styles.inner}>
             <div className={styles.picture}>
               <Image src={image} width={264} height={264} alt="" sizes="232px" className="block h-auto w-full" />
