@@ -2776,7 +2776,8 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
     "location location location location location location"
     "when when budget budget filters filters"
     "sort sort sort swap swap swap"
-    ". . . publish publish publish";
+    ". . . publish publish publish"
+    "show show show show show show";
   align-items: center;
   gap: 6px;
 }
@@ -2847,8 +2848,12 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
       "when when when when when when"
       "budget budget budget filters filters filters"
       "sort sort sort swap swap swap"
-      ". . . publish publish publish";
+      ". . . publish publish publish"
+      "show show show show show show";
   }
+
+  /* One clear button on phones: the one that shows the results. */
+  .explore-toolbar .explore-publish { background: #faf6ef; }
 
   .explore-toolbar .explore-sort > button {
     width: auto;
@@ -2895,6 +2900,57 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
   height: 14px;
 }
 .explore-location-panel:popover-open { display: grid; gap: 8px; }
+
+/* Changing a filter: the old results fade, the new ones fade in and their number lights up. */
+.explore-results { position: relative; scroll-margin-top: 12px; }
+.explore-results:focus { outline: none; }
+.explore-results-body { transition: opacity .15s; }
+[data-state="loading"] > .explore-results-body { opacity: .35; }
+.explore-updating {
+  position: sticky;
+  top: 12px;
+  z-index: 5;
+  height: 0;
+}
+.explore-updating > span {
+  position: absolute;
+  top: 8px;
+  left: 0;
+  border: 1px solid var(--color-petrol);
+  background: var(--special-butter);
+  padding: 6px 14px;
+  color: var(--color-petrol);
+  font: 1.125rem/1.1 var(--font-retro);
+}
+[data-state="loading"] p.explore-lit { visibility: hidden; }
+.explore-lit { width: fit-content; }
+/* On phones the button lights up instead. */
+@media (min-width: 768px) {
+  [data-state="done"] .explore-lit { animation: explore-lit 1.8s ease-out; }
+}
+@keyframes explore-lit {
+  0%, 45% { background: var(--special-butter); box-shadow: 0 0 0 5px var(--special-butter); }
+  100% { background: transparent; box-shadow: 0 0 0 5px transparent; }
+}
+.explore-show { grid-area: show; width: 100%; min-height: 48px; }
+p.explore-show {
+  display: grid;
+  place-items: center;
+  border: 1px dashed var(--color-petrol);
+  color: var(--color-petrol);
+  font: 1.125rem/1.1 var(--font-retro);
+}
+.explore-show[data-state="done"] { animation: explore-show-lit 1.8s ease-out; }
+@keyframes explore-show-lit {
+  0%, 45% { background: var(--special-butter); color: var(--color-petrol); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-state="done"] > .explore-results-body { animation: explore-arrive .45s ease-out; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .explore-results-body { transition: none; }
+}
+@keyframes explore-arrive { from { opacity: .35; } }
 
 /* Soft cream cards sit calmly on the beige page; photos keep a white edge. */
 .explore-paper [data-discovery-card] { background: #fbf4e4; }

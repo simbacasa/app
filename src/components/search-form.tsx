@@ -9,7 +9,8 @@ import { StayDateCalendar } from "./date-range-calendar";
 import { SearchFilter } from "@/components/v6/search-filter";
 import { AccordionSummary } from "@/components/v6/accordion-summary";
 import { RetroError } from "@/components/v6/retro-error";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
+import { useExploreNavigate } from "@/components/explore/updates";
 import { noticeboardNeighbourhood, selectedDistricts } from "@/lib/noticeboard-search";
 import { exploreHref } from "@/lib/explore-href";
 import { useState, useMemo, useId } from "react";
@@ -38,7 +39,7 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch, 
   formId?: string;
   locationInToolbar?: boolean;
 }) {
-  const router = useRouter();
+  const navigate = useExploreNavigate();
   const params = useSearchParams();
   // Find someone to host reads the same fields from a host's side.
   const kind = mode ?? (params.get("tab") === "people" ? "people" : "homes");
@@ -115,7 +116,7 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch, 
       if (scopedCity) next.set("boardCity", scopedCity);
       if (country) next.set("boardCountry", country);
     }
-    router.push(exploreHref(people ? "people" : "homes", next), { scroll: false });
+    navigate(exploreHref(people ? "people" : "homes", next));
     onSearch?.();
   }
 
@@ -174,7 +175,7 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch, 
       for (const k of ["flintaOnly", "anmeldung", "pets"]) q.delete(k);
     } else if (canFilterSwaps && swapOnly) q.set("swap", "1");
     if (onQuery) onQuery(q);
-    else router.push(exploreHref(people ? "people" : "homes", q), { scroll: false });
+    else navigate(exploreHref(people ? "people" : "homes", q));
     onSearch?.();
   }
 
@@ -364,7 +365,7 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch, 
       {locationInToolbar && <button type="button" className="btn btn-secondary min-h-11" onClick={resetFilters}>Reset filters</button>}
       <button type="submit" disabled={invalid || missingCurrency}
               className={`btn btn-primary !flex !min-h-12 ${locationInToolbar ? "" : "w-full"} ${compact ? "lg:!hidden" : ""}`}>
-        {publishing ? "Continue" : locationInToolbar ? (people ? "Show searches" : "Show homes") : people ? "Find home seekers" : "Search homes"}
+        {publishing ? "Continue" : locationInToolbar ? "Show results" : people ? "Find home seekers" : "Search homes"}
       </button>
       </div>}
     </form>

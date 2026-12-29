@@ -34,6 +34,8 @@ import { formatRange } from "@/lib/dates";
 import { swapListingIds, swapOffersOf, hostSearchesFor, findBothWays } from "@/lib/swap";
 
 type Raw = Record<string, string | string[] | undefined>;
+/** How many posts fit, and how many come close, for the button below the filters. */
+export type OnCount = (count: number, close: number) => void;
 
 /**
  * Explore → Homes with a search: what fits, then what comes close, each
@@ -41,7 +43,7 @@ type Raw = Record<string, string | string[] | undefined>;
  * Explore shows its newest-first board instead. A member with a search post
  * gets homes ranked by fit with it unless they ask for newest.
  */
-export async function HomesResults({ raw, sortControl, empty, illustratedTail, locationNames }: { raw: Raw; locationNames?: readonly string[]; sortControl?: React.ReactNode; empty: React.ReactNode; illustratedTail?: React.ReactNode }) {
+export async function HomesResults({ raw, sortControl, empty, illustratedTail, locationNames, onCount }: { raw: Raw; onCount?: OnCount; locationNames?: readonly string[]; sortControl?: React.ReactNode; empty: React.ReactNode; illustratedTail?: React.ReactNode }) {
 
   const viewer = await currentUser().catch(() => null);
   const full = viewer !== null && isMember(viewer) && !viewer.isBanned;
@@ -82,11 +84,11 @@ export async function HomesResults({ raw, sortControl, empty, illustratedTail, l
       maxBudgetCents: Number.isFinite(budget) && budget >= 0 ? Math.round(budget * 100) : null,
       budgetPeriod: typeof raw.budgetUnit === "string" && isPricePeriod(raw.budgetUnit) ? raw.budgetUnit : null,
       currency: filterCurrency };
-    return <OpenEndedMatches request={request} locale={raw.lang === "de" ? "de" : "en"} browsing={hasOverrides}
-      filters={{ scope: scopedLocation, near, roomType: null, roomTypes: readHomeTypes(typeof raw.roomType === "string" ? raw.roomType : null),
+    return OpenEndedMatches({ request, onCount, locale: raw.lang === "de" ? "de" : "en", browsing: hasOverrides,
+      filters: { scope: scopedLocation, near, roomType: null, roomTypes: readHomeTypes(typeof raw.roomType === "string" ? raw.roomType : null),
         guests: Number.isInteger(guests) && guests >= 1 && guests <= 20 ? guests : null, preferences: readHomePreferences(raw),
         pets: raw.pets === "1", anmeldung: raw.anmeldung === "1", flintaOnly: raw.flintaOnly === "1",
-        swapActiveSince: swapOnly ? todayInBerlin() : undefined }} />;
+        swapActiveSince: swapOnly ? todayInBerlin() : undefined } });
   }
   if (!raw.checkIn && !raw.checkOut) return null;
   const prefill = postPrefillQuery({ ...raw, guests: undefined, city: raw.city ?? (scope.city || undefined) });
@@ -152,6 +154,7 @@ export async function HomesResults({ raw, sortControl, empty, illustratedTail, l
   if (raw.sort === "newest") nearMisses.sort((a, b) => b.createdAt - a.createdAt || b.id - a.id);
   const unknown = results.budgetUnknown ?? [];
   const unconfirmed = results.unconfirmed ?? [];
+  onCount?.(exact.length, nearMisses.length + unknown.length + unconfirmed.length);
   if (exact.length === 0 && nearMisses.length === 0 && unknown.length === 0 && unconfirmed.length === 0) return <>{empty}</>;
   // Who's hosting is members-only, like on the listing page.
   const hosts = await hostsForListings([...exact, ...nearMisses, ...unknown, ...unconfirmed].map((l) => l.id)).catch(() => new Map());
@@ -316,7 +319,7 @@ function SectionHead({ id, title, note }: {
 }) {
   return (
     <header>
-      {title && <h2 id={id} className="v6-h2">{title}</h2>}
+      {title && <h2 id={id} className="explore-lit v6-h2">{title}</h2>}
       {note && <p className={`text-sm text-ink-muted max-w-prose${title ? " mt-1.5" : ""}`}>{note}</p>}
     </header>
   );

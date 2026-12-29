@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { ExploreLink } from "./updates";
 import type { ReactNode } from "react";
 import { MyPostsAnimation } from "@/app/my-posts/my-posts-animation";
 import { PublishingQuickStart } from "@/components/publishing-quick-start";
@@ -16,8 +16,8 @@ export function ExploreEmptyResults({ tab, city, locale, resetHref, prefill, ill
   if (resetHref) return (
     <section className="mt-4 max-w-md space-y-3">
       <MyPostsAnimation kind="search" compact />
-      <h2 className="v6-h2 text-petrol">{de ? "Noch keine passenden Ergebnisse." : "Nothing matching your search just yet."}</h2>
-      <Link href={resetHref} className="btn btn-secondary">{de ? "Filter zurücksetzen" : "Reset filters"}</Link>
+      <h2 className="explore-lit v6-h2 text-petrol">{de ? "Noch keine passenden Ergebnisse." : "Nothing matching your search just yet."}</h2>
+      <ExploreLink href={resetHref} className="btn btn-secondary">{de ? "Filter zurücksetzen" : "Reset filters"}</ExploreLink>
     </section>
   );
 
@@ -28,7 +28,7 @@ export function ExploreEmptyResults({ tab, city, locale, resetHref, prefill, ill
       : (de ? "Noch keine Wohnungsgesuche." : "No home seekers yet."));
   return (
     <section className="mt-4 max-w-md space-y-3">
-      <h2 className="v6-h2 text-petrol [overflow-wrap:anywhere]">{title}</h2>
+      <h2 className="explore-lit v6-h2 text-petrol [overflow-wrap:anywhere]">{title}</h2>
       <p className="text-sm text-ink-muted">{homes
         ? (de ? "Erzähl der Community, wonach du suchst." : "Let the community know what you're looking for.")
         : (de ? "Du hast Platz für jemanden? Sag der Community Bescheid." : "Have a place to share? Let the community know.")}</p>

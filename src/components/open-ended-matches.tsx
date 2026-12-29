@@ -2,6 +2,7 @@ import { neighbourhoodFitReason } from "@/lib/neighbourhood-fit";
 import { matchConfirmationReasons } from "@/lib/match-certainty";
 import Link from "next/link";
 import { ResultCount } from "@/components/explore/result-count";
+import type { OnCount } from "@/components/explore/homes-results";
 import { runOpenEndedSearch, type OpenEndedFilters } from "@/lib/search";
 import type { HousingRequest } from "@/lib/requests";
 import { formatOpenEnded } from "@/lib/open-ended-availability";
@@ -9,8 +10,9 @@ import { approximatePrices, formatAdvertisedPrice } from "@/lib/accommodation-co
 import { photoUrl } from "@/lib/photos";
 import { coverPosition } from "@/lib/property-details";
 
-export async function OpenEndedMatches({ request, locale, filters, browsing = false }: { request: HousingRequest; locale: "en" | "de"; filters?: OpenEndedFilters; browsing?: boolean }) {
+export async function OpenEndedMatches({ request, locale, filters, browsing = false, onCount }: { onCount?: OnCount; request: HousingRequest; locale: "en" | "de"; filters?: OpenEndedFilters; browsing?: boolean }) {
   const matches = await runOpenEndedSearch(request, { filters });
+  onCount?.(matches.length, 0);
   return <section className="mt-6">
     <h2 className="v6-h2">Homes with no fixed end date</h2>
     {filters && matches.length > 0 && <ResultCount tab="homes" count={matches.length} locale={locale} className="mt-2" />}

@@ -1,7 +1,8 @@
 "use client";
 
 import { useId, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
+import { useExploreNavigate } from "@/components/explore/updates";
 import { RetroDropdown } from "@/components/retro-dropdown";
 import { RetroDialog } from "@/components/v6/retro-dialog";
 import { budgetCurrencies, currencyOptions, formatMoney } from "@/lib/currency";
@@ -26,7 +27,7 @@ export function ExploreBudgetFilter({ tab, locale, currency, nights, lengthNight
   lengthNights?: number;
 }) {
   const params = useSearchParams();
-  const router = useRouter();
+  const navigate = useExploreNavigate();
   const formId = useId();
   const de = locale === "de";
   const allowTotal = nights > 0;
@@ -62,7 +63,7 @@ export function ExploreBudgetFilter({ tab, locale, currency, nights, lengthNight
       if (crossCurrency) next.set("budgetCurrency", chosenCurrency);
       next.set("budgetUnit", unit === "total" && !allowTotal ? suggestedUnit : unit);
     }
-    router.push(exploreHref(tab, next), { scroll: false });
+    navigate(exploreHref(tab, next));
     setOpen(false);
   }
 
@@ -82,7 +83,7 @@ export function ExploreBudgetFilter({ tab, locale, currency, nights, lengthNight
     {open && <RetroDialog title={title} onClose={() => setOpen(false)} framed compactFrame centerCompact lockScroll
       footer={<div className="flex flex-wrap justify-end gap-2">
         <button type="button" className="btn btn-secondary" onClick={() => apply("")}>{de ? "Zurücksetzen" : "Reset"}</button>
-        <button type="submit" form={formId} disabled={!effectiveCurrency} className="btn btn-primary">{de ? "Anwenden" : "Apply"}</button>
+        <button type="submit" form={formId} disabled={!effectiveCurrency} className="btn btn-primary">{de ? "Ergebnisse ansehen" : "Show results"}</button>
       </div>}>
       <form id={formId} className="space-y-3" onSubmit={event => { event.preventDefault(); apply(amount); }}>
         <label className="block text-sm" htmlFor={`${formId}-amount`}>

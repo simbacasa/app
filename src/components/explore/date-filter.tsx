@@ -2,7 +2,8 @@
 
 import { RetroDropdown } from "@/components/retro-dropdown";
 import { useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
+import { useExploreNavigate } from "@/components/explore/updates";
 import { RetroDialog } from "@/components/v6/retro-dialog";
 import { Icon } from "@/components/v3/kit";
 import { StayDateCalendar } from "@/components/date-range-calendar";
@@ -23,7 +24,7 @@ export function ExploreDateFilter({ tab, start, end, length, locale }: {
   const de = locale === "de";
   const title = de ? "Wann?" : "When?";
   const params = useSearchParams();
-  const router = useRouter();
+  const navigate = useExploreNavigate();
   const [open, setOpen] = useState(false);
   const hasRange = Boolean(start && end);
   const activeMode = length ? "length" : hasRange ? "dates" : "flexible";
@@ -76,7 +77,7 @@ export function ExploreDateFilter({ tab, start, end, length, locale }: {
       }
     }
     setOpen(false);
-    router.push(exploreHref(tab, next), { scroll: false });
+    navigate(exploreHref(tab, next));
   }
 
   const invalid = mode === "dates" ? !first || !last || first === last || first < today || last < today

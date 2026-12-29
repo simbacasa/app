@@ -2,7 +2,8 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { Icon } from "@/components/v3/kit";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
+import { useExploreNavigate } from "@/components/explore/updates";
 import { PlaceInput } from "@/components/place-input";
 import { RetroDropdown } from "@/components/retro-dropdown";
 import { exploreRadii } from "@/lib/explore-radius";
@@ -16,7 +17,7 @@ type FilterDestination = Pick<GlobeDestination, "name" | "country" | "lat" | "ln
 export function LocationFilter({ city, cityLabel, destination }: {
   city: string; cityLabel: string; destination?: FilterDestination;
 }) {
-  const router = useRouter();
+  const update = useExploreNavigate();
   const pathname = usePathname();
   const params = useSearchParams();
   const id = useId();
@@ -88,7 +89,7 @@ export function LocationFilter({ city, cityLabel, destination }: {
   function navigate(next: URLSearchParams) {
     next.delete("n");
     next.delete("filters");
-    router.push(next.size ? `${pathname}?${next}` : pathname, { scroll: false });
+    update(next.size ? `${pathname}?${next}` : pathname);
   }
 
   function searchCity(place?: PlaceSuggestion) {

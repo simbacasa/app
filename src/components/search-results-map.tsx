@@ -2,6 +2,7 @@
 
 import { advertisedPrice } from "@/lib/accommodation-cost";
 import { useRouter, useSearchParams } from "next/navigation";
+import { useExploreNavigate } from "@/components/explore/updates";
 import { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import type { MapPin } from "./listings-map";
@@ -26,6 +27,7 @@ export function SearchResultsMap({
   nearMisses: (ResultListing & { near: NearMiss })[];
 }) {
   const router = useRouter();
+  const navigate = useExploreNavigate();
   const params = useSearchParams();
 
   // The parent hides this below lg with CSS, but a hidden map still mounts and
@@ -63,7 +65,7 @@ export function SearchResultsMap({
       onSearchArea={(b) => {
         const next = new URLSearchParams(params);
         next.set("bbox", `${b.south},${b.west},${b.north},${b.east}`);
-        router.push(`/explore?${next}`);
+        navigate(`/explore?${next}`);
       }}
     />
   );

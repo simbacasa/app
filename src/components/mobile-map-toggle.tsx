@@ -14,7 +14,8 @@ import { homeTypeCopy } from "@/lib/home-type-copy";
 import { pageScrollRegion } from "@/lib/app-scroll";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
+import { useExploreNavigate } from "@/components/explore/updates";
 import { ListingsMap, type MapPin } from "./listings-map";
 import { photoUrl } from "@/lib/photos";
 import type { ResultListing } from "@/lib/search";
@@ -37,7 +38,7 @@ export function MobileMapToggle({
   exact: ResultListing[];
   nearMisses: (ResultListing & { near: NearMiss })[];
 }) {
-  const router = useRouter();
+  const navigate = useExploreNavigate();
   const params = useSearchParams();
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<ResultListing | null>(null);
@@ -107,7 +108,7 @@ export function MobileMapToggle({
           next.set("bbox", `${b.south},${b.west},${b.north},${b.east}`);
           // Replace the map's own history entry so Back returns to the results.
           setOpen(false);
-          router.replace(`/explore?${next}`);
+          navigate(`/explore?${next}`, { replace: true });
         }}
       />
 

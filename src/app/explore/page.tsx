@@ -49,6 +49,7 @@ import { currencyFor } from "@/lib/currency";
 import { ExploreBudgetFilter } from "@/components/explore/budget-filter";
 import { DetailedSearch } from "@/components/explore/detailed-search";
 import { HomesResults } from "@/components/explore/homes-results";
+import { ExploreLink, ExploreResults, ExploreUpdates, ShowResults } from "@/components/explore/updates";
 import { ResultCount } from "@/components/explore/result-count";
 import { PeopleResults } from "@/components/explore/people-results";
 import { exploreHomes, homeGalleries, type ExploreHome } from "@/lib/explore";
@@ -311,9 +312,11 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
   const illustratedTail = illustration && <div className="mt-4 max-w-sm">{illustration}</div>;
 
   // The detailed result views keep exact and near matches grouped by their existing rules.
+  let found = { count: cards.length, close: 0 };
+  const onCount = (count: number, close: number) => { found = { count, close }; };
   const results = unavailable ? null : tab === "homes"
-    ? (raw.checkIn || raw.checkOut || raw.mine ? await HomesResults({ raw, empty: emptyResults, illustratedTail, locationNames }) : null)
-    : await PeopleResults({ raw, viewer, searches, empty: emptyResults, illustratedTail, locationNames });
+    ? (raw.checkIn || raw.checkOut || raw.mine ? await HomesResults({ raw, empty: emptyResults, illustratedTail, locationNames, onCount }) : null)
+    : await PeopleResults({ raw, viewer, searches, empty: emptyResults, illustratedTail, locationNames, onCount });
 
   const visibleCards = results || unavailable ? [] : cards.slice(0, shown);
   if (tab === "homes") {
@@ -342,6 +345,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
   );
 
   return (
+    <ExploreUpdates>
     <div className="explore-paper min-h-full">
     <div className="mx-auto max-w-6xl px-4 pb-10 md:px-5 lg:px-6">
       <BackLink href="/">{de ? "Zurück" : "Back"}</BackLink>
@@ -375,10 +379,10 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
       <div className="explore-toolbar">
         <nav aria-label="What to explore" className="explore-tabs flex min-w-0 items-end gap-1.5">
           {(["homes", "people"] as const).map((t) => (
-            <Link key={t} href={href({ tab: t, sort: null, mine: null, offer: null, ...(t !== tab ? { budgetUnit: null, maxPrice: null } : {}) })} aria-current={tab === t ? "page" : undefined} data-post-accent={t === "homes" ? "offer" : "search"} scroll={false}
+            <ExploreLink key={t} href={href({ tab: t, sort: null, mine: null, offer: null, ...(t !== tab ? { budgetUnit: null, maxPrice: null } : {}) })} aria-current={tab === t ? "page" : undefined} data-post-accent={t === "homes" ? "offer" : "search"}
                   className="retro-tab justify-center whitespace-nowrap max-md:px-2 max-md:text-sm max-md:aria-[current=page]:min-h-11 max-md:aria-[current=page]:pt-0">
               {t === "homes" ? (de ? "Wohnangebote" : "Home offers") : (de ? "Wohnungssuchende" : "Home seekers")}
-            </Link>
+            </ExploreLink>
           ))}
         </nav>
         <div className="explore-location min-w-0">
@@ -407,7 +411,9 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
           className="explore-publish min-h-11 gap-1 px-3">
           <span aria-hidden="true">+</span>{publishLabel}
         </PublishingQuickStart>
+        {!unavailable && <ShowResults tab={tab} {...found} locale={locale} />}
       </div>
+      <ExploreResults locale={locale}>
       {unavailable ? <div className="mt-4"><RetroError>{de ? "Beiträge sind gerade nicht verfügbar." : "Posts are temporarily unavailable."}</RetroError></div>
       : results ? <div className={emptyStyles.detailed}>{results}</div> : (
       <>
@@ -434,7 +440,9 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
       ) : emptyResults}
       </>
       )}
+      </ExploreResults>
     </div>
     </div>
+    </ExploreUpdates>
   );
 }
