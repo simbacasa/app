@@ -250,12 +250,12 @@ export async function MemberProfile({ id, lang, owner, next, editProfile }: {
       )}
 
       {showExperiences && <section id="home-sharing-experiences" className="mt-5 scroll-mt-6 sm:mt-7">
-        <h2 className="v6-h2">Home sharing experiences.</h2>
+        <h2 className="v6-h2">Shared stays.</h2>
         {(experienceCount > 0 || reviews.length > 0) && <p className="mt-2 text-sm text-ink-muted">
-          {experienceCount} completed {experienceCount === 1 ? "experience" : "experiences"}
+          {experienceCount} completed {experienceCount === 1 ? "stay" : "stays"}
           {" · "}{reviews.length} published {reviews.length === 1 ? "review" : "reviews"}
         </p>}
-        {reviews.length === 0 && <p className="mt-2 text-sm text-ink-muted">No experiences have been shared here yet.</p>}
+        {experienceCount === 0 && reviews.length === 0 && <p className="mt-2 text-sm text-ink-muted">No shared stays yet.</p>}
         <ExperienceBreakdown counts={experienceCounts(reviews)} name={reviewName} as="both" />
         <ExperienceStories reviews={reviews} name={reviewName} ownProfile={isSelf} />
       </section>}
