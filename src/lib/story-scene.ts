@@ -24,8 +24,8 @@ export type StoryMoment = {
   time: number;
   /** An invited guest is given the letter in Berlin, walks the shorter way and is given the key at the door. Everyone else is given a letter there. */
   invited?: boolean;
-  /** On the homepage: the same shorter way, but without the friend in Berlin, and the lion at the house gives a letter. The lion is away until it has jumped off the globe. */
-  visitor?: boolean; away?: boolean;
+  /** On the homepage: the same shorter way, but without the friend in Berlin, and the lion at the house gives a letter. */
+  visitor?: boolean;
   /** Seconds since an invited guest's lion reached its first place. */
   hello?: number;
 };
@@ -58,12 +58,9 @@ const branch = [[78,47],[81,40],[88,35],[91,35],[91,31],[94,31],[94,36],[88,40],
 const crown = [[47,29],[51,29],[51,25],[57,25],[57,22],[68,22],[68,19],[83,19],[83,17],[99,17],[99,21],[110,21],[110,24],[117,24],[117,29],[112,29],[112,32],[95,32],[95,34],[77,34],[77,32],[61,32],[61,34],[51,34],[51,32],[47,32]];
 const light = [[51,27],[58,27],[58,24],[72,24],[72,21],[84,21],[84,19],[97,19],[97,23],[108,23],[108,26],[113,26],[113,28],[98,28],[98,26],[85,26],[85,28],[65,28],[65,30],[51,30]];
 
-/** Where the strip's left edge is while the lion waits at the start of the shorter way. */
-export const startEdge = (view: number) => clamp(GUEST_START - view * .36, 0, INVITATION.house + 105 - Math.round(view * .64));
-
 /** Draws `view` drawn pixels, each `zoom` screen pixels wide. */
 export function drawStoryScene(c: CanvasRenderingContext2D, art: StoryArt, view: number, zoom: number, moment: StoryMoment) {
-  const { x: lionX, moving, right, stride, rest, there, time: t, invited = false, visitor = false, away: absent = false, hello = 0 } = moment;
+  const { x: lionX, moving, right, stride, rest, there, time: t, invited = false, visitor = false, hello = 0 } = moment;
   const short = invited || visitor, W = short ? INVITATION : HOMEPAGE, { skies, pride } = W;
   // The world slides by whole screen pixels, not whole drawn pixels, so it glides while the art stays crisp.
   const snap = (v: number) => Math.round(v * zoom) / zoom;
@@ -181,5 +178,5 @@ export function drawStoryScene(c: CanvasRenderingContext2D, art: StoryArt, view:
     if (!away) letter();
     return;
   }
-  if (lionX > -40 && !absent) leo(lionX, FEET, pose, right, pose === "walk" ? stride : t);
+  if (lionX > -40) leo(lionX, FEET, pose, right, pose === "walk" ? stride : t);
 }

@@ -6,17 +6,15 @@ import { Fragment, useEffect, useRef, type ReactNode } from "react";
 import { HouseRulesTrigger } from "@/components/house-rules-dialog";
 import { WindowTitleBar } from "@/components/v6/window-title-bar";
 import { pageScrollRegion } from "@/lib/app-scroll";
-import { drawLion } from "@/lib/scene-objects";
-import { drawStoryScene, GUEST_START, startEdge, STORY_DOOR, STORY_ROUTE, STORY_SCENE_HEIGHT, STORY_STOPS, type StoryArt } from "@/lib/story-scene";
+import { drawStoryScene, GUEST_START, STORY_DOOR, STORY_ROUTE, STORY_SCENE_HEIGHT, STORY_STOPS, type StoryArt } from "@/lib/story-scene";
 import styles from "./homepage-story.module.css";
 
-/** What the globe is asked for when the walk begins: turn to Berlin, then say where its pin is on the screen. */
-export const CALL_FROM_BERLIN = "simbacasa:berlin";
-export type CallFromBerlin = CustomEvent<{ ready: (pin: { x: number; y: number }) => void }>;
+/** Asks the globe to turn to Berlin, where the walk begins. */
+export const TURN_TO_BERLIN = "simbacasa:berlin";
 
 /** `more` is left out of the earlier homepage walk. */
 const CHAPTERS = [
-  { id: "home", title: "Home to Home", text: "Sharing more than just a space.", more: "Born in Berlin, now over 17,000 people.", image: "/landing/principles/home-to-home-balanced.webp" },
+  { id: "home", title: "Home to Home", text: "Sharing more than just a space.", more: "Born in Berlin, now over 17,000 of us.", image: "/landing/principles/home-to-home-balanced.webp" },
   { id: "people", title: "People to People", text: "A community built on trust.", more: "Every application is read with care, because the people make this place.", image: "/landing/principles/people-to-people.webp" },
   { id: "fair", title: "Fair & Accessible", text: "Living spaces within reach.", more: "Fair rents and no commission.", image: "/landing/principles/fair-and-accessible.webp" },
 ] as const;
@@ -48,7 +46,7 @@ export function HomepageStory({ action = null, needsInvitation = false, guest = 
   guest?: boolean;
   /** For someone with an invite link: what they see first, a few imagined posts and the sign-in at the door. The lion is given their letter at the start and the key at the door. */
   invitation?: { inviter: string | null; opening: ReactNode; signIn: ReactNode; /** Stays next to the sign-in, together with the Privacy Notice. */ note: string };
-  /** A few imagined posts. With them the homepage has the same walk as an invitation, and the lion jumps off the globe into it. */
+  /** A few imagined posts. With them the homepage has the same walk as an invitation. */
   examples?: ReactNode[];
 }) {
   const invited = Boolean(invitation), visitor = !invited && Boolean(examples);
@@ -58,7 +56,6 @@ export function HomepageStory({ action = null, needsInvitation = false, guest = 
   const stage = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const skip = useRef<HTMLButtonElement>(null);
-  const jumper = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
     if (!story.current || !stage.current || !canvas.current || !skip.current) return;
@@ -87,8 +84,8 @@ export function HomepageStory({ action = null, needsInvitation = false, guest = 
     let place: number = GUEST_START, before = 0, down = true, quiet = 0;
     let x = visitor ? GUEST_START : invited ? -44 : 6, speed = 0, stride = 0, rest = 0, there = 0, hello = 0, right = true, last = 0, request = 0, painted = "";
 
-    /** On the homepage the lion comes from the globe: it waits for the strip to show, asks for Berlin's pin and jumps. */
-    let jump: "waiting" | "asked" | "flying" | "landed" = visitor && !still.matches ? "waiting" : "landed", air = 0, pin = { x: 0, y: 0 };
+    /** On the homepage the globe turns to Berlin once, as the strip comes into view. */
+    let turned = !visitor;
 
     const scrolled = () => pageScrollRegion().scrollTop;
     const visibleHeight = () => {
@@ -261,51 +258,17 @@ export function HomepageStory({ action = null, needsInvitation = false, guest = 
     }
 
     const art = {} as StoryArt;
-    /** Draws the lion in the air, on its way from the pin to its place in the strip. */
-    function leap(position: number, seconds: number) {
-      const box = strip.getBoundingClientRect(), css = zoom / devicePixelRatio, flyer = jumper.current!;
-      const land = () => { jump = "landed"; flyer.hidden = true; };
-      /** Nobody waits for the lion: if the globe can't help or was scrolled past, it walks in from the left. */
-      const walkIn = () => { land(); x = -44; };
-      if (still.matches) { land(); return; }
-      if (jump !== "flying" && position > path[2][0] + stageRoom * 0.3) { walkIn(); return; }
-      if (jump === "waiting") {
-        const region = pageScrollRegion(), bottom = visibleHeight() + (region === document.documentElement ? 0 : region.getBoundingClientRect().top);
-        if (box.top > bottom - box.height * 0.4) return;
-        jump = "asked";
-        air = 0;
-        window.dispatchEvent(new CustomEvent(CALL_FROM_BERLIN, { detail: { ready: (place: typeof pin) => {
-          if (jump !== "asked") return;
-          pin = { x: place.x, y: place.y + scrolled() };
-          jump = "flying";
-          air = 0;
-        } } }) satisfies CallFromBerlin);
-        return;
-      }
-      air += seconds;
-      if (jump === "asked") { if (air > 2) walkIn(); return; }
-      // First it pops out of the pin, then it jumps in an arc.
-      const out = clamp(air / 0.3, 0, 1), way = clamp((air - 0.45) / 0.85, 0, 1), size = Math.max(1, Math.round(zoom * (0.4 + 0.6 * out)));
-      if (way === 1) { land(); return; }
-      if (flyer.width !== 48 * size) { flyer.width = 48 * size; flyer.height = 30 * size; flyer.style.width = `${flyer.width / devicePixelRatio}px`; }
-      const from = { x: pin.x, y: pin.y - position - 6 }, to = { x: box.left + (GUEST_START + 20 - startEdge(view)) * css, y: box.top + (80 - (90 - STORY_SCENE_HEIGHT)) * css };
-      const pen = flyer.getContext("2d")!;
-      pen.setTransform(size, 0, 0, size, 0, 0);
-      pen.clearRect(0, 0, 48, 30);
-      pen.imageSmoothingEnabled = false;
-      drawLion(pen, art.lion, 4, 30, way ? "walk" : "stand", to.x > from.x, way * 1.2);
-      const left = from.x + (to.x - from.x) * way, feet = from.y + (to.y - from.y) * way * way - Math.sin(Math.PI * way) * 46;
-      flyer.hidden = false;
-      flyer.style.translate = `${Math.round(left - 24 * size / devicePixelRatio)}px ${Math.round(feet - 30 * size / devicePixelRatio)}px`;
-    }
     function tick(now: number) {
       request = requestAnimationFrame(tick);
       const seconds = Math.min(0.05, (now - last) / 1000);
       last = now;
       const position = scrolled();
       arrive(position, seconds);
-      if (jump !== "landed") leap(position, seconds);
-      const wanted = calm ? placeOfGuest(position, seconds) : placeAt(position), goal = jump === "landed" ? wanted : GUEST_START, gap = goal - x;
+      if (!turned) {
+        turned = true;
+        window.dispatchEvent(new Event(TURN_TO_BERLIN));
+      }
+      const goal = calm ? placeOfGuest(position, seconds) : placeAt(position), gap = goal - x;
       let moving = false;
       if (still.matches) {
         x = goal; rest = 9; hello = 9; there = goal >= door ? 9 : 0;
@@ -319,15 +282,15 @@ export function HomepageStory({ action = null, needsInvitation = false, guest = 
         if (moving && Math.abs(gap) > 2) right = speed > 0;
         stride += Math.min(0.045, Math.abs(speed) * seconds / 62);
         rest = moving ? 0 : rest + seconds;
-        if (x >= GUEST_START - 1 && jump === "landed") hello += seconds;
+        if (x >= GUEST_START - 1) hello += seconds;
         there = x >= door - 1 ? there + seconds : 0;
       }
       skipButton.hidden = x > door - 220;
-      const resting = still.matches || (calm && jump !== "flying" && !moving && rest > 1 && hello > 3 && (there === 0 || there > 5));
-      const key = resting ? `${x} ${view} ${zoom} ${jump}` : "";
+      const resting = still.matches || (calm && !moving && rest > 1 && hello > 3 && (there === 0 || there > 5));
+      const key = resting ? `${x} ${view} ${zoom}` : "";
       if (key && key === painted) return;
       painted = key;
-      drawStoryScene(context, art, view, zoom, { x, moving, right: still.matches || right, stride, rest, there, invited, visitor, away: jump !== "landed", hello, time: still.matches || (calm && there === 0) ? 0 : now / 1000 });
+      drawStoryScene(context, art, view, zoom, { x, moving, right: still.matches || right, stride, rest, there, invited, visitor, hello, time: still.matches || (calm && there === 0) ? 0 : now / 1000 });
     }
 
     let ready = false, visible = false, stopped = false;
@@ -437,7 +400,6 @@ export function HomepageStory({ action = null, needsInvitation = false, guest = 
         </div>
       </div>
 
-      {visitor && <canvas ref={jumper} hidden aria-hidden="true" className={styles.jumper} />}
       <div ref={stage} className={styles.stage}>
         <canvas ref={canvas} aria-hidden="true" className={styles.canvas} />
         <button ref={skip} type="button" onClick={() => goTo("door")} aria-label="Skip to the door" className={`btn btn-secondary ${styles.skip}`}>
