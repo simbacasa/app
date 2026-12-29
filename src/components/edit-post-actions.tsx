@@ -18,7 +18,7 @@ export function EditPostActions({ formId, cancelHref, saving, disabled }: {
   return bar && createPortal(<div className="flex items-stretch justify-between gap-2">
     <Link data-edit-cancel="" href={cancelHref} className="btn btn-secondary">Cancel</Link>
     <button type="submit" form={formId} disabled={disabled} className="btn publishing-primary">
-      {saving ? "Saving…" : "Save changes"}
+      {saving ? "Saving…" : <>Save<span className="max-sm:sr-only"> changes</span></>}
     </button>
   </div>, bar);
 }

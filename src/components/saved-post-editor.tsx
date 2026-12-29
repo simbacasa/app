@@ -58,7 +58,7 @@ export function SavedPostEditor({ title, back, children, de = false }: {
   }
 
   return <>
-    <RetroDialog title={title} framed writing page keepsText lockScroll wide onClose={close} seafoam compactFooter footer={<div ref={setBar} />}>
+    <RetroDialog title={title} framed writing page keepsText lockScroll wide onClose={close} seafoam compactFooter topAction footer={<div ref={setBar} />}>
       <div ref={body} onClickCapture={handleClick}><EditPostBar value={bar}>{children}</EditPostBar></div>
     </RetroDialog>
     {confirming && <UnsavedChanges kind="post" de={de} onKeep={() => setConfirming(false)} onDiscard={discard}

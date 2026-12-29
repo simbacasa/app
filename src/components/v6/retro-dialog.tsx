@@ -12,7 +12,7 @@ import { WindowTitleBar } from "./window-title-bar";
 import { Clipboard } from "./clipboard";
 
 export function RetroDialog({
-  title, onClose, children, footer, footerClassName = "", subheader, framed = false, compactFrame = false, centerCompact = false, compactTitleBar = false, compactFooter = false, bodyHeight, busy = false, bodyClassName = "px-4 py-4 sm:px-5", writing = false, page = false, keepsText = false, wide = false, lockScroll = false, fullscreen = false, closeLabel = "Close dialog", clipboard = false, softBackdrop = false, seafoam = false, titleIcon, titleAction,
+  title, onClose, children, footer, footerClassName = "", subheader, framed = false, compactFrame = false, centerCompact = false, compactTitleBar = false, compactFooter = false, bodyHeight, busy = false, bodyClassName = "px-4 py-4 sm:px-5", writing = false, page = false, keepsText = false, wide = false, lockScroll = false, fullscreen = false, closeLabel = "Close dialog", clipboard = false, softBackdrop = false, seafoam = false, titleIcon, titleAction, topAction = false, onBack, titleNote,
 }: {
   /**
    * Fills a phone's screen. For steps with a text field and steps that need more than about 60% of that screen.
@@ -32,6 +32,15 @@ export function RetroDialog({
   seafoam?: boolean;
   titleIcon?: ReactNode;
   titleAction?: ReactNode;
+  /**
+   * On a phone the footer's main button moves into the title bar and the rest of the footer goes.
+   * Only for footers whose other buttons do the same as the X or onBack.
+   */
+  topAction?: boolean;
+  /** Shows a back arrow instead of the icon, on phones with topAction. */
+  onBack?: () => void;
+  /** A quiet line under the title, on phones with topAction. */
+  titleNote?: string;
   title: string;
   onClose: () => void;
   children: ReactNode;
@@ -121,6 +130,8 @@ export function RetroDialog({
       onInput={() => history.current?.hold()}
       onPointerDown={() => history.current?.resume()}
       data-writing-window={writing || undefined}
+      data-top-action={topAction || undefined}
+      data-back={onBack ? "" : undefined}
       aria-labelledby={clipboard ? undefined : titleId}
       aria-label={clipboard ? title : undefined}
       onCancel={(event) => {
@@ -150,8 +161,11 @@ export function RetroDialog({
           {children}
         </Clipboard>
       ) : <div className={`member-window-interior flex ${fullscreen || (framed && !compactFrame) ? "h-full" : "max-h-[min(85dvh,calc(var(--dialog-viewport-height,100dvh)-1.5rem))]"} flex-col overflow-hidden border-2 border-t-white border-l-white border-r-line-strong border-b-line-strong`}>
-        <WindowTitleBar className={compactTitleBar ? "shrink-0 !py-0.5" : "shrink-0"} icon={<><WindowBackButton onClick={requestClose} disabled={busy} /><span className="window-title-icon contents">{titleIcon ?? <LionSeal size={28} />}</span></>}
-          label={<h2 id={titleId} className="py-1">{title}</h2>}
+        <WindowTitleBar className={compactTitleBar ? "shrink-0 !py-0.5" : "shrink-0"} icon={<><WindowBackButton onClick={onBack ?? requestClose} disabled={busy} /><span className="window-title-icon contents">{titleIcon ?? <LionSeal size={28} />}</span></>}
+          label={titleNote === undefined ? <h2 id={titleId} className="py-1">{title}</h2> : <div className="min-w-0">
+            <h2 id={titleId} className="py-1">{title}</h2>
+            <p role="status" className="window-title-note">{titleNote}</p>
+          </div>}
           action={titleAction
             ? <div className="flex shrink-0 items-center gap-2">{titleAction}<RetroWindowCloseButton label={closeLabel} onClose={requestClose} disabled={busy} autoFocus /></div>
             : <RetroWindowCloseButton label={closeLabel} onClose={requestClose} disabled={busy} autoFocus />}

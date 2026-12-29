@@ -138,6 +138,7 @@ export function PublishingWindow({ kind, entry, error, onClose, onNavigate = onC
     draft.status === "error" ? draft.failure : uploadFailed ? "Some photos didn’t upload." : dirty ? "Unsaved changes" :
     draft.status === "saved" || ready?.accountDraft ? "Draft saved" : "";
   const failed = draft.status === "error" && !uploading;
+  const goBack = () => step === 1 ? setStep(0) : entryVisible ? close() : setEntryVisible(true);
   const draftControls = ready ? {
     draftSnapshot: ready.accountDraft?.snapshot, onSnapshot: draft.capture,
     setDraftUploadBusy: setUploading, setDraftUploadFailure: setUploadFailed, saveForPublish: draft.save,
@@ -150,10 +151,13 @@ export function PublishingWindow({ kind, entry, error, onClose, onNavigate = onC
   const showChoices = !kind || (pending && !showTuning);
   const sizeEntry = showTuning && !ready;
   return (
-    <><RetroDialog title={!showChoices && kind ? titles[kind] : "Create a post"} onClose={close} busy={busy || uploading || closingBusy || draft.status === "saving"} framed={!showChoices} writing={showForm || entryOpen} page={page} keepsText compactFrame={!showForm} centerCompact compactFooter lockScroll softBackdrop={showChoices} bodyClassName={showChoices ? undefined : published ? "p-0" : entryVisible ? "px-4 pt-3 pb-4 sm:px-5" : "scroll-py-5 p-4 pb-6 sm:px-5 sm:pt-5"}
+    <><RetroDialog title={!showChoices && kind ? titles[kind] : "Create a post"} onClose={close} busy={busy || uploading || closingBusy || draft.status === "saving"} framed={!showChoices} writing={showForm || entryOpen} page={page} keepsText topAction onBack={showForm ? goBack : undefined} titleNote={showForm ? failed ? "Not saved yet" : statusText : undefined} compactFrame={!showForm} centerCompact compactFooter lockScroll softBackdrop={showChoices} bodyClassName={showChoices ? undefined : published ? "p-0" : entryVisible ? "px-4 pt-3 pb-4 sm:px-5" : "scroll-py-5 p-4 pb-6 sm:px-5 sm:pt-5"}
       bodyHeight={sizeEntry ? "var(--publishing-entry-height)" : undefined}
       subheader={showForm && (
-        <PublishingProgress focusRef={stepLabel} step={step} />
+        <>
+          <PublishingProgress focusRef={stepLabel} step={step} />
+          {failed && <p className="pt-1 text-xs/4 text-ink-muted sm:hidden">{statusText}</p>}
+        </>
       )}
       footer={showFooter ? <div ref={setFooter} /> : undefined}>
       {showChoices && <div inert={pending}>{choices}</div>}
@@ -196,10 +200,10 @@ export function PublishingWindow({ kind, entry, error, onClose, onNavigate = onC
         <div className={`flex items-stretch justify-between gap-1 sm:gap-2 ${failed ? "flex-wrap" : ""}`}>
           <p role="status" className={`self-center text-xs/4 text-ink-muted ${failed ? "w-full" : "order-1 min-w-min flex-1 px-1"}`}>{statusText}</p>
           <button type="button" className="btn btn-secondary min-w-0 !px-2" disabled={busy}
-            onClick={() => step === 1 ? setStep(0) : entryVisible ? close() : setEntryVisible(true)}>Back</button>
+            onClick={goBack}>Back</button>
           <div className="order-2 flex min-w-0 items-stretch gap-1">
             <button type="button" className="btn btn-secondary min-w-0 !px-2 max-sm:!whitespace-normal" disabled={saveDisabled} onClick={() => void saveAndClose()}>Save &amp; close</button>
-            {showForm && <button type="submit" form={formId} className="btn publishing-primary min-w-0 !px-2 max-sm:!whitespace-normal" disabled={busy || uploading || draft.status === "saving"}>
+            {showForm && <button type="submit" form={formId} className="btn publishing-primary min-w-0 !px-2 max-sm:!whitespace-normal" disabled={busy || uploading || (step === 1 && draft.status === "saving")}>
               {busy ? "Working…" : step === 1 ? <>Publish<span className="max-sm:sr-only"> {offer ? "your home" : "your search"}</span></> : "Continue\u00a0›"}
             </button>}
           </div>

@@ -2203,7 +2203,7 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
   --publishing-entry-height: min(35rem, max(0px, calc(var(--compact-available-height) - 7rem)));
 }
 
-.window-back { display: none; }
+.window-back, .window-title-note { display: none; }
 
 /* Tall windows fill a phone's screen. While its keyboard is open, only the
    title bar stays and the rest of the space goes to the field. */
@@ -2287,6 +2287,65 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
   /* The text grows until it fills the free space below its label, then scrolls. */
   dialog[data-typing] textarea.field {
     max-block-size: max(6.625rem, calc(var(--dialog-viewport-height, 100dvh) - 7rem));
+  }
+}
+
+/* One bar on phones: the bottom bar's main button sits in the title bar next to
+   the X, and stays there while the keyboard is open. */
+@supports (grid-template-columns: subgrid) {
+  @media (width < 640px), (max-height: 480px) and (orientation: landscape) {
+    dialog[data-writing-window][data-top-action] > .member-window-interior {
+      display: grid;
+      grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr) auto auto;
+      column-gap: 0.375rem;
+    }
+
+    dialog[data-writing-window][data-top-action] .window-title-bar {
+      grid-area: 1 / 1 / auto / -1;
+      display: grid;
+      grid-template-columns: subgrid;
+    }
+    dialog[data-writing-window][data-top-action] .window-title-bar > :last-child { grid-column: 3; }
+    dialog[data-writing-window][data-top-action] [data-dialog-subheader] { grid-area: 2 / 1 / auto / -1; }
+    dialog[data-writing-window][data-top-action] [data-dialog-body] { grid-area: 3 / 1 / auto / -1; }
+
+    dialog[data-writing-window][data-top-action] [data-dialog-footer] {
+      grid-area: 1 / 2;
+      display: flex;
+      align-items: center;
+      padding: 0;
+      border: 0;
+      background: none;
+    }
+    dialog[data-writing-window][data-top-action] [data-dialog-footer] :has(:is(.btn-primary, .publishing-primary)) { display: contents; }
+    dialog[data-writing-window][data-top-action] [data-dialog-footer] :not(:has(:is(.btn-primary, .publishing-primary)), :is(.btn-primary, .publishing-primary), :is(.btn-primary, .publishing-primary) *) { display: none; }
+    dialog[data-writing-window][data-top-action] [data-dialog-footer] :is(.btn-primary, .publishing-primary) {
+      inline-size: auto;
+      min-block-size: 2.75rem;
+      margin: 0;
+      padding-inline: 0.625rem !important;
+      white-space: nowrap !important;
+    }
+
+    /* The title gives way first. */
+    dialog[data-writing-window][data-top-action] .window-title-text h2 {
+      min-inline-size: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    dialog[data-writing-window][data-top-action] .window-title-note {
+      display: block;
+      margin-block-start: -0.25rem;
+      font: 400 0.75rem/1.1 var(--font-sans);
+    }
+    dialog[data-writing-window][data-top-action][data-back] .window-back { display: inline-flex; }
+    dialog[data-writing-window][data-top-action][data-back] .window-title-icon { display: none; }
+  }
+
+  @media (width < 375px) {
+    dialog[data-writing-window][data-top-action] .window-title-icon { display: none; }
   }
 }
 

@@ -63,7 +63,7 @@ export function StayClaimWindow({ id, asHost, name, image, title, dates, change,
     : canAskTeam ? `${name} hasn’t answered yet. It may help to send them a message. Our team can also have a look.`
     : `We’ve asked ${name} to confirm your stay and we’ll let you know. If there’s no answer after three days, our team can help.`;
 
-  return <RetroDialog title={asHost ? "Your guest" : "Your stay"} onClose={leave} busy={busy} writing={canAskTeam} page lockScroll footer={footer}>
+  return <RetroDialog title={asHost ? "Your guest" : "Your stay"} onClose={leave} busy={busy} writing={canAskTeam} topAction page lockScroll footer={footer}>
     {/* The key waits for the host's yes. Anything that went wrong gets no picture. */}
     {state === "waiting" && !declinedByHost && <KeysScene picked={false} />}
     <div className="space-y-4">

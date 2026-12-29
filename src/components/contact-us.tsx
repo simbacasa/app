@@ -75,12 +75,12 @@ function ContactWindow({ email, topic, context, onClose }: {
 
   const send = !sent && (
     <div className="flex justify-end">
-      <button type="submit" form={formId} className="btn btn-primary" disabled={busy}>Send message</button>
+      <button type="submit" form={formId} className="btn btn-primary" disabled={busy}>Send<span className="max-sm:sr-only"> message</span></button>
     </div>
   );
 
   return <RetroDialog title="Contact us" onClose={onClose} busy={busy}
-    framed writing compactFrame centerCompact compactTitleBar compactFooter seafoam lockScroll
+    framed writing topAction compactFrame centerCompact compactTitleBar compactFooter seafoam lockScroll
     bodyClassName="px-4 py-3 text-left font-sans sm:px-5"
     titleIcon={<svg aria-hidden="true" focusable="false" className="shrink-0" width="22" height="22"
       viewBox="0 0 22 22" shapeRendering="crispEdges">

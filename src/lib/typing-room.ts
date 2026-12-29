@@ -5,6 +5,9 @@ function textField(element: Element | null): HTMLElement | null {
   return element instanceof HTMLInputElement && TEXT_INPUT.test(element.type) ? element : null;
 }
 
+/** The main button of the bottom bar, which globals.css shows in the title bar. */
+const MAIN_BUTTON = "[data-dialog-footer] :is(.btn-primary, .publishing-primary)";
+
 /** The tallest view seen for each screen width, which is the one without a keyboard. */
 const tallest = new Map<number, number>();
 
@@ -80,13 +83,21 @@ export function followKeyboard(dialog: HTMLElement) {
     leaving = setTimeout(() => { if (typing && !textField(document.activeElement)) show(false); }, 400);
   }
 
+  // The keyboard closes, so that what happens next is in view. A form that
+  // finds a mistake focuses that field afterwards and keeps the keyboard.
+  function act(event: MouseEvent) {
+    if (typing && event.target instanceof Element && event.target.closest(MAIN_BUTTON)) textField(document.activeElement)?.blur();
+  }
+
   sync();
+  dialog.addEventListener("click", act);
   viewport.addEventListener("resize", sync);
   dialog.addEventListener("focusin", sync);
   dialog.addEventListener("focusout", leave);
   return () => {
     cancelAnimationFrame(frame);
     clearTimeout(leaving);
+    dialog.removeEventListener("click", act);
     viewport.removeEventListener("resize", sync);
     dialog.removeEventListener("focusin", sync);
     dialog.removeEventListener("focusout", leave);

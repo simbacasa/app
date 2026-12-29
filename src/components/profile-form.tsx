@@ -140,7 +140,7 @@ export function ProfileForm({ profile, onClose, de = false, initialTab = 0 }: { 
     }
   }
 
-  return <><RetroDialog title={de ? "Profil bearbeiten" : "Edit your profile"} writing keepsText lockScroll wide bodyHeight="clamp(14rem, 55dvh, 30rem)"
+  return <><RetroDialog title={de ? "Profil bearbeiten" : "Edit your profile"} writing topAction keepsText lockScroll wide bodyHeight="clamp(14rem, 55dvh, 30rem)"
     bodyClassName={`px-4 py-4 sm:px-5 ${tab === 0 ? styles.stickerBody : ""}`} onClose={close} busy={busy}
     subheader={<div role="tablist" aria-label="Profile sections" className="grid grid-cols-3 gap-1 sm:gap-2">
       {tabs.map((label, index) => <button key={label} type="button" role="tab"
@@ -152,7 +152,7 @@ export function ProfileForm({ profile, onClose, de = false, initialTab = 0 }: { 
     footer={<div className="flex flex-wrap justify-between gap-2">
       <button type="button" className="btn btn-secondary" disabled={busy} onClick={close}>{de ? "Abbrechen" : "Cancel"}</button>
       <button type="submit" form={id} className="btn btn-primary" disabled={busy}>
-        {saving ? de ? "Wird gespeichert…" : "Saving…" : de ? "Änderungen speichern" : "Save changes"}
+        {saving ? de ? "Wird gespeichert…" : "Saving…" : de ? <><span className="max-sm:sr-only">Änderungen </span><span className="max-sm:capitalize">speichern</span></> : <>Save<span className="max-sm:sr-only"> changes</span></>}
       </button>
     </div>}
   >
