@@ -5,7 +5,8 @@ import Image from "next/image";
 import { noticeGlobeCityKey } from "@/lib/noticeglobe-featured";
 import { cityCharacters } from "./character-assignments";
 import illustrations from "./illustrations.json";
-import { cardPhotoAspect, polaroidGridCard } from "@/components/v6/polaroid";
+import { cardPhotoAspect, cardPhotoFrame, polaroidGridCard } from "@/components/v6/polaroid";
+import { ListingInfoIcon } from "@/components/listing-info-icon";
 import styles from "./noticeglobe.module.css";
 
 type Category = "home" | "search";
@@ -71,6 +72,74 @@ export function IllustratedCard({ place, category, de }: { place: Place; categor
         <ProfileSticker size="compact" name={host.title} image={`/brand/noticeglobe/illustrations/${host.art}.webp`}
           preferences={characterSticker(host.art)} />
       </div>}
+    </div>
+  </article>;
+}
+
+const daydreamLines = {
+  en: { label: "A little daydream.", place: "Somewhere in your imagination", room: "Room for one lion", dates: "Whenever you close your eyes" },
+  de: { label: "Ein kleiner Tagtraum.", place: "Irgendwo in deiner Fantasie", room: "Platz für einen Löwen", dates: "Immer wenn du die Augen schließt" },
+};
+
+function DaydreamLine({ icon, children, accent = false }: { icon: React.ComponentProps<typeof ListingInfoIcon>["name"]; children: React.ReactNode; accent?: boolean }) {
+  return <p className={`flex min-w-0 items-start gap-1 text-sm ${accent ? "text-petrol" : "text-ink-muted"}`}>
+    <ListingInfoIcon name={icon} /><span className="min-w-0 pt-0.5">{children}</span>
+  </p>;
+}
+
+/**
+ * The invented card between real ones on Explore. It borrows the layout of
+ * HomeRow and PersonRow, so the photo frame, title and sticker line up, but it
+ * never shows a real place, date, price, link or contact button.
+ */
+export function ExploreDaydreamCard({ place, category, de }: { place: Place; category: Category; de: boolean }) {
+  const { title, caption, art, from, host } = illustratedScene(place, category, de);
+  const lines = daydreamLines[de ? "de" : "en"];
+  const lang = de ? "de" : "en";
+  if (category === "search") return <article lang={lang} data-discovery-card="search" data-illustrated-card
+    className={`${profileStickerFrame} relative !pb-2 sm:!pb-2`}>
+    <div className="px-2 pt-2">
+      <ProfileSticker name={title} image={`/brand/noticeglobe/illustrations/${art}.webp`}
+        preferences={characterSticker(String(art))} className="mx-auto max-w-40" />
+    </div>
+    <div className="min-w-0" data-seeker-copy>
+      <h4 data-seeker-heading className="public-card-title flex min-w-0 items-start gap-1 text-petrol-deep">
+        <ListingInfoIcon name="location" /><span className="min-w-0">{de ? `Aus ${from}` : `From ${from}`}</span>
+      </h4>
+      <div className="mt-1 flex flex-col gap-y-1">
+        <DaydreamLine icon="preferences">{caption}</DaydreamLine>
+        <DaydreamLine icon="dates" accent>{lines.dates}</DaydreamLine>
+      </div>
+      <p className="mt-1 text-sm italic text-petrol">{lines.label}</p>
+    </div>
+  </article>;
+
+  return <article lang={lang} data-discovery-card="offer" data-illustrated-card
+    className={`${polaroidGridCard} relative !pb-2 sm:!pb-2`}>
+    <figure data-listing-artwork className={cardPhotoFrame}>
+      <div className={`relative ${cardPhotoAspect}`}>
+        <Image fill unoptimized draggable={false} src={`/brand/noticeglobe/illustrations/home-${art}.webp`}
+          alt={de ? "Fiktiver Innenraum als Bleistiftillustration" : "Graphite illustration of a fictional home"}
+          className={styles.editorialHomeImage} />
+      </div>
+      <figcaption className="flex h-11 items-center justify-center text-sm italic text-petrol">{lines.label}</figcaption>
+    </figure>
+    <div className="min-w-0 pt-2">
+      <h4 className="public-card-title text-petrol-deep">{title}</h4>
+      <div className="mt-1 flex flex-col gap-y-0.5">
+        <DaydreamLine icon="location">{lines.place}</DaydreamLine>
+        <DaydreamLine icon="armchair">{caption}</DaydreamLine>
+        <DaydreamLine icon="capacity">{lines.room}</DaydreamLine>
+        <DaydreamLine icon="dates" accent>{lines.dates}</DaydreamLine>
+      </div>
+    </div>
+    <div data-offer-footer className="mt-3 pb-2 pt-2">
+      <div data-card-contact className="flex min-w-0 flex-col items-center gap-3 text-center">
+        <span className="block w-24 max-w-full">
+          <ProfileSticker size="compact" name={host.title} image={`/brand/noticeglobe/illustrations/${host.art}.webp`}
+            preferences={characterSticker(host.art)} />
+        </span>
+      </div>
     </div>
   </article>;
 }

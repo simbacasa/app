@@ -1,6 +1,8 @@
 import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { illustratedScene } from "@/components/noticeglobe/illustrated-card";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { ExploreDaydreamCard, illustratedScene } from "@/components/noticeglobe/illustrated-card";
 import catalogue from "@/components/noticeglobe/illustrations.json";
 import pride from "@/components/noticeglobe/pride-city-assignments.json";
 import { publicFeaturedDestinations } from "@/lib/noticeglobe-featured";
@@ -106,6 +108,14 @@ describe("Noticeglobe illustrations", () => {
     const place = { name: "Bremen", country: "DE" };
     for (const kind of ["home", "search"] as const) {
       expect(illustratedScene(place, kind, true).art).toBe(illustratedScene(place, kind, false).art);
+    }
+  });
+
+  it("keeps the invented Explore card clearly invented", () => {
+    for (const category of ["home", "search"] as const) {
+      const html = renderToStaticMarkup(createElement(ExploreDaydreamCard, { place: { name: "Berlin", country: "DE" }, category, de: false }));
+      expect(html).toContain("A little daydream.");
+      expect(html).not.toMatch(/<a |<button|€|Berlin/);
     }
   });
 });

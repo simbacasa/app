@@ -9,7 +9,7 @@ import { exchangeRateSnapshot } from "@/lib/frankfurter-rates";
 import { SwapToggle } from "@/components/explore/swap-toggle";
 import { ExploreEmptyResults } from "@/components/explore/empty-results";
 import emptyStyles from "@/components/explore/empty-results.module.css";
-import { IllustratedCard, illustratedDestination } from "@/components/noticeglobe/illustrated-card";
+import { ExploreDaydreamCard, illustratedDestination } from "@/components/noticeglobe/illustrated-card";
 import { RetroError } from "@/components/v6/retro-error";
 import { requireNotBlocked, requireVerifiedMarketplace } from "@/lib/access";
 import { redirect } from "next/navigation";
@@ -279,7 +279,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
   const illustratedPlace = selectedCity ? illustratedDestination(selectedCity, selectedCountry) : null;
   const illustration = illustratedPlace && (
     <div data-explore-easter-egg className="flex min-w-0 flex-col">
-      <IllustratedCard place={illustratedPlace} category={tab === "homes" ? "home" : "search"} de={de} />
+      <ExploreDaydreamCard place={illustratedPlace} category={tab === "homes" ? "home" : "search"} de={de} />
     </div>
   );
   const matchesLocation = (place: { city: string; country: string }) =>
