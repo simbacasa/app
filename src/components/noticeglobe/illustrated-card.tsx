@@ -47,12 +47,12 @@ function characterSticker(art: string): StickerPreferences {
   return { colour: characterColours[(number - 1 + characterColours.length) % characterColours.length], pattern: "plain" };
 }
 
-export function IllustratedCard({ place, category, de, label = de ? "Ein kleiner Tagtraum." : "A little daydream." }: { place: Place; category: Category; de: boolean; label?: string }) {
+export function IllustratedCard({ place, category, de, label = de ? "Ein kleiner Tagtraum." : "A little daydream.", pinned = false }: { place: Place; category: Category; de: boolean; label?: string; pinned?: boolean }) {
   const { title, caption, art, from, host } = illustratedScene(place, category, de);
   const home = category === "home";
   const alt = de ? "Fiktiver Innenraum als Bleistiftillustration" : "Graphite illustration of a fictional home";
   return <article data-discovery-card={home ? "offer" : "search"} data-illustrated-card
-    className={`${home ? polaroidGridCard : profileStickerFrame} relative !pb-2 sm:!pb-2 ${styles.illustratedCard}`}>
+    className={`${home ? polaroidGridCard : profileStickerFrame} ${pinned && !home ? "pinned-listing" : ""} relative !pb-2 sm:!pb-2 ${styles.illustratedCard}`}>
     {home ? <div data-postcard-media className="w-full p-[5px] sm:p-2">
       <div className={`relative overflow-hidden ${cardPhotoAspect}`}>
         <Image fill unoptimized draggable={false} src={`/brand/noticeglobe/illustrations/home-${art}.webp`}

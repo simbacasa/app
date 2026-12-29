@@ -58,9 +58,6 @@ export function HomepageStory({ action = null, needsInvitation = false, invitati
     // On the homepage the first drawing already follows below the globe. An invitation has the first screen to itself.
     const early = invited ? null : chapters[0];
     const opening = section.querySelector<HTMLElement>("[data-opening]");
-    // One thing at a time: nothing in the strip moves while a stop is read. ?walk=before shows the earlier version, only while developing.
-    const calm = invited && !(process.env.NODE_ENV === "development" && new URLSearchParams(location.search).get("walk") === "before");
-    section.toggleAttribute("data-calm", calm);
     const still = matchMedia("(prefers-reduced-motion: reduce)");
     const arrivals = chapters.map((element): Arrival => {
       const steps = (["title", "text", "pop"] as const).flatMap(part => {
@@ -127,7 +124,8 @@ export function HomepageStory({ action = null, needsInvitation = false, invitati
         arrival.top = top(arrival.element);
         arrival.stay = arrival.element.offsetHeight - arrival.inner.offsetHeight - (parseFloat(getComputedStyle(arrival.inner).top) || 0);
       }
-      if (calm) {
+      // One thing at a time: nothing in the strip moves while a stop is read.
+      if (invited) {
         path = [[0, 60]];
         let from = 60, leaves = 0;
         for (const chapter of chapters) {
@@ -235,11 +233,11 @@ export function HomepageStory({ action = null, needsInvitation = false, invitati
         there = x >= STORY_DOOR - 1 ? there + seconds : 0;
       }
       skipButton.hidden = x > 1850;
-      const resting = still.matches || (calm && !moving && rest > 1 && (there === 0 || there > 5));
+      const resting = still.matches || (invited && !moving && rest > 1 && (there === 0 || there > 5));
       const key = resting ? `${x} ${view} ${zoom}` : "";
       if (key && key === painted) return;
       painted = key;
-      drawStoryScene(context, art, view, zoom, { x, moving, right: still.matches || right, stride, rest, there, letter: invited, time: still.matches || (calm && there === 0) ? 0 : now / 1000 });
+      drawStoryScene(context, art, view, zoom, { x, moving, right: still.matches || right, stride, rest, there, letter: invited, time: still.matches || (invited && there === 0) ? 0 : now / 1000 });
     }
 
     let ready = false, visible = false, stopped = false;
@@ -285,7 +283,7 @@ export function HomepageStory({ action = null, needsInvitation = false, invitati
   const lead = invitation ? `${invitation.inviter ? `${invitation.inviter}’s` : "Your"} invitation got you to the door. Next comes a short application and an identity check.`
     : needsInvitation ? "Ask them to invite you." : action?.message;
 
-  function goTo(name: keyof typeof STORY_ROUTE) {
+  function goTo(name: keyof typeof STORY_STOPS) {
     story.current?.querySelector(`[data-chapter="${name}"]`)?.scrollIntoView({
       behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
     });

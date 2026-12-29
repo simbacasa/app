@@ -10,7 +10,7 @@ const EXAMPLES = [["home", "Lisbon", "PT", "A little daydream."], ["search", "Be
 
 /** What someone sees after opening an invite link: the invitation, the walk and the sign-in at the door. */
 export function InvitationLanding({ inviter, signIn, children }: { inviter: string | null; signIn: ReactNode; children?: ReactNode }) {
-  return <HomepageStory invitation={{ inviter, examples: EXAMPLES.map(([category, name, country, label]) => <IllustratedCard key={name} place={{ name, country }} category={category} de={false} label={label} />), opening: <>
+  return <HomepageStory invitation={{ inviter, examples: EXAMPLES.map(([category, name, country, label]) => <IllustratedCard key={name} place={{ name, country }} category={category} de={false} label={label} pinned />), opening: <>
     <h1 className="v6-display text-petrol" aria-label="You’re invited to SimbaCasa">
       {["You’re", "invited", "to"].map((word, i) => <Fragment key={word}>{i > 0 && " "}<span style={{ "--word": i } as CSSProperties}>{word}</span></Fragment>)}
     </h1>

@@ -80,8 +80,8 @@
 .story [data-arrives="pop"] { transition: opacity 160ms ease-out, scale 700ms cubic-bezier(0.27, 0.58, 0.28, 1), rotate 600ms 250ms cubic-bezier(0.2, 0.7, 0.2, 1); }
 .story [data-arrives="pop"][data-waiting] { translate: none; scale: 0.075; rotate: 0deg; transition: none; }
 /* With the walk as the only playful movement, cards and window fade in almost at their full size. */
-.story[data-calm] [data-arrives="pop"] { transition: opacity 420ms ease-out, scale 520ms cubic-bezier(0.2, 0.7, 0.2, 1), rotate 520ms cubic-bezier(0.2, 0.7, 0.2, 1); }
-.story[data-calm] [data-arrives="pop"][data-waiting] { scale: 0.94; transition: none; }
+.story[data-invited] [data-arrives="pop"] { transition: opacity 420ms ease-out, scale 520ms cubic-bezier(0.2, 0.7, 0.2, 1), rotate 520ms cubic-bezier(0.2, 0.7, 0.2, 1); }
+.story[data-invited] [data-arrives="pop"][data-waiting] { scale: 0.94; transition: none; }
 
 .peek { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; }
 .peek > div > .lead { margin: 0.5rem auto 0; }
@@ -121,5 +121,5 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .story[data-invited], .story [data-arrives], .story [data-arrives="pop"], .story[data-calm] [data-arrives="pop"] { transition: none; }
+  .story[data-invited], .story [data-arrives], .story [data-arrives="pop"], .story[data-invited] [data-arrives="pop"] { transition: none; }
 }
