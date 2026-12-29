@@ -9,7 +9,7 @@ import { ApplicationScene } from "./v6/application-scene";
 /** Invented on purpose: only drawings, never a price, a date or a link. */
 const EXAMPLES = [
   ["home", "Lisbon", "PT", "Home offer", "Two rooms, a balcony and plenty of plants."],
-  ["search", "Berlin", "DE", "Home seeker", "Looking for a room in Berlin with a proper kitchen."],
+  ["search", "Berlin", "DE", "Home seeker", "Looking for a room in Berlin."],
 ] as const;
 
 /** What someone sees after opening an invite link: the invitation, the walk and the sign-in at the door. */
