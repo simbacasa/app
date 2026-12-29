@@ -13,7 +13,7 @@ describe("public NoticeGlobe", () => {
     expect(noticeGlobeCityApplication(null, "de", null)).toMatchObject({ label: "Anmelden", href: "/sign-in?lang=de" });
     const invitation = noticeGlobeApplicationAction(null, "en", "valid-code");
     expect(communityEntryAction(null, "en", invitation))
-      .toMatchObject({ label: "Join the community", href: "/join/valid-code" });
+      .toMatchObject({ label: "Apply to join", href: "/join/valid-code" });
   });
 
   it("links verified invitations and preserves the action for returning applicants", () => {
@@ -27,7 +27,7 @@ describe("public NoticeGlobe", () => {
     } as const;
     const at = new Date();
     const telegram = { ...invited, invitedById: null, communityEntrySource: "telegram" } as const;
-    expect(noticeGlobeApplicationAction(telegram, "en")).toMatchObject({ label: "Join the community", href: "/join" });
+    expect(noticeGlobeApplicationAction(telegram, "en")).toMatchObject({ label: "Apply to join", href: "/join" });
     const unconfirmed = { ...telegram, communityEntrySource: null };
     expect(noticeGlobeApplicationAction(unconfirmed, "en")).toBeNull();
     expect(noticeGlobeCityApplication(unconfirmed, "en", null))
@@ -42,7 +42,7 @@ describe("public NoticeGlobe", () => {
       heading: "We’re getting to know you.", href: "/join",
       message: "We've received your application. Someone from our team will personally review it and get back to you.",
     });
-    expect(noticeGlobeApplicationAction(invited, "en")).toMatchObject({ label: "Join the community" });
+    expect(noticeGlobeApplicationAction(invited, "en")).toMatchObject({ label: "Apply to join" });
     expect(noticeGlobeApplicationAction({ ...invited, onboardingProfileAt: at }, "en"))
       .toMatchObject({ label: "Continue application" });
     expect(noticeGlobeApplicationAction({ ...invited, joinRequestedAt: at }, "en"))

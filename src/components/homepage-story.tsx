@@ -41,9 +41,11 @@ type Arrival = { element: HTMLElement; inner: HTMLElement; cover: CanvasRenderin
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 
 /** The walk below the NoticeGlobe. Scrolling takes the lion from Berlin to a house, where the last window waits. */
-export function HomepageStory({ action = null, needsInvitation = false, invitation, examples }: {
+export function HomepageStory({ action = null, needsInvitation = false, guest = false, invitation, examples }: {
   action?: { label: string; href: string; message: string } | null;
   needsInvitation?: boolean;
+  /** Came to the homepage from their invite link and hasn't signed in yet. */
+  guest?: boolean;
   /** For someone with an invite link: what they see first, a few imagined posts and the sign-in at the door. The lion is given their letter at the start and the key at the door. */
   invitation?: { inviter: string | null; opening: ReactNode; signIn: ReactNode; /** Stays next to the sign-in, together with the Privacy Notice. */ note: string };
   /** A few imagined posts. With them the homepage has the same walk as an invitation, and the lion jumps off the globe into it. */
@@ -368,9 +370,9 @@ export function HomepageStory({ action = null, needsInvitation = false, invitati
   }, [calm, invited, visitor]);
 
   const twoWays = visitor && needsInvitation;
-  const title = invitation ? "Come on in." : twoWays ? "There are two ways in." : needsInvitation ? "Know someone in the community?" : "You're nearly home.";
+  const title = invitation || guest ? "Come on in." : twoWays ? "There are two ways in." : needsInvitation ? "Know someone in the community?" : "You’re nearly home.";
   const lead = invitation ? `${invitation.inviter ? `${invitation.inviter}’s` : "Your"} invitation got you here. Connect through Telegram and apply to join SimbaCasa.`
-    : needsInvitation ? "Ask them to invite you." : action?.message;
+    : needsInvitation ? "Ask them to invite you." : guest ? "Your invitation got you here. Connect through Telegram and apply to join SimbaCasa." : action?.message;
 
   const doorLinkText = `font-retro text-petrol ${calm ? "text-base sm:text-lg" : "text-lg"}`, doorLink = `v6-link inline-flex min-h-11 items-center ${doorLinkText}`;
 
@@ -423,7 +425,7 @@ export function HomepageStory({ action = null, needsInvitation = false, invitati
               </ul> : lead && <p className={styles.lead}>{lead}</p>}
               {invitation ? <><div className="w-full max-w-64">{invitation.signIn}</div><p className="text-balance text-sm text-ink-muted">{invitation.note}</p></> : <div className="flex flex-wrap justify-center gap-3">
                 <Link href="/membership" className={`btn !min-h-12 ${needsInvitation ? "btn-primary" : "order-1 btn-secondary"}`}>How membership works</Link>
-                {action && <Link href={action.href} prefetch={false} className={`btn !min-h-12 ${needsInvitation ? "btn-secondary" : "btn-primary"}`}>{twoWays && action.href.startsWith("/sign-in") ? "Sign in with Telegram" : action.label}</Link>}
+                {action && <Link href={guest ? `${action.href}#door` : action.href} prefetch={false} className={`btn !min-h-12 ${needsInvitation ? "btn-secondary" : "btn-primary"}`}>{twoWays && action.href.startsWith("/sign-in") ? "Sign in with Telegram" : action.label}</Link>}
               </div>}
               <div className={`flex flex-wrap justify-center ${calm ? "gap-x-3 sm:gap-x-6" : "gap-x-6"}`}>
                 <Link href="/about" className={doorLink}>More about SimbaCasa</Link>

@@ -88,7 +88,7 @@ export function noticeGlobeApplicationAction(viewer: Applicant | null, locale: "
   if ((!viewer || !canResumeApplication(viewer)) && !verifiedInvite) return null;
   const joinPath = verifiedInvite ? `/join/${encodeURIComponent(verifiedInvite)}` : "/join";
   if (viewer?.onboardingProfileAt || viewer?.houseRulesAcceptedAt) {
-    return action(joinPath, ["You're a little closer to home.", "Du bist deinem neuen Zuhause ein Stück näher."], ["Continue application", "Antrag fortsetzen"]);
+    return action(joinPath, ["You’ve already started your application. Pick up where you left off.", "Du bist deinem neuen Zuhause ein Stück näher."], ["Continue application", "Antrag fortsetzen"]);
   }
-  return action(joinPath, ["Every connection starts somewhere.", "Jede Begegnung fängt irgendwo an."], ["Join the community", "Teil der Community werden"]);
+  return action(joinPath, ["Tell us a little about yourself and apply to join.", "Jede Begegnung fängt irgendwo an."], ["Apply to join", "Teil der Community werden"]);
 }
