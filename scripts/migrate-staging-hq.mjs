@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import postgres from "postgres";
 import { addStagingSamplePictures } from "./staging-sample-pictures.mjs";
+import { addStagingTestApplicants } from "./staging-test-applicants.mjs";
 
 const migrations = [
   "0068_hq_member_safety.sql",
@@ -85,7 +86,11 @@ if (env.VERCEL_GIT_COMMIT_REF === "staging" || memberOrigin === stagingMember ||
       }
     });
     console.log("Staging migrations verified.");
-    // Test data only, so a problem here never stops the build.
+    // Test data only, so a problem here never stops the build. People first, so they get a picture too.
+    await addStagingTestApplicants(sql).then(
+      added => console.log("Staging test applicants added:", added),
+      error => console.error("Staging test applicants were not added.", error.code ?? error.message),
+    );
     await addStagingSamplePictures(sql).then(
       added => console.log("Staging sample pictures:", added),
       error => console.error("Staging sample pictures were not added.", error.code ?? error.message),
