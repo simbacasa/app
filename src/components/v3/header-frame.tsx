@@ -29,6 +29,9 @@ export function HeaderBar({ viewer }: { viewer: HeaderViewer }) {
     || (!viewer.isMember && (path === "/account-email" || path.startsWith("/account-email/")))
     || path === "/brand-lab/onboarding-review" || path === "/hosted-identity-review";
   const membershipRoute = path === "/membership";
+  // Opened from an alert, often in Telegram's own browser, where members aren't signed in. The link
+  // works without it, so a "Sign in" button and a visitor's menu would only be confusing.
+  const bare = !viewer.signedIn && path === "/search-alerts/stop";
   const lang = useSearchParams()?.get("lang");
   const locale = lang === "en" || lang === "de" ? lang : generalInterfaceLanguage();
   const inviteCode = useParams<{ code?: string }>()?.code;
@@ -136,7 +139,7 @@ export function HeaderBar({ viewer }: { viewer: HeaderViewer }) {
           </Link>
         )}
 
-        <div className="ml-auto flex shrink-0 items-center gap-1">
+        {!bare && <div className="ml-auto flex shrink-0 items-center gap-1">
           {!onboarding && !viewer.signedIn && path !== "/sign-in" && (
             <Link href="/sign-in" onNavigate={closeMenu} aria-current={current("/sign-in")}
                   className={`site-header-sign-in btn btn-primary whitespace-nowrap !px-2 sm:!px-4 lg:ml-2 ${home ? "" : "max-[29rem]:absolute max-[29rem]:left-4"}`}>Sign in</Link>
@@ -214,7 +217,7 @@ export function HeaderBar({ viewer }: { viewer: HeaderViewer }) {
               </nav>
             </div>
           </details>
-        </div>
+        </div>}
       </div>
 
       {!home && viewer.notice && (viewer.notice === "rejected" || (path !== "/join" && !path.startsWith("/join/") && path !== "/verify")) && (
