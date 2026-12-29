@@ -137,6 +137,7 @@ export function PublishingWindow({ kind, entry, error, onClose, onNavigate = onC
   const statusText = uploading ? "Uploading photos…" : draft.status === "saving" ? "Saving…" :
     draft.status === "error" ? draft.failure : uploadFailed ? "Some photos didn’t upload." : dirty ? "Unsaved changes" :
     draft.status === "saved" || ready?.accountDraft ? "Draft saved" : "";
+  const failed = draft.status === "error" && !uploading;
   const draftControls = ready ? {
     draftSnapshot: ready.accountDraft?.snapshot, onSnapshot: draft.capture,
     setDraftUploadBusy: setUploading, setDraftUploadFailure: setUploadFailed, saveForPublish: draft.save,
@@ -154,7 +155,7 @@ export function PublishingWindow({ kind, entry, error, onClose, onNavigate = onC
       subheader={showForm && (
         <PublishingProgress focusRef={stepLabel} step={step} />
       )}
-      footer={showFooter ? <div ref={setFooter} className="space-y-1" /> : undefined}>
+      footer={showFooter ? <div ref={setFooter} /> : undefined}>
       {showChoices && <div inert={pending}>{choices}</div>}
       {ready && !published && (
         <div hidden={Boolean(requirement) || usernamePrompt} inert={closingBusy}>
@@ -191,14 +192,15 @@ export function PublishingWindow({ kind, entry, error, onClose, onNavigate = onC
       {showTuning && <TelevisionLoading caption="Opening editor..." className="grid min-h-full content-center" />}
       {published && <PublishingSuccess kind={offer ? "offer" : "search"} postId={published} publicSharing={publishedPublicly} launchPost={Boolean(ready?.freePosting)} onNavigate={onNavigate} />}
       {footer && createPortal(ready && !published ? <>
-        <p role="status" className="min-h-5 text-xs/5 text-ink-muted [overflow-wrap:anywhere]">{statusText}</p>
-        <div className="flex items-stretch justify-between gap-1">
+        {/* The status shares the buttons' row. Only a failure needs a line of its own. */}
+        <div className={`flex items-stretch justify-between gap-1 sm:gap-2 ${failed ? "flex-wrap" : ""}`}>
+          <p role="status" className={`self-center text-xs/4 text-ink-muted ${failed ? "w-full" : "order-1 min-w-min flex-1 px-1"}`}>{statusText}</p>
           <button type="button" className="btn btn-secondary min-w-0 !px-2" disabled={busy}
             onClick={() => step === 1 ? setStep(0) : entryVisible ? close() : setEntryVisible(true)}>Back</button>
-          <div className="flex min-w-0 items-stretch gap-1">
-            <button type="button" className="btn btn-secondary min-w-0 !px-2" disabled={saveDisabled} onClick={() => void saveAndClose()}>Save &amp; close</button>
+          <div className="order-2 flex min-w-0 items-stretch gap-1">
+            <button type="button" className="btn btn-secondary min-w-0 !px-2 max-sm:!whitespace-normal" disabled={saveDisabled} onClick={() => void saveAndClose()}>Save &amp; close</button>
             {showForm && <button type="submit" form={formId} className="btn publishing-primary min-w-0 !px-2 max-sm:!whitespace-normal" disabled={busy || uploading || draft.status === "saving"}>
-              {busy ? "Working…" : step === 1 ? (offer ? "Publish your home" : "Publish your search") : "Continue\u00a0›"}
+              {busy ? "Working…" : step === 1 ? <>Publish<span className="max-sm:sr-only"> {offer ? "your home" : "your search"}</span></> : "Continue\u00a0›"}
             </button>}
           </div>
         </div>
