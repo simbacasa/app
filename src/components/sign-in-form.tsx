@@ -5,13 +5,13 @@ import { TelegramIcon } from "@/components/v6/telegram-icon";
 
 import { BackChevron, backLinkClass } from "@/components/v6/back-link";
 import { RetroError } from "@/components/v6/retro-error";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { signIn } from "@/lib/auth-client";
 import { inTelegramBrowser, signInInTelegramBrowser } from "@/lib/telegram-browser-sign-in";
 
 interface TestMember { id: string; label: string; note: string }
 
-export function SignInForm({ telegram, testMembers, testCodeRequired, next, errorReturn, failed, children, de = false, explainMessages = false, autoStart = false, connectLabel }: {
+export function SignInForm({ telegram, testMembers, testCodeRequired, next, errorReturn, failed, children, de = false, explainMessages = false, autoStart = false, connectLabel, testAccountsClosed = false }: {
   telegram: boolean;
   testMembers: readonly TestMember[];
   testCodeRequired: boolean;
@@ -22,12 +22,14 @@ export function SignInForm({ telegram, testMembers, testCodeRequired, next, erro
   explainMessages?: boolean;
   autoStart?: boolean;
   connectLabel?: string;
+  testAccountsClosed?: boolean;
   children: ReactNode;
 }) {
   const telegramError = de ? "Die Verbindung zu Telegram hat nicht geklappt. Versuch es bitte noch einmal." : "We couldn’t connect to Telegram. Please try again.";
   const [error, setError] = useState(failed ? telegramError : null);
   const [testError, setTestError] = useState<string | null>(null);
   const [code, setCode] = useState("");
+  const codeId = useId();
   const [busy, setBusy] = useState(false);
   const [stuck, setStuck] = useState(false);
   const [explaining, setExplaining] = useState(false);
@@ -99,8 +101,8 @@ export function SignInForm({ telegram, testMembers, testCodeRequired, next, erro
   return (
     <>
       {explaining ? (
-        <div role="region" aria-labelledby="allow-messages-title" className="text-left">
-          <h2 id="allow-messages-title" className="v6-h2 text-petrol">{de ? "Bleib in Kontakt." : "Stay connected."}</h2>
+        <div role="region" aria-labelledby={`${codeId}-messages`} className="text-left">
+          <h2 id={`${codeId}-messages`} className="v6-h2 text-petrol">{de ? "Bleib in Kontakt." : "Stay connected."}</h2>
           <p className="mt-2 text-sm leading-relaxed text-ink-muted">
             {de ? <>Aktiviere auf der nächsten Seite <strong>Nachrichten erlauben</strong>. So können wir dir Neuigkeiten zu deiner Bewerbung und deinem Konto schicken.</>
               : <>Please enable <strong>Allow messages</strong> on the next screen so we can keep you updated about your application and account.</>}
@@ -137,13 +139,13 @@ export function SignInForm({ telegram, testMembers, testCodeRequired, next, erro
       {children}
 
       {testMembers.length > 0 && (
-        <details open={!telegram} className="mt-8 border-t border-line pt-2 text-left">
+        <details open={!telegram && !testAccountsClosed} className="mt-8 border-t border-line pt-2 text-left">
           <summary className="min-h-11 cursor-pointer py-3 font-retro text-xl text-petrol">Test accounts</summary>
           {testCodeRequired && (
             <>
               <p className="mt-1 text-sm leading-relaxed text-ink-muted">Enter the test access code and choose an account to continue.</p>
-              <label className="label mt-4" htmlFor="test-code">Test access code</label>
-              <input id="test-code" type="password" className="field" value={code}
+              <label className="label mt-4" htmlFor={codeId}>Test access code</label>
+              <input id={codeId} type="password" className="field" value={code}
                      maxLength={200} autoComplete="off" onChange={(e) => setCode(e.target.value)} />
             </>
           )}

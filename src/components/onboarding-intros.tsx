@@ -1,22 +1,29 @@
 import Image from "next/image";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { Fragment, type CSSProperties, type ReactNode } from "react";
+import { HomepageStory } from "./homepage-story";
+import styles from "./homepage-story.module.css";
+import { IllustratedCard } from "./noticeglobe/illustrated-card";
 import { ApplicationScene } from "./v6/application-scene";
 
-export function InvitationLanding({ action, children }: { action: ReactNode; children?: ReactNode }) {
-  return <section className="onboarding-panel onboarding-centred space-y-3 text-center">
-    <h1 className="v6-h3" aria-label="You’ve been invited to SimbaCasa">You’ve been invited to</h1>
-    <Image src="/brand/simbacasa-golden-wordmark.webp" alt="SimbaCasa" width={720} height={240} sizes="260px" loading="eager" fetchPriority="high"
-      className="mx-auto h-auto w-[260px] max-w-full object-contain" />
-    <p className="italic">Feeling Home, Wherever You Are!</p>
-    <ApplicationScene scene="invitation" wide />
-    <p>Connect Telegram to start your application.</p>
-    <div className="flex flex-col items-center gap-3">
-      <div className="min-h-11 w-full max-w-64">{action}</div>
-      <Link href="/legal#privacy" className="v6-link relative block text-xs font-normal leading-5 !text-ink-muted after:absolute after:-inset-2">Privacy Notice</Link>
-    </div>
+const EXAMPLES = [["home", "Lisbon", "PT", "A little daydream."], ["search", "Berlin", "DE", "Also imagined. Still hungry."]] as const;
+
+/** What someone sees after opening an invite link: the invitation, the walk and the sign-in at the door. */
+export function InvitationLanding({ inviter, signIn, children }: { inviter: string | null; signIn: ReactNode; children?: ReactNode }) {
+  return <HomepageStory invitation={{ inviter, examples: EXAMPLES.map(([category, name, country, label]) => <IllustratedCard key={name} place={{ name, country }} category={category} de={false} label={label} pinned />), opening: <>
+    <h1 className="v6-display text-petrol" aria-label="You’re invited to SimbaCasa">
+      {["You’re", "invited", "to"].map((word, i) => <Fragment key={word}>{i > 0 && " "}<span style={{ "--word": i } as CSSProperties}>{word}</span></Fragment>)}
+    </h1>
+    <Image src="/brand/simbacasa-golden-wordmark.webp" alt="SimbaCasa" width={720} height={240} sizes="(max-width: 560px) 90vw, 512px" loading="eager" fetchPriority="high"
+      className="mx-auto h-auto" />
+    <p className={styles.about}>Born in Berlin. Over 17,000 people finding homes through each other.</p>
     {children}
-  </section>;
+  </>, signIn: <>
+    {signIn}
+    <p className="mt-3 text-sm text-ink-muted">We use Telegram so members can reach each other. The application only takes a few minutes.</p>
+    <p className="mt-2 text-sm text-ink-muted">{inviter ?? "The member who invited you"} will be notified when you join.</p>
+    <Link href="/legal#privacy" className="v6-link relative mt-1 inline-block text-sm font-normal !text-ink-muted after:absolute after:-inset-2">Privacy Notice</Link>
+  </> }} />;
 }
 
 export function ApplicationIdentityIntro({ href }: { href: string }) {

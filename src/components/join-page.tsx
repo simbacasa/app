@@ -67,8 +67,8 @@ export async function JoinPage({ viewer, code, inviter, next, step, failed, foll
   }
 
   if (!viewer) {
-    if (failed) return <TelegramInterruption reason="sign-in" retry={entry} de={de} />;
-    return <TelegramEntry next={entry} errorReturn={entry} failed={failed} de={de} invited={referred} groupEntry={groupEntry}>
+    if (failed) return <TelegramInterruption reason="sign-in" retry={referred && !de ? `${entry}#door` : entry} de={de} />;
+    return <TelegramEntry next={entry} errorReturn={entry} failed={failed} de={de} invited={referred} inviterName={inviter?.name?.trim().split(/\s+/)[0] || null} groupEntry={groupEntry}>
       {inviter && <><Invitation inviter={inviter} de={de} />{de && <InvitationPrivacyNotice de />}</>}
     </TelegramEntry>;
   }
@@ -200,10 +200,16 @@ export async function JoinPage({ viewer, code, inviter, next, step, failed, foll
 }
 
 function Invitation({ inviter, de }: { inviter: { name: string | null; image: string | null }; de: boolean }) {
+  if (!de) return (
+    <div className="flex items-center justify-center gap-3">
+      <AvatarZoom name={inviter.name} image={inviter.image} size={56} />
+      <p className="text-left font-display text-xl text-ink-muted">{inviter.name ?? "A member"} saved you a place.</p>
+    </div>
+  );
   return (
     <div className="mt-4 flex items-center justify-center gap-3 text-sm text-ink-muted">
       <AvatarZoom name={inviter.name} image={inviter.image} size={36} />
-      <p className="text-left">{de ? `${inviter.name ?? "Ein Mitglied"} hat dich zu SimbaCasa eingeladen.` : `${inviter.name ?? "A member"} invited you to SimbaCasa and will be notified when you join.`}</p>
+      <p className="text-left">{inviter.name ?? "Ein Mitglied"} hat dich zu SimbaCasa eingeladen.</p>
     </div>
   );
 }

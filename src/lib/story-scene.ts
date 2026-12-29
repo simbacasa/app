@@ -1,0 +1,151 @@
+import { drawHouse, drawKey, drawLetter, drawLion, type LionPose } from "./scene-objects";
+
+/** The walk on the homepage: Berlin, the savanna, a street and the house with the door. All numbers are drawn pixels. */
+export const STORY_SCENE_HEIGHT = 82;
+/** The drawings are 90 high. The strip leaves out the top of the sky. */
+const SKY = 90 - STORY_SCENE_HEIGHT;
+/** Where the lion stops at the door. */
+export const STORY_DOOR = 2070;
+/** Between which places the lion walks while a chapter is on the screen. Berlin and the pride pass by during the first. */
+export const STORY_ROUTE = { home: [60, 850], people: [1190, 1425], fair: [1660, 1700], door: [STORY_DOOR, STORY_DOOR] } as const;
+
+/** On an invitation the lion stands still at every stop and only walks between two of them. */
+export const STORY_STOPS = { home: 515, peek: 970, people: 1425, fair: 1700, door: STORY_DOOR } as const;
+
+export type StoryArt = Record<"lion" | "lioness" | "berlin" | "street", HTMLImageElement>;
+export type StoryMoment = {
+  /** Where the lion is, and whether it walks there. */
+  x: number; moving: boolean; right: boolean;
+  /** The legs follow the ground covered, so the paws don't slide. */
+  stride: number;
+  /** Seconds since the lion last moved, and since it reached the door. */
+  rest: number; there: number;
+  time: number;
+  /** The lion brings its own invitation letter and hands it over at the door. */
+  letter?: boolean;
+};
+
+const FEET = 80;
+const W = { berlinEnd: 270, sea: 440, seaEnd: 980, street: 1000, homes: [1130, 1216], friend: 1480, board: 1716, house: 2066 };
+const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const mix = (a: number, b: number, p: number) => a + (b - a) * p;
+const hex = (h: string) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+
+/** The day passes on the way: morning in Berlin, golden savanna, afternoon, then dusk at the house. */
+const skies: [number, string, string][] = [[0, "#b2d8d1", "#d0dfc8"], [330, "#b2d8d1", "#d0dfc8"], [560, "#f1dfab", "#f6e8cd"], [900, "#f1dfab", "#f6e8cd"], [1120, "#b1c8cc", "#d5c9b0"], [1560, "#b1c8cc", "#d5c9b0"], [1960, "#afa0b9", "#e9bca6"], [9999, "#afa0b9", "#e9bca6"]];
+
+const trunk = [[76,30],[80,30],[80,66],[77,66],[77,68],[73,68],[73,64],[75,64],[75,44],[70,39],[65,35],[65,32],[68,32],[68,35],[76,40]];
+const branch = [[78,47],[81,40],[88,35],[91,35],[91,31],[94,31],[94,36],[88,40],[83,45],[81,52],[80,63],[78,63]];
+const crown = [[47,29],[51,29],[51,25],[57,25],[57,22],[68,22],[68,19],[83,19],[83,17],[99,17],[99,21],[110,21],[110,24],[117,24],[117,29],[112,29],[112,32],[95,32],[95,34],[77,34],[77,32],[61,32],[61,34],[51,34],[51,32],[47,32]];
+const light = [[51,27],[58,27],[58,24],[72,24],[72,21],[84,21],[84,19],[97,19],[97,23],[108,23],[108,26],[113,26],[113,28],[98,28],[98,26],[85,26],[85,28],[65,28],[65,30],[51,30]];
+
+// Where each of the pride sits, how far behind the lion it follows, where it stays, and whether it is a lioness.
+const pride: [number, number, number, boolean][] = [[610, 46, 905, true], [664, 92, 850, false], [718, 138, 795, true]];
+
+/** Draws `view` drawn pixels, each `zoom` screen pixels wide. */
+export function drawStoryScene(c: CanvasRenderingContext2D, art: StoryArt, view: number, zoom: number, moment: StoryMoment) {
+  const { x: lionX, moving, right, stride, rest, there, time: t, letter = false } = moment;
+  // The world slides by whole screen pixels, not whole drawn pixels, so it glides while the art stays crisp.
+  const snap = (v: number) => Math.round(v * zoom) / zoom;
+  const camEnd = W.house + 105 - Math.round(view * .64);
+  const cam = snap(clamp(lionX - view * .36, 0, camEnd));
+  const box = (x: number, y: number, w: number, h: number, f: string) => { c.fillStyle = f; c.fillRect(snap(x), snap(y), w, h); };
+  const poly = (pts: number[][], f: string, dx: number, dy: number) => { c.fillStyle = f; c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x + dx, y + dy) : c.moveTo(x + dx, y + dy)); c.closePath(); c.fill(); };
+  const leo = (x: number, feet: number, pose: LionPose, facingRight: boolean, time: number, she = false) => drawLion(c, she ? art.lioness : art.lion, snap(x - cam), feet, pose, facingRight, time);
+
+  const carry = (x: number, low: number) => drawLetter(c, snap(x - cam) + (right ? 33 : -8), FEET - low);
+
+  function sky(at: number) {
+    let i = 0; while (skies[i + 1][0] < at) i++;
+    const p = Math.round(clamp((at - skies[i][0]) / (skies[i + 1][0] - skies[i][0])) * 10) / 10;
+    const [a, b] = ([1, 2] as const).map(n => { const f = hex(skies[i][n]), t = hex(skies[i + 1][n]); return f.map((v, j) => mix(v, t[j], p)); });
+    for (let y = 0; y < 66; y += 6) box(0, y, view, 6, `rgb(${a.map((v, j) => Math.round(mix(v, b[j], y / 60)))})`);
+  }
+  /* Two grounds meet in a scatter of pixels. */
+  function meet(x: number, y0: number, y1: number, colour: string) {
+    for (let y = y0; y < y1; y += 2) for (let dx = 0; dx < 28; dx += 2) if (((dx * 7 + y * 13) % 29) < dx) box(x + dx - cam, y, 2, 2, colour);
+  }
+  function acacia(x: number) {
+    const dx = snap(x - 78 - cam); if (dx > view || dx < -130) return;
+    box(dx + 63, 72, 31, 2, "#b99862");
+    poly(trunk, "#745d43", dx, 4); poly(branch, "#745d43", dx, 4); box(dx + 77, 46, 1, 18, "#ae8858");
+    poly(crown, "#657950", dx, 4); poly(light, "#8f9b5b", dx, 4); box(dx + 62, 27, 10, 1, "#b4b278"); box(dx + 86, 25, 9, 1, "#b4b278");
+  }
+  function savanna() {
+    const l = W.berlinEnd - cam, r = W.street - cam;
+    box(l, 66, r - l, 24, "#d8b77c");
+    box(l, 64, r - l, 2, "#e5c88c");
+    // Far meadow, then the sea with a stepped shore.
+    box(l, 61, W.sea + 30 - W.berlinEnd, 4, "#a1af83");
+    for (let s = 0; s < 4; s++) box(W.sea + s * 8 - cam, 63 - s * 4, W.seaEnd - W.sea - s * 20, 4, ["#9cc5cb", "#9cc5cb", "#a8cdd0", "#b7d7d4"][s]);
+    for (let i = 0; i < 26; i++) box(W.sea + 36 + (i * 47) % 430 - cam, 53 + (i * 5) % 12, 5 + i % 9, 1, "#d7e6dc");
+    for (let i = 0; i < 40; i++) { const x = W.berlinEnd + 40 + i * 17 - cam, y = 70 + (i * 7) % 18; box(x, y, 5, 1, "#b38b51"); if (i % 2) { box(x + 2, y - 2, 1, 2, "#b38b51"); box(x + 4, y - 1, 1, 1, "#d0a363"); } }
+    [390, 560, 840].forEach(acacia);
+  }
+  function board(x: number, on: boolean) {
+    const r = (a: number, b: number, w: number, h: number, f: string) => box(x - cam + a - 218, b + 4, w, h, f), teal = "#064d4c";
+    r(226, 38, 5, 36, teal); r(269, 38, 5, 36, teal); r(218, 24, 62, 40, teal); r(220, 26, 58, 36, "#d0a578"); r(222, 28, 54, 32, "#e7c3a8"); r(222, 28, 54, 2, "#f3d9b8"); r(222, 58, 54, 2, "#be9b75");
+    if (!on) return;
+    r(238, 35, 24, 21, "#53786a"); r(237, 34, 24, 21, "#faf5e8"); r(238, 35, 22, 19, "#d5e5e9"); r(239, 36, 20, 17, "#faf5e8");
+    drawKey(c, snap(x - cam + 24), 45); r(247, 30, 5, 5, "#f5b940");
+  }
+  function bubble(x: number, y: number, heart: boolean) {
+    const w = 24, h = 17, X = snap(x - cam), p = "#285451", f = "#faf5e8", tip = X + w - 8;
+    box(X + 1, y, w - 2, h, p); box(X, y + 1, w, h - 2, p); box(X + 1, y + 1, w - 2, h - 2, f); box(tip, y + h - 1, 4, 1, f);
+    for (let i = 0; i < 3; i++) box(tip + 1 + i, y + h + i, 4 - i, 1, p);
+    if (heart) for (const [dx, dy, l] of [[1, 0, 2], [4, 0, 2], [0, 1, 7], [0, 2, 7], [1, 3, 5], [2, 4, 3], [3, 5, 1]]) box(X + 9 + dx, y + 5 + dy, l, 1, "#d59b45");
+    else for (let d = 0; d < 3; d++) box(X + 5 + d * 5, y + 7, 3, 3, p);
+  }
+  function houseAt() {
+    const l = snap(W.house - cam), near = lionX > W.house - 170, open = there > .3;
+    c.save(); c.translate(0, 2);
+    drawHouse(c, l, { door: near, leftWindow: lionX > W.house - 120, rightWindow: lionX > W.house - 70 });
+    if (open) { box(l + 99, 51, 8, 21, "#f3c269"); box(l + 100, 53, 6, 19, "#f7e5b3"); }
+    c.restore();
+  }
+
+  c.setTransform(zoom, 0, 0, zoom, 0, -SKY * zoom);
+  c.imageSmoothingEnabled = false;
+  sky(cam + view / 2);
+  // The sun goes down as you walk.
+  const day = clamp(cam / camEnd), sx = Math.round(view * .72), sy = Math.round(12 + day * day * 40);
+  for (const [i, w] of [[0, 6], [1, 10], [2, 12], [3, 14], [4, 14], [5, 14], [6, 14], [7, 12], [8, 10], [9, 6]]) box(sx - w / 2, sy + i, w, 1, day > .8 ? "#f0a868" : "#fbe3a0");
+  savanna();
+  if (cam < W.berlinEnd) c.drawImage(art.berlin, -cam, 0);
+  meet(W.berlinEnd - 28, 73, 90, "#d8b77c"); meet(W.berlinEnd - 28, 66, 73, "#a1af83"); box(W.berlinEnd - cam, 66, 60, 7, "#a1af83"); meet(W.berlinEnd + 32, 66, 73, "#d8b77c");
+  for (let x = W.street; x < cam + view; x += 270) if (x + 270 > cam) { c.drawImage(art.street, x - cam, 0); box(x + 163 - cam, 37, 32, 2, "#d8cbaf"); }
+  meet(W.street - 28, 66, 90, "#d9d4b8");
+  const dusk = Math.round(clamp((cam + view / 2 - 1600) / 380) * 6) / 6;
+  if (dusk) { c.globalCompositeOperation = "multiply"; box(0, 0, view, 90, `rgba(205,175,190,${dusk * .35})`); c.globalCompositeOperation = "source-over"; }
+
+  // Home to home: the lights go on as the lion passes.
+  W.homes.forEach(x => { const near = lionX > x - 60; c.save(); c.translate(0, 1); drawHouse(c, snap(x - 73 - cam), { door: near, leftWindow: near, rightWindow: lionX > x - 35 }); c.restore(); });
+  // People to people: a friend on the way.
+  const met = lionX > W.friend - 72;
+  leo(W.friend, FEET - 1, "sit", lionX > W.friend + 6, t);
+  if (lionX > 1330 && lionX < W.friend + 40) bubble(W.friend - 20, 31, met);
+  board(W.board, lionX + 40 > W.board);
+  houseAt();
+
+  // The pride walks along for a while, then stays in the savanna and watches the lion go on.
+  pride.forEach(([home, gap, stay, she], i) => {
+    // On a wide screen they wait out of sight and come to meet the lion.
+    const away = Math.max(0, view + 30 - pride[0][0]) * clamp((500 - lionX) / 250);
+    const x = clamp(lionX - gap, home, stay) + away, walks = moving && (x > home && x < stay || away > 0 && lionX > 250);
+    if (away) { leo(x, 76, walks ? "walk" : "sit", !right && walks, walks ? stride + i * .13 : t + i * .3, she); return; }
+    leo(x, x > home ? FEET - 1 : 76, walks ? "walk" : "sit", x > home ? (x < stay ? right : true) : lionX > home, walks ? stride + i * .13 : t + i * .3, she);
+  });
+
+  let pose: LionPose = moving ? "walk" : rest > .5 ? "sit" : "stand";
+  if (there) {
+    const out = clamp((there - .5) / 1.1), give = clamp((there - 2) / .6), hostX = W.house + mix(82, 53, out);
+    if (there > .5) leo(hostX, FEET, out < 1 ? "walk" : there < 3 ? "stand" : "sit", false, t);
+    pose = there < 3 ? "stand" : "sit";
+    leo(lionX, FEET, pose, true, t);
+    if (letter && there <= .5) carry(lionX, 15);
+    if (there > .5) { const low = there < 3 ? 15 : 13, from = hostX - 8, to = lionX + 33; drawLetter(c, mix(letter ? to : from, letter ? from : to, give) - cam, FEET - low - Math.sin(Math.PI * give) * 6); }
+    return;
+  }
+  if (lionX > -40) leo(lionX, FEET, pose, right, pose === "walk" ? stride : t);
+  if (letter) carry(lionX, pose === "sit" ? 13 : 15);
+}
