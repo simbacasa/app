@@ -107,7 +107,7 @@ export function MembershipIntroduction({ signedIn, needsInvitation, action, free
       detail={`Choose ${euros(ANNUAL_CONTRIBUTION_EUROS.happy)}, ${euros(ANNUAL_CONTRIBUTION_EUROS.mighty)} or more. The benefits are always the same.`}
       benefitsTitle="With a Roaring Membership you can" benefits={["publish your home offers", "publish your home searches", "get search alerts by email or Telegram"]}>
       {freePosting && <p>
-        <strong className="font-medium text-petrol">{freePosting}</strong> Search alerts are part of the Roaring Membership from day one.
+        <strong className="font-medium text-petrol">{freePosting}</strong> You can already become a yearly member if you&apos;d like to support us. Search alerts are part of it from day one.
       </p>}
     </Offer>
     <p className="mt-3 text-sm leading-relaxed text-ink-muted">

@@ -182,7 +182,8 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
           ? (de ? "Deine zahlende Mitgliedschaft wurde widerrufen." : "Your paid membership was withdrawn.")
           : (de ? "Deine zahlende Mitgliedschaft ist beendet. Wähle einen Beitrag, um sie zu erneuern."
             : "Your paid membership has ended. Choose a contribution to renew.")}</Notification>}
-        {freePosting && <Notification className="mt-3">{freePosting}{de ? "" : " Contributing now is optional."}</Notification>}
+        {freePosting && <Notification className="mt-3">{freePosting}{de ? " Bis dahin ist die Jahresmitgliedschaft freiwillig. Dein Jahr beginnt am Tag der Zahlung."
+          : " Until then, the yearly membership is voluntary. Your year starts on the day you pay."}</Notification>}
         {pendingCheckout && <Notification className="mt-3">
           {de ? "Es gibt einen begonnenen Zahlungsvorgang. Du kannst unten zur Zahlung zurückkehren."
             : "You’ve started a payment. You can return to checkout below."}
