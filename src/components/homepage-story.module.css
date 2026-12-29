@@ -1,0 +1,44 @@
+/* The walk below the NoticeGlobe. --stage is the height of the strip, --screen the height the page can use. */
+.story {
+  --stage: 180px;
+  --room: calc(var(--screen, 100svh) - var(--stage));
+  position: relative;
+  background: var(--color-page);
+}
+
+.inner {
+  display: grid;
+  grid-template-columns: auto minmax(0, 27.5rem);
+  justify-content: center;
+  align-content: center;
+  align-items: center;
+  gap: 1.125rem 3.5rem;
+  max-inline-size: 67.5rem;
+  min-block-size: var(--room);
+  margin-inline: auto;
+  padding: 1.25rem;
+}
+
+.chapter[data-hold] { block-size: calc(var(--room) * 1.7); }
+.chapter[data-hold] .inner { position: sticky; inset-block-start: 0; }
+
+.picture { position: relative; inline-size: clamp(170px, 19vw, 232px); }
+.wide { inline-size: clamp(270px, 40vw, 520px); }
+.cover { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; color: var(--color-page); image-rendering: pixelated; pointer-events: none; }
+
+.title { font-size: clamp(2.125rem, 1.6rem + 2.6vw, 3.5rem); text-wrap: balance; }
+.lead { max-inline-size: 24em; margin-block-start: 0.875rem; color: var(--color-ink-muted); font: 400 clamp(1.25rem, 1.1rem + 0.7vw, 1.5rem)/1.3 var(--font-display); text-wrap: balance; }
+
+.door { grid-template-columns: minmax(0, 38.75rem); }
+.window { padding: 3px; border: 1px solid var(--color-petrol-deep); background: var(--landing-cream); box-shadow: inset 2px 2px #fff9ec, inset -2px -2px #a99b83, 5px 6px 0 rgb(16 38 36 / 28%); }
+.arrival { display: grid; justify-items: center; gap: 1rem; padding: 1.5rem 1rem 1rem; text-align: center; }
+.arrival .lead { margin: 0; }
+
+.stage { position: sticky; z-index: 1; inset-block-end: 0; block-size: var(--stage); overflow: hidden; border-block: 2px solid var(--color-petrol-deep); background: #c8bd9f; }
+.canvas { display: block; image-rendering: pixelated; }
+.skip { position: absolute; inset: 0.625rem 0.75rem auto auto; min-block-size: 2.75rem; }
+.skip[hidden] { display: none; }
+
+@media (max-width: 43.75rem) {
+  .inner { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; }
+}

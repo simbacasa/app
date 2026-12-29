@@ -22,6 +22,7 @@ import { recentHomes } from "@/lib/showcase";
 import { canSeeNames } from "@/lib/access";
 import { currentUser } from "@/lib/session";
 import { findInviter } from "@/lib/invites";
+import { HomepageStory } from "@/components/homepage-story";
 import { HomeDoors } from "@/components/home-doors";
 import { HomeRow } from "@/components/v6/home-row";
 import { PersonRow } from "@/components/v6/person-row";
@@ -65,12 +66,13 @@ export default async function HomePage({ searchParams }: {
     && viewer?.memberStatus !== "rejected" && !viewer?.isBanned;
   // For newcomers: visitors and applicants until they're approved. Members already know it.
   const showWorldWeShare = !viewer || (signedIn && viewer.memberStatus === "pending");
+  const needsInvitation = showCommunity && !application && !invitation;
   const finalGlobeReview = admitted && process.env.NODE_ENV === "development" && process.env.VERCEL_ENV !== "production" && globe === "final";
 
 
   return (
     <div className="landing-page" data-public-home={showCommunity ? "" : undefined}>
-      <Front loggedOut={!viewer} admitted={admitted} welcomeAction={welcomeAction} showInvitation={showCommunity && !application && !invitation} action={action} locale={locale} />
+      <Front loggedOut={!viewer} admitted={admitted} welcomeAction={welcomeAction} showInvitation={needsInvitation} action={action} locale={locale} />
       {globeViewer?.memberStatus === "rejected" && (
         <div className="landing-account-notice"><ApplicationNotice notice="rejected" locale={locale} /></div>
       )}
@@ -84,7 +86,7 @@ export default async function HomePage({ searchParams }: {
               quietArtwork={process.env.NODE_ENV === "development" && (postcardReview === "balanced" || postcardReview === "quiet") ? (postcardReview === "quiet" ? true : "balanced") : "architecture"}
               postcardLighting={process.env.NODE_ENV === "development" && (postcardLighting === "day" || postcardLighting === "night" || postcardLighting === "morning" || postcardLighting === "evening") ? postcardLighting : undefined} />
           </Suspense>}
-      {showWorldWeShare && <Community locale={locale} />}
+      {showWorldWeShare && (locale === "de" ? <Community locale={locale} /> : <HomepageStory action={welcomeAction} needsInvitation={needsInvitation} />)}
     </div>
   );
 }
