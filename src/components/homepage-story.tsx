@@ -9,10 +9,11 @@ import { pageScrollRegion } from "@/lib/app-scroll";
 import { drawStoryScene, STORY_DOOR, STORY_ROUTE, STORY_SCENE_HEIGHT, type StoryArt } from "@/lib/story-scene";
 import styles from "./homepage-story.module.css";
 
+/** `more` is only for invited people, who may not know SimbaCasa yet. */
 const CHAPTERS = [
-  { id: "home", title: "Home to Home", text: "Sharing more than just a space.", image: "/landing/principles/home-to-home-balanced.webp" },
-  { id: "people", title: "People to People", text: "A community built on trust.", image: "/landing/principles/people-to-people.webp" },
-  { id: "fair", title: "Fair & Accessible", text: "Living spaces within reach.", image: "/landing/principles/fair-and-accessible.webp" },
+  { id: "home", title: "Home to Home", text: "Sharing more than just a space.", more: "Offer your place while you’re away and find one where you’re going.", image: "/landing/principles/home-to-home-balanced.webp" },
+  { id: "people", title: "People to People", text: "A community built on trust.", more: "New members come by invitation and complete an identity check.", image: "/landing/principles/people-to-people.webp" },
+  { id: "fair", title: "Fair & Accessible", text: "Living spaces within reach.", more: "We believe in fair rents and don’t take a commission. You can explore without an annual contribution.", image: "/landing/principles/fair-and-accessible.webp" },
 ] as const;
 
 const SOURCES = {
@@ -23,7 +24,7 @@ const SOURCES = {
 };
 
 /** How far a chapter has arrived, from 0 to 1: first the drawing, then the title word by word, then the sentence. */
-const ARRIVAL = { picture: 0.4, title: [0.44, 0.64], text: [0.7, 0.93], rest: 1, seconds: 1.6 } as const;
+const ARRIVAL = { picture: 0.4, title: [0.44, 0.64], text: [0.7, 0.93], pop: [0.6, 0.96], rest: 1, seconds: 1.6 } as const;
 /** The drawing arrives in blocks, like a picture loading on an old computer. */
 const BLOCKS = 36;
 const BLOCK_ORDER = Array.from({ length: BLOCKS * BLOCKS }, (_, i) => i)
@@ -38,8 +39,8 @@ const clamp = (value: number, min: number, max: number) => Math.max(min, Math.mi
 export function HomepageStory({ action = null, needsInvitation = false, invitation }: {
   action?: { label: string; href: string; message: string } | null;
   needsInvitation?: boolean;
-  /** For someone with an invite link: what they see first, and the sign-in at the door. The lion carries their letter. */
-  invitation?: { inviter: string | null; opening: ReactNode; signIn: ReactNode };
+  /** For someone with an invite link: what they see first, a few imagined posts and the sign-in at the door. The lion carries their letter. */
+  invitation?: { inviter: string | null; opening: ReactNode; signIn: ReactNode; examples: ReactNode[] };
 }) {
   const invited = Boolean(invitation);
   const story = useRef<HTMLElement>(null);
@@ -54,20 +55,23 @@ export function HomepageStory({ action = null, needsInvitation = false, invitati
     if (!maybeContext) return;
     const context = maybeContext;
     const chapters = [...section.querySelectorAll<HTMLElement>("[data-chapter]")];
+    // On the homepage the first drawing already follows below the globe. An invitation has the first screen to itself.
+    const early = invited ? null : chapters[0];
+    const opening = section.querySelector<HTMLElement>("[data-opening]");
     const still = matchMedia("(prefers-reduced-motion: reduce)");
     const arrivals = chapters.map((element): Arrival => {
-      const steps = (["title", "text"] as const).flatMap(part => {
+      const steps = (["title", "text", "pop"] as const).flatMap(part => {
         const words = [...element.querySelectorAll<HTMLElement>(`[data-arrives="${part}"]`)], [from, to] = ARRIVAL[part];
         return words.map((word, i): [HTMLElement, number] => [word, from + (to - from) * i / Math.max(1, words.length - 1)]);
       });
       element.querySelectorAll<HTMLElement>('[data-arrives="rest"]').forEach(part => steps.push([part, ARRIVAL.rest]));
       const cover = element.querySelector("canvas")?.getContext("2d") ?? null;
-      return { element, inner: element.firstElementChild as HTMLElement, cover, steps, from: element === chapters[0] ? 0.1 : 0.4, top: 0, stay: 0, value: 1, cleared: BLOCK_ORDER.length };
+      return { element, inner: element.firstElementChild as HTMLElement, cover, steps, from: element === early ? 0.1 : 0.4, top: 0, stay: 0, value: 1, cleared: BLOCK_ORDER.length };
     });
     let zoom = 2, view = 200, stageRoom = 600;
     /** Pairs of a scroll position and the lion's place there. */
     let path: [number, number][] = [];
-    let x = 6, speed = 0, stride = 0, rest = 0, there = 0, right = true, last = 0, request = 0, painted = "";
+    let x = invited ? -44 : 6, speed = 0, stride = 0, rest = 0, there = 0, right = true, last = 0, request = 0, painted = "";
 
     const scrolled = () => pageScrollRegion().scrollTop;
     const visibleHeight = () => {
@@ -87,6 +91,7 @@ export function HomepageStory({ action = null, needsInvitation = false, invitati
         element.style.width = `${view * scale}px`;
         painted = "";
       }
+      if (opening) opening.style.setProperty("--above", `${Math.max(0, Math.round(section.getBoundingClientRect().top + scrolled() - (pageScrollRegion() === document.documentElement ? 0 : pageScrollRegion().getBoundingClientRect().top)))}px`);
       const stageHeight = STORY_SCENE_HEIGHT * scale, room = height - stageHeight;
       stageRoom = room;
       section.style.setProperty("--stage", `${stageHeight}px`);
@@ -100,7 +105,7 @@ export function HomepageStory({ action = null, needsInvitation = false, invitati
         // A chapter stands still for a moment while the lion walks on, but only where all of it fits.
         chapter.toggleAttribute("data-hold", chapter.dataset.chapter !== "door" && !still.matches && tall <= room);
         // The first drawing follows right below the globe and rises to the middle, where the others already are.
-        if (chapter === chapters[0]) chapter.style.setProperty("--rise", `${Math.max(20, Math.floor((room - tall) / 2) + 20)}px`);
+        if (chapter === early) chapter.style.setProperty("--rise", `${Math.max(20, Math.floor((room - tall) / 2) + 20)}px`);
       }
       const region = pageScrollRegion();
       const offset = region.scrollTop - (region === document.documentElement ? 0 : region.getBoundingClientRect().top);
@@ -113,7 +118,7 @@ export function HomepageStory({ action = null, needsInvitation = false, invitati
       for (const chapter of chapters) {
         const name = chapter.dataset.chapter as keyof typeof STORY_ROUTE;
         const [from, to] = STORY_ROUTE[name];
-        const start = top(chapter) - room * (name === "door" ? 0.15 : chapter === chapters[0] ? 0.7 : 0.25);
+        const start = top(chapter) - room * (name === "door" ? 0.15 : chapter === early ? 0.7 : 0.25);
         path.push([start, from]);
         if (name !== "door") path.push([Math.max(start + 40, top(chapter) + chapter.offsetHeight - room), to]);
       }
@@ -134,10 +139,13 @@ export function HomepageStory({ action = null, needsInvitation = false, invitati
       if (cover) {
         const goal = Math.floor(clamp(value / ARRIVAL.picture, 0, 1) * 16) / 16 * BLOCK_ORDER.length;
         if (goal < arrival.cleared) {
-          cover.fillStyle = getComputedStyle(cover.canvas).color;
           cover.fillRect(0, 0, BLOCKS, BLOCKS);
           arrival.cleared = 0;
         }
+        cover.globalCompositeOperation = "source-in";
+        cover.fillStyle = getComputedStyle(section).backgroundColor;
+        cover.fillRect(0, 0, BLOCKS, BLOCKS);
+        cover.globalCompositeOperation = "source-over";
         for (; arrival.cleared < goal; arrival.cleared++) cover.clearRect(BLOCK_ORDER[arrival.cleared] % BLOCKS, Math.floor(BLOCK_ORDER[arrival.cleared] / BLOCKS), 1, 1);
       }
       for (const [step, from] of steps) step.toggleAttribute("data-waiting", value < from);
@@ -156,11 +164,17 @@ export function HomepageStory({ action = null, needsInvitation = false, invitati
           const start = arrival.cover || goal === 0 ? value : Math.max(value, ARRIVAL.picture);
           value = Math.max(value, Math.min(goal, start + seconds / ARRIVAL.seconds));
         }
-        if (value !== arrival.value) { arrival.value = value; show(arrival); }
+        // The paper may still be changing its colour behind a drawing that is only half there.
+        if (value !== arrival.value || (invited && arrival.cover && value > 0 && value < ARRIVAL.picture)) { arrival.value = value; show(arrival); }
         // A chapter fades on its way out while the next drawing is already arriving.
         const fade = still.matches || !arrival.cover ? 1 : 1 - clamp((gone - 0.15) / 0.5, 0, 1);
         arrival.inner.style.opacity = fade === 1 ? "" : fade.toFixed(2);
       }
+      if (invited) {
+        const now = arrivals.findLast(({ top }) => position > top - stageRoom * 0.55)?.element.dataset.chapter ?? "";
+        if (section.dataset.now !== now) section.dataset.now = now;
+      }
+      if (opening) opening.style.opacity = still.matches ? "" : (1 - clamp((position / stageRoom - 0.3) / 0.5, 0, 1)).toFixed(2);
     }
     /** Someone who tabs ahead sees what they reach. */
     function reach(event: FocusEvent) {
@@ -181,7 +195,7 @@ export function HomepageStory({ action = null, needsInvitation = false, invitati
         x = goal; rest = 9; there = goal >= STORY_DOOR ? 9 : 0;
       } else {
         // Speeds up and slows down softly. Even a jump to the door takes only about a second.
-        speed += (clamp(gap * 5, -2600, 2600) - speed) * (1 - Math.exp(-seconds * 11));
+        speed += (clamp(gap * 5, -2600, 2600) - speed) * (1 - Math.exp(-seconds * 20));
         if (Math.abs(gap) < 0.4 && Math.abs(speed) < 6) { x = goal; speed = 0; }
         x += speed * seconds;
         moving = Math.abs(speed) > 5;
@@ -219,7 +233,7 @@ export function HomepageStory({ action = null, needsInvitation = false, invitati
       image.src = src;
       art[name as keyof StoryArt] = image;
       return image.decode();
-    })).then(() => { if (stopped) return; 
+    })).then(() => { if (stopped) return;
       // The chapters have their height only now, so a direct link to the door goes there again.
       if (location.hash === "#door") section.querySelector("#door")?.scrollIntoView();
       ready = true; arrive(scrolled(), 0, true); run();
@@ -247,13 +261,13 @@ export function HomepageStory({ action = null, needsInvitation = false, invitati
   }
 
   return (
-    <section id="principles" ref={story} aria-label="Our story" className={styles.story}>
-      {invitation && <div className={styles.opening}>
+    <section id="principles" ref={story} aria-label="Our story" data-invited={invited || undefined} className={styles.story}>
+      {invitation && <div data-opening className={styles.opening}>
         {invitation.opening}
-        <button type="button" onClick={() => goTo("home")} className="btn btn-primary !min-h-12">Come along</button>
+        <button type="button" onClick={() => goTo("home")} className="btn btn-primary !min-h-12">Come along <span aria-hidden="true" className={styles.down}>↓</span></button>
       </div>}
-      {CHAPTERS.map(({ id, title, text, image }, i) => (
-        <div key={id} data-chapter={id} data-first={i === 0 || undefined} className={styles.chapter}>
+      {CHAPTERS.map(({ id, title, text, more, image }, i) => (
+        <Fragment key={id}><div data-chapter={id} data-first={(!invited && i === 0) || undefined} data-turned={(invited && i === 1) || undefined} className={styles.chapter}>
           <div className={styles.inner}>
             <div className={styles.picture}>
               <Image src={image} width={264} height={264} alt="" sizes="232px" className="block h-auto w-full" />
@@ -262,23 +276,35 @@ export function HomepageStory({ action = null, needsInvitation = false, invitati
             <div>
               <h2 className={`v6-display text-petrol ${styles.title}`}><Words part="title" text={title} /></h2>
               <p className={styles.lead}><Words part="text" text={text} /></p>
+              {invited && <p data-arrives="rest" className={styles.more}>{more}</p>}
             </div>
           </div>
         </div>
+        {id === "home" && invitation && <div data-chapter="peek" className={styles.chapter}>
+          <div className={`${styles.inner} ${styles.peek}`}>
+            <div>
+              <h2 className={`v6-display text-petrol ${styles.title}`}><Words part="title" text="Take a peek inside." /></h2>
+              <p className={styles.lead}><Words part="text" text="Homes to stay in and people looking for one." /></p>
+            </div>
+            <ul className={styles.cards}>{invitation.examples.map((card, n) => <li key={n} data-arrives="pop">{card}</li>)}</ul>
+            <p data-arrives="rest" className={styles.more}>These ones are imagined. The real ones are waiting behind the door.</p>
+          </div>
+        </div>}
+        </Fragment>
       ))}
 
       <div id={invited ? "door" : undefined} data-chapter="door" className={styles.chapter}>
         <div className={`${styles.inner} ${styles.door}`}>
-          <div className={styles.window}>
+          <div data-arrives="pop" className={styles.window}>
             <WindowTitleBar label="Welcome to SimbaCasa" className="landing-welcome-title" />
             <div className={styles.arrival}>
-              <h2 className={`v6-display text-petrol ${styles.title}`}><Words part="title" text={title} /></h2>
-              {lead && <p className={styles.lead}><Words part="text" text={lead} /></p>}
-              {invitation ? <div data-arrives="rest" className="w-full max-w-64">{invitation.signIn}</div> : <div data-arrives="rest" className="flex flex-wrap justify-center gap-3">
+              <h2 className={`v6-display text-petrol ${styles.title}`}>{title}</h2>
+              {lead && <p className={styles.lead}>{lead}</p>}
+              {invitation ? <div className="w-full max-w-64">{invitation.signIn}</div> : <div className="flex flex-wrap justify-center gap-3">
                 <Link href="/membership" className={`btn !min-h-12 ${needsInvitation ? "btn-primary" : "order-1 btn-secondary"}`}>How membership works</Link>
                 {action && <Link href={action.href} prefetch={false} className={`btn !min-h-12 ${needsInvitation ? "btn-secondary" : "btn-primary"}`}>{action.label}</Link>}
               </div>}
-              <div data-arrives="rest" className="flex flex-wrap justify-center gap-x-6">
+              <div className="flex flex-wrap justify-center gap-x-6">
                 <Link href="/about" className="v6-link inline-flex min-h-11 items-center font-retro text-lg text-petrol">More about SimbaCasa</Link>
                 <HouseRulesTrigger label="Our House Rules" />
               </div>
