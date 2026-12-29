@@ -1,8 +1,9 @@
 import type { RequestStatus } from "@/lib/requests";
 
 export function RequestStatusBadge({ status, de = false }: { status: RequestStatus; de?: boolean }) {
+  // A search that is online needs no label.
+  if (status === "open") return null;
   const styles: Record<string, [string, string]> = {
-    open: ["Open", "bg-accent-soft text-accent-ink"],
     hidden: [de ? "Ausgeblendet" : "Hidden", "bg-paper text-ink-soft border border-line"],
     paused: ["Paused", "bg-flexible-soft text-flexible"],
     found: ["Found a place", "bg-paper text-ink-soft border border-line"],
