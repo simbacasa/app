@@ -94,6 +94,7 @@ export function InvitePanel({ standalone = false }: { standalone?: boolean }) {
       {url && (
         <div>
           <p aria-label="Invitation link" className="field break-all select-all text-sm">{url}</p>
+          <p className="mt-2 text-sm leading-relaxed text-ink-muted">Only share this with people you’d welcome into your own home.</p>
           <div className="mt-2 flex flex-wrap gap-2">
             <button type="button" className="btn btn-primary gap-2" onClick={() => share(url)}><InviteIcon kind="copy" /> Copy link</button>
             <button type="button" className="btn btn-secondary gap-2" onClick={() => share(url, true)}><InviteIcon kind="share" /> Share</button>
@@ -140,7 +141,6 @@ export function InvitePanel({ standalone = false }: { standalone?: boolean }) {
           </div>
         ) : <button type="button" className="v6-link min-h-11" onClick={() => setConfirming(true)}>Replace link</button>)}
       </details>
-      <p className="text-sm text-ink-muted">Invite people you know and trust.</p>
       <button type="button" ref={rulesTrigger} aria-haspopup="dialog" className="v6-link min-h-11 font-retro text-lg text-petrol"
               onClick={() => setRulesOpen(true)}>Our House Rules</button>
       {rulesOpen && <HouseRulesDialog onClose={() => {
