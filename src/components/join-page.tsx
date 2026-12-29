@@ -203,7 +203,7 @@ function Invitation({ inviter, de }: { inviter: { name: string | null; image: st
   if (!de) return (
     <div className="flex items-center justify-center gap-3">
       <AvatarZoom name={inviter.name} image={inviter.image} size={56} />
-      <p className="text-left font-display text-xl text-ink-muted">{inviter.name ?? "A member"} invited you.</p>
+      <p className="text-left font-display text-xl text-ink-muted">{inviter.name ?? "A member"} saved you a place.</p>
     </div>
   );
   return (
