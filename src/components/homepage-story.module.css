@@ -83,15 +83,19 @@
 .story[data-invited] [data-arrives="pop"] { transition: opacity 420ms ease-out, scale 520ms cubic-bezier(0.2, 0.7, 0.2, 1), rotate 520ms cubic-bezier(0.2, 0.7, 0.2, 1); }
 .story[data-invited] [data-arrives="pop"][data-waiting] { scale: 0.94; transition: none; }
 
-.peek { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; }
+.peek { overflow-x: clip; grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; }
 .peek > div > .lead { margin: 0.5rem auto 0; }
 /* A home and someone looking for one, held like two cards in a hand. */
-.cards { display: flex; justify-content: center; padding-block: 1rem 0.5rem; text-align: start; }
+.cards { display: flex; justify-content: center; padding-block: 2.75rem 0.5rem; text-align: start; }
 .cards > li { inline-size: 14.5rem; transform-origin: 50% 100%; rotate: -9deg; }
 .cards > li + li { margin-inline-start: -3.25rem; rotate: 9deg; }
 @media (min-width: 43.8125rem) and (min-height: 50rem) { .cards { zoom: 1.25; } }
 @media (min-width: 43.8125rem) and (min-height: 66rem) { .cards { zoom: 1.5; } }
 .cards [data-postcard-meta] { display: none; }
+/* A tab like the ones on the globe's cards says what each card is. The pin moves aside for it. */
+.cards [data-example-kind] { position: absolute; inset: auto auto 100% -1px; padding: 0.125rem 0.625rem 0; border: 1px solid var(--color-petrol-deep); border-block-end: 0; background: #84bab4; font-size: 1.125rem; line-height: 1.5; white-space: nowrap; }
+.cards article::before { inset-inline-start: 80%; }
+.cards > li:first-child [data-postcard-copy] { padding-inline-end: 2rem; }
 .cards article { box-shadow: 3px 4px 0 rgb(16 38 36 / 18%); }
 
 .door { grid-template-columns: minmax(0, 38.75rem); }
@@ -112,8 +116,11 @@
 }
 
 @media (max-width: 43.75rem) {
-  .cards > li { inline-size: min(10rem, 43vw); rotate: -6deg; }
-  .cards > li + li { margin-inline-start: -1.5rem; rotate: 6deg; }
+  .cards { padding-block-start: 2rem; }
+  .cards > li { inline-size: min(10rem, 40vw); rotate: -6deg; }
+  .cards > li + li { margin-inline-start: -1.25rem; rotate: 6deg; }
+  .cards > li:first-child [data-postcard-copy] { padding-inline-end: 0.5rem; }
+  .cards [data-example-kind] { padding-inline: 0.375rem; font-size: 1rem; }
   .inner { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; }
   .picture, .story[data-invited] .picture { inline-size: clamp(170px, 53vw, 210px); }
   /* On the right it would cover the lions' speech bubble. */

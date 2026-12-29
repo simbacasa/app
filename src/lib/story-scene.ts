@@ -9,8 +9,9 @@ export const STORY_DOOR = 2070;
 /** Between which places the lion walks while a chapter is on the screen. Berlin and the pride pass by during the first. */
 export const STORY_ROUTE = { home: [60, 850], people: [1190, 1425], fair: [1660, 1700], door: [STORY_DOOR, STORY_DOOR] } as const;
 
-/** On an invitation the lion stands still at every stop and only walks between two of them. */
-export const STORY_STOPS = { home: 515, peek: 970, people: 1425, fair: 1700, door: STORY_DOOR } as const;
+/** On an invitation the lion stands still at every stop and only walks between two of them, always about the same short way. */
+export const GUEST_START = 95;
+export const STORY_STOPS = { home: 300, peek: 515, people: 745, fair: 940, door: 1140 } as const;
 
 export type StoryArt = Record<"lion" | "lioness" | "berlin" | "street", HTMLImageElement>;
 export type StoryMoment = {
@@ -26,25 +27,37 @@ export type StoryMoment = {
 };
 
 const FEET = 80;
-const W = { berlinEnd: 270, sea: 440, seaEnd: 980, street: 1000, homes: [1130, 1216], friend: 1480, board: 1716, house: 2066 };
+type Sky = [number, string, string];
+/** Where everything stands. The pride: where each one sits, how far behind the lion it follows, where it stays, and whether it is a lioness. */
+type World = { berlinEnd: number; sea: number; seaEnd: number; trees: number[]; street: number; homes: number[]; friend: number; board: number; house: number; dusk: [number, number]; skies: Sky[]; pride: [number, number, number, boolean][] };
 const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const mix = (a: number, b: number, p: number) => a + (b - a) * p;
 const hex = (h: string) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 
 /** The day passes on the way: morning in Berlin, golden savanna, afternoon, then dusk at the house. */
-const skies: [number, string, string][] = [[0, "#b2d8d1", "#d0dfc8"], [330, "#b2d8d1", "#d0dfc8"], [560, "#f1dfab", "#f6e8cd"], [900, "#f1dfab", "#f6e8cd"], [1120, "#b1c8cc", "#d5c9b0"], [1560, "#b1c8cc", "#d5c9b0"], [1960, "#afa0b9", "#e9bca6"], [9999, "#afa0b9", "#e9bca6"]];
+const daytimes = (...[morning, gold, goldEnd, noon, noonEnd, dusk]: number[]): Sky[] => [[-99, "#b2d8d1", "#d0dfc8"], [morning, "#b2d8d1", "#d0dfc8"], [gold, "#f1dfab", "#f6e8cd"], [goldEnd, "#f1dfab", "#f6e8cd"], [noon, "#b1c8cc", "#d5c9b0"], [noonEnd, "#b1c8cc", "#d5c9b0"], [dusk, "#afa0b9", "#e9bca6"], [9999, "#afa0b9", "#e9bca6"]];
+
+const HOMEPAGE: World = {
+  berlinEnd: 270, sea: 440, seaEnd: 980, trees: [390, 560, 840], street: 1000, homes: [1130, 1216], friend: 1480, board: 1716, house: 2066,
+  dusk: [1600, 380], skies: daytimes(330, 560, 900, 1120, 1560, 1960),
+  pride: [[610, 46, 905, true], [664, 92, 850, false], [718, 138, 795, true]],
+};
+/** The same places closer together. The pride stays where it rests and watches the lion pass. */
+const INVITATION: World = {
+  berlinEnd: 270, sea: 315, seaEnd: 545, trees: [345, 508], street: 555, homes: [648, 734], friend: 800, board: 992, house: 1136,
+  dusk: [900, 220], skies: daytimes(120, 280, 420, 560, 880, 1080),
+  pride: [[355, 0, 355, true], [407, 0, 407, false], [459, 0, 459, true]],
+};
 
 const trunk = [[76,30],[80,30],[80,66],[77,66],[77,68],[73,68],[73,64],[75,64],[75,44],[70,39],[65,35],[65,32],[68,32],[68,35],[76,40]];
 const branch = [[78,47],[81,40],[88,35],[91,35],[91,31],[94,31],[94,36],[88,40],[83,45],[81,52],[80,63],[78,63]];
 const crown = [[47,29],[51,29],[51,25],[57,25],[57,22],[68,22],[68,19],[83,19],[83,17],[99,17],[99,21],[110,21],[110,24],[117,24],[117,29],[112,29],[112,32],[95,32],[95,34],[77,34],[77,32],[61,32],[61,34],[51,34],[51,32],[47,32]];
 const light = [[51,27],[58,27],[58,24],[72,24],[72,21],[84,21],[84,19],[97,19],[97,23],[108,23],[108,26],[113,26],[113,28],[98,28],[98,26],[85,26],[85,28],[65,28],[65,30],[51,30]];
 
-// Where each of the pride sits, how far behind the lion it follows, where it stays, and whether it is a lioness.
-const pride: [number, number, number, boolean][] = [[610, 46, 905, true], [664, 92, 850, false], [718, 138, 795, true]];
-
 /** Draws `view` drawn pixels, each `zoom` screen pixels wide. */
 export function drawStoryScene(c: CanvasRenderingContext2D, art: StoryArt, view: number, zoom: number, moment: StoryMoment) {
   const { x: lionX, moving, right, stride, rest, there, time: t, letter = false } = moment;
+  const W = letter ? INVITATION : HOMEPAGE, { skies, pride } = W;
   // The world slides by whole screen pixels, not whole drawn pixels, so it glides while the art stays crisp.
   const snap = (v: number) => Math.round(v * zoom) / zoom;
   const camEnd = W.house + 105 - Math.round(view * .64);
@@ -78,9 +91,9 @@ export function drawStoryScene(c: CanvasRenderingContext2D, art: StoryArt, view:
     // Far meadow, then the sea with a stepped shore.
     box(l, 61, W.sea + 30 - W.berlinEnd, 4, "#a1af83");
     for (let s = 0; s < 4; s++) box(W.sea + s * 8 - cam, 63 - s * 4, W.seaEnd - W.sea - s * 20, 4, ["#9cc5cb", "#9cc5cb", "#a8cdd0", "#b7d7d4"][s]);
-    for (let i = 0; i < 26; i++) box(W.sea + 36 + (i * 47) % 430 - cam, 53 + (i * 5) % 12, 5 + i % 9, 1, "#d7e6dc");
-    for (let i = 0; i < 40; i++) { const x = W.berlinEnd + 40 + i * 17 - cam, y = 70 + (i * 7) % 18; box(x, y, 5, 1, "#b38b51"); if (i % 2) { box(x + 2, y - 2, 1, 2, "#b38b51"); box(x + 4, y - 1, 1, 1, "#d0a363"); } }
-    [390, 560, 840].forEach(acacia);
+    for (let i = 0; i < 26; i++) box(W.sea + 36 + (i * 47) % (W.seaEnd - W.sea - 110) - cam, 53 + (i * 5) % 12, 5 + i % 9, 1, "#d7e6dc");
+    for (let i = 0; i < (W.street - W.berlinEnd - 50) / 17; i++) { const x = W.berlinEnd + 40 + i * 17 - cam, y = 70 + (i * 7) % 18; box(x, y, 5, 1, "#b38b51"); if (i % 2) { box(x + 2, y - 2, 1, 2, "#b38b51"); box(x + 4, y - 1, 1, 1, "#d0a363"); } }
+    W.trees.forEach(acacia);
   }
   function board(x: number, on: boolean) {
     const r = (a: number, b: number, w: number, h: number, f: string) => box(x - cam + a - 218, b + 4, w, h, f), teal = "#064d4c";
@@ -106,7 +119,8 @@ export function drawStoryScene(c: CanvasRenderingContext2D, art: StoryArt, view:
 
   c.setTransform(zoom, 0, 0, zoom, 0, -SKY * zoom);
   c.imageSmoothingEnabled = false;
-  sky(cam + view / 2);
+  const at = letter ? lionX : cam + view / 2;
+  sky(at);
   // The sun goes down as you walk.
   const day = clamp(cam / camEnd), sx = Math.round(view * .72), sy = Math.round(12 + day * day * 40);
   for (const [i, w] of [[0, 6], [1, 10], [2, 12], [3, 14], [4, 14], [5, 14], [6, 14], [7, 12], [8, 10], [9, 6]]) box(sx - w / 2, sy + i, w, 1, day > .8 ? "#f0a868" : "#fbe3a0");
@@ -115,7 +129,7 @@ export function drawStoryScene(c: CanvasRenderingContext2D, art: StoryArt, view:
   meet(W.berlinEnd - 28, 73, 90, "#d8b77c"); meet(W.berlinEnd - 28, 66, 73, "#a1af83"); box(W.berlinEnd - cam, 66, 60, 7, "#a1af83"); meet(W.berlinEnd + 32, 66, 73, "#d8b77c");
   for (let x = W.street; x < cam + view; x += 270) if (x + 270 > cam) { c.drawImage(art.street, x - cam, 0); box(x + 163 - cam, 37, 32, 2, "#d8cbaf"); }
   meet(W.street - 28, 66, 90, "#d9d4b8");
-  const dusk = Math.round(clamp((cam + view / 2 - 1600) / 380) * 6) / 6;
+  const dusk = Math.round(clamp((at - W.dusk[0]) / W.dusk[1]) * 6) / 6;
   if (dusk) { c.globalCompositeOperation = "multiply"; box(0, 0, view, 90, `rgba(205,175,190,${dusk * .35})`); c.globalCompositeOperation = "source-over"; }
 
   // Home to home: the lights go on as the lion passes.
@@ -123,14 +137,14 @@ export function drawStoryScene(c: CanvasRenderingContext2D, art: StoryArt, view:
   // People to people: a friend on the way.
   const met = lionX > W.friend - 72;
   leo(W.friend, FEET - 1, "sit", lionX > W.friend + 6, t);
-  if (lionX > 1330 && lionX < W.friend + 40) bubble(W.friend - 20, 31, met);
-  board(W.board, lionX + 40 > W.board);
+  if (lionX > W.friend - 150 && lionX < W.friend + 40) bubble(W.friend - 20, 31, met);
+  board(W.board, lionX + (letter ? 60 : 40) > W.board);
   houseAt();
 
   // The pride walks along for a while, then stays in the savanna and watches the lion go on.
   pride.forEach(([home, gap, stay, she], i) => {
     // On a wide screen they wait out of sight and come to meet the lion.
-    const away = Math.max(0, view + 30 - pride[0][0]) * clamp((500 - lionX) / 250);
+    const away = letter ? 0 : Math.max(0, view + 30 - pride[0][0]) * clamp((500 - lionX) / 250);
     const x = clamp(lionX - gap, home, stay) + away, walks = moving && (x > home && x < stay || away > 0 && lionX > 250);
     if (away) { leo(x, 76, walks ? "walk" : "sit", !right && walks, walks ? stride + i * .13 : t + i * .3, she); return; }
     leo(x, x > home ? FEET - 1 : 76, walks ? "walk" : "sit", x > home ? (x < stay ? right : true) : lionX > home, walks ? stride + i * .13 : t + i * .3, she);

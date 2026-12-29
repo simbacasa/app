@@ -47,12 +47,14 @@ function characterSticker(art: string): StickerPreferences {
   return { colour: characterColours[(number - 1 + characterColours.length) % characterColours.length], pattern: "plain" };
 }
 
-export function IllustratedCard({ place, category, de, label = de ? "Ein kleiner Tagtraum." : "A little daydream.", pinned = false }: { place: Place; category: Category; de: boolean; label?: string; pinned?: boolean }) {
+/** `example` is the version on the invite page: pinned, with a tab on top and one more detail instead of the daydream line. */
+export function IllustratedCard({ place, category, de, example }: { place: Place; category: Category; de: boolean; example?: { kind: string; detail: string } }) {
   const { title, caption, art, from, host } = illustratedScene(place, category, de);
   const home = category === "home";
   const alt = de ? "Fiktiver Innenraum als Bleistiftillustration" : "Graphite illustration of a fictional home";
   return <article data-discovery-card={home ? "offer" : "search"} data-illustrated-card
-    className={`${home ? polaroidGridCard : profileStickerFrame} ${pinned && !home ? "pinned-listing" : ""} relative !pb-2 sm:!pb-2 ${styles.illustratedCard}`}>
+    className={`${home ? polaroidGridCard : profileStickerFrame} ${example && !home ? "pinned-listing" : ""} relative !pb-2 sm:!pb-2 ${styles.illustratedCard}`}>
+    {example && <p data-example-kind className="font-retro text-petrol-deep">{example.kind}</p>}
     {home ? <div data-postcard-media className="w-full p-[5px] sm:p-2">
       <div className={`relative overflow-hidden ${cardPhotoAspect}`}>
         <Image fill unoptimized draggable={false} src={`/brand/noticeglobe/illustrations/home-${art}.webp`}
@@ -64,8 +66,9 @@ export function IllustratedCard({ place, category, de, label = de ? "Ein kleiner
       <div className="pt-2">
         {home && <h4 className="public-card-title text-petrol-deep">{title}</h4>}
         {from && <h4 className="public-card-title text-petrol-deep">{de ? `Aus ${from}` : `From ${from}`}</h4>}
-        <p className="mt-1 text-sm text-ink-muted">{caption}</p>
-        <p className="mt-1 text-sm italic text-petrol">{label}</p>
+        {example && <p className="mt-1 text-sm text-ink-muted">{example.detail}</p>}
+        <p className={`mt-1 text-sm ${example ? "text-petrol" : "text-ink-muted"}`}>{caption}</p>
+        {!example && <p className="mt-1 text-sm italic text-petrol">{de ? "Ein kleiner Tagtraum." : "A little daydream."}</p>}
       </div>
       {home && <div data-postcard-meta className="flex items-center">
         <ProfileSticker size="compact" name={host.title} image={`/brand/noticeglobe/illustrations/${host.art}.webp`}
