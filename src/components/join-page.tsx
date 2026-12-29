@@ -201,9 +201,10 @@ export async function JoinPage({ viewer, code, inviter, next, step, failed, foll
 
 function Invitation({ inviter, de }: { inviter: { name: string | null; image: string | null }; de: boolean }) {
   if (!de) return (
-    <div className="flex items-center justify-center gap-3">
+    // A long name goes below the photo, so both stay centred.
+    <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2">
       <AvatarZoom name={inviter.name} image={inviter.image} size={56} />
-      <p className="text-left font-display text-xl text-ink-muted">{inviter.name ?? "A member"} would love you to join.</p>
+      <p>{inviter.name?.trim().split(/\s+/)[0] || "A member"} would love you to join.</p>
     </div>
   );
   return (
