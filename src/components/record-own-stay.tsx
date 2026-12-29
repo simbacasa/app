@@ -19,9 +19,15 @@ export function RecordOwnStay() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
+  const [discarding, setDiscarding] = useState(false);
+  const started = home !== null || dates.length > 1 || dates.some(({ startsOn, endsOn }) => startsOn || endsOn);
 
   function close() {
-    setOpen(false); setHome(null); setDates([NO_DATES]); setError(""); setNote("");
+    setOpen(false); setHome(null); setDates([NO_DATES]); setError(""); setNote(""); setDiscarding(false);
+  }
+  function leave() {
+    if (started && !note) setDiscarding(true);
+    else close();
   }
   async function save() {
     if (home?.kind !== "member") return;
@@ -45,9 +51,9 @@ export function RecordOwnStay() {
       </div>
     </div>
     <button type="button" className="btn btn-primary min-h-11 self-start max-sm:ml-[3.75rem] sm:self-center" onClick={() => setOpen(true)}>Add your stay</button>
-    {open && <RetroDialog title="Your stay" onClose={close} busy={busy} writing={!note} topAction lockScroll footer={<div className="btn-row">
+    {open && <RetroDialog title="Your stay" onClose={leave} busy={busy} writing={!note} topAction lockScroll footer={<div className="btn-row">
       {note ? <button type="button" className="btn btn-primary" onClick={close}>Done</button> : <>
-        <button type="button" className="btn btn-secondary" disabled={busy} onClick={close}>Cancel</button>
+        <button type="button" className="btn btn-secondary" disabled={busy} onClick={leave}>Cancel</button>
         <button type="button" className="btn btn-primary" disabled={busy || !home || !dates.every(period => datesReady(period))} onClick={() => void save()}>{busy ? "Sending…" : "Confirm with host"}</button>
       </>}
     </div>}>
@@ -58,6 +64,13 @@ export function RecordOwnStay() {
         <StayPeriodFields className="mt-4" value={dates} onChange={next => { setDates(next); setError(""); }} />
         {error && <RetroError className="mt-3">{error}</RetroError>}
       </>}
+    </RetroDialog>}
+    {open && discarding && <RetroDialog title="Discard these details?" onClose={() => setDiscarding(false)} compactFooter closeLabel="Keep editing"
+      footer={<div className="flex flex-wrap items-center gap-2">
+        <button type="button" className="btn btn-primary" onClick={() => setDiscarding(false)}>Keep editing</button>
+        <button type="button" className="btn btn-secondary" onClick={close}>Discard</button>
+      </div>}>
+      <p>What you’ve filled in hasn’t been sent to your host yet.</p>
     </RetroDialog>}
   </div>;
 }

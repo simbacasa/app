@@ -32,13 +32,13 @@ export default async function EditRequestPage({ params, searchParams }: { params
 
   return (
     <SavedPostEditor title="Edit home search" back={back} de={query.lang === "de"}>
-      <div className="mt-5">
-        <DeleteButton returnHref={postsHref} endpoint={`/api/requests/${request.id}`} what="search" />
-      </div>
       <EditAccessNote userId={user.id} kind="search" id={id} active={request.status === "open"}
         launchEntitled={await isLaunchEntitled("search", id)} />
       <div className="mt-8">
         <RequestForm searchAlerts={await searchAlertOptions(user)} fromMyPosts={from} returnHref={back} existing={request} ownPlaces={await ownPublishedPlaces(user.id)} />
+      </div>
+      <div className="mt-6">
+        <DeleteButton secondary returnHref={postsHref} endpoint={`/api/requests/${request.id}`} what="search" />
       </div>
     </SavedPostEditor>
   );

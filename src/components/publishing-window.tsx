@@ -41,6 +41,9 @@ export function PublishingWindow({ kind, entry, error, onClose, onNavigate = onC
   const formId = useId();
   const [entryVisible, setEntryVisible] = useState(true);
   const [step, setStep] = useState<0 | 1>(0);
+  /** When the review opened. "Publish" takes the place of "Continue", so a double tap must not reach it. */
+  const reviewOpenedAt = useRef(-Infinity);
+  const showReview = () => { reviewOpenedAt.current = performance.now(); setStep(1); };
   const focusTarget = useRef<string | null>(null);
   const stepLabel = useRef<HTMLOListElement>(null);
   const editStep = (next: 0 | 1, target?: string) => {
@@ -174,10 +177,10 @@ export function PublishingWindow({ kind, entry, error, onClose, onNavigate = onC
           {offer
             ? <ListingForm aiEnabled={ready.aiEnabled} prefill={readPostPrefill(new URL(ready.path, "https://simbacasa.invalid").searchParams)}
                 reviewMember={ready.member}
-                wizard={{ ...draftControls, step, entryVisible, setEntryVisible, formId, draftPath: ready.path, ownerId: ready.ownerId, onRequirement: checkRequirement, onEditStep: editStep, onPublished: publish, setBusy, onManagePosts: () => void saveAndClose() }} onAdvance={() => setStep(1)} />
+                wizard={{ ...draftControls, step, entryVisible, setEntryVisible, formId, draftPath: ready.path, ownerId: ready.ownerId, onRequirement: checkRequirement, onEditStep: editStep, onPublished: publish, setBusy, onManagePosts: () => void saveAndClose() }} onAdvance={showReview} />
             : <RequestForm searchAlerts={ready.searchAlerts} aiEnabled={ready.aiEnabled} ownPlaces={ready.ownPlaces} prefill={readPostPrefill(new URL(ready.path, "https://simbacasa.invalid").searchParams)}
                 reviewMember={ready.member}
-                wizard={{ ...draftControls, step, entryVisible, setEntryVisible, formId, draftPath: ready.path, ownerId: ready.ownerId, onRequirement: checkRequirement, onEditStep: editStep, onPublished: publish, setBusy, onManagePosts: () => void saveAndClose() }} onAdvance={() => setStep(1)} />}
+                wizard={{ ...draftControls, step, entryVisible, setEntryVisible, formId, draftPath: ready.path, ownerId: ready.ownerId, onRequirement: checkRequirement, onEditStep: editStep, onPublished: publish, setBusy, onManagePosts: () => void saveAndClose() }} onAdvance={showReview} />}
         </div>
       )}
       {usernamePrompt && !closing && <TelegramUsernamePrompt initialIssue={usernameIssue}
@@ -203,7 +206,8 @@ export function PublishingWindow({ kind, entry, error, onClose, onNavigate = onC
             onClick={goBack}>Back</button>
           <div className="order-2 flex min-w-0 items-stretch gap-1">
             <button type="button" className="btn btn-secondary min-w-0 !px-2 max-sm:!whitespace-normal" disabled={saveDisabled} onClick={() => void saveAndClose()}>Save &amp; close</button>
-            {showForm && <button type="submit" form={formId} className="btn publishing-primary min-w-0 !px-2 max-sm:!whitespace-normal" disabled={busy || uploading || (step === 1 && draft.status === "saving")}>
+            {showForm && <button type="submit" form={formId} className="btn publishing-primary min-w-0 !px-2 max-sm:!whitespace-normal" disabled={busy || uploading || (step === 1 && draft.status === "saving")}
+              onClick={event => { if (step === 1 && performance.now() - reviewOpenedAt.current < 800) event.preventDefault(); }}>
               {busy ? "Working…" : step === 1 ? <>Publish<span className="max-sm:sr-only"> {offer ? "your home" : "your search"}</span></> : "Continue\u00a0›"}
             </button>}
           </div>

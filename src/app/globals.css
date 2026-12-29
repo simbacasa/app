@@ -2347,6 +2347,13 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
   @media (width < 375px) {
     dialog[data-writing-window][data-top-action] .window-title-icon { display: none; }
   }
+
+  /* The smallest phones: the whole title fits. */
+  @media (width < 360px) {
+    dialog[data-writing-window][data-top-action] > .member-window-interior { column-gap: 0.25rem; }
+    dialog[data-writing-window][data-top-action] .window-title-bar { padding-inline: 0.375rem; }
+    dialog[data-writing-window][data-top-action] .window-title-text { gap: 0.375rem; font-size: 1rem; }
+  }
 }
 
 /* Special member screens share their window treatment even in the current palette. */
