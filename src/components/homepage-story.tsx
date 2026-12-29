@@ -6,15 +6,13 @@ import { Fragment, useEffect, useRef } from "react";
 import { HouseRulesTrigger } from "@/components/house-rules-dialog";
 import { WindowTitleBar } from "@/components/v6/window-title-bar";
 import { pageScrollRegion } from "@/lib/app-scroll";
-import { drawStoryScene, STORY_DOOR, STORY_ROUTE, STORY_SHORT_ROUTE, STORY_SCENE_HEIGHT, type StoryArt } from "@/lib/story-scene";
+import { drawStoryScene, STORY_DOOR, STORY_ROUTE, STORY_SCENE_HEIGHT, type StoryArt } from "@/lib/story-scene";
 import styles from "./homepage-story.module.css";
 
 const CHAPTERS = [
-  { id: "berlin", title: "Born in Berlin.", text: "What started as a small group grew into a community of around 17,000 people.", image: "/about/berlin-dinner-graphite.webp", width: 1536, height: 1024, alt: "Friends sharing a meal by an open window overlooking hills." },
-  { id: "pride", title: "Lions live in prides.", text: "They look out for one another and find strength in being together.", image: "/brand/simbacasa-refined-lion.webp", width: 506, height: 514, alt: "The SimbaCasa lion" },
-  { id: "home", title: "Home to Home", text: "Sharing more than just a space.", image: "/landing/principles/home-to-home-balanced.webp", width: 352, height: 352, alt: "" },
-  { id: "people", title: "People to People", text: "A community built on trust.", image: "/landing/principles/people-to-people.webp", width: 264, height: 264, alt: "" },
-  { id: "fair", title: "Fair & Accessible", text: "Living spaces within reach.", image: "/landing/principles/fair-and-accessible.webp", width: 264, height: 264, alt: "" },
+  { id: "home", title: "Home to Home", text: "Sharing more than just a space.", image: "/landing/principles/home-to-home-balanced.webp" },
+  { id: "people", title: "People to People", text: "A community built on trust.", image: "/landing/principles/people-to-people.webp" },
+  { id: "fair", title: "Fair & Accessible", text: "Living spaces within reach.", image: "/landing/principles/fair-and-accessible.webp" },
 ] as const;
 
 const SOURCES = {
@@ -37,7 +35,7 @@ type Arrival = { element: HTMLElement; inner: HTMLElement; cover: CanvasRenderin
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 
 /** The walk below the NoticeGlobe. Scrolling takes the lion from Berlin to a house, where the last window waits. */
-export function HomepageStory({ action, needsInvitation, long = false }: { long?: boolean; action: { label: string; href: string; message: string } | null; needsInvitation: boolean }) {
+export function HomepageStory({ action, needsInvitation }: { action: { label: string; href: string; message: string } | null; needsInvitation: boolean }) {
   const story = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -73,8 +71,8 @@ export function HomepageStory({ action, needsInvitation, long = false }: { long?
 
     function measure() {
       const height = visibleHeight(), width = section.clientWidth;
-      // Every drawn pixel covers whole pixels of the screen, so the strip can be lower on phones and stay crisp.
-      zoom = Math.round((width < 700 ? 1.5 : 2) * devicePixelRatio);
+      // Every drawn pixel covers whole pixels of the screen, so the strip can be lower on phones, above all held sideways, and stay crisp.
+      zoom = Math.round((height < 500 ? 1 : width < 700 ? 1.5 : 2) * devicePixelRatio);
       const scale = zoom / devicePixelRatio;
       view = Math.ceil(width / scale);
       if (element.width !== view * zoom || element.height !== STORY_SCENE_HEIGHT * zoom) {
@@ -108,7 +106,7 @@ export function HomepageStory({ action, needsInvitation, long = false }: { long?
       path = [[top(section) - height, 6]];
       for (const chapter of chapters) {
         const name = chapter.dataset.chapter as keyof typeof STORY_ROUTE;
-        const [from, to] = (long ? STORY_ROUTE : STORY_SHORT_ROUTE)[name];
+        const [from, to] = STORY_ROUTE[name];
         const start = top(chapter) - room * (name === "door" ? 0.15 : chapter === chapters[0] ? 0.7 : 0.25);
         path.push([start, from]);
         if (name !== "door") path.push([Math.max(start + 40, top(chapter) + chapter.offsetHeight - room), to]);
@@ -226,7 +224,7 @@ export function HomepageStory({ action, needsInvitation, long = false }: { long?
       window.removeEventListener("resize", measure);
       still.removeEventListener("change", measure);
     };
-  }, [long]);
+  }, []);
 
   const lead = needsInvitation ? "Ask them to invite you." : action?.message;
 
@@ -237,12 +235,12 @@ export function HomepageStory({ action, needsInvitation, long = false }: { long?
   }
 
   return (
-    <section id="principles" ref={story} aria-label="Our story" className={`${styles.story} ${long ? "" : styles.short}`}>
-      {(long ? CHAPTERS : CHAPTERS.slice(2)).map(({ id, title, text, image, width, height, alt }) => (
+    <section id="principles" ref={story} aria-label="Our story" className={styles.story}>
+      {CHAPTERS.map(({ id, title, text, image }) => (
         <div key={id} data-chapter={id} className={styles.chapter}>
           <div className={styles.inner}>
-            <div className={`${styles.picture} ${id === "berlin" ? styles.wide : ""}`}>
-              <Image src={image} width={width} height={height} alt={alt} sizes={id === "berlin" ? "(max-width: 700px) 270px, 520px" : "232px"} className="block h-auto w-full" />
+            <div className={styles.picture}>
+              <Image src={image} width={264} height={264} alt="" sizes="232px" className="block h-auto w-full" />
               <canvas width={BLOCKS} height={BLOCKS} aria-hidden="true" className={styles.cover} />
             </div>
             <div>

@@ -37,9 +37,9 @@ export const metadata = {
 };
 
 export default async function HomePage({ searchParams }: {
-  searchParams: Promise<{ lang?: string; invite?: string; browse?: string; verifyPost?: string; action?: string; homepage?: string; noticeboard?: string; globe?: string; globeCity?: string; globeArea?: string; globeCountry?: string; globeLat?: string; globeLng?: string; globeState?: string; globePalette?: string; globeMarker?: string; offerLayout?: string; imageCase?: string; postcardLighting?: string; postcardReview?: string; story?: string }>;
+  searchParams: Promise<{ lang?: string; invite?: string; browse?: string; verifyPost?: string; action?: string; homepage?: string; noticeboard?: string; globe?: string; globeCity?: string; globeArea?: string; globeCountry?: string; globeLat?: string; globeLng?: string; globeState?: string; globePalette?: string; globeMarker?: string; offerLayout?: string; imageCase?: string; postcardLighting?: string; postcardReview?: string }>;
 }) {
-  const { lang, invite, browse, verifyPost, action, homepage, noticeboard: noticeboardPreview, globe, globeCity, globeArea, globeCountry, globeLat, globeLng, globeState, globePalette, globeMarker, offerLayout, imageCase, postcardLighting, postcardReview, story } = await searchParams;
+  const { lang, invite, browse, verifyPost, action, homepage, noticeboard: noticeboardPreview, globe, globeCity, globeArea, globeCountry, globeLat, globeLng, globeState, globePalette, globeMarker, offerLayout, imageCase, postcardLighting, postcardReview } = await searchParams;
   const noticeboardArtwork = process.env.NODE_ENV === "development" && noticeboardPreview === "outlined"
     ? "/landing/noticeboard-artwork.webp"
     : process.env.NODE_ENV === "development" && homepage
@@ -86,7 +86,7 @@ export default async function HomePage({ searchParams }: {
               quietArtwork={process.env.NODE_ENV === "development" && (postcardReview === "balanced" || postcardReview === "quiet") ? (postcardReview === "quiet" ? true : "balanced") : "architecture"}
               postcardLighting={process.env.NODE_ENV === "development" && (postcardLighting === "day" || postcardLighting === "night" || postcardLighting === "morning" || postcardLighting === "evening") ? postcardLighting : undefined} />
           </Suspense>}
-      {showWorldWeShare && (locale === "de" ? <Community locale={locale} /> : <HomepageStory long={process.env.NODE_ENV === "development" && story === "long"} action={welcomeAction} needsInvitation={needsInvitation} />)}
+      {showWorldWeShare && (locale === "de" ? <Community locale={locale} /> : <HomepageStory action={welcomeAction} needsInvitation={needsInvitation} />)}
     </div>
   );
 }

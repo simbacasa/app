@@ -6,10 +6,8 @@ export const STORY_SCENE_HEIGHT = 82;
 const SKY = 90 - STORY_SCENE_HEIGHT;
 /** Where the lion stops at the door. */
 export const STORY_DOOR = 2070;
-/** Between which places the lion walks while a chapter is on the screen. */
-export const STORY_ROUTE = { berlin: [60, 236], pride: [540, 880], home: [1090, 1190], people: [1405, 1425], fair: [1660, 1700], door: [STORY_DOOR, STORY_DOOR] } as const;
-/** With three chapters, Berlin and the pride pass by while the first one is on the screen. */
-export const STORY_SHORT_ROUTE: Record<keyof typeof STORY_ROUTE, readonly [number, number]> = { ...STORY_ROUTE, home: [60, 850], people: [1190, 1425] };
+/** Between which places the lion walks while a chapter is on the screen. Berlin and the pride pass by during the first. */
+export const STORY_ROUTE = { home: [60, 850], people: [1190, 1425], fair: [1660, 1700], door: [STORY_DOOR, STORY_DOOR] } as const;
 
 export type StoryArt = Record<"lion" | "lioness" | "berlin" | "street", HTMLImageElement>;
 export type StoryMoment = {
