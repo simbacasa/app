@@ -1,4 +1,3 @@
-import { applicationIntroduction } from "@/lib/application-profile";
 import { HistoryBack } from "@/components/v6/history-back";
 import { AboutDoor } from "@/components/about-door";
 import { communityEntryAction, noticeGlobeApplicationAction } from "@/lib/noticeglobe-application";
@@ -21,7 +20,7 @@ export const metadata = {
 const TRUST = [
   [
     "Knowing who you're sharing with.",
-    "New members go through an application and identity verification process before joining our community.",
+    "We read every application with care, because the people make this place. There's a quick ID check too.",
     "/about/identity-card.webp",
     "-4% -8%",
   ],
@@ -33,7 +32,7 @@ const TRUST = [
   ],
   [
     "Keeping rent fair.",
-    "We believe in fair rents and transparent agreements. Members can report overpriced offers for our team to review.",
+    "Rents should be fair and within reach. If a price looks too high, tell us and we'll take a look.",
     "/about/fair-rent.webp",
     "5% -7%",
   ],
@@ -68,7 +67,7 @@ export default async function AboutPage() {
             <h1 id="about-story" className="v6-display mt-2 text-balance text-petrol !text-[clamp(2rem,1.35rem+3vw,3.25rem)]">A shared idea of home.</h1>
             <div className={`mt-6 max-w-[55ch] space-y-3 ${editorialBody}`}>
               <p>SimbaCasa began with a simple idea: what if finding a home could happen through a community rather than an anonymous marketplace?</p>
-              <p>What started as a small group in Berlin grew organically into a community of over 17,000 people, opening their doors and helping each other find a place to call home.</p>
+              <p>What started as a small chat group in Berlin has grown to over 17,000 members, sharing their homes and helping each other find one.</p>
               <p>Today, our community extends far beyond Berlin, connecting people and homes across the world.</p>
               <p>As SimbaCasa grows, so does the way we connect. With a home of our own, we want to make finding and sharing homes easier while keeping the spirit that brought us together in the first place.</p>
             </div>
@@ -112,7 +111,7 @@ export default async function AboutPage() {
           <h2 id="about-how-it-works" className="v6-h1 text-petrol">How it works.</h2>
           <ol className="mt-6 grid gap-x-8 gap-y-5 md:grid-cols-3 md:gap-y-1 lg:gap-x-12">
             {[
-              ["Join the community.", `Receive an invitation from an existing member and apply to join. ${applicationIntroduction.review}`],
+              ["Join the community.", "Ask a member to invite you. Already in our Telegram group? You can apply right away."],
               ["Find or share a home.", "Discover homes, publish your own offer or let the community know what you're looking for."],
               ["Get in touch.", "Arrange the details of your stay directly with each other."],
             ].map(([title, detail]) => <li key={title} className="md:row-span-2 md:grid md:grid-rows-subgrid">
