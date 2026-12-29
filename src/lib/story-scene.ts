@@ -18,6 +18,8 @@ export type StoryMoment = {
   /** Seconds since the lion last moved, and since it reached the door. */
   rest: number; there: number;
   time: number;
+  /** The lion brings its own invitation letter and hands it over at the door. */
+  letter?: boolean;
 };
 
 const FEET = 80;
@@ -39,7 +41,7 @@ const pride: [number, number, number, boolean][] = [[610, 46, 905, true], [664, 
 
 /** Draws `view` drawn pixels, each `zoom` screen pixels wide. */
 export function drawStoryScene(c: CanvasRenderingContext2D, art: StoryArt, view: number, zoom: number, moment: StoryMoment) {
-  const { x: lionX, moving, right, stride, rest, there, time: t } = moment;
+  const { x: lionX, moving, right, stride, rest, there, time: t, letter = false } = moment;
   // The world slides by whole screen pixels, not whole drawn pixels, so it glides while the art stays crisp.
   const snap = (v: number) => Math.round(v * zoom) / zoom;
   const camEnd = W.house + 105 - Math.round(view * .64);
@@ -47,6 +49,8 @@ export function drawStoryScene(c: CanvasRenderingContext2D, art: StoryArt, view:
   const box = (x: number, y: number, w: number, h: number, f: string) => { c.fillStyle = f; c.fillRect(snap(x), snap(y), w, h); };
   const poly = (pts: number[][], f: string, dx: number, dy: number) => { c.fillStyle = f; c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x + dx, y + dy) : c.moveTo(x + dx, y + dy)); c.closePath(); c.fill(); };
   const leo = (x: number, feet: number, pose: LionPose, facingRight: boolean, time: number, she = false) => drawLion(c, she ? art.lioness : art.lion, snap(x - cam), feet, pose, facingRight, time);
+
+  const carry = (x: number, low: number) => drawLetter(c, snap(x - cam) + (right ? 33 : -8), FEET - low);
 
   function sky(at: number) {
     let i = 0; while (skies[i + 1][0] < at) i++;
@@ -135,8 +139,10 @@ export function drawStoryScene(c: CanvasRenderingContext2D, art: StoryArt, view:
     if (there > .5) leo(hostX, FEET, out < 1 ? "walk" : there < 3 ? "stand" : "sit", false, t);
     pose = there < 3 ? "stand" : "sit";
     leo(lionX, FEET, pose, true, t);
-    if (there > .5) { const low = there < 3 ? 15 : 13, from = hostX - 8, to = lionX + 33; drawLetter(c, mix(from, to, give) - cam, FEET - low - Math.sin(Math.PI * give) * 6); }
+    if (letter && there <= .5) carry(lionX, 15);
+    if (there > .5) { const low = there < 3 ? 15 : 13, from = hostX - 8, to = lionX + 33; drawLetter(c, mix(letter ? to : from, letter ? from : to, give) - cam, FEET - low - Math.sin(Math.PI * give) * 6); }
     return;
   }
   if (lionX > -40) leo(lionX, FEET, pose, right, pose === "walk" ? stride : t);
+  if (letter) carry(lionX, pose === "sit" ? 13 : 15);
 }

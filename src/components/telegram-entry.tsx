@@ -22,12 +22,13 @@ type EntryProps = {
   comingHome?: boolean;
 };
 
-export function TelegramEntry({ next, errorReturn, failed, children, de = false, invited = false, embedded = false, groupEntry = false, autoStart = false, comingHome = false }: EntryProps & { embedded?: boolean; invited?: boolean }) {
-  if (invited && !embedded && !de) return <InvitationLanding action={
-    <Suspense fallback={<p role="status">Loading sign-in options…</p>}>
-      <TelegramEntryForm next={next} errorReturn={errorReturn} failed={failed} explainMessages autoStart={autoStart} invitationDesign />
-    </Suspense>
-  }>{children}</InvitationLanding>;
+export function TelegramEntry({ next, errorReturn, failed, children, de = false, invited = false, embedded = false, groupEntry = false, autoStart = false, comingHome = false, inviterName = null }: EntryProps & { embedded?: boolean; invited?: boolean; inviterName?: string | null }) {
+  if (invited && !embedded && !de) {
+    const signIn = (start: boolean) => <Suspense fallback={<p role="status">Loading sign-in options…</p>}>
+      <TelegramEntryForm next={next} errorReturn={errorReturn} failed={failed} explainMessages autoStart={start} invitationDesign />
+    </Suspense>;
+    return <InvitationLanding inviter={inviterName} signIn={signIn(autoStart)} signInAtDoor={signIn(false)}>{children}</InvitationLanding>;
+  }
   const Heading = embedded ? "h3" : "h1";
   const content = (
     <>
@@ -81,7 +82,7 @@ async function TelegramEntryForm(props: Omit<EntryProps, "children">) {
   }
   return (
     <SignInForm {...props} telegram={isTelegramConfigured()} testMembers={testMembers}
-                connectLabel={props.invitationDesign ? "Connect Telegram" : undefined} testCodeRequired={!isLocalDemoSignInEnabled()}>
+                connectLabel={props.invitationDesign ? "Connect Telegram" : undefined} testCodeRequired={!isLocalDemoSignInEnabled()} testAccountsClosed={props.invitationDesign}>
       {!props.invitationDesign && <>
       <p className="mt-4 text-pretty text-sm leading-relaxed text-ink-muted">
         {props.de ? "Mit einer Einladung kannst du dich bei SimbaCasa bewerben." : "New here? You can apply with an invite from a member or if you’re already in our Telegram group."}

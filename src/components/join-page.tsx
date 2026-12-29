@@ -68,7 +68,7 @@ export async function JoinPage({ viewer, code, inviter, next, step, failed, foll
 
   if (!viewer) {
     if (failed) return <TelegramInterruption reason="sign-in" retry={entry} de={de} />;
-    return <TelegramEntry next={entry} errorReturn={entry} failed={failed} de={de} invited={referred} groupEntry={groupEntry}>
+    return <TelegramEntry next={entry} errorReturn={entry} failed={failed} de={de} invited={referred} inviterName={inviter?.name?.trim().split(/\s+/)[0] || null} groupEntry={groupEntry}>
       {inviter && <><Invitation inviter={inviter} de={de} />{de && <InvitationPrivacyNotice de />}</>}
     </TelegramEntry>;
   }

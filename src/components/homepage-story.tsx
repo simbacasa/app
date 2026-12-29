@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { Fragment, useEffect, useRef } from "react";
+import { Fragment, useEffect, useRef, type ReactNode } from "react";
 import { HouseRulesTrigger } from "@/components/house-rules-dialog";
 import { WindowTitleBar } from "@/components/v6/window-title-bar";
 import { pageScrollRegion } from "@/lib/app-scroll";
@@ -35,7 +35,13 @@ type Arrival = { element: HTMLElement; inner: HTMLElement; cover: CanvasRenderin
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 
 /** The walk below the NoticeGlobe. Scrolling takes the lion from Berlin to a house, where the last window waits. */
-export function HomepageStory({ action, needsInvitation }: { action: { label: string; href: string; message: string } | null; needsInvitation: boolean }) {
+export function HomepageStory({ action = null, needsInvitation = false, invitation }: {
+  action?: { label: string; href: string; message: string } | null;
+  needsInvitation?: boolean;
+  /** For someone with an invite link: what they see first and the sign-in at the door. The lion carries their letter. */
+  invitation?: { inviter: string | null; opening: ReactNode; signIn: ReactNode };
+}) {
+  const invited = Boolean(invitation);
   const story = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -184,11 +190,11 @@ export function HomepageStory({ action, needsInvitation }: { action: { label: st
         rest = moving ? 0 : rest + seconds;
         there = x >= STORY_DOOR - 1 ? there + seconds : 0;
       }
-      skipButton.hidden = x > 1850;
+      skipButton.hidden = x > 1850 || (invited && x < 60);
       const key = still.matches ? `${x} ${view} ${zoom}` : "";
       if (key && key === painted) return;
       painted = key;
-      drawStoryScene(context, art, view, zoom, { x, moving, right: still.matches || right, stride, rest, there, time: still.matches ? 0 : now / 1000 });
+      drawStoryScene(context, art, view, zoom, { x, moving, right: still.matches || right, stride, rest, there, letter: invited, time: still.matches ? 0 : now / 1000 });
     }
 
     let ready = false, visible = false, stopped = false;
@@ -224,9 +230,11 @@ export function HomepageStory({ action, needsInvitation }: { action: { label: st
       window.removeEventListener("resize", measure);
       still.removeEventListener("change", measure);
     };
-  }, []);
+  }, [invited]);
 
-  const lead = needsInvitation ? "Ask them to invite you." : action?.message;
+  const title = invitation ? "Come on in." : needsInvitation ? "Know someone in the community?" : "You're nearly home.";
+  const lead = invitation ? `${invitation.inviter ? `${invitation.inviter}’s` : "Your"} invitation got you to the door.`
+    : needsInvitation ? "Ask them to invite you." : action?.message;
 
   function goTo(name: keyof typeof STORY_ROUTE) {
     story.current?.querySelector(`[data-chapter="${name}"]`)?.scrollIntoView({
@@ -236,8 +244,12 @@ export function HomepageStory({ action, needsInvitation }: { action: { label: st
 
   return (
     <section id="principles" ref={story} aria-label="Our story" className={styles.story}>
-      {CHAPTERS.map(({ id, title, text, image }) => (
-        <div key={id} data-chapter={id} className={styles.chapter}>
+      {invitation && <div className={styles.opening}>
+        {invitation.opening}
+        <button type="button" onClick={() => goTo("home")} className="v6-link inline-flex min-h-11 cursor-pointer items-center font-retro text-xl text-petrol">See what we’re about</button>
+      </div>}
+      {CHAPTERS.map(({ id, title, text, image }, i) => (
+        <div key={id} data-chapter={id} data-first={i === 0 || undefined} className={styles.chapter}>
           <div className={styles.inner}>
             <div className={styles.picture}>
               <Image src={image} width={264} height={264} alt="" sizes="232px" className="block h-auto w-full" />
@@ -256,12 +268,12 @@ export function HomepageStory({ action, needsInvitation }: { action: { label: st
           <div className={styles.window}>
             <WindowTitleBar label="Welcome to SimbaCasa" className="landing-welcome-title" />
             <div className={styles.arrival}>
-              <h2 className={`v6-display text-petrol ${styles.title}`}><Words part="title" text={needsInvitation ? "Know someone in the community?" : "You're nearly home."} /></h2>
+              <h2 className={`v6-display text-petrol ${styles.title}`}><Words part="title" text={title} /></h2>
               {lead && <p className={styles.lead}><Words part="text" text={lead} /></p>}
-              <div data-arrives="rest" className="flex flex-wrap justify-center gap-3">
+              {invitation ? <div data-arrives="rest" className="w-full max-w-64">{invitation.signIn}</div> : <div data-arrives="rest" className="flex flex-wrap justify-center gap-3">
                 <Link href="/membership" className={`btn !min-h-12 ${needsInvitation ? "btn-primary" : "order-1 btn-secondary"}`}>How membership works</Link>
                 {action && <Link href={action.href} prefetch={false} className={`btn !min-h-12 ${needsInvitation ? "btn-secondary" : "btn-primary"}`}>{action.label}</Link>}
-              </div>
+              </div>}
               <div data-arrives="rest" className="flex flex-wrap justify-center gap-x-6">
                 <Link href="/about" className="v6-link inline-flex min-h-11 items-center font-retro text-lg text-petrol">More about SimbaCasa</Link>
                 <HouseRulesTrigger label="Our House Rules" />
