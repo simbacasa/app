@@ -1812,27 +1812,6 @@
   }
 
   .publishing-steps > li { padding-block: 0.125rem 0; }
-
-  /* The draft status sits between Back and the other buttons. */
-  .retro-dialog-framed:has([data-publishing-progress]) [data-dialog-footer] > div {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-  }
-
-  .retro-dialog-framed [data-dialog-footer] [role="status"] {
-    flex: 1;
-    min-inline-size: 0;
-    margin: 0;
-  }
-
-  .retro-dialog-framed [data-dialog-footer] [role="status"] + div {
-    display: contents;
-  }
-
-  .retro-dialog-framed [data-dialog-footer] [role="status"] + div > button {
-    order: -1;
-  }
 }
 
 .onboarding-rules .rules-clipboard-paper {

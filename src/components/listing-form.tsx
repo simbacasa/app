@@ -7,7 +7,6 @@ import { returnFromPostEditor } from "./post-edit-link";
 
 import { formatOpenEnded } from "@/lib/open-ended-availability";
 import { advertisedPrice, recurringCostsUnknown } from "@/lib/accommodation-cost";
-import { PixelIcon } from "@/components/brand/v2/analog";
 import { addressRegistrationCopy, addressRegistrationLabel, addressRegistrationStatus, type RegistrationStatus } from "@/lib/address-registration";
 import { RetroDropdown } from "@/components/retro-dropdown";
 
@@ -30,7 +29,7 @@ import { publishingGateFailed, publishingStep, reportPublishingIssue, type Publi
 import type { PostPrefill } from "@/lib/post-prefill";
 import { RetroError } from "@/components/v6/retro-error";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { homeOfferConfirmationsCopy } from "@/lib/home-offer-confirmations";
 import { clearPublishingDraft, readPublishingDraft, savePublishingDraft } from "@/lib/membership-draft";
@@ -44,6 +43,7 @@ import { PhotoCarousel } from "./photo-carousel";
 import { PhotoUploader } from "./photo-uploader";
 import { PlaceInput } from "./place-input";
 import { StreetInput } from "./street-input";
+import { SwapQuestion } from "./swap-question";
 import { SwapPlaces } from "./swap-places";
 import { readStreetArea, type StreetArea } from "@/lib/street-suggestions";
 import type { PlaceSuggestion } from "@/lib/geo";
@@ -59,6 +59,7 @@ import type { FullListing } from "@/lib/listings";
 import { stayLengthLabel } from "@/lib/listing-rules";
 import { OFFER_PHOTO_REQUIRED, photoUrl } from "@/lib/photos";
 import { PeopleCounter } from "./people-counter";
+import { EditPostActions } from "./edit-post-actions";
 import { PublishingSection as Section } from "./publishing-section";
 import { formatMoney, formatRate, quotedRates } from "@/lib/pricing";
 import { rentalDateRange } from "@/lib/dates";
@@ -88,6 +89,8 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
     start?.price?.period === period ? String(start.price.amount) : "";
   const [allowPublicSharing, setAllowPublicSharing] = useState(existing?.allowPublicSharing ?? false);
   const router = useRouter();
+  const ownFormId = useId();
+  const formId = wizard?.formId ?? ownFormId;
   const de = useSearchParams().get("lang") === "de";
 
   const locale = de ? "de" : "en";
@@ -603,7 +606,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
   const registration = addressRegistrationStatus(anmeldung, propertyDetails);
 
   return (
-    <form data-publishing-editor aria-busy={saving || photosBusy} data-edit-state={existing ? JSON.stringify([allowPublicSharing, currency, title, description, summary, swapDestination, offerSwap, addressCity, neighbourhood, streetArea, roomType, flatmateCount, maxGuests, fixedStay, priceNight, priceWeek, priceMonth, utilityStatus, hasAdditionalMandatoryCosts, mandatoryCosts, oneTimeCost, recurringCost, recurringCostPeriod, deposit, minNights, maxNights, availabilityPeriods, openEnded, openStart, propertyDetails, flintaOnly, anmeldung, petsAllowed, photoKeys]) : undefined} id={wizard?.formId} noValidate={Boolean(wizard)} onSubmit={submit} suppressHydrationWarning>
+    <form data-publishing-editor aria-busy={saving || photosBusy} data-edit-state={existing ? JSON.stringify([allowPublicSharing, currency, title, description, summary, swapDestination, offerSwap, addressCity, neighbourhood, streetArea, roomType, flatmateCount, maxGuests, fixedStay, priceNight, priceWeek, priceMonth, utilityStatus, hasAdditionalMandatoryCosts, mandatoryCosts, oneTimeCost, recurringCost, recurringCostPeriod, deposit, minNights, maxNights, availabilityPeriods, openEnded, openStart, propertyDetails, flintaOnly, anmeldung, petsAllowed, photoKeys]) : undefined} id={formId} noValidate={Boolean(wizard)} onSubmit={submit} suppressHydrationWarning>
       {flow && (preview ? (
         <>
           {!wizard && <StepBar step={3} back={() => showStep(false)} />}
@@ -801,20 +804,12 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
           </div>
         </div>
 
-        <div className="space-y-3">
-          <label className="flex min-h-14 cursor-pointer items-center gap-3 border border-petrol/40 bg-paper px-3 py-2 text-petrol has-checked:bg-petrol-tint focus-within:outline-2 focus-within:outline-offset-2">
-            <input suppressHydrationWarning type="checkbox" className="size-4 shrink-0" checked={offerSwap}
-              onChange={event => setOfferSwap(event.target.checked)} />
-            <PixelIcon name="swap" size={20} className="shrink-0" />
-            <span>
-              <span className="block font-medium">{de ? "Ich bin offen für einen Wohnungstausch." : "I'm open to a home swap."}</span>
-            </span>
-          </label>
-          {offerSwap && <div>
+        <SwapQuestion checked={offerSwap} onChange={setOfferSwap} de={de}>
+          <div>
             <label className="label" htmlFor="swap-destination">{de ? "Wo würdest du gerne wohnen?" : "Where would you like to stay?"}</label>
             <SwapPlaces key={String(draftRestored)} id="swap-destination" value={swapDestination} onChange={setSwapDestination} de={de} />
-          </div>}
-        </div>
+          </div>
+        </SwapQuestion>
       </Section>
 
       <Section title="Availability">
@@ -1064,16 +1059,18 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
       {/* Cancel goes somewhere fixed: "back" depended on browser history and
           sometimes went nowhere, or to a stale page. */}
       {existing && <div className="mt-5 space-y-3">{publicSharingOption}</div>}
-      <div hidden={Boolean(wizard)} className={wizard ? "" : "btn-row mt-8"}>
+      {existing ? (
+        <EditPostActions formId={formId} cancelHref={withMyPostsOrigin("/my-posts", fromMyPosts)} saving={saving} disabled={saving || photosBusy} />
+      ) : <div hidden={Boolean(wizard)} className={wizard ? "" : "btn-row mt-8"}>
         {preview ? (
           <button type="button" onClick={() => showStep(false)} className="btn btn-secondary">Back to editing</button>
         ) : (
-          <Link data-edit-cancel={existing ? "" : undefined} href={existing ? withMyPostsOrigin("/my-posts", fromMyPosts) : "/"} className="btn btn-secondary">Cancel</Link>
+          <Link href="/" className="btn btn-secondary">Cancel</Link>
         )}
         <button type="submit" disabled={saving || photosBusy} className="btn btn-primary">
-          {saving ? (existing ? "Saving…" : "Publishing…") : existing ? "Save changes" : preview ? "Publish your home" : "Preview post"}
+          {saving ? "Publishing…" : preview ? "Publish your home" : "Preview post"}
         </button>
-      </div>
+      </div>}
     </form>
   );
 }
