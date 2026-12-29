@@ -25,6 +25,7 @@ import { canSeeNames } from "@/lib/access";
 import { PostUnavailable } from "@/components/post-unavailable";
 import { BackLink } from "@/components/v6/back-link";
 import { notFound, redirect } from "next/navigation";
+import Image from "next/image";
 import Link from "next/link";
 import { Moment } from "@/components/v6/moment";
 import { getPublicProfile } from "@/lib/members";
@@ -250,7 +251,10 @@ export default async function RequestPage({ params, searchParams }: {
       </div>
 
       {isOwner && status === "open" && (budgetNeedsReview || results.length > 0) && (
-        <h2 className="v3-title mt-10 border-t border-line-strong pt-8 text-[1.75rem]">{de ? "Wohnungen für deine Suche." : "Homes for your search."}</h2>
+        <h2 className="v3-title mt-10 flex items-center gap-2.5 border-t border-line-strong pt-8 text-[1.75rem]">
+          <Image src="/icons/navigation/explore.png" alt="" width={32} height={32} unoptimized className="shrink-0 [image-rendering:pixelated]" />
+          {de ? "Wohnungen für deine Suche." : "Homes for your search."}
+        </h2>
       )}
       {isOwner && status === "open" && budgetNeedsReview && <p className="mt-2 text-sm text-ink-muted">
         {locale === "de" ? "Das Gesamtbudget gilt für den ursprünglichen Zeitraum. Prüfe dein Budget für die verbleibenden Tage." :
