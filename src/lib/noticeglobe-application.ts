@@ -37,7 +37,7 @@ export function noticeGlobeCityApplication(
 ): (NoticeGlobeApplicationAction & { heading?: string }) | null {
   const action = communityEntryAction(viewer, locale, invitation ?? noticeGlobeApplicationAction(viewer, locale));
   if (!action) return null;
-  if (viewer?.joinRequestedAt && awaitingManualReview(viewer)
+  if (viewer?.joinRequestedAt && awaitingManualReview(viewer) && !needsNewIdPhotos(viewer)
     && !(viewer.memberStatus === "pending" && viewer.applicationFollowupRequestedAt && !viewer.applicationFollowupAnsweredAt)) {
     return { ...action, ...applicationWaitingCopy[locale] };
   }
@@ -46,6 +46,11 @@ export function noticeGlobeCityApplication(
     return { ...action, message: locale === "de" ? "Deine Einladung wartet auf dich." : "Your invitation is waiting." };
   }
   return action;
+}
+
+/** The team couldn't confirm their identity, so the next step is theirs again. */
+export function needsNewIdPhotos(viewer: Pick<User, "memberStatus" | "idCheckStatus">) {
+  return viewer.memberStatus === "pending" && viewer.idCheckStatus === "rejected";
 }
 
 function awaitingManualReview(viewer: Applicant) {
@@ -62,6 +67,11 @@ export function noticeGlobeApplicationAction(viewer: Applicant | null, locale: "
   if (viewer?.memberStatus === "pending" && viewer.applicationFollowupRequestedAt && !viewer.applicationFollowupAnsweredAt) {
     return action("/join", ["We have a follow-up question about your application.", "Wir haben eine Rückfrage zu deiner Bewerbung."],
       ["Answer our question", "Antragsstatus ansehen"]);
+  }
+  if (viewer && needsNewIdPhotos(viewer) && canResumeApplication(viewer) && hasAcceptedOnboarding(viewer)) {
+    return action("/verify", ["We couldn’t confirm your identity from the last photos. You can send new ones.",
+      "Wir konnten deine Identität anhand der letzten Fotos nicht bestätigen. Du kannst neue Fotos senden."],
+      ["Send new photos", "Neue Fotos senden"]);
   }
   if (viewer?.joinRequestedAt && awaitingManualReview(viewer)) {
     return action("/join", ["Your application is with us. We'll be in touch on Telegram once we've reviewed it.",

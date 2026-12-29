@@ -2,6 +2,8 @@ import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ContactUs } from "@/components/contact-us";
+import { InvitedNextStep } from "@/components/kept-invitation";
+import { TwoWaysIn } from "@/components/story-door";
 import { HistoryBack } from "@/components/v6/history-back";
 import { JOINING_CENTS } from "@/lib/community-activation-policy";
 import { contribution } from "@/lib/membership-contract";
@@ -19,8 +21,8 @@ const joining = {
 };
 
 const steps = [
-  ["Get invited.", "Someone in the community sends you an invitation."],
-  ["Say hello.", "Tell us a little about yourself and confirm your identity. We read every application personally."],
+  ["Get invited.", "A member sends you an invitation. Already in our Telegram group? You can apply right away."],
+  ["Say hello.", "Tell us a little about yourself and confirm your identity. We read every application with care."],
   ["Come on in.", "Once you're approved, choose what you'd like to give and you're a member."],
 ];
 
@@ -97,9 +99,10 @@ export function MembershipIntroduction({ signedIn, needsInvitation, action, free
       {action ? <>
         <p className="min-w-0 flex-1 basis-64">{approved ? "Your application is approved. Choose what you'd like to give and you're in." : action.message}</p>
         <Link href={action.href} prefetch={false} className="btn btn-primary !min-h-12">{approved ? "Choose your contribution" : action.label}</Link>
-      </> : needsInvitation && <p>
-        <strong className="font-medium text-petrol">Know someone in the community?</strong> Ask them to invite you. If you already have an invitation, open its link to start.
-      </p>}
+      </> : needsInvitation && <InvitedNextStep>
+        <div className="min-w-0 flex-1 basis-64 [--color-ink-muted:var(--color-ink-soft)]"><TwoWaysIn /></div>
+        {!signedIn && <Link href="/sign-in" prefetch={false} className="btn btn-primary !min-h-12">Sign in with Telegram</Link>}
+      </InvitedNextStep>}
     </Offer>
 
     <Offer id="membership-annual" title="Post a home or a search." className="bg-paper"

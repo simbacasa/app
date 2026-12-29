@@ -2959,8 +2959,9 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
   100% { background: transparent; box-shadow: 0 0 0 5px transparent; }
 }
 .explore-show { grid-area: show; width: 100%; min-height: 48px; }
+/* Only phones. The count above the results says it on a computer. */
+@media (width < 48rem) { p.explore-show { display: grid; } }
 p.explore-show {
-  display: grid;
   place-items: center;
   border: 1px dashed var(--color-petrol);
   color: var(--color-petrol);

@@ -19,6 +19,11 @@ describe("the membership page before joining", () => {
     expect(html).not.toMatch(/<(button|input|form)/);
   });
 
+  it("names both ways in, like the door on the homepage", () => {
+    expect(page()).toMatch(/Already in our Telegram group\?.*href="\/sign-in"[^>]*>Sign in with Telegram/);
+    expect(page({ signedIn: true })).not.toContain("Sign in with Telegram");
+  });
+
   it("shows an applicant their next step instead of the invitation hint", () => {
     const html = page({ signedIn: true, needsInvitation: false, action: { message: "Waiting.", label: "View application status", href: "/join" } });
     expect(html).toContain("View application status");

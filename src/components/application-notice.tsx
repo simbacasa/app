@@ -8,7 +8,7 @@ export function applicationNotice(user: User | null) {
   if (eligibleForActivation(user)) return "activation";
   if (user.memberStatus === "rejected") return "rejected";
   if (user.idCheckStatus === "submitted" ||
-      (user.memberStatus === "pending" && user.joinRequestedAt)) {
+      (user.memberStatus === "pending" && user.joinRequestedAt && user.idCheckStatus !== "rejected")) {
     return "application-review";
   }
   return null;
