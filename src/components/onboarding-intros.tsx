@@ -16,7 +16,7 @@ export function InvitationLanding({ inviter, signIn, children }: { inviter: stri
     </h1>
     <Image src="/brand/simbacasa-golden-wordmark.webp" alt="SimbaCasa" width={720} height={240} sizes="(max-width: 560px) 90vw, 512px" loading="eager" fetchPriority="high"
       className="mx-auto h-auto" />
-    <p className={styles.about}>Born in Berlin. Over 17,000 people finding homes through each other.</p>
+    <p className={styles.about}>Feeling Home, Wherever You Are!</p>
     {children}
   </>, signIn: <>
     {signIn}

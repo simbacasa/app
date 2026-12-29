@@ -11,8 +11,8 @@ import styles from "./homepage-story.module.css";
 
 /** `more` is only for invited people, who may not know SimbaCasa yet. */
 const CHAPTERS = [
-  { id: "home", title: "Home to Home", text: "Sharing more than just a space.", more: "Offer your place. Find your next one.", image: "/landing/principles/home-to-home-balanced.webp" },
-  { id: "people", title: "People to People", text: "A community built on trust.", more: "Every member completes an identity check.", image: "/landing/principles/people-to-people.webp" },
+  { id: "home", title: "Home to Home", text: "Sharing more than just a space.", more: "", image: "/landing/principles/home-to-home-balanced.webp" },
+  { id: "people", title: "People to People", text: "A community built on trust.", more: "Born in Berlin. Over 17,000 people finding homes through each other.", image: "/landing/principles/people-to-people.webp" },
   { id: "fair", title: "Fair & Accessible", text: "Living spaces within reach.", more: "Fair rents and no commission.", image: "/landing/principles/fair-and-accessible.webp" },
 ] as const;
 
@@ -70,6 +70,8 @@ export function HomepageStory({ action = null, needsInvitation = false, invitati
     let zoom = 2, view = 200, stageRoom = 600;
     /** Pairs of a scroll position and the lion's place there. */
     let path: [number, number][] = [];
+    /** Where an invited guest's lion is heading, the last scroll position and direction, and how long the page has been still. */
+    let place = 60, before = 0, down = true, quiet = 0;
     let x = invited ? -44 : 6, speed = 0, stride = 0, rest = 0, there = 0, right = true, last = 0, request = 0, painted = "";
 
     const scrolled = () => pageScrollRegion().scrollTop;
@@ -155,6 +157,22 @@ export function HomepageStory({ action = null, needsInvitation = false, invitati
       return STORY_DOOR;
     }
 
+    /** On an invitation the lion finishes its way when the scrolling stops, so it never waits in the middle of the pride. */
+    function placeOfGuest(position: number, seconds: number) {
+      const goal = placeAt(position);
+      if (still.matches) return goal;
+      if (position !== before) {
+        down = position > before;
+        before = position;
+        quiet = 0;
+        place = down ? Math.max(place, goal) : Math.min(place, goal);
+      } else if ((quiet += seconds) > 0.15) {
+        const stops = [60, ...Object.values(STORY_STOPS)];
+        place = (down ? stops.find(stop => stop >= place) : stops.findLast(stop => stop <= place)) ?? place;
+      }
+      return place;
+    }
+
     /** Shows a chapter as far as it has arrived. */
     function show(arrival: Arrival) {
       const { cover, steps, value } = arrival;
@@ -183,7 +201,7 @@ export function HomepageStory({ action = null, needsInvitation = false, invitati
         else if (past <= 0) value = 0;
         else {
           const door = arrival.element.dataset.chapter === "door";
-          const goal = past >= (door ? (invited ? arrival.from + 0.25 : 0.6) : arrival.from + (invited ? 0.3 : 0.45)) ? 1 : clamp((past - arrival.from) / (invited ? 0.3 : 0.45), 0, 1) * ARRIVAL.picture;
+          const goal = past >= (door ? (invited ? arrival.from + 0.25 : 0.6) : arrival.from + (!invited ? 0.45 : arrival.cover ? 0.3 : 0.05)) ? 1 : clamp((past - arrival.from) / (invited ? 0.3 : 0.45), 0, 1) * ARRIVAL.picture;
           // Without a drawing the words start right away, and the window at the door pops up at once.
           const start = arrival.cover || goal === 0 ? value : Math.max(value, door && goal === 1 ? 1 : ARRIVAL.picture);
           // Someone who scrolls fast is already deep in the chapter, so it arrives faster.
@@ -217,7 +235,7 @@ export function HomepageStory({ action = null, needsInvitation = false, invitati
       last = now;
       const position = scrolled();
       arrive(position, seconds);
-      const goal = placeAt(position), gap = goal - x;
+      const goal = invited ? placeOfGuest(position, seconds) : placeAt(position), gap = goal - x;
       let moving = false;
       if (still.matches) {
         x = goal; rest = 9; there = goal >= STORY_DOOR ? 9 : 0;
@@ -304,7 +322,7 @@ export function HomepageStory({ action = null, needsInvitation = false, invitati
             </div>
             <div>
               <h2 className={`v6-display text-petrol ${styles.title}`}><Words part="title" text={title} /></h2>
-              <p className={styles.lead}><Words part="text" text={invited ? `${text} ${more}` : text} /></p>
+              <p className={styles.lead}><Words part="text" text={invited && more ? `${text} ${more}` : text} /></p>
             </div>
           </div>
         </div>
