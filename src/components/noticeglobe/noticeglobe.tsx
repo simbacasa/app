@@ -29,6 +29,7 @@ import { fitDesktopGlobePreview, scrollToGlobePreview } from "./preview-scroll";
 import { ReviewIcon } from "./review-icons";
 
 import { TURN_TO_BERLIN } from "../homepage-story";
+import { pageScrollRegion } from "@/lib/app-scroll";
 import styles from "./noticeglobe.module.css";
 import type { PostcardLight, PostcardSeason } from "./postcard-world";
 
@@ -160,7 +161,7 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
   }>();
   const expansionElement = useRef<HTMLDivElement>(null);
   const [inView, setInView] = useState(false);
-  /** The walk below begins in Berlin, so the globe stays there for a moment. */
+  /** The walk below begins in Berlin, so the globe stays there while the walk is in view. */
   const [inBerlin, setInBerlin] = useState(false);
   const [stageWidth, setStageWidth] = useState(455);
   const [markerInfo, setMarkerInfo] = useState<string | null>(null);
@@ -434,7 +435,7 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
   const marketplaceLabel = (kind: "home" | "search") => de
     ? `Alle ${kind === "home" ? "Angebote" : "Gesuche"} in ${listingScopeTitle} ›`
     : `See all ${kind === "home" ? "homes" : "home seekers"} ${live?.area === "surroundings" ? `around ${place?.name}` : `in ${listingScopeTitle}`} ›`;
-  const rotationStopped = paused || destinationPaused || Boolean(expansion) || reduced || dragging || markerInfo !== null || stageFocused || !inView || globeFailed;
+  const rotationStopped = paused || inBerlin || destinationPaused || Boolean(expansion) || reduced || dragging || markerInfo !== null || stageFocused || !inView || globeFailed;
   const panelOpen = discovery && Boolean(place);
   useLayoutEffect(() => {
     const menu = expansionElement.current;
@@ -641,16 +642,34 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
   }, []);
 
   useEffect(() => {
-    const visit = () => {
-      const berlin = cities.find(city => city.country === "DE" && city.name === "Berlin");
-      if (!berlin || place || expansion || dragging || paused || !globeReady || globeFailed || reduced) return;
-      setInBerlin(true);
-      animateView({ lat: berlin.lat, lng: berlin.lng }, 1200);
-      window.setTimeout(() => setInBerlin(false), 6000);
-    };
+    const visit = (event: Event) => setInBerlin((event as CustomEvent<boolean>).detail);
     window.addEventListener(TURN_TO_BERLIN, visit);
     return () => window.removeEventListener(TURN_TO_BERLIN, visit);
+  }, []);
+  const spun = useRef(false);
+  const turnToBerlin = useRef(() => {});
+  useEffect(() => {
+    turnToBerlin.current = () => {
+      spun.current = false;
+      const berlin = cities.find(city => city.country === "DE" && city.name === "Berlin");
+      if (!berlin || place || expansion || showDirectory || paused || reduced || globeFailed) return;
+      animateView({ lat: berlin.lat, lng: berlin.lng }, 1200);
+    };
   });
+  useEffect(() => { if (inBerlin && globeReady) turnToBerlin.current(); }, [inBerlin, globeReady]);
+  // Someone may spin it with the walk already in view. It stays theirs until they scroll on.
+  useEffect(() => {
+    if (dragging) spun.current = true;
+    if (!inBerlin || dragging || !spun.current) return;
+    const from = pageScrollRegion().scrollTop;
+    const scrollOn = () => {
+      if (pageScrollRegion().scrollTop - from < 60) return;
+      window.removeEventListener("scroll", scrollOn, true);
+      turnToBerlin.current();
+    };
+    window.addEventListener("scroll", scrollOn, { capture: true, passive: true });
+    return () => window.removeEventListener("scroll", scrollOn, true);
+  }, [inBerlin, dragging]);
 
   const destinationLabel = place?.label;
   useEffect(() => {
@@ -884,7 +903,7 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
             <ReviewControl icon={rotationStopped ? "play" : "pause"}
               label={rotationStopped ? (de ? "Globus weiterdrehen" : "Resume globe") : (de ? "Globus anhalten" : "Pause globe")}
               disabled={reduced || globeFailed} pressed={paused || destinationPaused}
-              onClick={() => { setDestinationPaused(false); setPaused(!rotationStopped); }} />
+              onClick={() => { setDestinationPaused(false); setInBerlin(false); setPaused(!rotationStopped); }} />
             <button type="button" ref={directoryButton} className={`v6-link font-retro ${styles.destinationToggle}`} aria-expanded={showDirectory}
               aria-controls={showDirectory ? "globe-destination" : undefined} onClick={event => {
                 if (showDirectory) { setShowDirectory(false); return; }
