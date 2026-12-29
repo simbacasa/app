@@ -28,7 +28,7 @@ export function MemberVerification({ locale }: { locale: keyof typeof copy }) {
         <p className="font-semibold">{text.title}</p>
         <p className="mt-1 text-ink-soft">{text.description}</p>
         <p className="mt-2 text-ink-soft">{text.scope}</p>
-        <Link href={locale === "de" ? "/about?lang=de#trust" : "/about#trust"} className="v6-link inline-flex min-h-11 items-center">{text.trust}</Link>
+        <Link href="/about#trust" className="v6-link inline-flex min-h-11 items-center">{text.trust}</Link>
       </div>
     </details>
   );

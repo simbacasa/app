@@ -259,6 +259,11 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
             ))}
           </div>
         </section>
+
+        {!de && <p className="max-w-prose text-sm leading-relaxed text-ink-muted">
+          In every year SimbaCasa makes a profit, we give 10% of it to initiatives that help people find a home.
+          {" "}<Link className="v6-link" href="/about#giving">Read our promise</Link>
+        </p>}
       </div>
     </div>
   );

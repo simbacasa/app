@@ -31,8 +31,7 @@ export function proxy(request: NextRequest) {
       const localizedPreview = process.env.NODE_ENV === "development"
         && ((path === "/" && requested === "de") || path === "/hosted-identity-review");
       const consolidatedLegal = path === "/legal" || path === "/legal/";
-      const localizedEntry = path === "/about" && (requested === "en" || requested === "de");
-      if (!localizedPreview && !consolidatedLegal && !localizedEntry && !isContractualPage(path) && requested !== null) {
+      if (!localizedPreview && !consolidatedLegal && !isContractualPage(path) && requested !== null) {
         url.searchParams.delete("lang");
         return NextResponse.redirect(url);
       }

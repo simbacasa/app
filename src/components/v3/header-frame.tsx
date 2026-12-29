@@ -173,7 +173,7 @@ export function HeaderBar({ viewer }: { viewer: HeaderViewer }) {
                     </Link>
                   </div>
                 )}
-                <Link href={locale === "de" ? "/about?lang=de" : "/about"} aria-current={current("/about")} onNavigate={closeMenu} className={menuLink}>
+                <Link href="/about" aria-current={current("/about")} onNavigate={closeMenu} className={menuLink}>
                   <CommunityMenuIcon kind="info" />
                   {locale === "de" ? "Über SimbaCasa" : "About SimbaCasa"}
                 </Link>
