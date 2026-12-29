@@ -141,7 +141,11 @@ export function FormValidationFeedback() {
       const sameRadioGroup = nativeField instanceof HTMLInputElement && nativeField.type === "radio"
         && target instanceof HTMLInputElement && target.type === "radio"
         && nativeField.name && nativeField.name === target.name && nativeField.form === target.form;
-      if (target !== firstInvalid && !sameRadioGroup) return;
+      // A publishing issue on a group of choices is solved by any choice in that group.
+      const sameChoices = !nativeField && firstInvalid instanceof HTMLInputElement
+        && ["radio", "checkbox"].includes(firstInvalid.type)
+        && target instanceof Node && firstInvalid.closest("fieldset")?.contains(target);
+      if (target !== firstInvalid && !sameRadioGroup && !sameChoices) return;
       if (!nativeField || nativeField.validity.valid) clear();
       else if (pending === undefined) setMessage(validationCopy(nativeField, fieldIsGerman(nativeField)));
     }

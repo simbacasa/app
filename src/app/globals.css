@@ -1812,27 +1812,6 @@
   }
 
   .publishing-steps > li { padding-block: 0.125rem 0; }
-
-  /* The draft status sits between Back and the other buttons. */
-  .retro-dialog-framed:has([data-publishing-progress]) [data-dialog-footer] > div {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-  }
-
-  .retro-dialog-framed [data-dialog-footer] [role="status"] {
-    flex: 1;
-    min-inline-size: 0;
-    margin: 0;
-  }
-
-  .retro-dialog-framed [data-dialog-footer] [role="status"] + div {
-    display: contents;
-  }
-
-  .retro-dialog-framed [data-dialog-footer] [role="status"] + div > button {
-    order: -1;
-  }
 }
 
 .onboarding-rules .rules-clipboard-paper {
@@ -1863,6 +1842,11 @@
   background: #f5efe3;
   color: var(--color-ink);
   overflow-wrap: anywhere;
+}
+
+/* Below a group of choices, keep the message clear of what follows. */
+fieldset[data-validation-picker] + span > .field-validation-message {
+  margin-block-end: 0.75rem;
 }
 
 .field-validation-title {
@@ -3151,12 +3135,17 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
   display: block;
 }
 
-.app-scroll:has([data-onboarding-payment]) [data-membership-header] :is(.site-header-wordmark, .site-header-sign-in),
-.app-shell:has([data-onboarding-header], [data-onboarding-payment]) .app-taskbar {
+.app-scroll:has([data-onboarding-payment]) [data-membership-header] :is(.site-header-wordmark, .site-header-sign-in) {
   display: none;
 }
 
-.app-shell:has([data-onboarding-header], [data-onboarding-payment]) {
+/* Members keep the bottom menu everywhere except while choosing what to pay. */
+.app-shell:has([data-payment-step]) .app-taskbar {
+  display: none;
+}
+
+.app-shell:has([data-onboarding-header], [data-onboarding-payment]):not(:has(.app-taskbar)),
+.app-shell:has([data-payment-step]) {
   min-block-size: 100dvh;
 }
 
@@ -3189,11 +3178,13 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
 
 /* Keep narrow panels clear of the floating house menu. */
 @media (max-width: 50rem) {
-  [data-onboarding-header] + main:has(.onboarding-panel) {
+  [data-onboarding-header] + main:has(.onboarding-panel),
+  [data-membership-header] + main:has([data-onboarding-payment]) {
     padding-top: 4.25rem;
   }
 
-  [data-onboarding-header] + main .onboarding-panel:not(.onboarding-centred) {
+  [data-onboarding-header] + main .onboarding-panel:not(.onboarding-centred),
+  [data-membership-header] + main:has([data-onboarding-payment]) .onboarding-panel:not(.onboarding-centred) {
     margin-top: 0;
   }
 }

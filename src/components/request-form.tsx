@@ -4,7 +4,7 @@ import { draftHref } from "@/lib/account-draft-types";
 
 import { returnFromPostEditor } from "./post-edit-link";
 
-import { searchAlertChoiceComplete, SearchAlertFields, SearchAlertInvitation, type SearchAlertChoice, type SearchAlertOptions } from "./search-alert-settings";
+import { searchAlertIssue, SearchAlertFields, SearchAlertInvitation, type SearchAlertChoice, type SearchAlertOptions } from "./search-alert-settings";
 import { formatOpenEnded } from "@/lib/open-ended-availability";
 import { RetroDropdown } from "@/components/retro-dropdown";
 
@@ -33,7 +33,7 @@ import { AvailabilityPeriod } from "./stay-end-field";
 import { PreferredNeighbourhoods } from "./publishing-neighbourhoods";
 import { RetroError } from "@/components/v6/retro-error";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { clearPublishingDraft, readPublishingDraft, savePublishingDraft } from "@/lib/membership-draft";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -52,6 +52,8 @@ import type { SearchListingDraft } from "@/lib/listing-draft";
 import { PlaceInput } from "./place-input";
 import { formatRange } from "@/lib/dates";
 import { PeopleCounter } from "./people-counter";
+import { EditPostActions } from "./edit-post-actions";
+import { SwapQuestion } from "./swap-question";
 import { PublishingSection as Section } from "./publishing-section";
 import { formatRate } from "@/lib/pricing";
 import { publishedSearchHomeTypes } from "@/lib/home-type-copy";
@@ -80,6 +82,8 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
 }) {
   const [allowPublicSharing, setAllowPublicSharing] = useState(existing?.allowPublicSharing ?? false);
   const router = useRouter();
+  const ownFormId = useId();
+  const formId = wizard?.formId ?? ownFormId;
   const de = useSearchParams().get("lang") === "de";
   const today = useMemo(() => new Date().toISOString().slice(0, 10), []);
   const e = existing;
@@ -301,10 +305,8 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
     setNeedsPublishingAccess(false);
     if (choosingMethod) { setError("Choose how you’d like to enter your details."); return; }
     if (wizard && !preview && !publishingStep(ev)) return;
-    if (searchAlerts?.membership && !searchAlertChoiceComplete(alert, searchAlerts)) {
-      issue("search-alert-options", "Choose how often and where to receive search alerts, or switch them off.");
-      return;
-    }
+    const alertIssue = searchAlerts?.membership && searchAlertIssue(alert, searchAlerts);
+    if (alertIssue) { issue(`search-alert-${alertIssue.part}`, alertIssue.message); return; }
     if (!place) {
       issue("place", "Pick the city from the suggestions.");
       return;
@@ -418,7 +420,7 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
   const overLimit = error === TOO_MANY_SEARCHES && wizard;
   const publicSharingOption = <PublicSharingOption checked={allowPublicSharing} onChange={setAllowPublicSharing} />;
   return (
-    <form data-publishing-editor aria-busy={saving} data-edit-state={e ? JSON.stringify([allowPublicSharing, currency, place, areas, note, checkIn, checkOut, extraPeriods, datesFlexible, flexibleMode, duration, openEnded, openMinimum, roomType, guests, withChildren, withPets, budget, budgetPeriod, currency, preferredAmenities, needsAnmeldung, flintaOnly, offerSwap, swapListingId]) : undefined} id={wizard?.formId} noValidate={Boolean(wizard)} onSubmit={submit} suppressHydrationWarning>
+    <form data-publishing-editor aria-busy={saving} data-edit-state={e ? JSON.stringify([allowPublicSharing, currency, place, areas, note, checkIn, checkOut, extraPeriods, datesFlexible, flexibleMode, duration, openEnded, openMinimum, roomType, guests, withChildren, withPets, budget, budgetPeriod, currency, preferredAmenities, needsAnmeldung, flintaOnly, offerSwap, swapListingId, alert]) : undefined} id={formId} noValidate={Boolean(wizard)} onSubmit={submit} suppressHydrationWarning>
       {flow && (preview ? (
         <>
           {!wizard && <StepBar step={3} back={() => showStep(false)} />}
@@ -566,9 +568,15 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
                 { value: "whole_flat", label: homeTypeCopy.en.options.whole_flat },
                 { value: "shared", label: homeTypeCopy.en.options.shared },
               ]} />
-        <div className="space-y-2">
-        <Check checked={offerSwap} onChange={setOfferSwap} label={de ? "Ich bin offen für einen Wohnungstausch" : "I’m open to a home swap"} />
-        {offerSwap && (ownPlaces.length > 0 ? (
+          </div>
+          <div>
+            <PeopleCounter label={de ? "Anzahl der Personen" : "Number of people"}
+              value={guests} onChange={setGuests} de={de} />
+          </div>
+        </div>
+
+        <SwapQuestion checked={offerSwap} onChange={setOfferSwap} de={de}>
+        {ownPlaces.length > 0 ? (
           <div>
             <label className="label" htmlFor="swapListing">Which place</label>
             <RetroDropdown id="swapListing" className="flex w-full" label="Which place" value={String(swapListingId ?? "")}
@@ -585,15 +593,8 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
             You haven&apos;t shared a place yet.{" "}
             <Link href="/new" className="v6-link">Offer a home</Link> first, then come back to add it here.
           </p>
-        ))}
-        </div>
-          </div>
-          <div>
-            <PeopleCounter label={de ? "Anzahl der Personen" : "Number of people"}
-              value={guests} onChange={setGuests} de={de} />
-          </div>
-        </div>
-
+        )}
+        </SwapQuestion>
       </Section>
 
       <Section title="Budget" hint={`Optional. The most you'd pay, in ${currency}.`}>
@@ -643,8 +644,8 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
       </details>
 
       {searchAlerts && <Section title="Search alerts">
-        <div id="search-alert-options" tabIndex={-1}>{searchAlerts.membership
-          ? <SearchAlertFields options={searchAlerts} value={alert} onStatus={setAlertStatus} onChange={setAlert} />
+        <div>{searchAlerts.membership
+          ? <SearchAlertFields id="search-alert" options={searchAlerts} value={alert} onStatus={setAlertStatus} onChange={setAlert} />
           : <SearchAlertInvitation paused={alert.mode !== "off"} onStatus={setAlertStatus} />}</div>
       </Section>}
 
@@ -687,16 +688,18 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
           sometimes went nowhere, or to a stale page. */}
 
       {e && <div className="mt-5 space-y-3">{publicSharingOption}</div>}
-      <div hidden={Boolean(wizard)} className={wizard ? "" : "btn-row mt-8"}>
+      {e ? (
+        <EditPostActions formId={formId} cancelHref={withMyPostsOrigin("/my-posts", fromMyPosts)} saving={saving} disabled={saving || invalidDates} />
+      ) : <div hidden={Boolean(wizard)} className={wizard ? "" : "btn-row mt-8"}>
         {preview ? (
           <button type="button" onClick={() => showStep(false)} className="btn btn-secondary">Back to editing</button>
         ) : (
-          <Link data-edit-cancel={e ? "" : undefined} href={e ? withMyPostsOrigin("/my-posts", fromMyPosts) : "/"} className="btn btn-secondary">Cancel</Link>
+          <Link href="/" className="btn btn-secondary">Cancel</Link>
         )}
         <button type="submit" disabled={saving || invalidDates} className="btn btn-primary">
-          {saving ? (e ? "Saving…" : "Posting…") : e ? "Save changes" : preview ? "Publish your search" : "Preview"}
+          {saving ? "Posting…" : preview ? "Publish your search" : "Preview"}
         </button>
-      </div>
+      </div>}
     </form>
   );
 }

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "re
 import { useRouter } from "next/navigation";
 import { clearPublishingDraft, readPublishingDraft } from "@/lib/membership-draft";
 import { returnFromPostEditor } from "./post-edit-link";
+import { EditPostBar } from "./edit-post-actions";
 import { RetroDialog } from "./v6/retro-dialog";
 import { UnsavedChanges } from "./unsaved-changes";
 
@@ -14,6 +15,7 @@ export function SavedPostEditor({ title, back, children, de = false }: {
   const body = useRef<HTMLDivElement>(null);
   const original = useRef<string | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const [bar, setBar] = useState<HTMLDivElement | null>(null);
   const form = () => body.current?.querySelector<HTMLFormElement>("form[data-edit-state]");
 
   useEffect(() => {
@@ -56,8 +58,8 @@ export function SavedPostEditor({ title, back, children, de = false }: {
   }
 
   return <>
-    <RetroDialog title={title} framed writing page keepsText lockScroll wide onClose={close} seafoam>
-      <div ref={body} onClickCapture={handleClick}>{children}</div>
+    <RetroDialog title={title} framed writing page keepsText lockScroll wide onClose={close} seafoam compactFooter footer={<div ref={setBar} />}>
+      <div ref={body} onClickCapture={handleClick}><EditPostBar value={bar}>{children}</EditPostBar></div>
     </RetroDialog>
     {confirming && <UnsavedChanges kind="post" de={de} onKeep={() => setConfirming(false)} onDiscard={discard}
       onSave={() => {
