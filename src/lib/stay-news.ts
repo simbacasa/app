@@ -121,7 +121,7 @@ export type ReviewNews = { arrangement: string } & (
 export function reviewNewsCopy(news: ReviewNews): NewsCopy {
   const path = `/experiences/${news.arrangement}`;
   switch (news.kind) {
-    case "invite": return { scenario: "review-invite", heading: news.toHost ? "How was sharing your home?" : "How was your stay?",
+    case "invite": return { scenario: "review-invite", heading: news.toHost ? "How was sharing your home? 🏠" : "How was your stay? 🏠",
       body: "Every shared home has a little story. We’d love to hear yours.", button: "Share your experience ›", path };
     case "reminder": return { scenario: "review-reminder", heading: news.toHost ? "Still have a story to tell about sharing your home?" : "Still have a story to tell about your stay?",
       body: `You can write your review until ${formatDay(news.lastDay)}. A few words are enough.`, button: "Share your experience ›", path };
