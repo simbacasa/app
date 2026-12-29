@@ -3,7 +3,7 @@ import { LegalLanguageSelector } from "@/components/legal-language-selector";
 import { Notification } from "@/components/v6/notification";
 import { MembershipCelebration } from "@/components/v6/membership-celebration";
 import Link from "next/link";
-import { noticeGlobeApplicationAction } from "@/lib/noticeglobe-application";
+import { noticeGlobeApplicationAction, noticeGlobeCityApplication } from "@/lib/noticeglobe-application";
 import Image from "next/image";
 import { RecurringMembershipCheckout } from "@/components/recurring-membership-checkout";
 import { membershipPaymentsEnabled } from "@/lib/membership-contract";
@@ -140,7 +140,7 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
     if (de) redirect("/membership?lang=en");
     return <MembershipIntroduction signedIn={Boolean(user)}
       needsInvitation={!user || (!user.isBanned && needsApplicationInvitation(user))}
-      action={noticeGlobeApplicationAction(viewer, "en")}
+      action={noticeGlobeApplicationAction(viewer, "en") && noticeGlobeCityApplication(viewer, "en", null)}
       freePosting={freePostingText("en", now)} taxNote={taxNote}
       details={<>
         <MembershipDetails locale="en" items={[joiningQuestion, ...membershipDetails.en.filter(([question]) => !memberQuestions.has(question))]} />
