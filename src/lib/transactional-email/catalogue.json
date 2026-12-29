@@ -264,7 +264,7 @@
       "label": "Unpaid membership ended",
       "subject": "Your membership has ended",
       "heading": "Your membership has ended",
-      "intro": "Your renewal payment didn’t go through, so your membership has ended. There’s nothing left to pay. You’re still part of the community, and posts from our free launch stay online.",
+      "intro": "Your renewal payment didn’t go through, so your membership has ended. There’s nothing left to pay. You’re still part of the community.",
       "action": "My membership",
       "window": "Your annual membership",
       "preheader": "There’s nothing left to pay."
@@ -273,7 +273,7 @@
       "label": "Unpaid membership ended",
       "subject": "Deine Mitgliedschaft ist beendet",
       "heading": "Deine Mitgliedschaft ist beendet",
-      "intro": "Deine Verlängerungszahlung ist nicht eingegangen. Deine Mitgliedschaft ist deshalb beendet und du musst nichts mehr zahlen. Du bleibst Teil unserer Community. Beiträge aus der kostenlosen Startphase bleiben online.",
+      "intro": "Deine Verlängerungszahlung ist nicht eingegangen. Deine Mitgliedschaft ist deshalb beendet und du musst nichts mehr zahlen. Du bleibst Teil unserer Community.",
       "action": "Mitgliedschaft verwalten",
       "window": "Mitgliedschaft zum Veröffentlichen",
       "preheader": "Du musst nichts mehr zahlen."
