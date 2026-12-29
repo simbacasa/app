@@ -26,7 +26,7 @@ const TRUST = [
   ],
   [
     "People behind the posts.",
-    "Get to know other members through their profiles and direct conversations. You decide who you feel comfortable sharing your home with.",
+    "See their profile, reach out to them directly and then decide.",
     "/about/conversation.webp",
     "0% -7%",
   ],
@@ -38,23 +38,16 @@ const TRUST = [
   ],
   [
     "Looking out for each other.",
-    "Trust is something we build together. If something doesn't feel right, let us know.",
+    "If something doesn't feel right, let us know.",
     "/about/care.webp",
     "-3% 7%",
   ],
 ] as const;
 
-/** A shorter page with points to skim, only to compare the two locally: /about?length=short. */
-const SHORT_TRUST: Record<string, string> = {
-  "People behind the posts.": "See their profile, reach out to them directly and then decide.",
-  "Looking out for each other.": "If something doesn't feel right, let us know.",
-};
-
 const editorialBody = "text-pretty text-[0.9375rem] leading-relaxed text-ink-soft";
 const editorialSubheading = "display text-xl leading-snug text-petrol";
 
-export default async function AboutPage({ searchParams }: { searchParams: Promise<{ length?: string }> }) {
-  const short = process.env.NODE_ENV === "development" && (await searchParams).length === "short";
+export default async function AboutPage() {
   const viewer = await currentUser().catch(() => null);
   const member = Boolean(viewer && !viewer.isBanned && onboardingReady(viewer));
   const application = member ? null : noticeGlobeApplicationAction(viewer, "en");
@@ -75,10 +68,6 @@ export default async function AboutPage({ searchParams }: { searchParams: Promis
             <div className={`mt-6 max-w-[55ch] space-y-3 ${editorialBody}`}>
               <p>SimbaCasa began with a simple idea: what if finding a home could happen through a community rather than an anonymous marketplace?</p>
               <p>What started as a small chat group in Berlin has grown to over 17,000 members, sharing their homes and helping each other find one.</p>
-              {!short && <>
-              <p>Today, our community extends far beyond Berlin, connecting people and homes across the world.</p>
-              <p>As SimbaCasa grows, so does the way we connect. With a home of our own, we want to make finding and sharing homes easier while keeping the spirit that brought us together in the first place.</p>
-              </>}
             </div>
           </div>
           {/* On phones the drawing opens the page. It is small enough for the title and first lines to fit below it. */}
@@ -90,16 +79,12 @@ export default async function AboutPage({ searchParams }: { searchParams: Promis
           </figure>
         </section>
 
-        <section aria-labelledby="about-spirit" className={`flex ${short ? "items-center gap-4" : "flex-col items-start gap-6"} bg-[#f3e7c7] px-5 py-5 sm:flex-row sm:items-center sm:gap-8 sm:px-7 sm:py-7 lg:gap-12 lg:px-10`}>
-          <LionSeal size={152} label="The SimbaCasa lion" className={`${short ? "!size-20" : "!size-24"} shrink-0 sm:!size-32 lg:!size-40`} />
+        <section aria-labelledby="about-spirit" className="flex items-center gap-4 bg-[#f3e7c7] px-5 py-5 sm:gap-8 sm:px-7 sm:py-7 lg:gap-12 lg:px-10">
+          <LionSeal size={152} label="The SimbaCasa lion" className="!size-20 shrink-0 sm:!size-32 lg:!size-40" />
           <div>
             <h2 id="about-spirit" className="v6-h1 text-balance text-petrol">The spirit of SimbaCasa.</h2>
             <div className={`mt-6 max-w-prose space-y-3 ${editorialBody}`}>
-              {short ? <p>Lions live in prides and look out for one another. The sun rays in our lion's mane stand for the warmth of a home.</p> : <>
-              <p>Lions live in prides. They look out for one another and find strength in being together.</p>
-              <p>Our lion, with its mane of sun rays, represents two things close to our hearts: the warmth of a home and the strength of a community.</p>
-              <p>Because sometimes, finding a home is as much about the people as it is about the place.</p>
-              </>}
+              <p>Lions live in prides and look out for one another. The sun rays in our lion's mane stand for the warmth of a home.</p>
             </div>
           </div>
         </section>
@@ -112,7 +97,7 @@ export default async function AboutPage({ searchParams }: { searchParams: Promis
                 <Image src={icon} width={86} height={86} alt="" style={{ translate }} className="size-[4.5rem] md:row-span-2 md:size-[5.375rem]" />
                 <div className="md:contents">
                   <h3 className={editorialSubheading}>{heading}</h3>
-                  <p className={`max-w-[52ch] max-md:mt-1 ${editorialBody}`}>{short ? SHORT_TRUST[heading] ?? copy : copy}</p>
+                  <p className={`max-w-[52ch] max-md:mt-1 ${editorialBody}`}>{copy}</p>
                 </div>
               </li>
             ))}
@@ -124,10 +109,10 @@ export default async function AboutPage({ searchParams }: { searchParams: Promis
           <ol className="mt-6 grid gap-x-8 gap-y-5 md:grid-cols-3 md:gap-y-1 lg:gap-x-12">
             {[
               ["Join the community.", "Ask a member to invite you. Already in our Telegram group? You can apply right away."],
-              ["Find or share a home.", short ? "Explore homes, post your own or tell us all what you're looking for." : "Discover homes, publish your own offer or let the community know what you're looking for."],
-              ["Get in touch.", short ? "Arrange your stay directly with each other." : "Arrange the details of your stay directly with each other."],
+              ["Find or share a home.", "Explore homes, post your own or tell us all what you're looking for."],
+              ["Get in touch.", "Arrange your stay directly with each other."],
             ].map(([title, detail], i) => <li key={title} className="md:row-span-2 md:grid md:grid-rows-subgrid">
-              <h3 className={editorialSubheading}>{short && `${i + 1}. `}{title}</h3>
+              <h3 className={editorialSubheading}>{i + 1}. {title}</h3>
               <p className={`mx-auto max-w-[52ch] max-md:mt-1 ${editorialBody}`}>{detail}</p>
             </li>)}
           </ol>
@@ -142,19 +127,14 @@ export default async function AboutPage({ searchParams }: { searchParams: Promis
           </h2>
           <div className={`mx-auto mt-6 max-w-[43rem] space-y-3 lg:max-w-[39rem] ${editorialBody}`}>
             <p>We want SimbaCasa to remain independent, fair and accessible.</p>
-            {short ? <ul className="mx-auto grid w-fit gap-2 text-left">
+            <ul className="mx-auto grid w-fit gap-2 text-left">
               {[
                 "Explore homes and connect with members without an annual contribution.",
                 `Post your own homes and searches from ${annualAmount} a year. Everyone gets the same benefits, whatever they give.`,
                 ...(freePosting ? [freePosting] : []),
                 "No commission on your rent.",
               ].map(point => <li key={point} className="grid grid-cols-[0.5rem_minmax(0,1fr)] gap-x-3 before:mt-2 before:size-2 before:bg-petrol before:content-['']">{point}</li>)}
-            </ul> : <>
-            <p>Once your application has been approved, you can choose how you contribute to SimbaCasa. As a member, you can discover homes and connect with others without an annual contribution.</p>
-            <p>If you would like to publish your own offers or searches, annual contributions start at {annualAmount}. Everyone who chooses an annual contribution receives the same benefits, regardless of the amount.</p>
-            {freePosting && <p>{freePosting}</p>}
-            <p>We don't take a commission on your rent. Your contributions help us look after and continue developing SimbaCasa.</p>
-            </>}
+            </ul>
           </div>
           <Link href="/membership" className="btn mt-6 min-h-11 !rounded-none !border-petrol bg-[var(--pastel-seafoam,#a8cdc0)] text-petrol hover:bg-petrol-tint">How membership works</Link>
         </section>
