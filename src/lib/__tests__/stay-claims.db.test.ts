@@ -199,13 +199,62 @@ describe.skipIf(!hasTestDatabase)("stays a guest tells us about (database, fake 
     expect(messagesTo(882001)).toHaveLength(3);
   });
 
+  async function claimAll(...periods: [number, number][]) {
+    currentUserId = guest;
+    const { POST } = await import("@/app/api/stay-claims/route");
+    const response = await settled(await POST(json("POST", { listing, periods: periods.map(([from, to]) => ({ startsOn: day(from), endsOn: day(to) })) })));
+    return { status: response.status, ...(await response.json()) as { claim: { kind: string; id: string } } };
+  }
+
+  it("confirms a stay in several parts at once, as one stay with one review", async () => {
+    expect((await claimAll([12, 16], [14, 20])).status).toBe(400);
+    expect((await claimAll()).status).toBe(400);
+    const { claim: { id } } = await claimAll([25, 30], [12, 16]);
+    expect(messagesTo(882001)).toHaveLength(1);
+    // The host puts one part right.
+    const periods = [{ startsOn: day(12), endsOn: day(15) }, { startsOn: day(25), endsOn: day(30) }];
+    expect((await answer(host, id, { action: "confirm", periods: [periods[0], periods[0]] })).status).toBe(400);
+    expect((await answer(host, id, { action: "confirm", periods })).status).toBe(200);
+    const recorded = await stays();
+    expect(recorded).toMatchObject([{ starts_on: today + 12, ends_on: today + 15 }, { starts_on: today + 25, ends_on: today + 30 }]);
+    expect(recorded[0].arrangement_id).toBe(recorded[1].arrangement_id);
+    expect(await open()).toEqual([[10, 12], [15, 25], [30, 40]]);
+    expect(messagesTo(882002)).toHaveLength(1);
+    // Reviews open after the last part, not after the first.
+    const { experienceNotices } = await import("@/lib/home-sharing-experiences");
+    const due = async (offset: number) => (await experienceNotices(today + offset, 100)).filter(notice => notice.id === recorded[0].arrangement_id);
+    expect(await due(16)).toHaveLength(0);
+    expect((await due(30)).map(notice => notice.user_id).sort()).toEqual([guest, host]);
+  });
+
+  it("asks only about new dates, and keeps the other parts open when the host records one", async () => {
+    const first = (await claimAll([12, 16])).claim;
+    const second = (await claimAll([12, 16], [20, 24], [30, 34])).claim;
+    expect(second.kind).toBe("asked");
+    expect(second.id).not.toBe(first.id);
+    const { recordStay } = await import("@/lib/stays");
+    await recordStay(listing, host, { kind: "member", id: guest }, today + 24, undefined, today + 20);
+    expect(await sql`SELECT answer,periods FROM stay_claims WHERE id=${second.id}`)
+      .toMatchObject([{ answer: null, periods: [{ startDay: today + 30, endDay: today + 34 }] }]);
+    expect((await answer(host, second.id, { action: "confirm" })).status).toBe(200);
+    expect(await stays()).toHaveLength(2);
+  });
+
   it("refuses your own home, a hidden one and a suspended host, and finds homes by name or contact", async () => {
     expect((await claim(12, 20, host)).status).toBe(400);
     const { homesForGuest, openClaims } = await import("@/lib/stay-claims");
     expect(await homesForGuest(guest)).toEqual([]);
-    expect(await homesForGuest(guest, "@itest_claim_host")).toMatchObject([{ id: String(listing), name: "Test room" }]);
+    expect(await homesForGuest(guest, "@itest_claim_host")).toMatchObject([{ id: String(listing), name: "Test room", image: null, host: { id: host } }]);
+    await sql`INSERT INTO listing_photos (listing_id,r2_key,sort_order,created_at) VALUES (${listing},'samples/homes/studio-main.jpg',0,0)`;
+    const photo = async () => (await homesForGuest(guest, "@itest_claim_host"))[0].image;
+    expect(await photo()).toBeTruthy();
+    // Offline homes show their photo only to a guest who was in touch.
+    await sql`UPDATE listings SET status='taken' WHERE id=${listing}`;
+    expect(await photo()).toBeNull();
     await sql`INSERT INTO contact_reveals (viewer_id,listing_id,revealed_at) VALUES (${guest},${listing},${Date.now()})`;
     expect(await homesForGuest(guest)).toHaveLength(1);
+    expect(await photo()).toBeTruthy();
+    await sql`UPDATE listings SET status='published' WHERE id=${listing}`;
     const { id } = (await claim()).claim;
     expect(await openClaims(host)).toMatchObject([{ id, asHost: true, state: "waiting" }]);
     await sql`UPDATE users SET is_banned=true WHERE id=${guest}`;

@@ -5,9 +5,33 @@ import { PixelIcon } from "@/components/brand/v2/analog";
 import { Avatar } from "./avatar";
 import { RetroError } from "./v6/retro-error";
 
-/** A member, or one of their homes. Then `person` is who shares it and `detail` says where it is. */
-export interface Candidate { id: string; name: string | null; image: string | null; detail?: string; person?: string | null }
+/** A member, or one of a member's homes. Then `host` is who shares it, `image` its photo and `detail` says where it is. */
+export interface Candidate { id: string; name: string | null; image: string | null; detail?: string; host?: Host; position?: string }
+export interface Host { id: string; name: string | null; image: string | null }
 export type Choice = { kind: "member"; id: string } | { kind: "outside" };
+
+const hostName = (host: Host) => host.name ?? "A member";
+
+/** The homes under the member who shares them, in the order they were found. */
+function byHost(homes: Candidate[]) {
+  const groups = new Map<string, { host: Host; homes: Candidate[] }>();
+  for (const home of homes) {
+    if (!home.host) continue;
+    const group = groups.get(home.host.id);
+    if (group) group.homes.push(home); else groups.set(home.host.id, { host: home.host, homes: [home] });
+  }
+  return [...groups.values()];
+}
+
+function HomePhoto({ home }: { home: Candidate }) {
+  const [failed, setFailed] = useState(false);
+  if (!home.image || failed) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src="/icons/listing-information/home-type.png" alt="" className="h-12 w-16 shrink-0 object-contain [image-rendering:pixelated]" />;
+  }
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={home.image} alt="" onError={() => setFailed(true)} style={{ objectPosition: home.position }} className="h-12 w-16 shrink-0 bg-paper object-cover" />;
+}
 
 /** Search for a member and pick one, or say it was someone outside SimbaCasa. The pick takes the place of the search. */
 export function MemberPicker({ label = "Find a SimbaCasa member", searchUrl, suggested, suggestedTitle, choice, onChoose, outside = true, nothing = "No matching members found.", className = "" }: {
@@ -74,11 +98,11 @@ export function MemberPicker({ label = "Find a SimbaCasa member", searchUrl, sug
     return <div ref={wrapper} className={className} role="group" aria-label={label}>
       <p className="label" aria-hidden="true">{label}</p>
       <div className="flex min-h-14 items-center gap-3 border border-petrol bg-petrol-tint py-1 pl-3 pr-2">
-        {selected ? <Avatar name={selected.person ?? selected.name} image={selected.image} size={36} />
+        {selected?.host ? <HomePhoto home={selected} /> : selected ? <Avatar name={selected.name} image={selected.image} size={36} />
           : <PixelIcon name="check" size={20} className="shrink-0 text-petrol" />}
         <span role="status" className="min-w-0 flex-1">
-          <span className="block truncate font-medium text-petrol">{name}</span>
-          {selected?.detail && <span className="block truncate text-sm text-ink-muted">{selected.detail}</span>}
+          <span className={`font-medium text-petrol ${selected?.host ? "line-clamp-2" : "block truncate"}`}>{name}</span>
+          {selected?.detail && <span className="block truncate text-sm text-ink-muted">{selected.host && `${hostName(selected.host)} · `}{selected.detail}</span>}
         </span>
         <button type="button" data-picker-focus className="v6-link min-h-11 shrink-0 px-2 text-sm" onClick={() => choose(null)}>Change</button>
       </div>
@@ -86,8 +110,9 @@ export function MemberPicker({ label = "Find a SimbaCasa member", searchUrl, sug
   }
 
   const list = results ?? suggested;
-  const shown = results || showAll ? list : list.slice(0, 2);
-  // Homes need the full width for where they are. People fit side by side.
+  const groups = byHost(list);
+  const shownGroups = results || showAll ? groups : groups.slice(0, 2);
+  const shown = groups.length ? shownGroups.flatMap(group => group.homes) : results || showAll ? list : list.slice(0, 2);
   const sideBySide = !results && list.length > 1 && list.every(person => !person.detail);
 
   return <div ref={wrapper} className={className}>
@@ -97,21 +122,43 @@ export function MemberPicker({ label = "Find a SimbaCasa member", searchUrl, sug
     {searchError && <RetroError className="mt-2">{searchError}</RetroError>}
     <p role="status" className="mt-1 text-xs text-ink-muted empty:hidden">
       {searchError ? "" : searching ? "Searching…" : results?.length === 0 ? nothing :
+        groups.length ? groups.length === 1 ? "" : "More than one member matches. Find the right person, then choose their home." :
         results ? `${results.length} ${results.length === 1 ? "match" : "matches"} found.` : ""}
     </p>
 
     {shown.length > 0 && <div className="mt-2">
       {!results && <p className="mb-1.5 text-sm text-ink-muted">{suggestedTitle}</p>}
-      <div className={`grid gap-2 ${sideBySide ? "grid-cols-2" : ""}`}>
+      {groups.length > 0 ? <div className="space-y-3">
+        {shownGroups.map(({ host, homes }) => <div key={host.id} role="group" aria-label={`Homes shared by ${hostName(host)}`} className="border border-line-strong">
+          <div className="flex min-w-0 items-center gap-3 border-b border-line-strong bg-petrol-tint px-3 py-2">
+            <Avatar name={host.name} image={host.image} size={36} />
+            <div className="min-w-0">
+              <p className="truncate font-medium text-petrol">{hostName(host)}</p>
+              <p className="text-sm text-ink-soft">{homes.length > 1 ? "Which of their homes is it?" : "Is it this home?"}</p>
+            </div>
+          </div>
+          <div className="divide-y divide-line-strong">
+            {homes.map(home => <button key={home.id} type="button" data-picker-focus onClick={() => choose({ kind: "member", id: home.id }, home)}
+              className="flex min-h-14 w-full min-w-0 items-center gap-3 px-3 py-2 text-left transition-colors hover:bg-petrol-tint">
+              <HomePhoto home={home} />
+              <span className="min-w-0 flex-1">
+                <span className="line-clamp-2 text-sm font-medium">{home.name}</span>
+                <span className="block truncate text-sm text-ink-muted">{home.detail}</span>
+              </span>
+              <span className="v6-link shrink-0 text-sm">Choose</span>
+            </button>)}
+          </div>
+        </div>)}
+      </div> : <div className={`grid gap-2 ${sideBySide ? "grid-cols-2" : ""}`}>
         {shown.map((person) => <button key={person.id} type="button" onClick={() => choose({ kind: "member", id: person.id }, person)}
           className="flex min-h-11 min-w-0 items-center gap-2 border border-line-strong px-2 py-1 text-left transition-colors hover:border-petrol hover:bg-petrol-tint">
-          <Avatar name={person.person ?? person.name} image={person.image} size={32} />
+          <Avatar name={person.name} image={person.image} size={32} />
           <span className="min-w-0">
             <span className="block truncate text-sm font-medium">{person.name ?? "A member"}</span>
             {person.detail && <span className="block truncate text-sm text-ink-muted">{person.detail}</span>}
           </span>
         </button>)}
-      </div>
+      </div>}
     </div>}
     <div className="flex flex-wrap justify-between gap-x-4">
       {outside && <button type="button" data-picker-focus className="v6-link min-h-11 text-sm" onClick={() => choose({ kind: "outside" })}>Someone outside SimbaCasa</button>}

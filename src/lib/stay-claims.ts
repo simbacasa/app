@@ -9,7 +9,9 @@ import { getDb, getSql } from "@/db";
 import { availabilityBlocks, listings, stayClaims, stays, users } from "@/db/schema";
 import { mergeBlocks } from "./blocks";
 import { formatDay, formatRange, toDayNumber, todayInBerlin } from "./dates";
+import { photoUrl } from "./photos";
 import { withPostOwnerLock, type Tx } from "./post-limits";
+import { coverPosition, type CoverFraming } from "./property-details";
 import { Refusal } from "./refusal";
 import { bookOpenNights, coveredNights, holdOfferNights } from "./stay-dates";
 import { recordStay } from "./stays";
@@ -34,6 +36,16 @@ export function claimPeriod(startsOn: unknown, endsOn: unknown): ClaimPeriod {
   throw new StayClaimError("Choose a move-in and a later move-out date.");
 }
 
+/** The dates of a stay in one go, or in several parts that are confirmed together. */
+export function claimPeriods({ startsOn, endsOn, periods }: { startsOn?: unknown; endsOn?: unknown; periods?: unknown }): ClaimPeriod[] {
+  if (periods === undefined) return [claimPeriod(startsOn, endsOn)];
+  // Nobody gets near fifty in the form. It only keeps made-up requests small.
+  if (!Array.isArray(periods) || !periods.length || periods.length > 50) throw new StayClaimError("Choose the dates of your stay.");
+  const dates = periods.map(period => claimPeriod(period?.startsOn, period?.endsOn)).sort((a, b) => a.startDay - b.startDay);
+  if (dates.some((period, index) => index > 0 && overlap([dates[index - 1]], [period]))) throw new StayClaimError("Some of these dates overlap. Please check them.");
+  return dates;
+}
+
 export const formatClaimPeriods = (periods: ClaimPeriod[]) => periods.map(({ startDay, endDay }) =>
   endDay === null ? `from ${formatDay(startDay)}` : formatRange(startDay, endDay)).join(" · ");
 
@@ -44,7 +56,7 @@ const nights = ({ startDay, endDay }: ClaimPeriod) => ({ startDay, endDay: endDa
 const overlap = (a: ClaimPeriod[], b: ClaimPeriod[]) => a.map(nights).some(one => b.map(nights).some(two =>
   one.startDay < two.endDay && two.startDay < one.endDay));
 
-export interface HomeChoice { id: string; name: string; detail: string; person: string | null; image: string | null }
+export interface HomeChoice { id: string; name: string; detail: string; image: string | null; position?: string; host: { id: string; name: string | null; image: string | null } }
 
 /** Homes a guest can choose from: those whose host they contacted, or those of a member they search for. */
 export async function homesForGuest(guestId: string, query?: string): Promise<HomeChoice[]> {
@@ -53,15 +65,20 @@ export async function homesForGuest(guestId: string, query?: string): Promise<Ho
   const db = getSql();
   const handle = (term.startsWith("@") ? term : `@${term}`).toLowerCase();
   const byName = term.startsWith("@") ? db`false` : db`h.name ILIKE ${`%${term.replace(/[\\%_]/g, "\\$&")}%`}`;
-  const rows = await db<{ id: number; title: string; city: string; host: string | null; image: string | null }[]>`
-    SELECT l.id,l.title,l.city,h.name AS host,h.image FROM listings l JOIN users h ON h.id=l.host_id
+  // The photo helps to tell two homes apart. Of a post that is offline only a guest who was in touch sees it.
+  const rows = await db<{ id: number; title: string; city: string; photo: string | null; framing: CoverFraming | null; host_id: string; host: string | null; image: string | null }[]>`
+    SELECT l.id,l.title,l.city,h.id AS host_id,h.name AS host,h.image,l.property_details->'coverFraming' AS framing,
+      CASE WHEN l.status='published' OR asked.at IS NOT NULL
+        THEN (SELECT p.r2_key FROM listing_photos p WHERE p.listing_id=l.id ORDER BY p.sort_order,p.id LIMIT 1) END AS photo
+    FROM listings l JOIN users h ON h.id=l.host_id
     LEFT JOIN LATERAL (SELECT max(c.revealed_at) AS at FROM contact_reveals c
       WHERE c.viewer_id=${guestId} AND (c.listing_id=l.id OR c.member_id=l.host_id)) asked ON true
     WHERE l.status IN ('published','paused','taken','archived') AND h.id<>${guestId} AND h.member_status='member' AND NOT h.is_banned
       AND ${query === undefined ? db`asked.at IS NOT NULL` : db`(lower(h.telegram_handle)=${handle} OR ${byName})`}
-    ORDER BY asked.at DESC NULLS LAST,l.updated_at DESC,l.id DESC LIMIT 8`;
-  return rows.map(row => ({ id: String(row.id), name: row.title, person: row.host, image: row.image,
-    detail: [row.host?.trim().split(/\s+/)[0], row.city].filter(Boolean).join(" · ") }));
+    ORDER BY asked.at DESC NULLS LAST,l.updated_at DESC,l.id DESC LIMIT 24`;
+  return rows.map(row => ({ id: String(row.id), name: row.title, detail: row.city,
+    image: row.photo && photoUrl(row.photo, 400), position: coverPosition(row.framing),
+    host: { id: row.host_id, name: row.host?.trim().split(/\s+/)[0] || null, image: row.image } }));
 }
 
 export type ClaimResult = { kind: "asked" | "waiting"; id: string; host: string } | { kind: "recorded"; arrangement: string; host: string };
@@ -78,8 +95,13 @@ export async function claimStay(tx: Tx, guestId: string, listingId: number, peri
   const recorded = await tx.select({ startsOn: stays.startsOn, endsOn: stays.endsOn, arrangement: stays.arrangementId }).from(stays)
     .where(and(eq(stays.listingId, listingId), eq(stays.guestId, guestId), isNull(stays.cancelledAt), eq(stays.denied, false)));
   const same = recorded.find(stay => stay.arrangement && stay.startsOn !== null && overlap([{ startDay: stay.startsOn, endDay: stay.endsOn }], periods));
-  if (same) return { kind: "recorded", arrangement: same.arrangement!, host };
   const before = await tx.select().from(stayClaims).where(and(eq(stayClaims.listingId, listingId), eq(stayClaims.guestId, guestId)));
+  // Dates the guest added to ones we know already are still news to the host.
+  const known = [...recorded.flatMap(stay => stay.startsOn === null ? [] : [{ startDay: stay.startsOn, endDay: stay.endsOn }]),
+    ...before.filter(claim => claim.answer !== "confirmed").flatMap(claim => claim.periods)];
+  const added = periods.filter(period => !overlap(known, [period]));
+  if (added.length) periods = added;
+  else if (same) return { kind: "recorded", arrangement: same.arrangement!, host };
   // Also when the host said no: the way from there is our team, not another message to the host.
   const open = before.find(claim => claim.answer !== "confirmed" && overlap(claim.periods, periods));
   if (open) return { kind: "waiting", id: open.id, host };
@@ -146,9 +168,9 @@ export type ConfirmResult = { status: "confirmed"; arrangement: string; listingI
 
 /**
  * The host or our team says yes. The stay is recorded as if the host had done it, and the nights leave the offer.
- * With a single period the host can put the dates right first.
+ * The host can put the dates right first.
  */
-export async function confirmClaim(id: string, by: { host: string } | "team", dates?: ClaimPeriod): Promise<ConfirmResult> {
+export async function confirmClaim(id: string, by: { host: string } | "team", dates?: ClaimPeriod[]): Promise<ConfirmResult> {
   const [found] = isId(id) ? await getDb().select({ hostId: stayClaims.hostId }).from(stayClaims).where(eq(stayClaims.id, id)) : [];
   if (!found || (by !== "team" && by.host !== found.hostId)) return { status: "missing" };
   return withPostOwnerLock(found.hostId, async tx => {
@@ -163,7 +185,7 @@ export async function confirmClaim(id: string, by: { host: string } | "team", da
 
     const [listing] = claim.listingId === null ? [] : await tx.select({ id: listings.id, hostId: listings.hostId, status: listings.status, fixedStayCents: listings.fixedStayCents,
       openEndedStartDay: listings.openEndedStartDay }).from(listings).where(eq(listings.id, claim.listingId)).for("update");
-    const periods = dates && claim.periods.length === 1 ? [dates] : claim.periods;
+    const periods = dates ?? claim.periods;
     if (periods.some(period => period.endDay === null) && listing?.openEndedStartDay == null) return { status: "move-out" };
 
     if (listing) {
