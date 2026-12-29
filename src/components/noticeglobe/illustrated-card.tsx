@@ -54,7 +54,7 @@ export function IllustratedCard({ place, category, de, example }: { place: Place
   const alt = de ? "Fiktiver Innenraum als Bleistiftillustration" : "Graphite illustration of a fictional home";
   return <article data-discovery-card={home ? "offer" : "search"} data-illustrated-card
     className={`${home ? polaroidGridCard : profileStickerFrame} ${example && !home ? "pinned-listing" : ""} relative !pb-2 sm:!pb-2 ${styles.illustratedCard}`}>
-    {example && <p data-example-kind className="font-retro text-petrol-deep">{example.kind}</p>}
+    {example && <p data-example-kind data-post-accent={home ? "offer" : "search"} className="font-retro">{example.kind}</p>}
     {home ? <div data-postcard-media className="w-full p-[5px] sm:p-2">
       <div className={`relative overflow-hidden ${cardPhotoAspect}`}>
         <Image fill unoptimized draggable={false} src={`/brand/noticeglobe/illustrations/home-${art}.webp`}

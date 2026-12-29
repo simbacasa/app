@@ -93,7 +93,7 @@
 @media (min-width: 43.8125rem) and (min-height: 66rem) { .cards { zoom: 1.5; } }
 .cards [data-postcard-meta] { display: none; }
 /* A tab like the ones on the globe's cards says what each card is. The pin moves aside for it. */
-.cards [data-example-kind] { position: absolute; inset: auto auto 100% -1px; padding: 0.125rem 0.625rem 0; border: 1px solid var(--color-petrol-deep); border-block-end: 0; background: #84bab4; font-size: 1.125rem; line-height: 1.5; white-space: nowrap; }
+.cards [data-example-kind] { position: absolute; inset: auto auto 100% -1px; padding: 0.125rem 0.625rem 0; border: 1px solid var(--post-accent-ink); border-block-end: 0; background: var(--post-accent); color: var(--post-accent-ink); font-size: 1.125rem; line-height: 1.5; white-space: nowrap; }
 .cards article::before { inset-inline-start: 80%; }
 .cards > li:first-child [data-postcard-copy] { padding-inline-end: 2rem; }
 .cards article { box-shadow: 3px 4px 0 rgb(16 38 36 / 18%); }
