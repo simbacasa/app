@@ -25,6 +25,7 @@ import { canSeeNames } from "@/lib/access";
 import { PostUnavailable } from "@/components/post-unavailable";
 import { BackLink } from "@/components/v6/back-link";
 import { notFound, redirect } from "next/navigation";
+import Image from "next/image";
 import Link from "next/link";
 import { Moment } from "@/components/v6/moment";
 import { getPublicProfile } from "@/lib/members";
@@ -250,14 +251,20 @@ export default async function RequestPage({ params, searchParams }: {
         {!isOwner && <div className={styles.report}><ReportButton listingId={request.id} kind="search" locale={locale} /></div>}
       </div>
 
-      {isOwner && status === "open" && budgetNeedsReview && <p className="mt-6 text-sm text-ink-muted">
+      {isOwner && status === "open" && (budgetNeedsReview || results.length > 0) && (
+        <h2 className="v3-title mt-10 flex items-center gap-2.5 border-t border-line-strong pt-8 text-[1.75rem]">
+          <Image src="/icons/navigation/explore.png" alt="" width={32} height={32} unoptimized className="shrink-0 [image-rendering:pixelated]" />
+          {de ? "Wohnungen für deine Suche." : "Homes for your search."}
+        </h2>
+      )}
+      {isOwner && status === "open" && budgetNeedsReview && <p className="mt-2 text-sm text-ink-muted">
         {locale === "de" ? "Das Gesamtbudget gilt für den ursprünglichen Zeitraum. Prüfe dein Budget für die verbleibenden Tage." :
           "Your total budget was set for the original dates. Review it for the remaining dates to see matches."}
       </p>}
-      {isOwner && status === "open" && request.checkOut === null && <OpenEndedMatches request={request} locale={locale} />}
+      {isOwner && status === "open" && request.checkOut === null && <div className="mt-10 border-t border-line-strong pt-2"><OpenEndedMatches request={request} locale={locale} /></div>}
       {results.map(result => (
         <section key={result.checkIn}>
-          {results.length > 1 && <h2 className="v6-h2 mt-8">{listingDateRange(result.checkIn, result.checkOut, locale)}</h2>}
+          {results.length > 1 && <h3 className="v6-h2 mt-8">{listingDateRange(result.checkIn, result.checkOut, locale)}</h3>}
           <Matches results={result} locale={locale} viewer={viewer} />
         </section>
       ))}
@@ -279,12 +286,12 @@ async function Matches({ results, locale, viewer }: {
   const de = locale === "de";
   return (
     <>
-      <section className="mt-8">
-        <h2 className="text-sm font-medium text-ink-soft">
+      <section className="mt-2">
+        <p className="text-sm text-ink-muted">
           {exact.length === 0
-            ? (de ? "Noch kein Zuhause passt genau zu deiner Suche" : "No place fits your request exactly yet")
-            : de ? `${exact.length} ${exact.length === 1 ? "Zuhause passt" : "Zuhause passen"} zu deiner Suche` : `${exact.length} ${exact.length === 1 ? "place fits" : "places fit"} your request`}
-        </h2>
+            ? (de ? "Noch kein Zuhause passt genau." : "No home fits exactly yet.")
+            : de ? `${exact.length} Zuhause ${exact.length === 1 ? "passt" : "passen"} genau.` : `${exact.length} ${exact.length === 1 ? "home fits" : "homes fit"} exactly.`}
+        </p>
         <div className="mt-3 space-y-3">
           {exact.map((l) => (
             <ListingCard key={l.id} listing={l} locale={locale} footer={contactRow(l.id)} checkIn={l.matchingStay?.checkIn ?? checkIn} checkOut={l.matchingStay?.checkOut ?? checkOut} />
@@ -294,7 +301,7 @@ async function Matches({ results, locale, viewer }: {
 
       {unconfirmed.length > 0 && (
         <section className="mt-10">
-          <h2 className="v3-title text-[1.75rem]">{de ? "Noch zu klären" : "Needs confirmation"}</h2>
+          <h3 className="v6-h3">{de ? "Noch zu klären" : "Needs confirmation"}</h3>
           <div className="mt-3 space-y-3">
             {unconfirmed.map(l => <ListingCard key={l.id} listing={l} locale={locale} footer={<>
               <p className="text-sm text-ink-muted">{[...matchConfirmationReasons(l.flexibleNights, l.maxGuests === null, locale), neighbourhoodFitReason(l.neighbourhoodFit, locale)].filter(Boolean).join(" ")}</p>
@@ -306,7 +313,7 @@ async function Matches({ results, locale, viewer }: {
 
       {unknown.length > 0 && (
         <section className="mt-10">
-          <h2 className="v3-title text-[1.75rem]">{de ? "Budgetvergleich offen" : "Budget comparison unavailable"}</h2>
+          <h3 className="v6-h3">{de ? "Budgetvergleich offen" : "Budget comparison unavailable"}</h3>
           <div className="mt-3 space-y-3">
             {unknown.map(l => <ListingCard key={l.id} listing={l} locale={locale} footer={contactRow(l.id)}
               checkIn={l.matchingStay?.checkIn ?? checkIn} checkOut={l.matchingStay?.checkOut ?? checkOut} fitUnknown />)}
@@ -316,9 +323,9 @@ async function Matches({ results, locale, viewer }: {
 
       {nearMisses.length > 0 && (
         <section className="mt-10">
-          <h2 className="v3-title text-[1.75rem]">{de ? "Passt fast." : "Not quite, but close."}</h2>
+          <h3 className="v6-h3">{de ? "Passt fast." : "Not quite, but close."}</h3>
           <p className="mt-1.5 text-sm text-ink-muted max-w-prose">
-            {de ? "Diese Angebote passen nicht ganz zu deiner Suche. Frag nach, ob die Mitglieder flexibel sind." : "These don’t fit your request as posted. Members are often flexible, so it’s worth saying hello."}
+            {de ? "Diese Angebote passen nicht ganz zu deiner Suche. Frag nach, ob die Mitglieder flexibel sind." : "These don’t fit your search exactly. Members are often flexible, so it’s worth saying hello."}
           </p>
           <div className="mt-3 space-y-3">
             {nearMisses.map((l) => (
