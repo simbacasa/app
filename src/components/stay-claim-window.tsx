@@ -2,6 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { toDayNumber, todayInBerlin } from "@/lib/dates";
+import { rememberStayHappened } from "@/lib/stay-answer";
 import type { ClaimState } from "@/lib/stay-claims";
 import { Avatar } from "./avatar";
 import { KeysScene } from "./keys-scene";
@@ -10,8 +12,8 @@ import { RetroDialog } from "./v6/retro-dialog";
 import { RetroError } from "./v6/retro-error";
 
 /** A stay the guest told us about: the host answers here, and the guest sees where it stands. */
-export function StayClaimWindow({ id, asHost, name, image, title, dates, change, state, declinedByHost, canAskTeam, openEnded, over }: {
-  id: string; asHost: boolean; name: string; image: string | null; title: string; dates: string;
+export function StayClaimWindow({ id, viewerId, asHost, name, image, title, dates, change, state, declinedByHost, canAskTeam, openEnded, over }: {
+  id: string; viewerId: string; asHost: boolean; name: string; image: string | null; title: string; dates: string;
   /** The host can put the dates right before confirming them. */
   change: StayDates[];
   state: Exclude<ClaimState, "confirmed">; declinedByHost: boolean; canAskTeam: boolean; openEnded: boolean;
@@ -33,7 +35,13 @@ export function StayClaimWindow({ id, asHost, name, image, title, dates, change,
       const response = await fetch(`/api/stay-claims/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       const result = response.status === 204 ? null : await response.json().catch(() => null);
       if (!response.ok) { setError(result?.error ?? "That didn’t go through. Try again."); return; }
-      if (result?.arrangement) router.push(`/experiences/${result.arrangement}`);
+      if (result?.arrangement) {
+        // Confirming a stay that is over already says that it took place, so the next page doesn't ask again.
+        if ((editing ? periods : change).every(({ endsOn }) => endsOn && toDayNumber(endsOn) <= todayInBerlin())) {
+          rememberStayHappened(viewerId, result.arrangement, true);
+        }
+        router.push(`/experiences/${result.arrangement}`);
+      }
       else if ("action" in body && body.action === "withdraw") leave();
       else router.refresh();
     } catch { setError("That didn’t go through. Try again."); } finally { setBusy(false); }
