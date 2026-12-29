@@ -11,9 +11,9 @@ import styles from "./homepage-story.module.css";
 
 /** `more` is only for invited people, who may not know SimbaCasa yet. */
 const CHAPTERS = [
-  { id: "home", title: "Home to Home", text: "Sharing more than just a space.", more: "Offer your place while you’re away and find one where you’re going.", image: "/landing/principles/home-to-home-balanced.webp" },
+  { id: "home", title: "Home to Home", text: "Sharing more than just a space.", more: "Offer your place. Find your next one.", image: "/landing/principles/home-to-home-balanced.webp" },
   { id: "people", title: "People to People", text: "A community built on trust.", more: "Every member completes an identity check.", image: "/landing/principles/people-to-people.webp" },
-  { id: "fair", title: "Fair & Accessible", text: "Living spaces within reach.", more: "We believe in fair rents and don’t take a commission. You can explore without an annual contribution.", image: "/landing/principles/fair-and-accessible.webp" },
+  { id: "fair", title: "Fair & Accessible", text: "Living spaces within reach.", more: "Fair rents and no commission.", image: "/landing/principles/fair-and-accessible.webp" },
 ] as const;
 
 const SOURCES = {
@@ -24,7 +24,7 @@ const SOURCES = {
 };
 
 /** How far a chapter has arrived, from 0 to 1: first the drawing, then the title word by word, then the sentence. */
-const ARRIVAL = { picture: 0.4, title: [0.44, 0.64], text: [0.7, 0.93], pop: [0.6, 0.96], rest: 1, seconds: 1.6 } as const;
+const ARRIVAL = { picture: 0.4, title: [0.44, 0.64], text: [0.7, 0.93], pop: [0.6, 0.96], seconds: 1.6 } as const;
 /** The drawing arrives in blocks, like a picture loading on an old computer. */
 const BLOCKS = 36;
 const BLOCK_ORDER = Array.from({ length: BLOCKS * BLOCKS }, (_, i) => i)
@@ -64,7 +64,6 @@ export function HomepageStory({ action = null, needsInvitation = false, invitati
         const words = [...element.querySelectorAll<HTMLElement>(`[data-arrives="${part}"]`)], [from, to] = ARRIVAL[part];
         return words.map((word, i): [HTMLElement, number] => [word, from + (to - from) * i / Math.max(1, words.length - 1)]);
       });
-      element.querySelectorAll<HTMLElement>('[data-arrives="rest"]').forEach(part => steps.push([part, ARRIVAL.rest]));
       const cover = element.querySelector("canvas")?.getContext("2d") ?? null;
       return { element, inner: element.firstElementChild as HTMLElement, cover, steps, from: element === early ? 0.1 : 0.4, top: 0, stay: 0, value: 1, cleared: BLOCK_ORDER.length };
     });
@@ -251,7 +250,7 @@ export function HomepageStory({ action = null, needsInvitation = false, invitati
   }, [invited]);
 
   const title = invitation ? "Come on in." : needsInvitation ? "Know someone in the community?" : "You're nearly home.";
-  const lead = invitation ? `${invitation.inviter ? `${invitation.inviter}’s` : "Your"} invitation got you to the door.`
+  const lead = invitation ? `${invitation.inviter ? `${invitation.inviter}’s` : "Your"} invitation got you to the door. Next comes a short application and an identity check.`
     : needsInvitation ? "Ask them to invite you." : action?.message;
 
   function goTo(name: keyof typeof STORY_ROUTE) {
@@ -275,8 +274,7 @@ export function HomepageStory({ action = null, needsInvitation = false, invitati
             </div>
             <div>
               <h2 className={`v6-display text-petrol ${styles.title}`}><Words part="title" text={title} /></h2>
-              <p className={styles.lead}><Words part="text" text={text} /></p>
-              {invited && <p data-arrives="rest" className={styles.more}>{more}</p>}
+              <p className={styles.lead}><Words part="text" text={invited ? `${text} ${more}` : text} /></p>
             </div>
           </div>
         </div>
@@ -284,10 +282,9 @@ export function HomepageStory({ action = null, needsInvitation = false, invitati
           <div className={`${styles.inner} ${styles.peek}`}>
             <div>
               <h2 className={`v6-display text-petrol ${styles.title}`}><Words part="title" text="Take a peek inside." /></h2>
-              <p className={styles.lead}><Words part="text" text="Homes to stay in and people looking for one." /></p>
+              <p className={styles.lead}><Words part="text" text="Homes on offer and people looking for one." /></p>
             </div>
             <ul className={styles.cards}>{invitation.examples.map((card, n) => <li key={n} data-arrives="pop">{card}</li>)}</ul>
-            <p data-arrives="rest" className={styles.more}>These ones are imagined. The real ones are waiting behind the door.</p>
           </div>
         </div>}
         </Fragment>

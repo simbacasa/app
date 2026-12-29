@@ -6,8 +6,7 @@ import styles from "./homepage-story.module.css";
 import { IllustratedCard } from "./noticeglobe/illustrated-card";
 import { ApplicationScene } from "./v6/application-scene";
 
-/** Phones show the first home and the first person looking. */
-const EXAMPLES = [["home", "Lisbon", "PT"], ["search", "Berlin", "DE"], ["home", "Paris", "FR"], ["search", "Rome", "IT"]] as const;
+const EXAMPLES = [["home", "Lisbon", "PT"], ["search", "Berlin", "DE"]] as const;
 
 /** What someone sees after opening an invite link: the invitation, the walk and the sign-in at the door. */
 export function InvitationLanding({ inviter, signIn, children }: { inviter: string | null; signIn: ReactNode; children?: ReactNode }) {
@@ -17,13 +16,12 @@ export function InvitationLanding({ inviter, signIn, children }: { inviter: stri
     </h1>
     <Image src="/brand/simbacasa-golden-wordmark.webp" alt="SimbaCasa" width={720} height={240} sizes="(max-width: 560px) 90vw, 512px" loading="eager" fetchPriority="high"
       className="mx-auto h-auto" />
-    <p className={styles.about}>Born in Berlin. Around 17,000 people opening their doors to each other.</p>
+    <p className={styles.about}>Born in Berlin. Over 17,000 people finding homes through each other.</p>
     {children}
   </>, signIn: <>
     {signIn}
-    <p className="mt-3 text-sm text-ink-muted">Next comes a short application and an identity check.</p>
     <p className="mt-3 text-sm text-ink-muted">{inviter ?? "The member who invited you"} will be notified when you join.</p>
-    <Link href="/legal#privacy" className="v6-link relative mt-2 inline-block text-xs font-normal leading-5 !text-ink-muted after:absolute after:-inset-2">Privacy Notice</Link>
+    <Link href="/legal#privacy" className="v6-link relative mt-1 inline-block text-sm font-normal !text-ink-muted after:absolute after:-inset-2">Privacy Notice</Link>
   </> }} />;
 }
 
