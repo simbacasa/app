@@ -20,7 +20,7 @@ export const metadata = {
 const TRUST = [
   [
     "Knowing who you're sharing with.",
-    "We read every application with care, because the people make this place. There's a quick ID check too.",
+    "We read every application with care, because the people make this place. There's an identity check too.",
     "/about/identity-card.webp",
     "-4% -8%",
   ],
