@@ -2896,8 +2896,11 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
 }
 .explore-location-panel:popover-open { display: grid; gap: 8px; }
 
+/* Soft cream cards sit calmly on the beige page; photos keep a white edge. */
+.explore-paper [data-discovery-card] { background: #fbf4e4; }
+.explore-paper [data-discovery-card="offer"] :is([data-photo-gallery], [data-listing-artwork]) { background: #fffdf8; }
+
 .explore-paper [data-discovery-card="search"] {
-  background: #faf6ed;
   padding: 10px !important;
   gap: 4px;
 }

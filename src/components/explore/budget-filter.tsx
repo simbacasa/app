@@ -17,17 +17,21 @@ const suffix = {
   de: { night: "/Nacht", week: "/Woche", month: "/Monat", total: " gesamt" },
 };
 
-export function ExploreBudgetFilter({ tab, locale, currency, nights }: {
+export function ExploreBudgetFilter({ tab, locale, currency, nights, lengthNights = 0 }: {
   tab: "homes" | "people";
   locale: "en" | "de";
   currency?: string;
   nights: number;
+  /** A chosen length of stay without dates, in nights. */
+  lengthNights?: number;
 }) {
   const params = useSearchParams();
   const router = useRouter();
   const formId = useId();
   const de = locale === "de";
   const allowTotal = nights > 0;
+  // Rent is mostly thought of per month, so that is the start until the stay says otherwise.
+  const suggestedUnit = suggestBudgetPeriod(nights || lengthNights || 30);
   const rawUnit = params.get("budgetUnit");
   const rawAmount = params.get("maxPrice");
   const crossCurrency = tab === "homes";
@@ -41,7 +45,7 @@ export function ExploreBudgetFilter({ tab, locale, currency, nights }: {
   const activeUnit = isPricePeriod(rawUnit) || (allowTotal && rawUnit === "total") ? rawUnit : "night";
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState("");
-  const [unit, setUnit] = useState<BudgetPeriod>("night");
+  const [unit, setUnit] = useState<BudgetPeriod>(suggestedUnit);
   const title = "Budget";
   const button = active && effectiveCurrency
     ? `${tab === "people" ? "" : de ? "Bis " : "Up to "}${formatMoney(Math.round(Number(rawAmount) * 100), effectiveCurrency, true, locale)}${suffix[locale][activeUnit]}`
@@ -56,7 +60,7 @@ export function ExploreBudgetFilter({ tab, locale, currency, nights }: {
     if (effectiveCurrency && value.trim() && Number.isFinite(Number(value)) && Number(value) >= 0) {
       next.set("maxPrice", value);
       if (crossCurrency) next.set("budgetCurrency", chosenCurrency);
-      next.set("budgetUnit", unit === "total" && !allowTotal ? suggestBudgetPeriod(nights) : unit);
+      next.set("budgetUnit", unit === "total" && !allowTotal ? suggestedUnit : unit);
     }
     router.push(exploreHref(tab, next), { scroll: false });
     setOpen(false);
@@ -70,7 +74,7 @@ export function ExploreBudgetFilter({ tab, locale, currency, nights }: {
         setChosenCurrency(effectiveCurrency ?? "EUR");
         setReviewAmount(false);
         setAmount(active ? rawAmount ?? "" : "");
-        setUnit(active ? activeUnit : suggestBudgetPeriod(nights));
+        setUnit(active ? activeUnit : suggestedUnit);
         setOpen(true);
       }}>
       {button}

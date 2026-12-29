@@ -24,6 +24,7 @@ import { readHomePreferences, readHomeTypes } from "@/lib/explore-filters";
 import { RetroError } from "@/components/v6/retro-error";
 import { HomeRow } from "@/components/v6/home-row";
 import { MatchSummary } from "./match-summary";
+import { ResultCount } from "./result-count";
 import { explainShortfall, type NearMiss } from "@/lib/matching";
 import type { ResultListing } from "@/lib/search";
 import { SearchResultsMap } from "@/components/search-results-map";
@@ -259,6 +260,7 @@ export async function HomesResults({ raw, sortControl, empty, illustratedTail, l
         )}
 
         <section aria-labelledby={exact.length === 0 ? "fits" : undefined}>
+          {exact.length > 0 && <ResultCount tab="homes" count={exact.length} fits locale={locale} className="mb-1" />}
           <SectionHead id="fits" title={exact.length === 0
               ? unknown.length > 0 ? "These homes are free on your dates." : "Nothing fits those dates exactly."
               : undefined}

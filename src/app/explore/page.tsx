@@ -40,7 +40,7 @@ import { HomeRow } from "@/components/v6/home-row";
 import { PersonRow } from "@/components/v6/person-row";
 import { MatchSummary } from "@/components/explore/match-summary";
 import { ExploreSort } from "@/components/explore/sort-selector";
-import { acceptsStayLength, staysForLength, readStayLength, searchRequestsStayLength } from "@/lib/explore-stay";
+import { acceptsStayLength, stayLengthEnd, staysForLength, readStayLength, searchRequestsStayLength } from "@/lib/explore-stay";
 import { requestPeriods } from "@/lib/request-periods";
 import { LocationFilter } from "@/components/explore/location-filter";
 import { Moment } from "@/components/v6/moment";
@@ -49,6 +49,7 @@ import { currencyFor } from "@/lib/currency";
 import { ExploreBudgetFilter } from "@/components/explore/budget-filter";
 import { DetailedSearch } from "@/components/explore/detailed-search";
 import { HomesResults } from "@/components/explore/homes-results";
+import { ResultCount } from "@/components/explore/result-count";
 import { PeopleResults } from "@/components/explore/people-results";
 import { exploreHomes, homeGalleries, type ExploreHome } from "@/lib/explore";
 import { countryName, inPicked, readPicked } from "@/lib/explore-locations";
@@ -393,7 +394,8 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
         <div className="explore-budget min-w-0"><Suspense fallback={<div className="h-11" />}>
           <ExploreBudgetFilter tab={tab} locale={locale}
             currency={selectedCity && selectedCountry ? currencyFor(selectedCountry) : undefined}
-            nights={dateSelected ? toDayNumber(dateEnd) - toDayNumber(dateStart) : 0} />
+            nights={dateSelected ? toDayNumber(dateEnd) - toDayNumber(dateStart) : 0}
+            lengthNights={length ? stayLengthEnd(length.moveIn ?? today, length) - (length.moveIn ?? today) : 0} />
         </Suspense></div>
         <div className="explore-filters min-w-0"><DetailedSearch triggerClassName="explore-control justify-center gap-1" key={`${tab}-${raw.filters}`} tab={tab} label={copy.filters} locale={locale}
           initialOpen={raw.filters === "open"} scopedCountry={selectedCountry} activeCount={filterCount} /></div>
@@ -413,6 +415,8 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
 
       {cards.length > 0 ? (
         <>
+          <ResultCount tab={tab} count={cards.length} place={selectedCity} locale={locale}
+            around={radius !== null || area === "surroundings"} />
           <div className="mt-3 grid gap-4 pt-1 md:grid-cols-3 md:gap-x-6 md:gap-y-6">
             {visibleCards.map((c) => (
               <div key={c.key} className="flex min-w-0 flex-col">{c.node()}</div>

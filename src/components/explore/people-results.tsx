@@ -15,6 +15,7 @@ import { currencyFor } from "@/lib/currency";
 import { formatRange, toDayNumber, todayInBerlin } from "@/lib/dates";
 import { byFit, criteriaForListing, matchPeople, type PeopleCriteria, type PeopleMatch } from "@/lib/people-search";
 import { MatchSummary } from "./match-summary";
+import { ResultCount } from "./result-count";
 import { readStayLength, searchRequestsStayLength } from "@/lib/explore-stay";
 import { requestPeriods } from "@/lib/request-periods";
 import type { User } from "@/db/schema";
@@ -158,6 +159,7 @@ export async function PeopleResults({ raw, sortControl, viewer, searches, empty,
         {ranked.length === 0 && !offer && (
           <h2 id="people-fit" className="v6-h2">{place ? copy.noMatches("people", place) : "Nobody fits that exactly."}</h2>
         )}
+        {ranked.length > 0 && <ResultCount tab="people" count={ranked.length} fits={!offer} locale={locale} className="mb-1" />}
         {(offer || exact.length > 0) && (
           <p className="max-w-prose text-sm text-ink-muted">
             {offer
