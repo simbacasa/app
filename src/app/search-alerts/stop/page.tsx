@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { QuietScene } from "@/components/quiet-scene";
 import { currentUser } from "@/lib/session";
 import { stopSearchAlerts, validSearchAlertStopToken } from "@/lib/search-alert-consent";
 
@@ -20,6 +21,7 @@ export default async function StopSearchAlertsPage({ searchParams }: { searchPar
   const settings = <Link href="/my-posts?searchAlerts=manage#my-posts-search" className="v6-link">My Posts</Link>;
   const signInFirst = viewer ? null : " You may need to sign in first.";
   return <section className="mx-auto max-w-xl px-5 py-8">
+    <QuietScene off={done === "1"} />
     <h1 className="v6-h1 text-petrol">{done === "1" ? "Your search alerts are off." : "Turn off search alerts"}</h1>
     {done === "1" ? <p role="status" className="mt-3 text-ink-soft">You won’t get any more alerts about new homes. You can turn them on again in {settings}.{signInFirst}</p>
       : !validSearchAlertStopToken(token) ? <p role="alert" className="mt-3 text-ink-soft">This link doesn’t work any more. You can turn off your alerts in {settings}.{signInFirst}</p>
