@@ -171,8 +171,8 @@ export async function sendMembershipMail(now = new Date(), onlyUserId?: string) 
             : `We still haven’t received your renewal payment, so your paid posts are now offline. They’re saved for you. Please check your payment details. Once the payment goes through, your posts go back online if the dates still work.`)
             + `\n\nIf the payment still hasn’t gone through by ${end}, your membership ends and there’s nothing left to pay. You’re still part of the community.`;
       } else if (kind === "ended-unpaid") {
-        body = locale === "de" ? "Deine Verlängerungszahlung ist nicht eingegangen. Deine Mitgliedschaft ist deshalb beendet und du musst nichts mehr zahlen. Du bleibst Teil unserer Community. Beiträge aus der kostenlosen Startphase bleiben online."
-          : "Your renewal payment didn’t go through, so your membership has ended. There’s nothing left to pay. You’re still part of the community, and posts from our free launch stay online.";
+        body = locale === "de" ? "Deine Verlängerungszahlung ist nicht eingegangen. Deine Mitgliedschaft ist deshalb beendet und du musst nichts mehr zahlen. Du bleibst Teil unserer Community."
+          : "Your renewal payment didn’t go through, so your membership has ended. There’s nothing left to pay. You’re still part of the community.";
       } else {
         body = locale === "de"
           ? `Deine Mitgliedschaft endet am ${date}. Du bleibst Teil unserer Community.`

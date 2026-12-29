@@ -178,7 +178,7 @@ export default async function MyPostsPage({ searchParams }: { searchParams: Prom
                   : l.status === "taken" ? "Rented" : l.expired ? "Expired" : l.status === "archived" ? "Archived"
                     : l.pausedReason === "membership_expiry" && l.status === "paused" ? (language === "de" ? "Nach Mitgliedschaftsende ausgeblendet" : "Hidden after membership ended")
                     : autoPaused ? "Automatically paused" : l.status === "paused" ? "Paused by you"
-                    : l.launchEntitled ? (language === "de" ? "Aktiv · Kostenlos aus der Startphase" : "Active · Free launch post") : "Active";
+                    : "Active";
                 const dates = l.openEndedStartDay !== null ? formatOpenEnded(l.openEndedStartDay, l.minNights, language) : l.blocks.filter(block => block.endDay > today)
                   .map(block => rentalDateRange(block.startDay, block.endDay, language)).join(" · ");
                 return <ManagedPost key={l.id} kind="offer" title={l.title} href={visible ? href : undefined}
@@ -208,7 +208,7 @@ export default async function MyPostsPage({ searchParams }: { searchParams: Prom
                 const grace = status === "open" && !r.launchEntitled ? graceLabel?.("search", r.id) : null;
                 const label = status === "paused" && r.pausedReason === "membership_expiry" ? (language === "de" ? "Nach Mitgliedschaftsende ausgeblendet" : "Hidden after membership ended")
                   : autoPaused ? "Automatically paused"
-                  : status === "open" ? r.launchEntitled ? (language === "de" ? "Aktiv · Kostenlos aus der Startphase" : "Active · Free launch post") : "Active"
+                  : status === "open" ? "Active"
                   : ({ paused: "Paused by you", expired: "Expired", found: "Found", closed: "Closed", hidden: language === "de" ? "Beitrag ausgeblendet" : "Your post is currently hidden." })[status];
                 const budget = r.maxBudgetCents !== null && r.budgetPeriod
                   ? formatRate(r.maxBudgetCents, r.budgetPeriod, r.currency, language) : null;

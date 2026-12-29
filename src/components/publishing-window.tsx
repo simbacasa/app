@@ -190,7 +190,7 @@ export function PublishingWindow({ kind, entry, error, onClose, onNavigate = onC
       </RetroError>}
       {error && <RetroError>{error}</RetroError>}
       {showTuning && <TelevisionLoading caption="Opening editor..." className="grid min-h-full content-center" />}
-      {published && <PublishingSuccess kind={offer ? "offer" : "search"} postId={published} publicSharing={publishedPublicly} launchPost={Boolean(ready?.freePosting)} onNavigate={onNavigate} />}
+      {published && <PublishingSuccess kind={offer ? "offer" : "search"} postId={published} publicSharing={publishedPublicly} onNavigate={onNavigate} />}
       {footer && createPortal(ready && !published ? <>
         {/* The status shares the buttons' row. Only a failure needs a line of its own. */}
         <div className={`flex items-stretch justify-between gap-1 sm:gap-2 ${failed ? "flex-wrap" : ""}`}>
@@ -222,11 +222,10 @@ export function PublishingWindow({ kind, entry, error, onClose, onNavigate = onC
   );
 }
 
-export function PublishingSuccess({ kind, postId, publicSharing, launchPost, onNavigate }: {
+export function PublishingSuccess({ kind, postId, publicSharing, onNavigate }: {
   kind: PublishingKind;
   postId: number;
   publicSharing?: boolean;
-  launchPost?: boolean;
   onNavigate?: () => void;
 }) {
   const offer = kind === "offer";
@@ -239,7 +238,6 @@ export function PublishingSuccess({ kind, postId, publicSharing, launchPost, onN
       <MyPostsLink className="btn btn-secondary" onNavigate={onNavigate}>My Posts</MyPostsLink>
     </>}>
       <p>{offer ? "Your home is now on the NoticeGlobe." : "The community can now see what kind of home you're looking for."}</p>
-      {launchPost && <p>It stays free, even after our free launch.</p>}
     </CompletionBody>
     <div className="flex justify-center px-4 pb-4">
       <ShareOwnPost kind={kind} id={postId} title={offer ? "Share your home offer" : "Share your home search"} isPublic={Boolean(publicSharing)} />
