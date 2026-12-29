@@ -6,7 +6,7 @@ import { useState } from "react";
 import { claimNote } from "@/lib/stay-claim-copy";
 import { KeysScene } from "./keys-scene";
 import { HomePicker, type Choice } from "./member-picker";
-import { datesReady, StayDateFields } from "./stay-date-fields";
+import { datesReady, NO_DATES, StayPeriodFields } from "./stay-date-fields";
 import { RetroDialog } from "./v6/retro-dialog";
 import { RetroError } from "./v6/retro-error";
 
@@ -15,20 +15,20 @@ export function RecordOwnStay() {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [home, setHome] = useState<Choice | null>(null);
-  const [dates, setDates] = useState({ startsOn: "", endsOn: "" });
+  const [dates, setDates] = useState([NO_DATES]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
 
   function close() {
-    setOpen(false); setHome(null); setDates({ startsOn: "", endsOn: "" }); setError(""); setNote("");
+    setOpen(false); setHome(null); setDates([NO_DATES]); setError(""); setNote("");
   }
   async function save() {
     if (home?.kind !== "member") return;
     setBusy(true); setError("");
     try {
       const response = await fetch("/api/stay-claims", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ listing: home.id, ...dates }) });
+        body: JSON.stringify({ listing: home.id, periods: dates }) });
       const body = await response.json().catch(() => null);
       if (!response.ok) { setError(body?.error ?? "That didn’t go through. Try again."); return; }
       setNote(claimNote(body.claim));
@@ -48,14 +48,14 @@ export function RecordOwnStay() {
     {open && <RetroDialog title="Your stay" onClose={close} busy={busy} writing={!note} lockScroll footer={<div className="btn-row">
       {note ? <button type="button" className="btn btn-primary" onClick={close}>Done</button> : <>
         <button type="button" className="btn btn-secondary" disabled={busy} onClick={close}>Cancel</button>
-        <button type="button" className="btn btn-primary" disabled={busy || !home || !datesReady(dates)} onClick={() => void save()}>{busy ? "Sending…" : "Ask the host"}</button>
+        <button type="button" className="btn btn-primary" disabled={busy || !home || !dates.every(period => datesReady(period))} onClick={() => void save()}>{busy ? "Sending…" : "Confirm with host"}</button>
       </>}
     </div>}>
       {note ? <p role="status">{note}</p> : <>
         <KeysScene picked={home !== null} />
         <p className="mb-3 text-sm text-ink-soft">We’ll ask your host to confirm it. Then you can both write a review after the stay.</p>
         <HomePicker choice={home} onChoose={setHome} outside={false} />
-        <StayDateFields className="mt-4" value={dates} onChange={setDates} />
+        <StayPeriodFields className="mt-4" value={dates} onChange={next => { setDates(next); setError(""); }} />
         {error && <RetroError className="mt-3">{error}</RetroError>}
       </>}
     </RetroDialog>}

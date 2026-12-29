@@ -100,6 +100,12 @@ Decided by Boris on 28 Dec 2026. The code is in `src/lib/stay-claims.ts`, `src/l
 
 - **"Whose home is it?"** is asked when a member marks a search as found. They pick a home they asked about, search by the host's
   name or @username, or choose "Someone outside SimbaCasa". A guest without a search uses "Add your stay" on My Posts.
+  Homes are listed under the member who shares them, so the guest finds the person first and then chooses the home. The photo of a home
+  that is offline shows only to a guest who was in touch about it.
+- **A stay in several parts** at the same home goes in at once with "Add other dates" (Boris, 29 Dec 2026). The host confirms all dates
+  together and can put them right first. They share one arrangement, so each side writes one review, after the last dates. When the
+  guest repeats dates we already know, the host is only asked about the new ones. When the host records one part themselves, the other
+  parts stay open.
 - **The host confirms.** Until then it is a row in `stay_claims`, never in `stays`, so it doesn't count and can't be reviewed. Otherwise
   anyone could claim a stay and review a stranger. The host can put the dates right first. A yes records the stay like any other and
   takes the nights out of the offer. If the host records the same stay the usual way, the guest's request is settled with it.

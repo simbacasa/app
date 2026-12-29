@@ -18,8 +18,7 @@ export default async function StayClaimPage({ params }: { params: Promise<{ id: 
   // The guest took it back or corrected it, so an older message leads to what is open now.
   if (!claim) redirect("/my-posts");
   if (claim.state === "confirmed") redirect(claim.arrangement ? `/experiences/${claim.arrangement}` : "/my-posts");
-  const [only] = claim.periods.length === 1 ? claim.periods : [];
   return <StayClaimWindow id={claim.id} asHost={claim.asHost} name={claim.name} image={claim.image} title={claim.title} state={claim.state}
     declinedByHost={claim.declinedByHost} canAskTeam={claim.canAskTeam} openEnded={claim.openEnded} over={claimIsOver(claim.periods)} dates={formatClaimPeriods(claim.periods)}
-    change={only ? { startsOn: fromDayNumber(only.startDay), endsOn: only.endDay === null ? "" : fromDayNumber(only.endDay) } : null} />;
+    change={claim.periods.map(({ startDay, endDay }) => ({ startsOn: fromDayNumber(startDay), endsOn: endDay === null ? "" : fromDayNumber(endDay) }))} />;
 }

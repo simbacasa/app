@@ -3,11 +3,11 @@ import { z } from "zod";
 import { onStayClaimForTeam, syncListingPost } from "@/lib/bot";
 import { authErrorResponse, requireApprovedMember } from "@/lib/session";
 import { awaitingMarketplaceAdmission } from "@/lib/onboarding-progress";
-import { askTeam, claimPeriod, confirmClaim, declineClaim, StayClaimError, withdrawClaim } from "@/lib/stay-claims";
+import { askTeam, claimPeriods, confirmClaim, declineClaim, StayClaimError, withdrawClaim } from "@/lib/stay-claims";
 import { tellAboutClaim } from "@/lib/stay-claim-news";
 
 const change = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("confirm"), startsOn: z.string().optional(), endsOn: z.string().optional() }),
+  z.object({ action: z.literal("confirm"), startsOn: z.string().optional(), endsOn: z.string().optional(), periods: z.array(z.unknown()).optional() }),
   z.object({ action: z.literal("decline") }),
   z.object({ action: z.literal("ask-team"), note: z.string().trim().max(1000).default("") }),
   z.object({ action: z.literal("withdraw") }),
@@ -25,8 +25,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     if (!input.success) return refused("Please check your answer.", 400);
     switch (input.data.action) {
       case "confirm": {
-        const { startsOn, endsOn } = input.data;
-        const result = await confirmClaim(id, { host: member.id }, startsOn ? claimPeriod(startsOn, endsOn) : undefined);
+        const { startsOn, periods } = input.data;
+        const result = await confirmClaim(id, { host: member.id }, startsOn || periods ? claimPeriods(input.data) : undefined);
         if (result.status === "missing") return new Response(null, { status: 404 });
         if (result.status === "move-out") return refused("Add the move-out day.", 400);
         if (result.status === "overlap") return refused("These dates overlap with a stay already recorded for this home.");
