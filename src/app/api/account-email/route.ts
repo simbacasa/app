@@ -1,5 +1,6 @@
 import { accountEmailDeliveryAvailable } from "@/lib/billing-email";
 import { accountEmailInput, accountEmailRefused, requestAccountEmail, sendAccountEmailLink } from "@/lib/account-email";
+import { passesBotCheck } from "@/lib/bot-check";
 import { authErrorResponse, requireUser } from "@/lib/session";
 
 export async function POST(request: Request) {
@@ -8,6 +9,7 @@ export async function POST(request: Request) {
     const body = await request.json().catch(() => null);
     const parsed = accountEmailInput.safeParse(body?.email);
     if (!parsed.success) return Response.json({ code: "invalid" }, { status: 400 });
+    if (!await passesBotCheck(body.botCheck)) return Response.json({ code: "bot-check" }, { status: 403 });
     const result = await requestAccountEmail(user.id, parsed.data);
     if (result.status === "unavailable") return Response.json({ code: "unavailable" }, { status: 409 });
     if (result.status === "wait") return Response.json({ code: "wait" }, { status: 429 });

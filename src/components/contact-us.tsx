@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { PixelScene } from "@/components/pixel-scene";
 import { RetroDialog } from "@/components/v6/retro-dialog";
 import { RetroError } from "@/components/v6/retro-error";
+import { botCheckToken } from "@/lib/bot-check-browser";
 import { CONTACT_SCENE_HEIGHT, CONTACT_SCENE_MIN_WIDTH, CONTACT_SCENE_SENT, CONTACT_SCENE_WAITING, drawContactScene } from "@/lib/contact-scene";
 import { supportTopicKeys, supportTopics, type SupportContext, type SupportTopic } from "@/lib/support-topics";
 
@@ -48,6 +49,7 @@ function ContactWindow({ email, topic, context, onClose }: {
       .catch(() => undefined);
     return () => controller.abort();
   }, [email]);
+  const checkBox = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string>();
@@ -58,8 +60,9 @@ function ContactWindow({ email, topic, context, onClose }: {
     setBusy(true);
     setError(undefined);
     try {
+      const botCheck = await botCheckToken(checkBox.current);
       const response = await fetch("/api/support", { method: "POST",
-        headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...fields, id, context }) });
+        headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...fields, id, context, botCheck }) });
       if (response.ok) setSent(true);
       else {
         const body = await response.json().catch(() => null);
@@ -108,6 +111,7 @@ function ContactWindow({ email, topic, context, onClose }: {
           </label>
           <label hidden>Website<input name="website" tabIndex={-1} autoComplete="off" /></label>
         </fieldset>
+        <div ref={checkBox} />
         {error && <RetroError>{error}</RetroError>}
       </form>}
   </RetroDialog>;
