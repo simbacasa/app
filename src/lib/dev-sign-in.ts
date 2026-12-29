@@ -12,7 +12,10 @@ import type { BetterAuthPlugin } from "better-auth";
 import { z } from "zod";
 import { timingSafeEqual } from "node:crypto";
 
-/** Seed members from scripts/seed.ts, chosen to cover the cases worth trying. */
+/**
+ * Seed members from scripts/seed.ts, chosen to cover the cases worth trying. Hana, Ivo and Juno
+ * exist only on staging (scripts/staging-test-applicants.mjs). Missing accounts aren't offered.
+ */
 export const DEV_TEST_MEMBERS = [
   { id: "u_anna", label: "Anna", note: "Admin" },
   { id: "u_cleo", label: "Cleo", note: "Approved member" },
@@ -21,6 +24,9 @@ export const DEV_TEST_MEMBERS = [
   { id: "u_eli", label: "Eli", note: "Approved member · no Telegram handle" },
   { id: "u_finn", label: "Finn", note: "Waiting for review" },
   { id: "u_gil", label: "Gil", note: "Start onboarding" },
+  { id: "u_hana", label: "Hana", note: "In the middle of an application" },
+  { id: "u_ivo", label: "Ivo", note: "ID photos not accepted" },
+  { id: "u_juno", label: "Juno", note: "No invitation" },
 ] as const;
 
 export const LOCAL_OFFER_TEST_MEMBERS = [
