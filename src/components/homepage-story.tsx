@@ -312,7 +312,7 @@ export function HomepageStory({ action = null, needsInvitation = false, invitati
   }, [invited]);
 
   const title = invitation ? "Come on in." : needsInvitation ? "Know someone in the community?" : "You're nearly home.";
-  const lead = invitation ? `${invitation.inviter ? `${invitation.inviter}’s` : "Your"} invitation got you to the door. Next comes a short application and an identity check.`
+  const lead = invitation ? `${invitation.inviter ? `${invitation.inviter}’s` : "Your"} invitation got you here. Connect through Telegram and apply to join SimbaCasa.`
     : needsInvitation ? "Ask them to invite you." : action?.message;
 
   const doorLinkText = `font-retro text-petrol ${invited ? "text-base sm:text-lg" : "text-lg"}`, doorLink = `v6-link inline-flex min-h-11 items-center ${doorLinkText}`;
