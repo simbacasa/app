@@ -6,7 +6,7 @@ import { Fragment, useEffect, useRef, type ReactNode } from "react";
 import { HouseRulesTrigger } from "@/components/house-rules-dialog";
 import { WindowTitleBar } from "@/components/v6/window-title-bar";
 import { pageScrollRegion } from "@/lib/app-scroll";
-import { drawStoryScene, STORY_DOOR, STORY_ROUTE, STORY_SCENE_HEIGHT, type StoryArt } from "@/lib/story-scene";
+import { drawStoryScene, STORY_DOOR, STORY_ROUTE, STORY_SCENE_HEIGHT, STORY_STOPS, type StoryArt } from "@/lib/story-scene";
 import styles from "./homepage-story.module.css";
 
 /** `more` is only for invited people, who may not know SimbaCasa yet. */
@@ -58,6 +58,9 @@ export function HomepageStory({ action = null, needsInvitation = false, invitati
     // On the homepage the first drawing already follows below the globe. An invitation has the first screen to itself.
     const early = invited ? null : chapters[0];
     const opening = section.querySelector<HTMLElement>("[data-opening]");
+    // One thing at a time: nothing in the strip moves while a stop is read. ?walk=before shows the earlier version, only while developing.
+    const calm = invited && !(process.env.NODE_ENV === "development" && new URLSearchParams(location.search).get("walk") === "before");
+    section.toggleAttribute("data-calm", calm);
     const still = matchMedia("(prefers-reduced-motion: reduce)");
     const arrivals = chapters.map((element): Arrival => {
       const steps = (["title", "text", "pop"] as const).flatMap(part => {
@@ -101,9 +104,9 @@ export function HomepageStory({ action = null, needsInvitation = false, invitati
       /** The free space below a stop, which the next one may use. */
       let below = opening ? opening.offsetTop + opening.offsetHeight - (opening.lastElementChild as HTMLElement).offsetTop - (opening.lastElementChild as HTMLElement).offsetHeight : 0;
       for (const chapter of chapters) {
-        // Read from the layout, because a window that hasn't popped up yet is drawn tiny.
-        const parts = [...chapter.firstElementChild!.children] as HTMLElement[];
-        const tall = Math.max(...parts.map(part => part.offsetTop + part.offsetHeight)) - Math.min(...parts.map(part => part.offsetTop)) + 40;
+        const parts = [...chapter.firstElementChild!.children] as HTMLElement[], boxes = parts.map(part => part.getBoundingClientRect());
+        // The window at the door is measured in the layout, because it is drawn smaller until it has popped up.
+        const tall = 40 + (chapter.dataset.chapter === "door" ? parts[0].offsetHeight : Math.max(...boxes.map(box => box.bottom)) - Math.min(...boxes.map(box => box.top)));
         // A chapter stands still for a moment while the lion walks on, but only where all of it fits.
         chapter.toggleAttribute("data-hold", !still.matches && tall <= room);
         // On an invitation the stops move together, so the next one shows up while the last one is leaving.
@@ -123,6 +126,17 @@ export function HomepageStory({ action = null, needsInvitation = false, invitati
       for (const arrival of arrivals) {
         arrival.top = top(arrival.element);
         arrival.stay = arrival.element.offsetHeight - arrival.inner.offsetHeight - (parseFloat(getComputedStyle(arrival.inner).top) || 0);
+      }
+      if (calm) {
+        path = [[0, 60]];
+        let from = 60, leaves = 0;
+        for (const chapter of chapters) {
+          const to = STORY_STOPS[chapter.dataset.chapter as keyof typeof STORY_STOPS], start = top(chapter);
+          path.push([Math.min(leaves + room * 0.08, start - 40), from], [start - room * 0.1, to]);
+          from = to;
+          leaves = Math.max(start, start + chapter.offsetHeight - room);
+        }
+        return;
       }
       path = [[top(section) - height, 6]];
       for (const chapter of chapters) {
@@ -221,10 +235,11 @@ export function HomepageStory({ action = null, needsInvitation = false, invitati
         there = x >= STORY_DOOR - 1 ? there + seconds : 0;
       }
       skipButton.hidden = x > 1850;
-      const key = still.matches ? `${x} ${view} ${zoom}` : "";
+      const resting = still.matches || (calm && !moving && rest > 1 && (there === 0 || there > 5));
+      const key = resting ? `${x} ${view} ${zoom}` : "";
       if (key && key === painted) return;
       painted = key;
-      drawStoryScene(context, art, view, zoom, { x, moving, right: still.matches || right, stride, rest, there, letter: invited, time: still.matches ? 0 : now / 1000 });
+      drawStoryScene(context, art, view, zoom, { x, moving, right: still.matches || right, stride, rest, there, letter: invited, time: still.matches || (calm && there === 0) ? 0 : now / 1000 });
     }
 
     let ready = false, visible = false, stopped = false;
