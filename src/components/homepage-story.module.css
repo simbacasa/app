@@ -84,6 +84,8 @@
 .cards { display: flex; justify-content: center; padding-block: 1rem 0.5rem; text-align: start; }
 .cards > li { inline-size: 14.5rem; transform-origin: 50% 100%; rotate: -9deg; }
 .cards > li + li { margin-inline-start: -3.25rem; rotate: 9deg; }
+@media (min-width: 43.8125rem) and (min-height: 50rem) { .cards { zoom: 1.25; } }
+@media (min-width: 43.8125rem) and (min-height: 66rem) { .cards { zoom: 1.5; } }
 .cards [data-postcard-meta] { display: none; }
 .cards article { box-shadow: 3px 4px 0 rgb(16 38 36 / 18%); }
 
