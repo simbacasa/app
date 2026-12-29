@@ -330,7 +330,7 @@ export function HomepageStory({ action = null, needsInvitation = false, invitati
           <div className={`${styles.inner} ${styles.peek}`}>
             <div>
               <h2 className={`v6-display text-petrol ${styles.title}`}><Words part="title" text="Take a peek inside." /></h2>
-              <p className={styles.lead}><Words part="text" text="Someone has a sunny apartment to share. Nina is looking for a kitchen to cook in." /></p>
+              <p className={styles.lead}><Words part="text" text="Some have a home to share, some are looking for one. Sooner or later, most of us are both." /></p>
             </div>
             <ul className={styles.cards}>{invitation.examples.map((card, n) => <li key={n} data-arrives="pop">{card}</li>)}</ul>
           </div>
