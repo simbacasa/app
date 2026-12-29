@@ -7,6 +7,7 @@ import { BackChevron, backLinkClass } from "@/components/v6/back-link";
 import { RetroError } from "@/components/v6/retro-error";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { signIn } from "@/lib/auth-client";
+import { inTelegramBrowser, signInInTelegramBrowser } from "@/lib/telegram-browser-sign-in";
 
 interface TestMember { id: string; label: string; note: string }
 
@@ -28,6 +29,7 @@ export function SignInForm({ telegram, testMembers, testCodeRequired, next, erro
   const [testError, setTestError] = useState<string | null>(null);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
+  const [stuck, setStuck] = useState(false);
   const [explaining, setExplaining] = useState(false);
   const started = useRef(false);
 
@@ -38,8 +40,21 @@ export function SignInForm({ telegram, testMembers, testCodeRequired, next, erro
 
   const continueWithTelegram = useCallback(async () => {
     setError(null);
+    setStuck(false);
     setBusy(true);
+    let slow: number | undefined;
     try {
+      if (inTelegramBrowser()) {
+        // Telegram gives no sign when its question doesn't open, so offer another way after a while.
+        slow = window.setTimeout(() => { setStuck(true); setBusy(false); }, 8_000);
+        const outcome = await signInInTelegramBrowser();
+        if (outcome === "signed-in") {
+          window.location.assign(next);
+          return;
+        }
+        if (outcome === "failed") setError(telegramError);
+        if (outcome !== "unsupported") return;
+      }
       const result = await signIn.social({
         provider: "telegram", callbackURL: next, errorCallbackURL: errorReturn,
       });
@@ -47,6 +62,7 @@ export function SignInForm({ telegram, testMembers, testCodeRequired, next, erro
     } catch {
       setError(telegramError);
     } finally {
+      window.clearTimeout(slow);
       setBusy(false);
     }
   }, [next, errorReturn, telegramError]);
@@ -112,6 +128,10 @@ export function SignInForm({ telegram, testMembers, testCodeRequired, next, erro
             : (de ? "Die Telegram-Anmeldung ist gerade nicht verfügbar. Versuch es bitte später noch einmal." : "Telegram sign-in is unavailable right now. Please try again shortly.")}
         </Notification>
       )}
+      {stuck && !error && <Notification tone="info" className="mt-3 text-left">
+        {de ? "Passiert nichts? Öffne diese Seite in deinem normalen Browser, zum Beispiel Safari oder Chrome, und melde dich dort an."
+          : "Nothing happening? Open this page in your usual browser, such as Safari or Chrome, and sign in there."}
+      </Notification>}
       {error && telegram && <RetroError className="mt-3 text-left">{error}</RetroError>}
 
       {children}

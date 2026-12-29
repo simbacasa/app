@@ -81,6 +81,16 @@ describe.skipIf(!hasTestDatabase)("Telegram sign-in", () => {
     const back = await send(`/callback/telegram?code=code&state=${encodeURIComponent(telegram.searchParams.get("state")!)}`, cookies(start));
     return { location: back.headers.get("location"), cookie: cookies(back) };
   }
+  /** What Telegram's script hands over inside Telegram's own browser. */
+  const telegramToken = (forNonce: string) => new SignJWT({ id: 990042, name: "Test Member", preferred_username: username, nonce: forNonce })
+    .setProtectedHeader({ alg: "RS256", kid: "telegram" }).setIssuer(TELEGRAM).setAudience("4242")
+    .setSubject(subject).setIssuedAt().setExpirationTime("1h").sign(signingKeys.privateKey);
+  async function askInTelegramBrowser() {
+    const start = await send("/telegram/browser-sign-in", "", {});
+    return { ...await start.clone().json() as { clientId: string; nonce: string }, cookie: cookies(start) };
+  }
+  const answerInTelegramBrowser = (cookie: string, token: string, given?: string) =>
+    send("/sign-in/social", cookie, { provider: "telegram", idToken: { token, nonce: given } });
   async function openPage(cookie: string) {
     pageHeaders = new Headers({ cookie });
     const { currentUser } = await import("@/lib/session");
@@ -139,6 +149,34 @@ describe.skipIf(!hasTestDatabase)("Telegram sign-in", () => {
     expect(location).toContain("error=");
     expect(cookie).not.toContain("session_token=ey");
     expect(await openPage(cookie)).toBeNull();
+    expect(await members()).toHaveLength(0);
+  });
+
+  it("opens the same account from Telegram's own browser", async () => {
+    await signIn();
+    const [member] = await members();
+    username = "new_name";
+    const { clientId, nonce: code, cookie } = await askInTelegramBrowser();
+    expect(clientId).toBe("4242");
+    const response = await answerInTelegramBrowser(cookie, await telegramToken(code), code);
+    expect(response.status).toBe(200);
+    expect((await openPage(cookies(response)))?.id).toBe(member.id);
+    const after = await members();
+    expect(after).toHaveLength(1);
+    expect(after[0].telegram_handle).toContain("new_name");
+    expect(response.headers.getSetCookie().some(value => value.includes("telegram_browser_sign_in=;") && value.includes("Max-Age=0"))).toBe(true);
+  });
+
+  it("refuses a Telegram token from another attempt, without a code or not signed by Telegram", async () => {
+    const first = await askInTelegramBrowser();
+    const second = await askInTelegramBrowser();
+    const token = await telegramToken(first.nonce);
+    expect((await answerInTelegramBrowser("", token, first.nonce)).status).toBe(401);
+    expect((await answerInTelegramBrowser(second.cookie, token, first.nonce)).status).toBe(401);
+    expect((await answerInTelegramBrowser(second.cookie, token, second.nonce)).status).toBe(401);
+    expect((await answerInTelegramBrowser(first.cookie, token)).status).toBe(401);
+    signingKeys = await generateKeyPair("RS256") as CryptoKeyPair;
+    expect((await answerInTelegramBrowser(first.cookie, await telegramToken(first.nonce), first.nonce)).status).toBe(401);
     expect(await members()).toHaveLength(0);
   });
 });

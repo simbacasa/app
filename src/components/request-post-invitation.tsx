@@ -3,6 +3,7 @@
 import { useRef, useState, type FormEvent } from "react";
 import { botCheckToken } from "@/lib/bot-check-browser";
 import { signIn } from "@/lib/auth-client";
+import { inTelegramBrowser, signInInTelegramBrowser } from "@/lib/telegram-browser-sign-in";
 import type { SharedPostKind } from "@/lib/shared-posts";
 import { HelloScene } from "./hello-scene";
 import { backLinkClass, BackChevron } from "./v6/back-link";
@@ -37,12 +38,26 @@ export function RequestPostInvitation({ kind, postId, telegram, asking, returned
     setBusy(true);
     setError("");
     const here = `/share/${kind}/${postId}`;
+    let slow: number | undefined;
     try {
+      if (inTelegramBrowser()) {
+        // Telegram gives no sign when its question doesn't open, so offer another way after a while.
+        slow = window.setTimeout(() => {
+          setError("Nothing happening? Ask by email or open this page in your usual browser.");
+          setBusy(false);
+        }, 8_000);
+        const outcome = await signInInTelegramBrowser();
+        if (outcome === "signed-in") return window.location.assign(`${here}?ask=1`);
+        if (outcome === "failed") throw new Error();
+        if (outcome === "declined") return setBusy(false);
+      }
       const result = await signIn.social({ provider: "telegram", callbackURL: `${here}?ask=1`, errorCallbackURL: `${here}?ask=failed` });
       if (result.error) throw new Error();
     } catch {
       setError("We couldn’t connect to Telegram. Please try again.");
       setBusy(false);
+    } finally {
+      window.clearTimeout(slow);
     }
   }
 
