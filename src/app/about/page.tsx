@@ -72,9 +72,10 @@ export default async function AboutPage() {
               <p>As SimbaCasa grows, so does the way we connect. With a home of our own, we want to make finding and sharing homes easier while keeping the spirit that brought us together in the first place.</p>
             </div>
           </div>
-          <figure className="min-w-0 px-1 md:-translate-y-3">
+          {/* On phones the drawing opens the page. It is small enough for the title and first lines to fit below it. */}
+          <figure className="min-w-0 px-1 max-md:order-first max-md:-mb-2.5 max-md:mx-auto max-md:w-[min(100%,18.5rem)] md:-translate-y-3">
             <Image src="/about/berlin-dinner-graphite.webp" width={1536} height={1024}
-              sizes="(max-width: 767px) calc(100vw - 48px), (max-width: 1152px) 44vw, 488px"
+              sizes="(max-width: 767px) 288px, (max-width: 1152px) 44vw, 488px"
               alt="Friends sharing a meal by an open window overlooking hills."
               className="h-auto w-full" loading="eager" />
           </figure>
