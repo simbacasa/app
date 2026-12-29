@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata = {
   title: "About · SimbaCasa",
-  description: "Born in Berlin, SimbaCasa is a home-sharing community with around 17,000 people. This website is our community’s new digital home.",
+  description: "Born in Berlin, SimbaCasa is a home-sharing community with over 17,000 people. This website is our community’s new digital home.",
 };
 
 // The last value moves each drawing to the middle of its square, because their transparent edges differ.
@@ -59,7 +59,7 @@ export default function AboutPage() {
             <h1 id="about-story" className="v6-display mt-2 text-balance text-petrol !text-[clamp(2rem,1.35rem+3vw,3.25rem)]">A shared idea of home.</h1>
             <div className={`mt-6 max-w-[55ch] space-y-3 ${editorialBody}`}>
               <p>SimbaCasa began with a simple idea: what if finding a home could happen through a community rather than an anonymous marketplace?</p>
-              <p>What started as a small group in Berlin grew organically into a community of around 17,000 people, opening their doors and helping each other find a place to call home.</p>
+              <p>What started as a small group in Berlin grew organically into a community of over 17,000 people, opening their doors and helping each other find a place to call home.</p>
               <p>Today, our community extends far beyond Berlin, connecting people and homes across the world.</p>
               <p>As SimbaCasa grows, so does the way we connect. With a home of our own, we want to make finding and sharing homes easier while keeping the spirit that brought us together in the first place.</p>
             </div>
