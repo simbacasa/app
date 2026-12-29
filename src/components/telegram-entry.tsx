@@ -23,12 +23,11 @@ type EntryProps = {
 };
 
 export function TelegramEntry({ next, errorReturn, failed, children, de = false, invited = false, embedded = false, groupEntry = false, autoStart = false, comingHome = false, inviterName = null }: EntryProps & { embedded?: boolean; invited?: boolean; inviterName?: string | null }) {
-  if (invited && !embedded && !de) {
-    const signIn = (start: boolean) => <Suspense fallback={<p role="status">Loading sign-in options…</p>}>
-      <TelegramEntryForm next={next} errorReturn={errorReturn} failed={failed} explainMessages autoStart={start} invitationDesign />
-    </Suspense>;
-    return <InvitationLanding inviter={inviterName} signIn={signIn(autoStart)} signInAtDoor={signIn(false)}>{children}</InvitationLanding>;
-  }
+  if (invited && !embedded && !de) return <InvitationLanding inviter={inviterName} signIn={
+    <Suspense fallback={<p role="status">Loading sign-in options…</p>}>
+      <TelegramEntryForm next={next} errorReturn={errorReturn} failed={failed} explainMessages autoStart={autoStart} invitationDesign />
+    </Suspense>
+  }>{children}</InvitationLanding>;
   const Heading = embedded ? "h3" : "h1";
   const content = (
     <>

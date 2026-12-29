@@ -38,7 +38,7 @@ const clamp = (value: number, min: number, max: number) => Math.max(min, Math.mi
 export function HomepageStory({ action = null, needsInvitation = false, invitation }: {
   action?: { label: string; href: string; message: string } | null;
   needsInvitation?: boolean;
-  /** For someone with an invite link: what they see first and the sign-in at the door. The lion carries their letter. */
+  /** For someone with an invite link: what they see first, and the sign-in at the door. The lion carries their letter. */
   invitation?: { inviter: string | null; opening: ReactNode; signIn: ReactNode };
 }) {
   const invited = Boolean(invitation);
@@ -190,7 +190,7 @@ export function HomepageStory({ action = null, needsInvitation = false, invitati
         rest = moving ? 0 : rest + seconds;
         there = x >= STORY_DOOR - 1 ? there + seconds : 0;
       }
-      skipButton.hidden = x > 1850 || (invited && x < 60);
+      skipButton.hidden = x > 1850;
       const key = still.matches ? `${x} ${view} ${zoom}` : "";
       if (key && key === painted) return;
       painted = key;
@@ -219,7 +219,11 @@ export function HomepageStory({ action = null, needsInvitation = false, invitati
       image.src = src;
       art[name as keyof StoryArt] = image;
       return image.decode();
-    })).then(() => { if (stopped) return; ready = true; arrive(scrolled(), 0, true); run(); }, () => { strip.hidden = true; });
+    })).then(() => { if (stopped) return; 
+      // The chapters have their height only now, so a direct link to the door goes there again.
+      if (location.hash === "#door") section.querySelector("#door")?.scrollIntoView();
+      ready = true; arrive(scrolled(), 0, true); run();
+    }, () => { strip.hidden = true; });
 
     return () => {
       stopped = true;
@@ -246,7 +250,7 @@ export function HomepageStory({ action = null, needsInvitation = false, invitati
     <section id="principles" ref={story} aria-label="Our story" className={styles.story}>
       {invitation && <div className={styles.opening}>
         {invitation.opening}
-        <button type="button" onClick={() => goTo("home")} className="v6-link inline-flex min-h-11 cursor-pointer items-center font-retro text-xl text-petrol">See what we’re about</button>
+        <button type="button" onClick={() => goTo("home")} className="btn btn-primary !min-h-12">Come along</button>
       </div>}
       {CHAPTERS.map(({ id, title, text, image }, i) => (
         <div key={id} data-chapter={id} data-first={i === 0 || undefined} className={styles.chapter}>
@@ -263,7 +267,7 @@ export function HomepageStory({ action = null, needsInvitation = false, invitati
         </div>
       ))}
 
-      <div data-chapter="door" className={styles.chapter}>
+      <div id={invited ? "door" : undefined} data-chapter="door" className={styles.chapter}>
         <div className={`${styles.inner} ${styles.door}`}>
           <div className={styles.window}>
             <WindowTitleBar label="Welcome to SimbaCasa" className="landing-welcome-title" />

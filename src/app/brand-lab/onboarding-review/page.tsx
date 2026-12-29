@@ -70,7 +70,7 @@ export default async function OnboardingReview({ searchParams }: {
       </details>
       <Link className="v6-link" href={`?state=${state}&lang=${de ? "en" : "de"}`}>{de ? "English" : "Deutsch"}</Link>
     </div>
-    {state === "invitation" && !de ? <InvitationLanding inviter={null} signIn={<Link className="btn btn-primary" href={review("regular")}>Connect Telegram</Link>} signInAtDoor={<Link className="btn btn-primary" href={review("regular")}>Connect Telegram</Link>} /> :
+    {state === "invitation" && !de ? <InvitationLanding inviter={null} signIn={<Link className="btn btn-primary" href={review("regular")}>Connect Telegram</Link>} /> :
       state === "identity" && !de ? <ApplicationIdentityIntro href={review("pending")} /> :
       state === "identity-provider" ? <div inert><HostedIdentityWindow
         choices={{ attempt: undefined, request: undefined, stripe: true, didit: true, canSwitch: false, limit: null }}
