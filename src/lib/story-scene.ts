@@ -1,8 +1,9 @@
 import { drawHouse, drawKey, drawLetter, drawLion, type LionPose } from "./scene-objects";
-import { drawGoldenHeart } from "./support-scene";
 
 /** The walk on the homepage: Berlin, the savanna, a street and the house with the door. All numbers are drawn pixels. */
-export const STORY_SCENE_HEIGHT = 90;
+export const STORY_SCENE_HEIGHT = 82;
+/** The drawings are 90 high. The strip leaves out the top of the sky. */
+const SKY = 90 - STORY_SCENE_HEIGHT;
 /** Where the lion stops at the door. */
 export const STORY_DOOR = 2070;
 /** Between which places the lion walks while a chapter is on the screen. */
@@ -96,7 +97,7 @@ export function drawStoryScene(c: CanvasRenderingContext2D, art: StoryArt, view:
     c.restore();
   }
 
-  c.setTransform(zoom, 0, 0, zoom, 0, 0);
+  c.setTransform(zoom, 0, 0, zoom, 0, -SKY * zoom);
   c.imageSmoothingEnabled = false;
   sky(cam + view / 2);
   // The sun goes down as you walk.
@@ -121,18 +122,20 @@ export function drawStoryScene(c: CanvasRenderingContext2D, art: StoryArt, view:
 
   // The pride walks along for a while, then stays in the savanna and watches the lion go on.
   pride.forEach(([home, gap, stay, she], i) => {
-    const x = clamp(lionX - gap, home, stay), walks = moving && x > home && x < stay;
+    // On a wide screen they wait out of sight and come to meet the lion.
+    const away = Math.max(0, view + 30 - pride[0][0]) * clamp((500 - lionX) / 250);
+    const x = clamp(lionX - gap, home, stay) + away, walks = moving && (x > home && x < stay || away > 0 && lionX > 250);
+    if (away) { leo(x, 76, walks ? "walk" : "sit", !right && walks, walks ? stride + i * .13 : t + i * .3, she); return; }
     leo(x, x > home ? FEET - 1 : 76, walks ? "walk" : "sit", x > home ? (x < stay ? right : true) : lionX > home, walks ? stride + i * .13 : t + i * .3, she);
   });
 
   let pose: LionPose = moving ? "walk" : rest > .5 ? "sit" : "stand";
   if (there) {
     const out = clamp((there - .5) / 1.1), give = clamp((there - 2) / .6), hostX = W.house + mix(82, 53, out);
-    if (there > .5) leo(hostX, FEET, out < 1 ? "walk" : there < 3 ? "stand" : "sit", false, t, true);
+    if (there > .5) leo(hostX, FEET, out < 1 ? "walk" : there < 3 ? "stand" : "sit", false, t);
     pose = there < 3 ? "stand" : "sit";
     leo(lionX, FEET, pose, true, t);
     if (there > .5) { const low = there < 3 ? 15 : 13, from = hostX - 8, to = lionX + 33; drawLetter(c, mix(from, to, give) - cam, FEET - low - Math.sin(Math.PI * give) * 6); }
-    if (there > 3) drawGoldenHeart(c, Math.round(W.house + 40 - cam), 44 - Math.round(clamp((there - 3) / .7) * 14));
     return;
   }
   if (lionX > -40) leo(lionX, FEET, pose, right, pose === "walk" ? stride : t);

@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useRef, type ReactNode } from "react";
+import { Fragment, useEffect, useRef } from "react";
 import { HouseRulesTrigger } from "@/components/house-rules-dialog";
 import { WindowTitleBar } from "@/components/v6/window-title-bar";
 import { pageScrollRegion } from "@/lib/app-scroll";
@@ -24,6 +24,16 @@ const SOURCES = {
   street: "/brand/story/street.png",
 };
 
+/** How far a chapter has arrived, from 0 to 1: first the drawing, then the title word by word, then the sentence. */
+const ARRIVAL = { picture: 0.4, title: [0.44, 0.64], text: [0.7, 0.93], rest: 1, seconds: 2 } as const;
+/** The drawing arrives in blocks, like a picture loading on an old computer. */
+const BLOCKS = 36;
+const BLOCK_ORDER = Array.from({ length: BLOCKS * BLOCKS }, (_, i) => i)
+  .map(block => [block, Math.imul(block + 1, 2654435761) >>> 7 & 4095 ^ (block * 1103) & 4095])
+  .sort((a, b) => a[1] - b[1]).map(([block]) => block);
+
+type Arrival = { element: HTMLElement; inner: HTMLElement; cover: CanvasRenderingContext2D | null; steps: [HTMLElement, number][]; from: number; top: number; stay: number; value: number; cleared: number };
+
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 
 /** The walk below the NoticeGlobe. Scrolling takes the lion from Berlin to a house, where the last window waits. */
@@ -41,10 +51,19 @@ export function HomepageStory({ action, needsInvitation }: { action: { label: st
     const context = maybeContext;
     const chapters = [...section.querySelectorAll<HTMLElement>("[data-chapter]")];
     const still = matchMedia("(prefers-reduced-motion: reduce)");
-    let zoom = 2, view = 200;
+    const arrivals = chapters.map((element): Arrival => {
+      const steps = (["title", "text"] as const).flatMap(part => {
+        const words = [...element.querySelectorAll<HTMLElement>(`[data-arrives="${part}"]`)], [from, to] = ARRIVAL[part];
+        return words.map((word, i): [HTMLElement, number] => [word, from + (to - from) * i / Math.max(1, words.length - 1)]);
+      });
+      element.querySelectorAll<HTMLElement>('[data-arrives="rest"]').forEach(part => steps.push([part, ARRIVAL.rest]));
+      const cover = element.querySelector("canvas")?.getContext("2d") ?? null;
+      return { element, inner: element.firstElementChild as HTMLElement, cover, steps, from: element === chapters[0] ? 0.1 : 0.4, top: 0, stay: 0, value: 1, cleared: BLOCK_ORDER.length };
+    });
+    let zoom = 2, view = 200, stageRoom = 600;
     /** Pairs of a scroll position and the lion's place there. */
     let path: [number, number][] = [];
-    let x = -44, speed = 0, stride = 0, rest = 0, there = 0, right = true, last = 0, request = 0, painted = "";
+    let x = 6, speed = 0, stride = 0, rest = 0, there = 0, right = true, last = 0, request = 0, painted = "";
 
     const scrolled = () => pageScrollRegion().scrollTop;
     const visibleHeight = () => {
@@ -54,14 +73,18 @@ export function HomepageStory({ action, needsInvitation }: { action: { label: st
 
     function measure() {
       const height = visibleHeight(), width = section.clientWidth;
-      zoom = width >= 900 && height >= 740 ? 3 : 2;
-      view = Math.ceil(width / zoom);
+      // Every drawn pixel covers whole pixels of the screen, so the strip can be lower on phones and stay crisp.
+      zoom = Math.round((width < 700 ? 1.5 : 2) * devicePixelRatio);
+      const scale = zoom / devicePixelRatio;
+      view = Math.ceil(width / scale);
       if (element.width !== view * zoom || element.height !== STORY_SCENE_HEIGHT * zoom) {
         element.width = view * zoom;
         element.height = STORY_SCENE_HEIGHT * zoom;
+        element.style.width = `${view * scale}px`;
         painted = "";
       }
-      const stageHeight = STORY_SCENE_HEIGHT * zoom, room = height - stageHeight;
+      const stageHeight = STORY_SCENE_HEIGHT * scale, room = height - stageHeight;
+      stageRoom = room;
       section.style.setProperty("--stage", `${stageHeight}px`);
       // Above the bottom menu the page has less room than the screen.
       if (pageScrollRegion() === document.documentElement) section.style.removeProperty("--screen");
@@ -72,15 +95,21 @@ export function HomepageStory({ action, needsInvitation }: { action: { label: st
         const tall = Math.max(...parts.map(part => part.bottom)) - Math.min(...parts.map(part => part.top)) + 40;
         // A chapter stands still for a moment while the lion walks on, but only where all of it fits.
         chapter.toggleAttribute("data-hold", chapter.dataset.chapter !== "door" && !still.matches && tall <= room);
+        // The first drawing follows right below the globe and rises to the middle, where the others already are.
+        if (chapter === chapters[0]) chapter.style.setProperty("--rise", `${Math.max(20, Math.floor((room - tall) / 2) + 20)}px`);
       }
       const region = pageScrollRegion();
       const offset = region.scrollTop - (region === document.documentElement ? 0 : region.getBoundingClientRect().top);
       const top = (target: HTMLElement) => target.getBoundingClientRect().top + offset;
-      path = [[top(section) - height, -44]];
+      for (const arrival of arrivals) {
+        arrival.top = top(arrival.element);
+        arrival.stay = arrival.element.offsetHeight - arrival.inner.offsetHeight - (parseFloat(getComputedStyle(arrival.inner).top) || 0);
+      }
+      path = [[top(section) - height, 6]];
       for (const chapter of chapters) {
         const name = chapter.dataset.chapter as keyof typeof STORY_ROUTE;
         const [from, to] = STORY_ROUTE[name];
-        const start = top(chapter) - room * (name === "door" ? 0.15 : 0.25);
+        const start = top(chapter) - room * (name === "door" ? 0.15 : name === "berlin" ? 0.7 : 0.25);
         path.push([start, from]);
         if (name !== "door") path.push([Math.max(start + 40, top(chapter) + chapter.offsetHeight - room), to]);
       }
@@ -95,12 +124,54 @@ export function HomepageStory({ action, needsInvitation }: { action: { label: st
       return STORY_DOOR;
     }
 
+    /** Shows a chapter as far as it has arrived. */
+    function show(arrival: Arrival) {
+      const { cover, steps, value } = arrival;
+      if (cover) {
+        const goal = Math.floor(clamp(value / ARRIVAL.picture, 0, 1) * 16) / 16 * BLOCK_ORDER.length;
+        if (goal < arrival.cleared) {
+          cover.fillStyle = getComputedStyle(cover.canvas).color;
+          cover.fillRect(0, 0, BLOCKS, BLOCKS);
+          arrival.cleared = 0;
+        }
+        for (; arrival.cleared < goal; arrival.cleared++) cover.clearRect(BLOCK_ORDER[arrival.cleared] % BLOCKS, Math.floor(BLOCK_ORDER[arrival.cleared] / BLOCKS), 1, 1);
+      }
+      for (const [step, from] of steps) step.toggleAttribute("data-waiting", value < from);
+    }
+
+    /** Scrolling brings the drawing. Once it stands, the words follow by themselves, so nobody who stops is left with half a chapter. */
+    function arrive(position: number, seconds: number, first = false) {
+      for (const arrival of arrivals) {
+        const past = (position + stageRoom - arrival.top) / stageRoom;
+        const gone = (position - arrival.top - arrival.stay) / stageRoom;
+        let value = arrival.value;
+        if (still.matches || gone >= 1 || (first && past > 0)) value = 1;
+        else if (past <= 0) value = 0;
+        else {
+          const goal = past >= arrival.from + 0.45 ? 1 : clamp((past - arrival.from) / 0.45, 0, 1) * ARRIVAL.picture;
+          const start = arrival.cover || goal === 0 ? value : Math.max(value, ARRIVAL.picture);
+          value = Math.max(value, Math.min(goal, start + seconds / ARRIVAL.seconds));
+        }
+        if (value !== arrival.value) { arrival.value = value; show(arrival); }
+        // A chapter fades on its way out while the next drawing is already arriving.
+        const fade = still.matches || !arrival.cover ? 1 : 1 - clamp((gone - 0.15) / 0.5, 0, 1);
+        arrival.inner.style.opacity = fade === 1 ? "" : fade.toFixed(2);
+      }
+    }
+    /** Someone who tabs ahead sees what they reach. */
+    function reach(event: FocusEvent) {
+      const arrival = arrivals.find(({ element }) => element.contains(event.target as Node));
+      if (arrival && arrival.value < 1) { arrival.value = 1; show(arrival); }
+    }
+
     const art = {} as StoryArt;
     function tick(now: number) {
       request = requestAnimationFrame(tick);
       const seconds = Math.min(0.05, (now - last) / 1000);
       last = now;
-      const goal = placeAt(scrolled()), gap = goal - x;
+      const position = scrolled();
+      arrive(position, seconds);
+      const goal = placeAt(position), gap = goal - x;
       let moving = false;
       if (still.matches) {
         x = goal; rest = 9; there = goal >= STORY_DOOR ? 9 : 0;
@@ -136,6 +207,7 @@ export function HomepageStory({ action, needsInvitation }: { action: { label: st
     sight.observe(strip);
     size.observe(section);
     size.observe(section.closest("main") ?? document.body);
+    section.addEventListener("focusin", reach);
     window.addEventListener("resize", measure);
     still.addEventListener("change", measure);
     Promise.all(Object.entries(SOURCES).map(([name, src]) => {
@@ -143,17 +215,20 @@ export function HomepageStory({ action, needsInvitation }: { action: { label: st
       image.src = src;
       art[name as keyof StoryArt] = image;
       return image.decode();
-    })).then(() => { ready = true; run(); }, () => { strip.hidden = true; });
+    })).then(() => { if (stopped) return; ready = true; arrive(scrolled(), 0, true); run(); }, () => { strip.hidden = true; });
 
     return () => {
       stopped = true;
       cancelAnimationFrame(request);
       sight.disconnect();
       size.disconnect();
+      section.removeEventListener("focusin", reach);
       window.removeEventListener("resize", measure);
       still.removeEventListener("change", measure);
     };
   }, []);
+
+  const lead = needsInvitation ? "Ask them to invite you." : action?.message;
 
   function goTo(name: keyof typeof STORY_ROUTE) {
     story.current?.querySelector(`[data-chapter="${name}"]`)?.scrollIntoView({
@@ -166,12 +241,13 @@ export function HomepageStory({ action, needsInvitation }: { action: { label: st
       {CHAPTERS.map(({ id, title, text, image, width, height, alt }) => (
         <div key={id} data-chapter={id} className={styles.chapter}>
           <div className={styles.inner}>
-            <StoryPicture className={`${styles.picture} ${id === "berlin" ? styles.wide : ""}`}>
+            <div className={`${styles.picture} ${id === "berlin" ? styles.wide : ""}`}>
               <Image src={image} width={width} height={height} alt={alt} sizes={id === "berlin" ? "(max-width: 700px) 270px, 520px" : "232px"} className="block h-auto w-full" />
-            </StoryPicture>
+              <canvas width={BLOCKS} height={BLOCKS} aria-hidden="true" className={styles.cover} />
+            </div>
             <div>
-              <h2 className={`v6-display text-petrol ${styles.title}`}>{title}</h2>
-              <p className={styles.lead}>{text}</p>
+              <h2 className={`v6-display text-petrol ${styles.title}`}><Words part="title" text={title} /></h2>
+              <p className={styles.lead}><Words part="text" text={text} /></p>
             </div>
           </div>
         </div>
@@ -182,13 +258,13 @@ export function HomepageStory({ action, needsInvitation }: { action: { label: st
           <div className={styles.window}>
             <WindowTitleBar label="Welcome to SimbaCasa" className="landing-welcome-title" />
             <div className={styles.arrival}>
-              <h2 className={`v6-display text-petrol ${styles.title}`}>{needsInvitation ? "Know someone in the community?" : "You're nearly home."}</h2>
-              {(needsInvitation || action?.message) && <p className={styles.lead}>{needsInvitation ? "Ask them to invite you." : action?.message}</p>}
-              <div className="flex flex-wrap justify-center gap-3">
+              <h2 className={`v6-display text-petrol ${styles.title}`}><Words part="title" text={needsInvitation ? "Know someone in the community?" : "You're nearly home."} /></h2>
+              {lead && <p className={styles.lead}><Words part="text" text={lead} /></p>}
+              <div data-arrives="rest" className="flex flex-wrap justify-center gap-3">
                 <Link href="/membership" className={`btn !min-h-12 ${needsInvitation ? "btn-primary" : "order-1 btn-secondary"}`}>How membership works</Link>
                 {action && <Link href={action.href} prefetch={false} className={`btn !min-h-12 ${needsInvitation ? "btn-secondary" : "btn-primary"}`}>{action.label}</Link>}
               </div>
-              <div className="flex flex-wrap justify-center gap-x-6">
+              <div data-arrives="rest" className="flex flex-wrap justify-center gap-x-6">
                 <Link href="/about" className="v6-link inline-flex min-h-11 items-center font-retro text-lg text-petrol">More about SimbaCasa</Link>
                 <HouseRulesTrigger label="Our House Rules" />
               </div>
@@ -207,32 +283,7 @@ export function HomepageStory({ action, needsInvitation }: { action: { label: st
   );
 }
 
-/** The drawing arrives in blocks, like a picture loading on an old computer. Without scripts or motion it is simply there. */
-function StoryPicture({ children, className }: { children: ReactNode; className: string }) {
-  const cover = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    const canvas = cover.current, context = canvas?.getContext("2d");
-    if (!canvas || !context || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    // Pictures already on the screen stay as they are.
-    if (canvas.parentElement!.getBoundingClientRect().top < window.innerHeight) return;
-    const side = canvas.width;
-    const order = Array.from({ length: side * side }, (_, i) => i).sort((a, b) => (a * 7919) % 1297 - (b * 7919) % 1297);
-    context.fillStyle = getComputedStyle(canvas).color;
-    context.fillRect(0, 0, side, side);
-    let request = 0, began = 0, cleared = 0;
-    function tick(now: number) {
-      began ||= now;
-      const part = Math.floor(Math.min(1, (now - began) / 700) * 14) / 14;
-      for (const end = part * order.length; cleared < end; cleared++) context!.clearRect(order[cleared] % side, Math.floor(order[cleared] / side), 1, 1);
-      if (part < 1) request = requestAnimationFrame(tick);
-    }
-    const sight = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting) return;
-      sight.disconnect();
-      request = requestAnimationFrame(tick);
-    }, { rootMargin: "0px 0px -30% 0px" });
-    sight.observe(canvas);
-    return () => { sight.disconnect(); cancelAnimationFrame(request); context.clearRect(0, 0, side, side); };
-  }, []);
-  return <div className={className}>{children}<canvas ref={cover} width={36} height={36} aria-hidden="true" className={styles.cover} /></div>;
+/** Each word can arrive on its own. Without scripts or motion the text is simply there. */
+function Words({ text, part }: { text: string; part: "title" | "text" }) {
+  return text.split(" ").map((word, i) => <Fragment key={i}>{i > 0 && " "}<span data-arrives={part}>{word}</span></Fragment>);
 }
