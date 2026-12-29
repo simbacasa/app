@@ -1,7 +1,9 @@
 import { ExploreLink } from "./updates";
+import { ExploreAllPlacesLink } from "./all-places-link";
 import type { ReactNode } from "react";
 import { MyPostsAnimation } from "@/app/my-posts/my-posts-animation";
 import { PublishingQuickStart } from "@/components/publishing-quick-start";
+import { exploreHref } from "@/lib/explore-href";
 
 export function ExploreEmptyResults({ tab, city, locale, resetHref, prefill, illustration }: {
   tab: "homes" | "people";
@@ -32,9 +34,14 @@ export function ExploreEmptyResults({ tab, city, locale, resetHref, prefill, ill
       <p className="text-sm text-ink-muted">{homes
         ? (de ? "Erzähl der Community, wonach du suchst." : "Let the community know what you're looking for.")
         : (de ? "Du hast Platz für jemanden? Sag der Community Bescheid." : "Have a place to share? Let the community know.")}</p>
-      <PublishingQuickStart kind={homes ? "search" : "offer"} locale={locale} prefill={prefill} className="btn btn-primary">
-        {homes ? (de ? "Wohnungsgesuch erstellen" : "Post your search") : (de ? "Dein Zuhause teilen" : "Share your home")}
-      </PublishingQuickStart>
+      <div className="flex flex-wrap gap-3">
+        <PublishingQuickStart kind={homes ? "search" : "offer"} locale={locale} prefill={prefill} className="btn btn-primary">
+          {homes ? (de ? "Wohnungsgesuch erstellen" : "Post your search") : (de ? "Dein Zuhause teilen" : "Share your home")}
+        </PublishingQuickStart>
+        {city && <ExploreAllPlacesLink href={exploreHref(tab, new URLSearchParams(de ? { lang: "de" } : {}))} className="btn btn-secondary">
+          {homes ? (de ? "Alle Angebote ansehen" : "See all homes") : (de ? "Alle Gesuche ansehen" : "See all searches")}
+        </ExploreAllPlacesLink>}
+      </div>
       {illustration && <div className="max-w-sm">{illustration}</div>}
     </section>
   );

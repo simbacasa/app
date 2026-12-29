@@ -1,5 +1,6 @@
 import { catchUpOnVisit } from "@/lib/catch-up";
 import { after } from "next/server";
+import { cookies } from "next/headers";
 import { ShareOwnPost } from "@/components/post-sharing";
 import { shareablePosts } from "@/lib/shared-posts";
 import { accommodationQuote, browsingRate, recurringCostsUnknown } from "@/lib/accommodation-cost";
@@ -57,6 +58,7 @@ import { countryName, inPicked, readPicked } from "@/lib/explore-locations";
 import { getRequestsBySeeker, isActiveRequest, listMemberSearches } from "@/lib/requests";
 import { getListingsByHost } from "@/lib/listings";
 import { bestHomeFit, bestPersonFit } from "@/lib/detail-fit";
+import { explorePlaceCookie, rememberedExploreHref } from "@/lib/explore-place";
 import { criteriaForListing } from "@/lib/people-search";
 import { explorePublishingCopy } from "@/lib/explore-copy";
 
@@ -92,6 +94,8 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
   if (!viewer) redirect(`/sign-in?${new URLSearchParams({ next: exploreHref(tab, raw) })}`);
   requireNotBlocked(viewer, exploreHref(tab, raw), locale === "de");
   requireVerifiedMarketplace(viewer, exploreHref(tab, raw), locale === "de");
+  const remembered = rememberedExploreHref(tab, raw, (await cookies()).get(explorePlaceCookie)?.value);
+  if (remembered) redirect(remembered);
   after(() => catchUpOnVisit());
   const canFilterSwaps = Boolean(viewer && isMember(viewer) && !viewer.isBanned);
   const scalar = (key: string) => typeof raw[key] === "string" ? raw[key] as string : undefined;
