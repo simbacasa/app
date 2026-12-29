@@ -12,9 +12,13 @@ const EXAMPLES = [
   ["search", "Berlin", "DE", "Home seeker", "Looking for a room in Berlin."],
 ] as const;
 
+/** An imagined home and someone imagined who looks for one. */
+export const exampleCards = () => EXAMPLES.map(([category, name, country, kind, detail]) =>
+  <IllustratedCard key={name} place={{ name, country }} category={category} de={false} example={{ kind, detail }} />);
+
 /** What someone sees after opening an invite link: the invitation, the walk and the sign-in at the door. */
 export function InvitationLanding({ inviter, signIn, children }: { inviter: string | null; signIn: ReactNode; children?: ReactNode }) {
-  return <HomepageStory invitation={{ inviter, examples: EXAMPLES.map(([category, name, country, kind, detail]) => <IllustratedCard key={name} place={{ name, country }} category={category} de={false} example={{ kind, detail }} />), opening: <>
+  return <HomepageStory examples={exampleCards()} invitation={{ inviter, opening: <>
     <h1 className="v6-display text-petrol" aria-label="You’re invited to SimbaCasa">
       {["You’re", "invited", "to"].map((word, i) => <Fragment key={word}>{i > 0 && " "}<span style={{ "--word": i } as CSSProperties}>{word}</span></Fragment>)}
     </h1>

@@ -28,6 +28,7 @@ import { animatePostcard, postcardEase, postcardFrame, postcardTiming } from "./
 import { fitDesktopGlobePreview, scrollToGlobePreview } from "./preview-scroll";
 import { ReviewIcon } from "./review-icons";
 
+import { CALL_FROM_BERLIN, type CallFromBerlin } from "../homepage-story";
 import styles from "./noticeglobe.module.css";
 import type { PostcardLight, PostcardSeason } from "./postcard-world";
 
@@ -159,6 +160,8 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
   }>();
   const expansionElement = useRef<HTMLDivElement>(null);
   const [inView, setInView] = useState(false);
+  /** The lion of the walk below is leaving from Berlin, so the globe holds still. */
+  const [calling, setCalling] = useState(false);
   const [stageWidth, setStageWidth] = useState(455);
   const [markerInfo, setMarkerInfo] = useState<string | null>(null);
   const [detail, setDetail] = useState<Activity>();
@@ -267,12 +270,12 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
     return () => { observer.disconnect(); size.disconnect(); };
   }, []);
   useEffect(() => {
-    if (!inView || globeFailed || artwork || reduced || paused || destinationPaused || expansion || dragging || detail || markerInfo !== null || stageFocused) return;
+    if (!inView || calling || globeFailed || artwork || reduced || paused || destinationPaused || expansion || dragging || detail || markerInfo !== null || stageFocused) return;
     const interval = setInterval(() => {
       if (!document.hidden && !turn.current) setView(v => ({...v, lng: (v.lng + .17) % 360}));
     }, 55);
     return () => clearInterval(interval);
-  }, [inView, globeFailed, artwork, reduced, paused, destinationPaused, expansion, dragging, detail, markerInfo, stageFocused]);
+  }, [inView, calling, globeFailed, artwork, reduced, paused, destinationPaused, expansion, dragging, detail, markerInfo, stageFocused]);
 
   useEffect(() => {
     if (!inView || globeFailed || atmosphere === "original" || review?.utc !== undefined) return;
@@ -637,6 +640,23 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
     };
   }, []);
 
+  useEffect(() => {
+    const call = (event: Event) => {
+      const berlin = cities.find(city => city.country === "DE" && city.name === "Berlin");
+      if (!berlin || place || expansion || dragging || !globeReady || globeFailed || !inView || reduced) return;
+      const target = { lat: berlin.lat, lng: berlin.lng }, { ready } = (event as CallFromBerlin).detail;
+      setCalling(true);
+      animateView(target, 900);
+      window.setTimeout(() => {
+        const box = stage.current?.getBoundingClientRect(), point = projectVisibleDestination(target.lat, target.lng, target);
+        if (box && point) ready({ x: box.left + point.x * box.width, y: box.top + point.y * box.height - pinSize / 2 });
+      }, 950);
+      window.setTimeout(() => setCalling(false), 2600);
+    };
+    window.addEventListener(CALL_FROM_BERLIN, call);
+    return () => window.removeEventListener(CALL_FROM_BERLIN, call);
+  });
+
   const destinationLabel = place?.label;
   useEffect(() => {
     const panel = cityPicker.current;
@@ -864,6 +884,7 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
 
         </div>
         {!artwork && <>
+          {live?.restricted && !de && !place && <p className={styles.hint}>Give me a spin and pick a place.</p>}
           {discovery ? <div className={styles.discoveryTools}>
             <ReviewControl icon={rotationStopped ? "play" : "pause"}
               label={rotationStopped ? (de ? "Globus weiterdrehen" : "Resume globe") : (de ? "Globus anhalten" : "Pause globe")}

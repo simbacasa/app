@@ -23,6 +23,7 @@ import { canSeeNames } from "@/lib/access";
 import { currentUser } from "@/lib/session";
 import { findInviter } from "@/lib/invites";
 import { HomepageStory } from "@/components/homepage-story";
+import { exampleCards } from "@/components/onboarding-intros";
 import { HomeDoors } from "@/components/home-doors";
 import { HomeRow } from "@/components/v6/home-row";
 import { PersonRow } from "@/components/v6/person-row";
@@ -37,9 +38,9 @@ export const metadata = {
 };
 
 export default async function HomePage({ searchParams }: {
-  searchParams: Promise<{ lang?: string; invite?: string; browse?: string; verifyPost?: string; action?: string; homepage?: string; noticeboard?: string; globe?: string; globeCity?: string; globeArea?: string; globeCountry?: string; globeLat?: string; globeLng?: string; globeState?: string; globePalette?: string; globeMarker?: string; offerLayout?: string; imageCase?: string; postcardLighting?: string; postcardReview?: string }>;
+  searchParams: Promise<{ lang?: string; invite?: string; browse?: string; verifyPost?: string; action?: string; homepage?: string; noticeboard?: string; globe?: string; globeCity?: string; globeArea?: string; globeCountry?: string; globeLat?: string; globeLng?: string; globeState?: string; globePalette?: string; globeMarker?: string; offerLayout?: string; imageCase?: string; postcardLighting?: string; postcardReview?: string; walk?: string }>;
 }) {
-  const { lang, invite, browse, verifyPost, action, homepage, noticeboard: noticeboardPreview, globe, globeCity, globeArea, globeCountry, globeLat, globeLng, globeState, globePalette, globeMarker, offerLayout, imageCase, postcardLighting, postcardReview } = await searchParams;
+  const { lang, invite, browse, verifyPost, action, homepage, noticeboard: noticeboardPreview, globe, globeCity, globeArea, globeCountry, globeLat, globeLng, globeState, globePalette, globeMarker, offerLayout, imageCase, postcardLighting, postcardReview, walk } = await searchParams;
   const noticeboardArtwork = process.env.NODE_ENV === "development" && noticeboardPreview === "outlined"
     ? "/landing/noticeboard-artwork.webp"
     : process.env.NODE_ENV === "development" && homepage
@@ -86,7 +87,9 @@ export default async function HomePage({ searchParams }: {
               quietArtwork={process.env.NODE_ENV === "development" && (postcardReview === "balanced" || postcardReview === "quiet") ? (postcardReview === "quiet" ? true : "balanced") : "architecture"}
               postcardLighting={process.env.NODE_ENV === "development" && (postcardLighting === "day" || postcardLighting === "night" || postcardLighting === "morning" || postcardLighting === "evening") ? postcardLighting : undefined} />
           </Suspense>}
-      {showWorldWeShare && (locale === "de" ? <Community locale={locale} /> : <HomepageStory action={welcomeAction} needsInvitation={needsInvitation} />)}
+      {showWorldWeShare && (locale === "de" ? <Community locale={locale} /> : <HomepageStory action={welcomeAction} needsInvitation={needsInvitation}
+        // The earlier walk, only to compare the two locally.
+        examples={process.env.NODE_ENV === "development" && walk === "before" ? undefined : exampleCards()} />)}
     </div>
   );
 }

@@ -1583,3 +1583,6 @@ button.globeMarker:is(:hover, :active, :focus) {
 .postcardSlide[inert] {
   visibility: hidden;
 }
+
+/* For visitors, who may not know that they can play with it. */
+.hint { margin: 0.25rem 0 0.375rem; text-align: center; font-family: var(--font-retro); font-size: 1.125rem; color: var(--color-petrol); }
