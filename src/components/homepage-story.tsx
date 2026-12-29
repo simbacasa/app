@@ -14,7 +14,7 @@ export const TURN_TO_BERLIN = "simbacasa:berlin";
 
 /** `more` is left out of the earlier homepage walk. */
 const CHAPTERS = [
-  { id: "home", title: "Home to Home", text: "Sharing more than just a space.", more: "Born in Berlin, now over 17,000 of us.", image: "/landing/principles/home-to-home-balanced.webp" },
+  { id: "home", title: "Home to Home", text: "Sharing more than just a space.", more: "Born in Berlin as a small group. Now we’re over 17,000.", image: "/landing/principles/home-to-home-balanced.webp" },
   { id: "people", title: "People to People", text: "A community built on trust.", more: "Every application is read with care, because the people make this place.", image: "/landing/principles/people-to-people.webp" },
   { id: "fair", title: "Fair & Accessible", text: "Living spaces within reach.", more: "Fair rents and no commission.", image: "/landing/principles/fair-and-accessible.webp" },
 ] as const;
