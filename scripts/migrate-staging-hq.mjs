@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import postgres from "postgres";
+import { addStagingSamplePictures } from "./staging-sample-pictures.mjs";
 
 const migrations = [
   "0068_hq_member_safety.sql",
@@ -84,6 +85,11 @@ if (env.VERCEL_GIT_COMMIT_REF === "staging" || memberOrigin === stagingMember ||
       }
     });
     console.log("Staging migrations verified.");
+    // Test data only, so a problem here never stops the build.
+    await addStagingSamplePictures(sql).then(
+      added => console.log("Staging sample pictures:", added),
+      error => console.error("Staging sample pictures were not added.", error.code ?? error.message),
+    );
   } catch (error) {
     console.error("Staging HQ or support migration failed; the staging build was stopped.", error.code ?? error.message);
     process.exitCode = 1;

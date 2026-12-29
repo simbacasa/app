@@ -26,3 +26,7 @@ The images in `homes/` are generated illustrations of fictional Berlin rentals, 
 - `altbau` — a pre-war whole flat with parquet and high ceilings, showing the living room, bedroom, kitchen and bathroom.
 - `shared` — a room in a Berlin shared flat, showing two angles of the room and views of the shared kitchen and bathroom.
 - `studio` — a compact studio with rust-coloured accents, showing two angles of the main room, the kitchenette and the bathroom.
+
+## Demo member portraits
+
+`portrait-lea.jpg` and `portrait-sam.jpg` are generated pictures of people who don't exist (Canva, 29 December 2026). Staging shows them for two invented members.
