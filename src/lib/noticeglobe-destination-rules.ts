@@ -11,7 +11,6 @@ const definitions = [
   { name: "Berlin", country: "DE", lat: 52.52, lng: 13.405, scene: "urban skyline", aliases: ["Berlin", "Potsdam", "Werder (Havel)", ...areasFor("Berlin", "DE")] },
   { name: "Bali", country: "ID", lat: -8.41, lng: 115.19, scene: "tropical island", aliases: ["Bali", "Ubud", "Canggu", "Uluwatu", "Sidemen"] },
   { name: "Ibiza", country: "ES", lat: 38.91, lng: 1.43, scene: "coastal island", aliases: ["Ibiza", "Eivissa", "Santa Eulalia", "Santa Eulària des Riu", "Santa Eulalia del Río"] },
-  { name: "Uckermark", country: "DE", lat: 53.19, lng: 13.86, scene: "lakes, countryside and small villages", aliases: ["Uckermark"] },
   { name: "Tuscany", country: "IT", lat: 43.38, lng: 11.18, scene: "countryside and hill villages", aliases: ["Tuscany", "Toscana"] },
 ] as const;
 
@@ -21,7 +20,6 @@ export const configuredDestinations = definitions.map(({ name, country, lat, lng
 
 // Natural Earth 1:10m Admin 1 boundaries, public domain. Selected polygons
 // rounded to four decimals. https://www.naturalearthdata.com/about/terms-of-use/
-// Uckermark: © BKG (2026), dl-de/by-2-0, VG250 county geometry (coordinates rounded).
 function insideRing(lng: number, lat: number, ring: Ring) {
   let inside = false;
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {

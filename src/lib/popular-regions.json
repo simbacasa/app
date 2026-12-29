@@ -36,6 +36,7 @@
  {"name":"Rügen","country":"DE","label":"Rügen, Germany","lat":54.47,"lng":13.435,"bbox":{"south":54.24,"west":13.07,"north":54.7,"east":13.8},"region":true,"aliases":["Rugen","Ruegen"]},
  {"name":"Usedom","country":"DE","label":"Usedom, Germany","lat":54.015,"lng":14.030000000000001,"bbox":{"south":53.83,"west":13.76,"north":54.2,"east":14.3},"region":true},
  {"name":"Sylt","country":"DE","label":"Sylt, Germany","lat":54.915,"lng":8.35,"bbox":{"south":54.73,"west":8.2,"north":55.1,"east":8.5},"region":true},
+ {"name":"Uckermark","country":"DE","label":"Uckermark, Germany","lat":53.22,"lng":13.870000000000001,"bbox":{"south":52.94,"west":13.3,"north":53.5,"east":14.44},"region":true},
  {"name":"Cornwall","country":"GB","label":"Cornwall, United Kingdom","lat":50.400000000000006,"lng":-5.35,"bbox":{"south":49.85,"west":-6.5,"north":50.95,"east":-4.2},"region":true},
  {"name":"Lombok","country":"ID","label":"Lombok, Indonesia","lat":-8.54,"lng":116.275,"bbox":{"south":-8.98,"west":115.8,"north":-8.1,"east":116.75},"region":true},
  {"name":"Goa","country":"IN","label":"Goa, India","lat":15.345,"lng":73.99000000000001,"bbox":{"south":14.89,"west":73.68,"north":15.8,"east":74.3},"region":true},
@@ -45,6 +46,5 @@
  {"name":"Hawaii","country":"US","label":"Hawaii, United States","lat":20.6,"lng":-157.64999999999998,"bbox":{"south":18.8,"west":-160.6,"north":22.4,"east":-154.7},"region":true},
  {"name":"Bali","country":"ID","label":"Bali, Indonesia","lat":-8.41,"lng":115.19,"bbox":{"south":-8.545135135135135,"north":-8.274864864864865,"west":115.05339593700495,"east":115.32660406299505},"region":true},
  {"name":"Ibiza","country":"ES","label":"Ibiza, Spain","lat":38.91,"lng":1.43,"bbox":{"south":38.77486486486486,"north":39.04513513513513,"west":1.2563342616580824,"east":1.6036657383419175},"region":true,"aliases":["Eivissa"]},
- {"name":"Uckermark","country":"DE","label":"Uckermark, Germany","lat":53.19,"lng":13.86,"bbox":{"south":53.05486486486486,"north":53.325135135135135,"west":13.634460275935975,"east":14.085539724064024},"region":true},
  {"name":"Tuscany","country":"IT","label":"Tuscany, Italy","lat":43.38,"lng":11.18,"bbox":{"south":43.244864864864866,"north":43.51513513513514,"west":10.994072034126885,"east":11.365927965873114},"region":true,"aliases":["Toscana","Toskana"]}
 ]

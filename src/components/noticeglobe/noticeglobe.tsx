@@ -922,9 +922,6 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
           {live?.restricted ? (
             <CommunityAccess de={de} activity={live.activity} />
           ) : <>
-            {place.name === "Uckermark" && place.country === "DE" && <p className="mb-1 text-[0.6875rem] text-ink-muted">
-              © <a href="https://www.bkg.bund.de">BKG</a> (2026), <a href="https://www.govdata.de/dl-de/by-2-0">dl-de/by-2-0</a>
-            </p>}
             <div role="group" aria-label={de ? "Beiträge entdecken" : "Discovery categories"} className={styles.postcardTabs}>
               {(["home", "search"] as const).map(kind => <button key={kind} type="button"
                 className={`btn ${activeTab === kind ? "btn-primary" : "btn-secondary"}`} aria-pressed={activeTab === kind} data-post-accent={activeTab === kind ? kind === "home" ? "offer" : "search" : undefined}

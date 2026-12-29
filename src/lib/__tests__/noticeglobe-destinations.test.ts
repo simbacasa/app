@@ -41,7 +41,7 @@ describe("NoticeGlobe destination discovery", () => {
     expect(noticeGlobeHubFor(rural, new Map())).toBeUndefined();
     expect(noticeGlobeHubFor(outside, new Map())).toBeUndefined();
     expect(noticeGlobeHubFor(ubud, new Map([[destinationKey(ubud), destinationKey(ubud)]]))).toBeUndefined();
-    expect(noticeGlobeHubFor(berlin, new Map([[destinationKey(berlin), "DE:uckermark"]]))?.name).toBe("Uckermark");
+    expect(noticeGlobeHubFor(berlin, new Map([[destinationKey(berlin), "DE:hamburg"]]))?.name).toBe("Hamburg");
   });
 
   it("supports an HQ override and avoids boundary assignment from rounded legacy coordinates", () => {
@@ -57,9 +57,12 @@ describe("NoticeGlobe destination discovery", () => {
     expect(publicPlaces.every(place => place.locations.length === 0)).toBe(true);
   });
 
-  it("keeps Uckermark villages out of the Berlin surroundings group", () => {
-    const lychen = place("Lychen", "DE", 53.213, 13.314);
-    expect(destinationFor(lychen, new Map()).name).toBe("Uckermark");
+  it("has no pin for Uckermark and keeps its villages out of the Berlin group", () => {
+    const villages = [place("Lychen", "DE", 53.213, 13.314), place("Angermünde", "DE", 53.018, 13.999), place("Uckermark", "DE", 53.19, 13.86)];
+    expect(groupNoticeGlobeDestinations(villages, new Map())).toEqual([]);
+    expect(featuredGlobeDestinations([], true).map(hub => hub.name)).not.toContain("Uckermark");
+    // An HQ assignment saved while it had a pin must not break the globe.
+    expect(noticeGlobeHubFor(villages[0], new Map([[destinationKey(villages[0]), "DE:uckermark"]]))).toBeUndefined();
     expect(destinationFor(potsdam, new Map()).name).toBe("Berlin");
   });
 });
