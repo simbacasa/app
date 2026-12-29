@@ -13,7 +13,13 @@ export const STORY_ROUTE = { home: [60, 850], people: [1190, 1425], fair: [1660,
 export const GUEST_START = 95;
 export const STORY_STOPS = { home: 300, peek: 515, people: 745, fair: 940, door: 1140 } as const;
 
-export type StoryArt = Record<"lion" | "lioness" | "berlin" | "street", HTMLImageElement>;
+export const STORY_SOURCES = {
+  lion: "/brand/publishing/lion-sprites.png",
+  lioness: "/brand/story/lioness-sprites.png",
+  berlin: "/brand/story/berlin.png",
+  street: "/brand/story/street.png",
+};
+export type StoryArt = Record<keyof typeof STORY_SOURCES, HTMLImageElement>;
 export type StoryMoment = {
   /** Where the lion is, and whether it walks there. */
   x: number; moving: boolean; right: boolean;

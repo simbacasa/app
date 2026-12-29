@@ -1,5 +1,9 @@
 import { applicationIntroduction } from "@/lib/application-profile";
 import { HistoryBack } from "@/components/v6/history-back";
+import { AboutDoor } from "@/components/about-door";
+import { communityEntryAction, noticeGlobeApplicationAction } from "@/lib/noticeglobe-application";
+import { onboardingReady } from "@/lib/onboarding-progress";
+import { currentUser } from "@/lib/session";
 import Link from "next/link";
 import Image from "next/image";
 import { LionSeal } from "@/components/v6/lion-seal";
@@ -44,12 +48,17 @@ const TRUST = [
 const editorialBody = "text-pretty text-[0.9375rem] leading-relaxed text-ink-soft";
 const editorialSubheading = "display text-xl leading-snug text-petrol";
 
-export default function AboutPage() {
+export default async function AboutPage() {
+  const viewer = await currentUser().catch(() => null);
+  const member = Boolean(viewer && !viewer.isBanned && onboardingReady(viewer));
+  const application = member ? null : noticeGlobeApplicationAction(viewer, "en");
+  // Nobody is shown a door that stays closed to them.
+  const action = member ? null : communityEntryAction(viewer, "en", application);
   const freePosting = freeLaunchWeeksText();
   const annualAmount = new Intl.NumberFormat("en-IE", {
     style: "currency", currency: "EUR", maximumFractionDigits: 0,
   }).format(ANNUAL_CONTRIBUTION_EUROS.happy);
-  return (
+  return (<>
     <div className="mx-auto max-w-6xl px-5 pt-4 lg:px-6">
       <HistoryBack fallback="/" />
       <div className="mt-5 space-y-12 pb-12 md:space-y-16 md:pb-16 lg:mt-8">
@@ -145,5 +154,6 @@ export default function AboutPage() {
           className="mx-auto -mt-2.5 block h-auto w-[168px] md:w-[200px]" />
       </div>
     </div>
-  );
+    {(member || action) && <AboutDoor reader={member ? "member" : viewer ? "applicant" : "visitor"} action={action} needsInvitation={!member && !application} />}
+  </>);
 }

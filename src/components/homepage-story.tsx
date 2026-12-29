@@ -6,7 +6,8 @@ import { Fragment, useEffect, useRef, type ReactNode } from "react";
 import { HouseRulesTrigger } from "@/components/house-rules-dialog";
 import { WindowTitleBar } from "@/components/v6/window-title-bar";
 import { pageScrollRegion } from "@/lib/app-scroll";
-import { drawStoryScene, GUEST_START, STORY_DOOR, STORY_ROUTE, STORY_SCENE_HEIGHT, STORY_STOPS, type StoryArt } from "@/lib/story-scene";
+import { drawStoryScene, GUEST_START, STORY_DOOR, STORY_ROUTE, STORY_SCENE_HEIGHT, STORY_SOURCES, STORY_STOPS, type StoryArt } from "@/lib/story-scene";
+import { doorWords, TwoWaysIn } from "./story-door";
 import styles from "./homepage-story.module.css";
 
 /** Asks the globe to turn to Berlin, where the walk begins. */
@@ -18,13 +19,6 @@ const CHAPTERS = [
   { id: "people", title: "People to People", text: "A community built on trust.", more: "Every application is read with care, because the people make this place.", image: "/landing/principles/people-to-people.webp" },
   { id: "fair", title: "Fair & Accessible", text: "Living spaces within reach.", more: "Fair rents and no commission.", image: "/landing/principles/fair-and-accessible.webp" },
 ] as const;
-
-const SOURCES = {
-  lion: "/brand/publishing/lion-sprites.png",
-  lioness: "/brand/story/lioness-sprites.png",
-  berlin: "/brand/story/berlin.png",
-  street: "/brand/story/street.png",
-};
 
 /** How far a chapter has arrived, from 0 to 1: first the drawing, then the title word by word, then the sentence. */
 const ARRIVAL = { picture: 0.4, title: [0.44, 0.64], text: [0.7, 0.93], pop: [0.6, 0.96], cards: [0.96, 1], seconds: 1.6, guest: 2.2 } as const;
@@ -310,7 +304,7 @@ export function HomepageStory({ action = null, needsInvitation = false, guest = 
     section.addEventListener("focusin", reach);
     window.addEventListener("resize", measure);
     still.addEventListener("change", measure);
-    Promise.all(Object.entries(SOURCES).map(([name, src]) => {
+    Promise.all(Object.entries(STORY_SOURCES).map(([name, src]) => {
       const image = new window.Image();
       image.src = src;
       art[name as keyof StoryArt] = image;
@@ -333,9 +327,7 @@ export function HomepageStory({ action = null, needsInvitation = false, guest = 
   }, [calm, invited, visitor]);
 
   const twoWays = visitor && needsInvitation;
-  const title = invitation || guest ? "Come on in." : twoWays ? "There are two ways in." : needsInvitation ? "Know someone in the community?" : "You’re nearly home.";
-  const lead = invitation ? `${invitation.inviter ? `${invitation.inviter}’s` : "Your"} invitation got you here. Connect through Telegram and apply to join SimbaCasa.`
-    : needsInvitation ? "Ask them to invite you." : guest ? "Your invitation got you here. Connect through Telegram and apply to join SimbaCasa." : action?.message;
+  const { title, lead } = doorWords({ invited: invited || guest, inviter: invitation?.inviter, twoWays, needsInvitation, message: action?.message });
 
   const doorLinkText = `font-retro text-petrol ${calm ? "text-base sm:text-lg" : "text-lg"}`, doorLink = `v6-link inline-flex min-h-11 items-center ${doorLinkText}`;
 
@@ -382,10 +374,7 @@ export function HomepageStory({ action = null, needsInvitation = false, guest = 
             <WindowTitleBar label="Welcome to SimbaCasa" className="landing-welcome-title" />
             <div className={styles.arrival}>
               <h2 className={`v6-display text-petrol ${styles.title}`}>{title}</h2>
-              {twoWays ? <ul className={styles.ways}>
-                <li><strong>Know a member?</strong> Ask them to invite you.</li>
-                <li><strong>Already in our Telegram group?</strong> You can apply right away.</li>
-              </ul> : lead && <p className={styles.lead}>{lead}</p>}
+              {twoWays ? <TwoWaysIn /> : lead && <p className={styles.lead}>{lead}</p>}
               {invitation ? <><div className="w-full max-w-64">{invitation.signIn}</div><p className="text-balance text-sm text-ink-muted">{invitation.note}</p></> : <div className="flex flex-wrap justify-center gap-3">
                 <Link href="/membership" className={`btn !min-h-12 ${needsInvitation ? "btn-primary" : "order-1 btn-secondary"}`}>How membership works</Link>
                 {action && <Link href={guest ? `${action.href}#door` : action.href} prefetch={false} className={`btn !min-h-12 ${needsInvitation ? "btn-secondary" : "btn-primary"}`}>{twoWays && action.href.startsWith("/sign-in") ? "Sign in with Telegram" : action.label}</Link>}

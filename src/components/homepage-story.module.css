@@ -140,3 +140,10 @@
 @media (prefers-reduced-motion: reduce) {
   .story[data-invited], .story [data-arrives], .story [data-arrives="pop"], .story[data-invited] [data-arrives="pop"] { transition: none; }
 }
+
+/* The same door at the end of the About page, where nothing moves. It keeps the page's paper and distances. */
+.ending .window { inline-size: min(100% - 2.5rem, 38.75rem); margin-inline: auto; }
+.ending .title { font-size: clamp(2rem, 1.6rem + 1.6vw, 2.75rem); }
+.ending .arrival { padding-block-end: 1.5rem; }
+.street { block-size: 168px; margin-block-start: 3rem; overflow: hidden; border-block: 2px solid var(--color-petrol-deep); background: #c8bd9f; }
+@media (max-width: 43.75rem) { .street { block-size: 127px; } }
