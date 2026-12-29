@@ -12,7 +12,7 @@ import styles from "./homepage-story.module.css";
 /** `more` is only for invited people, who may not know SimbaCasa yet. */
 const CHAPTERS = [
   { id: "home", title: "Home to Home", text: "Sharing more than just a space.", more: "Offer your place while you’re away and find one where you’re going.", image: "/landing/principles/home-to-home-balanced.webp" },
-  { id: "people", title: "People to People", text: "A community built on trust.", more: "New members come by invitation and complete an identity check.", image: "/landing/principles/people-to-people.webp" },
+  { id: "people", title: "People to People", text: "A community built on trust.", more: "Every member completes an identity check.", image: "/landing/principles/people-to-people.webp" },
   { id: "fair", title: "Fair & Accessible", text: "Living spaces within reach.", more: "We believe in fair rents and don’t take a commission. You can explore without an annual contribution.", image: "/landing/principles/fair-and-accessible.webp" },
 ] as const;
 
