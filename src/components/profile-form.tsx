@@ -164,7 +164,7 @@ export function ProfileForm({ profile, onClose, de = false, initialTab = 0 }: { 
             <div className={styles.preview} data-compact={compactPreview || undefined}>
               <figure className={styles.previewContent}>
                 <ProfileSticker className={styles.sticker} name={name.trim() || "Your name"} image={previewImage} preferences={sticker} />
-                <figcaption className="text-sm text-ink-muted">Your live sticker preview.</figcaption>
+                <figcaption className="text-sm text-ink-muted">This is your profile sticker.</figcaption>
               </figure>
             </div>
             <div className="space-y-4">
@@ -180,9 +180,9 @@ export function ProfileForm({ profile, onClose, de = false, initialTab = 0 }: { 
               </label>
 
               <fieldset className={styles.colourPicker}>
-                <legend className="label">Frame colour</legend>
+                <legend className="label">Sticker colour</legend>
                 {!Object.hasOwn(stickerFramePalette, sticker.colour) &&
-                  <span className="sr-only">Current frame colour: {stickerColours[sticker.colour].label}</span>}
+                  <span className="sr-only">Current sticker colour: {stickerColours[sticker.colour].label}</span>}
                 <div className={styles.colourSwatches}>
                   {(Object.keys(stickerFramePalette) as (keyof typeof stickerFramePalette)[]).map(colour => (
                     <button key={colour} type="button" aria-label={stickerColours[colour].label}
