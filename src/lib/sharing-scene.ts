@@ -38,7 +38,7 @@ const landmarks: Record<string, number> = {
 };
 
 /** The post's city as our globe draws it, in today's season there. */
-function drawCity(post: { city: string; country: string }, chosen: SharingSky) {
+function drawCity(post: { city: string; country: string }, chosen: Exclude<SharingSky, "plain">) {
   // Only the city's name is public, so a town we have no drawing for borrows its climate from the country.
   const country = post.country.toUpperCase();
   const [, , lat, lng] = publicFeaturedDestinations.find(place => place[1] === country) ?? ["", "", 45, 10];
@@ -68,13 +68,13 @@ function drawCity(post: { city: string; country: string }, chosen: SharingSky) {
 const border = 6;
 
 /** Where things stand, in drawn pixels. The picture gets the room that the text above it leaves. */
-export function sceneLayout(format: SharingFormat, textEnd: number, caption: boolean) {
+export function sceneLayout(format: SharingFormat, textEnd: number, caption: boolean, plain: boolean) {
   if (format === "landscape") {
     return { width: 400, height: 210, pixel: 3, ground: 0, picture: { x: 14, y: 17, width: 248, height: caption ? 164 : 172 }, captionHeight: caption ? 14 : border };
   }
   if (format === "page") {
     const captionHeight = caption ? 14 : border;
-    return { width: 270, height: 260, pixel: 4, ground: 0, picture: { x: 12, y: 24, width: 246, height: 170 - captionHeight }, captionHeight };
+    return { width: 270, height: 260, pixel: 4, ground: 0, picture: { x: 12, y: 24, width: 246, height: (plain ? 230 : 170) - captionHeight }, captionHeight };
   }
   const story = format === "story";
   const pixel = 4;
@@ -82,19 +82,19 @@ export function sceneLayout(format: SharingFormat, textEnd: number, caption: boo
   const ground = story ? 72 : 0;
   // It hangs in front of the sky and the roofs, and leaves the street free.
   const captionHeight = caption ? 14 : border;
-  const bottom = height - ground - (story ? 88 : 66) - captionHeight;
-  const top = Math.min(bottom - 100, Math.max(Math.ceil(textEnd / pixel) + 16, bottom - 186));
+  const bottom = height - ground - (plain ? 6 : story ? 88 : 66) - captionHeight;
+  const top = Math.min(bottom - 100, Math.max(Math.ceil(textEnd / pixel) + 16, bottom - (plain ? 246 : 186)));
   return { width: 270, height, pixel, ground, picture: { x: 12, y: top, width: 246, height: bottom - top }, captionHeight };
 }
 
 export type SceneLayout = ReturnType<typeof sceneLayout>;
 
-/** Pins the post's picture up in front of its city, ready for the text. Nothing covers the picture itself. */
-export async function drawSharingScene(sky: SharingSky, post: { city: string; country: string }, layout: SceneLayout, artwork: Buffer) {
-  const { width, height, pixel, ground, picture, captionHeight } = layout;
+type Sheet = ReturnType<typeof sheet>;
+
+/** The city under the chosen sky. Returns where its lion stands. */
+function paintCity(back: Sheet, sky: Exclude<SharingSky, "plain">, post: { city: string; country: string }, { width, height, ground }: SceneLayout) {
   const wide = width > postcardWidth;
   const city = drawCity(post, sky);
-  const back = sheet(width, height);
   const cityTop = height - ground - postcardHeight;
   paintPostcardSky(back.box, width, height, height - ground - 35, city.sky);
   for (const [x, y] of ground ? [[28, 22], [186, 34], [110, 9]] : []) {
@@ -122,16 +122,25 @@ export async function drawSharingScene(sky: SharingSky, post: { city: string; co
     back.box(0, height - ground + band * ground / bands, width, ground / bands, mixSkyColour(city.sky.horizon, city.sky.upper, (band + 0.5) / bands));
   }
 
+  // Hamburg's quay ends early, and in Amsterdam the bridge is the dry way across.
+  const lionX = shift + (city.art === "Hamburg" ? 104 : city.art === "Amsterdam" ? 128 : wide ? city.landmark - 40 : 62);
+  return { flop: !wide, left: lionX, top: cityTop + city.path(lionX - shift + 20) - lionCell.height + 1 };
+}
+
+/** Pins the post's picture up in front of its city, or on plain paper, ready for the text. Nothing covers the picture itself. */
+export async function drawSharingScene(sky: SharingSky, post: { city: string; country: string }, layout: SceneLayout, artwork: Buffer) {
+  const { width, height, pixel, picture, captionHeight } = layout;
+  const back = sheet(width, height);
+  if (sky === "plain") back.box(0, 0, width, height, sharingSkyColours.plain[0]);
+  const lion = sky === "plain" ? null : paintCity(back, sky, post, layout);
+
   const paper = { x: picture.x - border, y: picture.y - border, width: picture.width + 2 * border, height: picture.height + border + captionHeight };
   back.box(paper.x + 2, paper.y + 2, paper.width, paper.height, "#5c6f68");
   back.box(paper.x, paper.y, paper.width, paper.height, "#fffdf7");
 
-  // Hamburg's quay ends early, and in Amsterdam the bridge is the dry way across.
-  const lionX = shift + (city.art === "Hamburg" ? 104 : city.art === "Amsterdam" ? 128 : wide ? city.landmark - 40 : 62);
   const [walker, pin] = await Promise.all([publicAsset("/brand/publishing/lion-sprites.png"), publicAsset("/icons/noticeboard-pushpin.png")]);
   const foreground = await back.image().composite([
-    { input: await sharp(walker).extract({ left: 0, top: 0, ...lionCell }).flop(!wide).png().toBuffer(),
-      left: lionX, top: cityTop + city.path(lionX - shift + 20) - lionCell.height + 1 },
+    ...(lion ? [{ input: await sharp(walker).extract({ left: 0, top: 0, ...lionCell }).flop(lion.flop).png().toBuffer(), left: lion.left, top: lion.top }] : []),
     { input: pin, left: picture.x + picture.width / 2 - 8, top: picture.y - 16 },
   ]).png().toBuffer();
   const enlarge = (image: Sharp) => image.resize(width * pixel, height * pixel, { kernel: "nearest" }).png().toBuffer();

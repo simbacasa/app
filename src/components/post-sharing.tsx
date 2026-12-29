@@ -163,11 +163,11 @@ function ShareOptions({ kind, path, title, detail, audience, membersOnly = false
   </>;
 
   const skyChoice = <fieldset className={`grid gap-2 ${instagram ? "" : "grid-cols-3"}`}>
-    <legend className="sr-only">Sky in the picture</legend>
-    {sharingSkies.map(option => <label key={option} className="cursor-pointer border border-line-strong bg-paper p-1 text-center font-retro leading-tight has-checked:border-petrol has-checked:bg-petrol-tint has-checked:outline-1 has-checked:outline-petrol has-focus-visible:outline-2">
+    <legend className="sr-only">Background of the picture</legend>
+    {sharingSkies.map(option => <label key={option} className="cursor-pointer border border-line-strong bg-paper p-1 has-checked:border-petrol has-checked:bg-petrol-tint has-checked:outline-1 has-checked:outline-petrol has-focus-visible:outline-2">
       <input type="radio" className="sr-only" name="sharing-sky" checked={option === sky} onChange={() => { setMessage(""); setSky(option); }} />
-      <span aria-hidden="true" className="mb-1 block h-4" style={{ background: skyBands(option) }} />
-      {skyLabels[option]}
+      <span aria-hidden="true" className="block h-9" style={{ background: skyBands(option) }} />
+      <span className="sr-only">{skyLabels[option]}</span>
     </label>)}
   </fieldset>;
 
@@ -195,12 +195,13 @@ function ShareOptions({ kind, path, title, detail, audience, membersOnly = false
   </div>;
 }
 
-const skyLabels = { sunrise: "Sunrise", day: "Day", sunset: "Sunset" } as const;
+/** The colours speak for themselves. Screen readers get a name. */
+const skyLabels = { day: "Teal", plain: "Beige, without the city", sunset: "Sunset" } as const;
 
 /** The same colours as in the picture, in whole pixel bands. */
-function skyBands(sky: SharingSky) {
+function skyBands(sky: typeof sharingSkies[number]) {
   const [upper, horizon] = sharingSkyColours[sky];
-  const bands = [0, 1 / 3, 2 / 3, 1].map((amount, index) => `${mixSkyColour(upper, horizon, amount)} ${index * 4}px ${(index + 1) * 4}px`);
+  const bands = [0, 1 / 3, 2 / 3, 1].map((amount, index) => `${mixSkyColour(upper, horizon, amount)} ${index * 25}% ${(index + 1) * 25}%`);
   return `linear-gradient(${bands.join(", ")})`;
 }
 

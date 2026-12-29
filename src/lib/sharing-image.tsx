@@ -56,6 +56,7 @@ export async function renderSharingImage({ kind, format, sky, post, source, trea
   const size = sharingFormats[format];
   const wide = format === "landscape";
   const story = format === "story";
+  const plain = sky === "plain";
   const dates = post.dates.split(" · ");
   const periodsShown = wide ? 1 : 3;
   const when = dates.length > periodsShown && !post.dates.includes("Open-ended")
@@ -68,10 +69,10 @@ export async function renderSharingImage({ kind, format, sky, post, source, trea
   const whenWidth = when.join(" · ").length * 0.55;
   const whenSize = Math.min(38, Math.max(30, Math.floor(980 / whenWidth)));
   const whenLines = Math.ceil(whenWidth * whenSize / 980);
-  const textEnd = wide ? 0 : (story ? 250 : 40) + 68 + cityLines * citySize * 1.05 + (after ? 68 : 0) + 30 + (whenLines + 1) * 50;
+  const textEnd = wide ? 0 : (story ? 250 : 40) + 68 + cityLines * citySize * 1.05 + (after ? 68 : 0) + 30 + whenLines * 50;
   // Said on the paper around the picture, never on the picture itself.
   const caption = treatment === "fallback" ? illustratedOfferLabel : null;
-  const layout = sceneLayout(format, textEnd, Boolean(caption));
+  const layout = sceneLayout(format, textEnd, Boolean(caption), plain);
   const frame = { width: layout.picture.width * layout.pixel, height: layout.picture.height * layout.pixel };
   const wordmarkWidth = wide ? 300 : story ? 420 : 270;
   const [fontData, brand, scene] = await Promise.all([
@@ -90,7 +91,7 @@ export async function renderSharingImage({ kind, format, sky, post, source, trea
   </div>;
 
   const text = format === "page" ? null : wide
-    ? <div style={{ display: "flex", flexDirection: "column", position: "absolute", left: 836, top: 24, width: 344, gap: 16 }}>
+    ? <div style={{ display: "flex", flexDirection: "column", position: "absolute", left: 836, top: 24, ...(plain ? { bottom: 24, justifyContent: "center" } : {}), width: 344, gap: plain ? 28 : 16 }}>
       {wordmark}
       {sentence}
       <div style={{ display: "flex", flexDirection: "column", fontSize: 29, lineHeight: 1.2 }}>{when.map(part => <div key={part}>{part}</div>)}</div>
@@ -100,7 +101,6 @@ export async function renderSharingImage({ kind, format, sky, post, source, trea
       {sentence}
       <div style={{ display: "flex", flexDirection: "column", fontSize: whenSize, lineHeight: "50px" }}>
         <div>{when.join(" · ")}</div>
-        <div>{kind === "offer" ? "Message me to find out more." : "Know of something? Message me."}</div>
       </div>
     </div>;
 
