@@ -22,10 +22,11 @@
 }
 
 .chapter[data-hold] { block-size: calc(var(--room) * 1.9); }
+.short .chapter[data-hold] { block-size: calc(var(--room) * 1.5); }
 .chapter[data-hold] .inner { position: sticky; inset-block-start: 0; }
 
-.chapter[data-chapter="berlin"] .inner { min-block-size: 0; padding-block: 1.25rem var(--rise, 1.25rem); }
-.chapter[data-chapter="berlin"][data-hold] .inner { inset-block-start: calc(var(--rise) - 1.25rem); }
+.chapter:first-child .inner { min-block-size: 0; padding-block: 1.25rem var(--rise, 1.25rem); }
+.chapter:first-child[data-hold] .inner { inset-block-start: calc(var(--rise) - 1.25rem); }
 
 .picture { position: relative; inline-size: clamp(170px, 19vw, 232px); }
 .wide { inline-size: clamp(270px, 40vw, 520px); }

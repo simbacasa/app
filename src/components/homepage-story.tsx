@@ -6,7 +6,7 @@ import { Fragment, useEffect, useRef } from "react";
 import { HouseRulesTrigger } from "@/components/house-rules-dialog";
 import { WindowTitleBar } from "@/components/v6/window-title-bar";
 import { pageScrollRegion } from "@/lib/app-scroll";
-import { drawStoryScene, STORY_DOOR, STORY_ROUTE, STORY_SCENE_HEIGHT, type StoryArt } from "@/lib/story-scene";
+import { drawStoryScene, STORY_DOOR, STORY_ROUTE, STORY_SHORT_ROUTE, STORY_SCENE_HEIGHT, type StoryArt } from "@/lib/story-scene";
 import styles from "./homepage-story.module.css";
 
 const CHAPTERS = [
@@ -25,7 +25,7 @@ const SOURCES = {
 };
 
 /** How far a chapter has arrived, from 0 to 1: first the drawing, then the title word by word, then the sentence. */
-const ARRIVAL = { picture: 0.4, title: [0.44, 0.64], text: [0.7, 0.93], rest: 1, seconds: 2 } as const;
+const ARRIVAL = { picture: 0.4, title: [0.44, 0.64], text: [0.7, 0.93], rest: 1, seconds: 1.6 } as const;
 /** The drawing arrives in blocks, like a picture loading on an old computer. */
 const BLOCKS = 36;
 const BLOCK_ORDER = Array.from({ length: BLOCKS * BLOCKS }, (_, i) => i)
@@ -37,7 +37,7 @@ type Arrival = { element: HTMLElement; inner: HTMLElement; cover: CanvasRenderin
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 
 /** The walk below the NoticeGlobe. Scrolling takes the lion from Berlin to a house, where the last window waits. */
-export function HomepageStory({ action, needsInvitation }: { action: { label: string; href: string; message: string } | null; needsInvitation: boolean }) {
+export function HomepageStory({ action, needsInvitation, long = false }: { long?: boolean; action: { label: string; href: string; message: string } | null; needsInvitation: boolean }) {
   const story = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -108,8 +108,8 @@ export function HomepageStory({ action, needsInvitation }: { action: { label: st
       path = [[top(section) - height, 6]];
       for (const chapter of chapters) {
         const name = chapter.dataset.chapter as keyof typeof STORY_ROUTE;
-        const [from, to] = STORY_ROUTE[name];
-        const start = top(chapter) - room * (name === "door" ? 0.15 : name === "berlin" ? 0.7 : 0.25);
+        const [from, to] = (long ? STORY_ROUTE : STORY_SHORT_ROUTE)[name];
+        const start = top(chapter) - room * (name === "door" ? 0.15 : chapter === chapters[0] ? 0.7 : 0.25);
         path.push([start, from]);
         if (name !== "door") path.push([Math.max(start + 40, top(chapter) + chapter.offsetHeight - room), to]);
       }
@@ -226,7 +226,7 @@ export function HomepageStory({ action, needsInvitation }: { action: { label: st
       window.removeEventListener("resize", measure);
       still.removeEventListener("change", measure);
     };
-  }, []);
+  }, [long]);
 
   const lead = needsInvitation ? "Ask them to invite you." : action?.message;
 
@@ -237,8 +237,8 @@ export function HomepageStory({ action, needsInvitation }: { action: { label: st
   }
 
   return (
-    <section id="principles" ref={story} aria-label="Our story" className={styles.story}>
-      {CHAPTERS.map(({ id, title, text, image, width, height, alt }) => (
+    <section id="principles" ref={story} aria-label="Our story" className={`${styles.story} ${long ? "" : styles.short}`}>
+      {(long ? CHAPTERS : CHAPTERS.slice(2)).map(({ id, title, text, image, width, height, alt }) => (
         <div key={id} data-chapter={id} className={styles.chapter}>
           <div className={styles.inner}>
             <div className={`${styles.picture} ${id === "berlin" ? styles.wide : ""}`}>
