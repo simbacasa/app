@@ -22,6 +22,7 @@ import { recentHomes } from "@/lib/showcase";
 import { canSeeNames } from "@/lib/access";
 import { currentUser } from "@/lib/session";
 import { findInviter } from "@/lib/invites";
+import { KeepInvitation } from "@/components/kept-invitation";
 import { HomepageStory } from "@/components/homepage-story";
 import { exampleCards } from "@/components/onboarding-intros";
 import { HomeDoors } from "@/components/home-doors";
@@ -75,6 +76,7 @@ export default async function HomePage({ searchParams }: {
 
   return (
     <div className="landing-page" data-public-home={showCommunity ? "" : undefined}>
+      {!viewer && typeof invite === "string" && !invitation && <KeepInvitation code={invite} open={false} />}
       <Front loggedOut={!viewer} admitted={admitted} welcomeAction={welcomeAction} showInvitation={needsInvitation} action={action} locale={locale} />
       {globeViewer?.memberStatus === "rejected" && (
         <div className="landing-account-notice"><ApplicationNotice notice="rejected" locale={locale} /></div>

@@ -4,6 +4,7 @@ import { canResumeApplication } from "@/lib/onboarding-progress";
 import { currentUser } from "@/lib/session";
 import { findInviter } from "@/lib/invites";
 import { JoinPage } from "@/components/join-page";
+import { KeepInvitation } from "@/components/kept-invitation";
 import { socialMetadata } from "@/lib/social-metadata";
 
 export const dynamic = "force-dynamic";
@@ -31,6 +32,7 @@ export default async function JoinThroughInvitePage({ params, searchParams }: {
     const de = lang === "de";
     return (
       <div className="mx-auto max-w-md px-4 py-16">
+        <KeepInvitation code={code} open={false} />
         <h1 className="v6-h1">{de ? "Dieser Einladungslink funktioniert nicht" : "This invitation link doesn’t work"}</h1>
         <p className="mt-3 text-sm text-ink-soft">
           {de ? "Bitte die Person, die dich eingeladen hat, um einen neuen Link." : "Ask the person who invited you for a new link."}
@@ -42,5 +44,8 @@ export default async function JoinThroughInvitePage({ params, searchParams }: {
     );
   }
 
-  return <JoinPage viewer={viewer} code={code} inviter={inviter} step={step} next={next} failed={Boolean(error)} de={lang === "de"} />;
+  return <>
+    <KeepInvitation code={code} open={!viewer} />
+    <JoinPage viewer={viewer} code={code} inviter={inviter} step={step} next={next} failed={Boolean(error)} de={lang === "de"} />
+  </>;
 }

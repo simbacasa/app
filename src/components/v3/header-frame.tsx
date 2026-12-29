@@ -4,7 +4,7 @@ import { WindowTitleBar } from "@/components/v6/window-title-bar";
 import { PageLink as Link } from "@/components/v6/page-navigation-loading";
 import Image from "next/image";
 import wordmark from "../../../public/brand/simbacasa-wordmark.webp";
-import { useParams, usePathname, useSearchParams } from "next/navigation";
+import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
 import { generalInterfaceLanguage } from "@/lib/interface-language";
 import { useEffect, useRef, useState } from "react";
 import { signOut } from "@/lib/auth-client";
@@ -14,6 +14,7 @@ import { homeSharingGuideHref, homeSharingGuideName, homeSharingGuidePath } from
 import { HomeBanner } from "./home-banner";
 import { hasUnsavedStep, LeavePageDialog } from "@/components/leave-page-dialog";
 import { HouseRulesDialog } from "@/components/house-rules-dialog";
+import { dropInvitation, useKeptInvitation } from "@/lib/kept-invitation";
 import { InviteDialog } from "@/components/invite-link";
 
 /** Shared masthead with a distinct homepage layout. */
@@ -32,16 +33,31 @@ export function HeaderBar({ viewer }: { viewer: HeaderViewer }) {
   // Opened from an alert, often in Telegram's own browser, where members aren't signed in. The link
   // works without it, so a "Sign in" button and a visitor's menu would only be confusing.
   const bare = !viewer.signedIn && path === "/search-alerts/stop";
-  const lang = useSearchParams()?.get("lang");
+  const search = useSearchParams();
+  const lang = search?.get("lang");
   const locale = lang === "en" || lang === "de" ? lang : generalInterfaceLanguage();
   const inviteCode = useParams<{ code?: string }>()?.code;
+  // An invited guest who looks around first finds the way back to their invitation.
+  const kept = useKeptInvitation();
+  const guestInvitation = viewer.signedIn ? null : kept;
+  const signInHref = guestInvitation ? `/join/${encodeURIComponent(guestInvitation)}#door` : "/sign-in";
+  const invitationOnHomepage = onboarding && inviteCode ? inviteCode : guestInvitation;
   // Applicants need browse=1 to stay on the homepage. An invitation stays with its guest.
   const bannerQuery = new URLSearchParams({
     ...(lang === "de" ? { lang } : {}),
     ...(viewer.signedIn && !viewer.isMember ? { browse: "1" } : {}),
-    ...(onboarding && inviteCode ? { invite: inviteCode } : {}),
+    ...(invitationOnHomepage ? { invite: invitationOnHomepage } : {}),
   });
   const bannerHref = bannerQuery.size ? `/?${bannerQuery}` : "/";
+  const router = useRouter();
+  const query = search?.toString() ?? "";
+  useEffect(() => {
+    if (viewer.isMember) dropInvitation();
+    const params = new URLSearchParams(query);
+    if (!home || !guestInvitation || params.has("invite")) return;
+    params.set("invite", guestInvitation);
+    router.replace(`/?${params}${location.hash}`);
+  }, [home, guestInvitation, query, router, viewer.isMember]);
   const menu = useRef<HTMLDetailsElement>(null);
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState("");
@@ -131,7 +147,7 @@ export function HeaderBar({ viewer }: { viewer: HeaderViewer }) {
     <header data-onboarding-header={onboarding || undefined} data-membership-header={membershipRoute || undefined} className={`relative z-30 text-ink ${home ? "landing-masthead" : ""}`}>
       <div className={`mx-auto flex items-center justify-between gap-3 ${home ? "landing-nav-row" : onboarding ? "onboarding-nav" : "relative h-[86px] max-w-6xl px-4 pt-[26px] sm:h-[102px] sm:pt-[18px] md:px-5 lg:px-6"}`}>
         {!home && !onboarding && (
-          <Link href="/" aria-label="SimbaCasa"
+          <Link href={guestInvitation ? bannerHref : "/"} aria-label="SimbaCasa"
                 onNavigate={closeMenu} className="site-header-wordmark absolute left-1/2 top-[56px] sm:top-[60px] flex min-h-11 -translate-x-1/2 -translate-y-1/2 items-center">
             <Image src={wordmark} alt=""
                    sizes="(max-width: 22rem) 128px, (max-width: 39.99rem) 160px, 240px"
@@ -141,7 +157,7 @@ export function HeaderBar({ viewer }: { viewer: HeaderViewer }) {
 
         {!bare && <div className="ml-auto flex shrink-0 items-center gap-1">
           {!onboarding && !viewer.signedIn && path !== "/sign-in" && (
-            <Link href="/sign-in" onNavigate={closeMenu} aria-current={current("/sign-in")}
+            <Link href={signInHref} onNavigate={closeMenu} aria-current={current("/sign-in")}
                   className={`site-header-sign-in btn btn-primary whitespace-nowrap !px-2 sm:!px-4 lg:ml-2 ${home ? "" : "max-[29rem]:absolute max-[29rem]:left-4"}`}>Sign in</Link>
           )}
 
@@ -162,7 +178,7 @@ export function HeaderBar({ viewer }: { viewer: HeaderViewer }) {
                 className="min-h-9 !bg-[var(--pastel-seafoam,#a8cdc0)] !text-petrol-deep" />
               <nav aria-label={locale === "de" ? "Menü" : "Menu"} className="grid max-h-[60dvh] overflow-y-auto">
                 {onboarding && !viewer.signedIn && path !== "/sign-in" && (
-                  <Link href="/sign-in" onNavigate={closeMenu} className={menuLink}>Sign in</Link>
+                  <Link href={signInHref} onNavigate={closeMenu} className={menuLink}>Sign in</Link>
                 )}
                 {viewer.signedIn && (
                   <div className="border-b border-line">

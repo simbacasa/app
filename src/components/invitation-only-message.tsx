@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { Mascot } from "./brand/mascot";
+import { ReturnToInvitation } from "./kept-invitation";
 
 export function InvitationOnlyMessage({ de, showSignIn }: { de: boolean; showSignIn: boolean }) {
   return (
     <section lang={de ? "de" : "en"} aria-labelledby="invitation-required"
       className="onboarding-panel onboarding-centred flex flex-col items-center text-center">
+      <ReturnToInvitation />
       <Mascot pose="sit" className="mb-4 [--mascot-width:6.25rem] sm:mb-5 sm:[--mascot-width:8rem]" />
       <h1 id="invitation-required" className="v6-h1 max-w-[25ch] text-balance text-petrol">
         {de ? "SimbaCasa ist eine Community auf Einladung." : "SimbaCasa is an invitation-only community."}
