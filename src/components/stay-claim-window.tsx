@@ -5,15 +5,15 @@ import { useState } from "react";
 import type { ClaimState } from "@/lib/stay-claims";
 import { Avatar } from "./avatar";
 import { KeysScene } from "./keys-scene";
-import { datesReady, StayDateFields } from "./stay-date-fields";
+import { datesReady, StayPeriodFields, type StayDates } from "./stay-date-fields";
 import { RetroDialog } from "./v6/retro-dialog";
 import { RetroError } from "./v6/retro-error";
 
 /** A stay the guest told us about: the host answers here, and the guest sees where it stands. */
 export function StayClaimWindow({ id, asHost, name, image, title, dates, change, state, declinedByHost, canAskTeam, openEnded, over }: {
   id: string; asHost: boolean; name: string; image: string | null; title: string; dates: string;
-  /** The host can put a single period right before confirming it. */
-  change: { startsOn: string; endsOn: string } | null;
+  /** The host can put the dates right before confirming them. */
+  change: StayDates[];
   state: Exclude<ClaimState, "confirmed">; declinedByHost: boolean; canAskTeam: boolean; openEnded: boolean;
   /** The stay has ended. */
   over: boolean;
@@ -22,9 +22,9 @@ export function StayClaimWindow({ id, asHost, name, image, title, dates, change,
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
-  const [period, setPeriod] = useState(change);
+  const [periods, setPeriods] = useState(change);
   // Only the host knows the move-out day of a home with fixed dates, so it has to be filled in.
-  const [editing, setEditing] = useState(Boolean(asHost && change && !change.endsOn && !openEnded));
+  const [editing, setEditing] = useState(Boolean(asHost && !openEnded && change.some(period => !period.endsOn)));
   const leave = () => router.push("/my-posts");
 
   async function answer(body: object) {
@@ -43,8 +43,8 @@ export function StayClaimWindow({ id, asHost, name, image, title, dates, change,
   const footer = hostCanAnswer ? <div className="btn-row">
     {declinedByHost ? <button type="button" className="btn btn-secondary" disabled={busy} onClick={leave}>My Posts</button>
       : <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void answer({ action: "decline" })}>Not right</button>}
-    <button type="button" className="btn btn-primary" disabled={busy || Boolean(editing && period && !datesReady(period, openEnded))}
-      onClick={() => void answer({ action: "confirm", ...(editing ? period : {}) })}>{busy ? "Saving…" : "Confirm stay"}</button>
+    <button type="button" className="btn btn-primary" disabled={busy || Boolean(editing && !periods.every(period => datesReady(period, openEnded)))}
+      onClick={() => void answer({ action: "confirm", ...(editing ? { periods } : {}) })}>{busy ? "Saving…" : "Confirm stay"}</button>
   </div> : canAskTeam ? <div className="btn-row">
     <button type="button" className="btn btn-secondary" disabled={busy} onClick={leave}>Not now</button>
     <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void answer({ action: "ask-team", note })}>{busy ? "Sending…" : "Ask our team"}</button>
@@ -74,7 +74,7 @@ export function StayClaimWindow({ id, asHost, name, image, title, dates, change,
       <div className="border border-line bg-paper p-3 [overflow-wrap:anywhere]">
         <p className="display text-lg leading-tight text-petrol">{title}</p>
         <p className="mt-1 text-sm text-ink-soft">{dates}</p>
-        {hostCanAnswer && period && (editing ? <StayDateFields className="mt-3" value={period} onChange={setPeriod} endOptional={openEnded} />
+        {hostCanAnswer && (editing ? <StayPeriodFields className="mt-3" value={periods} onChange={next => { setPeriods(next); setError(""); }} endOptional={openEnded} />
           : <button type="button" className="v6-link min-h-11 text-sm" onClick={() => setEditing(true)}>Change the dates</button>)}
       </div>
       <p>{text}</p>

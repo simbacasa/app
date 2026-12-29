@@ -1,7 +1,7 @@
 import { after } from "next/server";
 import { authErrorResponse, requireActivatedMember } from "@/lib/session";
 import { withPostOwnerLock } from "@/lib/post-limits";
-import { claimPeriod, claimStay, homesForGuest, StayClaimError } from "@/lib/stay-claims";
+import { claimPeriods, claimStay, homesForGuest, StayClaimError } from "@/lib/stay-claims";
 import { tellAboutClaim } from "@/lib/stay-claim-news";
 
 /** Homes to choose from: without a search term those whose host the member contacted. */
@@ -19,8 +19,9 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const user = await requireActivatedMember();
-    const { listing, startsOn, endsOn } = (await request.json()) as { listing?: unknown; startsOn?: unknown; endsOn?: unknown };
-    const claim = await withPostOwnerLock(user.id, tx => claimStay(tx, user.id, Number(listing), [claimPeriod(startsOn, endsOn)]));
+    const { listing, ...dates } = (await request.json()) as { listing?: unknown; startsOn?: unknown; endsOn?: unknown; periods?: unknown };
+    const periods = claimPeriods(dates);
+    const claim = await withPostOwnerLock(user.id, tx => claimStay(tx, user.id, Number(listing), periods));
     if (claim.kind === "asked") after(() => tellAboutClaim(claim.id));
     return Response.json({ claim });
   } catch (error) {

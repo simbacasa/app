@@ -83,12 +83,16 @@ export async function recordStay(
     guestOutside: guest.kind === "outside",
     startsOn, endsOn, arrangementId,
   }).returning({ id: stays.id });
-  // The guest may have told us about the same stay already.
-  if (guest.kind === "member") await db.execute(sql`UPDATE stay_claims SET answer = 'confirmed', answered_by = 'host', answered_at = now(), arrangement_id = ${arrangementId}
-    WHERE host_id = ${hostId} AND guest_id = ${guest.id} AND listing_id = ${listingId} AND answer IS DISTINCT FROM 'confirmed'
-      AND EXISTS (SELECT 1 FROM jsonb_to_recordset(periods) AS p("startDay" integer, "endDay" integer)
-        WHERE ${startsOn}::integer IS NULL OR (p."startDay" < coalesce(${endsOn}::integer, ${startsOn}::integer + 1)
-          AND coalesce(p."endDay", p."startDay" + 1) > ${startsOn}::integer))`);
+  // The guest may have told us about the same stay already. Other dates of theirs stay open for the host's answer.
+  if (guest.kind === "member") {
+    const same = sql`(${startsOn}::integer IS NULL OR ((p->>'startDay')::integer < coalesce(${endsOn}::integer, ${startsOn}::integer + 1)
+      AND coalesce((p->>'endDay')::integer, (p->>'startDay')::integer + 1) > ${startsOn}::integer))`;
+    const claims = sql`host_id = ${hostId} AND guest_id = ${guest.id} AND listing_id = ${listingId} AND answer IS DISTINCT FROM 'confirmed'
+      AND EXISTS (SELECT 1 FROM jsonb_array_elements(periods) p WHERE ${same})`;
+    await db.execute(sql`UPDATE stay_claims SET answer = 'confirmed', answered_by = 'host', answered_at = now(), arrangement_id = ${arrangementId}
+      WHERE ${claims} AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(periods) p WHERE NOT ${same})`);
+    await db.execute(sql`UPDATE stay_claims SET periods = (SELECT jsonb_agg(p) FROM jsonb_array_elements(periods) p WHERE NOT ${same}) WHERE ${claims}`);
+  }
   return row.id;
 }
 
