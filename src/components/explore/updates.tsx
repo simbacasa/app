@@ -64,11 +64,13 @@ export function ShowResults({ tab, count, close = 0, locale }: {
   const state = useContext(Updates)?.state;
   const de = locale === "de";
   const found = count > 0 || close > 0;
-  const what = count > 0 ? resultCount(tab, count, { locale })
-    : de ? `${close} ähnliche Treffer` : `${close} close ${close === 1 ? "match" : "matches"}`;
+  // Short, so it fits on one line next to the post button.
+  const homes = tab === "homes";
   const label = state === "loading" ? updating[locale]
-    : !found ? (tab === "homes" ? (de ? "Keine Wohnangebote gefunden" : "No homes found") : (de ? "Keine Gesuche gefunden" : "No home searches found"))
-    : de ? `${what} ansehen` : `Show ${what}`;
+    : count > 0 ? (de ? `${resultCount(tab, count, { locale })} ansehen`
+      : homes ? `Show ${resultCount(tab, count)}` : `Show ${count} ${count === 1 ? "search" : "searches"}`)
+    : close > 0 ? (de ? `${close} ähnliche Treffer` : `${close} close ${close === 1 ? "match" : "matches"}`)
+    : homes ? (de ? "Keine Angebote" : "No homes found") : (de ? "Keine Gesuche" : "No searches found");
 
   function show() {
     const results = document.getElementById(resultsId);

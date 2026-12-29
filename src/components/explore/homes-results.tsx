@@ -307,9 +307,9 @@ export async function HomesResults({ raw, sortControl, empty, illustratedTail, l
 
 function Shell({ children, searchActions }: { children: React.ReactNode; searchActions: React.ReactNode }) {
   return (
-    <div className="pt-3 pb-10 lg:pb-6">
+    <div className="pt-1 pb-10 md:pt-3 lg:pb-6">
       {searchActions}
-      <div className="mt-4 sm:mt-6">{children}</div>
+      <div className={`${searchActions ? "mt-4" : "mt-1"} md:mt-6`}>{children}</div>
     </div>
   );
 }

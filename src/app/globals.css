@@ -2776,8 +2776,7 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
     "location location location location location location"
     "when when budget budget filters filters"
     "sort sort sort swap swap swap"
-    ". . . publish publish publish"
-    "show show show show show show";
+    "show show show publish publish publish";
   align-items: center;
   gap: 6px;
 }
@@ -2848,12 +2847,19 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
       "when when when when when when"
       "budget budget budget filters filters filters"
       "sort sort sort swap swap swap"
-      ". . . publish publish publish"
-      "show show show show show show";
+      "show show show publish publish publish";
   }
 
-  /* One clear button on phones: the one that shows the results. */
-  .explore-toolbar .explore-publish { background: #faf6ef; }
+  /* One row on phones: the results button stands out, posting stays lighter.
+     The post button's frame is 3px wider than its box on every side. */
+  .explore-toolbar .explore-publish {
+    place-self: stretch;
+    justify-content: center;
+    margin: 5px 3px 3px;
+    background: #faf6ef;
+    padding-inline: 4px;
+  }
+  .explore-toolbar .explore-show { align-self: stretch; margin-top: 2px; min-height: 50px; padding-inline: 4px; }
 
   .explore-toolbar .explore-sort > button {
     width: auto;
