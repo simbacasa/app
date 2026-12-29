@@ -14,16 +14,16 @@ const messages = {
     ["Danke für deine Bewerbung! 🦁", "Wir schauen sie uns an und melden uns bald bei dir.", "Meine Bewerbung", "/join"],
   ],
   followup: [
-    ["Almost there!", "We just need a little more information.", "My application", "/join"],
-    ["Fast geschafft!", "Wir brauchen noch ein paar Informationen von dir.", "Meine Bewerbung", "/join"],
+    ["Almost there! ✍️", "We just need a little more information.", "My application", "/join"],
+    ["Fast geschafft! ✍️", "Wir brauchen noch ein paar Informationen von dir.", "Meine Bewerbung", "/join"],
   ],
   identity: [
-    ["Let's try once more.", "We couldn't verify your identity.", "Try again", "/verify"],
-    ["Versuchen wir es noch einmal.", "Wir konnten deine Identität leider nicht bestätigen.", "Erneut versuchen", "/verify"],
+    ["Let's try once more. 🪪", "We couldn't verify your identity.", "Try again", "/verify"],
+    ["Versuchen wir es noch einmal. 🪪", "Wir konnten deine Identität leider nicht bestätigen.", "Erneut versuchen", "/verify"],
   ],
   idPhotosExpired: [
-    ["One more time, please.", "Sorry, we didn't get to your ID photos in time, so we've deleted them. Please verify your identity again.", "Verify my identity", "/verify"],
-    ["Bitte noch einmal.", "Entschuldige, wir haben es nicht rechtzeitig geschafft, deine Ausweisfotos zu prüfen, und haben sie gelöscht. Bitte bestätige deine Identität noch einmal.", "Identität bestätigen", "/verify"],
+    ["One more time, please. 🪪", "Sorry, we didn't get to your ID photos in time, so we've deleted them. Please verify your identity again.", "Verify my identity", "/verify"],
+    ["Bitte noch einmal. 🪪", "Entschuldige, wir haben es nicht rechtzeitig geschafft, deine Ausweisfotos zu prüfen, und haben sie gelöscht. Bitte bestätige deine Identität noch einmal.", "Identität bestätigen", "/verify"],
   ],
   confirmEmail: [
     ["You're nearly in! 🦁", "Your application has been approved. Confirm your email address and you can activate your profile.", "Confirm my email", "/account-email"],
@@ -46,20 +46,20 @@ const messages = {
     ["Danke für dein Interesse an SimbaCasa.", "Leider können wir dich zurzeit nicht in die Community aufnehmen.", "Meine Bewerbung", "/join"],
   ],
   invitation: [
-    ["News about your invitations 🦁", "There's an update on one of your invitations.", "My invitations", "/invite"],
-    ["Kleine Neuigkeiten aus deiner Runde! 🦁", "Zu einer deiner Einladungen gibt es etwas Neues.", "Meine Einladungen", "/invite"],
+    ["News about your invitations 💌", "There's an update on one of your invitations.", "My invitations", "/invite"],
+    ["Kleine Neuigkeiten aus deiner Runde! 💌", "Zu einer deiner Einladungen gibt es etwas Neues.", "Meine Einladungen", "/invite"],
   ],
   connectedHost: [
-    ["A home shared. 🦁", "Thanks for sharing a little part of your world.", "My Posts", "/my-posts"],
-    ["Ein Zuhause geteilt. 🦁", "Danke, dass du ein kleines Stück deiner Welt teilst.", "Meine Beiträge", "/my-posts"],
+    ["A home shared. 🔑", "Thanks for sharing a little part of your world.", "My Posts", "/my-posts"],
+    ["Ein Zuhause geteilt. 🔑", "Danke, dass du ein kleines Stück deiner Welt teilst.", "Meine Beiträge", "/my-posts"],
   ],
   offer: [
     ["Your home is on the NoticeGlobe! 🏠", "", "View my post", "/listing/"],
     ["Dein Zuhause ist auf dem NoticeGlobe! 🏠", "", "Meinen Beitrag ansehen", "/listing/"],
   ],
   search: [
-    ["Your search is out there! ☀️", "", "View my search", "/requests/"],
-    ["Deine Suche ist online! ☀️", "", "Meine Suche ansehen", "/requests/"],
+    ["Your search is out there! 🔎", "", "View my search", "/requests/"],
+    ["Deine Suche ist online! 🔎", "", "Meine Suche ansehen", "/requests/"],
   ],
 } satisfies Record<string, readonly [Copy, Copy]>;
 

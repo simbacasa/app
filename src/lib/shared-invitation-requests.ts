@@ -121,7 +121,7 @@ export async function announceSharedInvitation(id: string) {
   if (!row) return;
   const [kind, postId] = postOf(row);
   const city = (await loadSharedPost(kind, postId))?.city;
-  const heading = `${plain(row.firstName) ?? "Someone"} would like to join! 🦁`;
+  const heading = `${plain(row.firstName) ?? "Someone"} would like to join! 👋`;
   const body = `They saw your ${kind === "offer" ? "home" : "search"}${city ? ` in ${city}` : ""} and asked you for an invitation.`;
   const note = plain(row.note);
   const path = `/invite/request/${id}`;
@@ -138,7 +138,7 @@ async function announceYes(id: string) {
   const code = row?.requesterId ? await personalInviteCode(row.ownerId) : null;
   if (!code) return;
   await sendDirect(row.requesterId!, `shared-invite-yes:${id}`, chatId => directMessagePayload(chatId, {
-    heading: "You're invited to SimbaCasa! 🦁", body: "The member you asked has sent you an invitation. You can apply to join now.",
+    heading: "You're invited to SimbaCasa! 💌", body: "The member you asked has sent you an invitation. You can apply to join now.",
     button: "Apply to join", path: `/join/${code}`,
   }));
 }

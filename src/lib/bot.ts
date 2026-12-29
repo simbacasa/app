@@ -272,7 +272,7 @@ export async function sendReviewRequests(): Promise<number> {
   const due = await staysDueForReviewRequest();
   for (const stay of due) {
     const link = siteUrl(`/stays/${stay.id}/review`);
-    const text = `How was it? Write a short review of your stay at <b>${escapeHtml(stay.listingTitle)}</b>: ${link}`;
+    const text = `How was it? 🏠 Write a short review of your stay at <b>${escapeHtml(stay.listingTitle)}</b>: ${link}`;
     await quietly("ask the host for a review", () => dm(stay.hostId, text));
     if (stay.guestId) await quietly("ask the guest for a review", () => dm(stay.guestId!, text));
     await markReviewRequested(stay.id);
@@ -289,13 +289,13 @@ export async function onReviewWritten(reviewId: number) {
   await quietly("tell someone about their review", async () => {
     const [review] = await getDb().select().from(reviews).where(eq(reviews.id, reviewId)).limit(1);
     if (!review?.authorId) return;
-    await dm(review.subjectId, `${escapeHtml(await nameOf(review.authorId))} wrote a review of you: ${siteUrl(`/members/${review.subjectId}`)}`);
+    await dm(review.subjectId, `💬 ${escapeHtml(await nameOf(review.authorId))} wrote a review of you: ${siteUrl(`/members/${review.subjectId}`)}`);
     const [subject] = await getDb().select({ memberStatus: users.memberStatus }).from(users)
       .where(eq(users.id, review.subjectId)).limit(1);
     if (subject && subject.memberStatus !== "member") {
       const admins = await getDb().select({ id: users.id }).from(users).where(eq(users.isAdmin, true));
       for (const a of admins) {
-        await dm(a.id, `A non-member received a review. Have a look${hqLink(`/admin?member=${encodeURIComponent(review.subjectId)}`)}`);
+        await dm(a.id, `👀 A non-member received a review. Have a look${hqLink(`/admin?member=${encodeURIComponent(review.subjectId)}`)}`);
       }
     }
   });
@@ -308,7 +308,7 @@ export async function onReviewWritten(reviewId: number) {
  */
 export async function onStayFeedbackFlagged(feedbackId: number) {
   await quietly("tell the admins about stay feedback", async () => {
-    const text = `A member said something wasn't right about a stay. Have a look${hqLink(`/admin?view=reports&supportTab=stays#feedback-${feedbackId}`)}`;
+    const text = `🚩 A member said something wasn't right about a stay. Have a look${hqLink(`/admin?view=reports&supportTab=stays#feedback-${feedbackId}`)}`;
     const admins = await getDb().select({ id: users.id }).from(users).where(eq(users.isAdmin, true));
     for (const a of admins) await dm(a.id, text);
   });
@@ -318,7 +318,7 @@ export async function onStayFeedbackFlagged(feedbackId: number) {
 export async function onStayClaimForTeam() {
   await quietly("tell the admins about an unconfirmed stay", async () => {
     const admins = await getDb().select({ id: users.id }).from(users).where(eq(users.isAdmin, true));
-    for (const a of admins) await dm(a.id, `A guest asked us to look at a stay their host hasn't confirmed. Have a look${hqLink("/admin/operations?tab=connections")}`);
+    for (const a of admins) await dm(a.id, `👀 A guest asked us to look at a stay their host hasn't confirmed. Have a look${hqLink("/admin/operations?tab=connections")}`);
   });
 }
 
@@ -351,10 +351,10 @@ export async function handleUpdate(update: TelegramUpdate) {
         text: person?.memberStatus === "rejected"
           ? `Thanks for asking to join the group. It’s for SimbaCasa members, and we couldn’t approve your application. If you think that’s a mistake, contact us.\n\n${siteUrl("/contact")}`
           : person?.memberStatus === "member"
-          ? `Thanks for asking to join the group. Your application is approved. Finish joining SimbaCasa and we’ll let you in.\n\n${siteUrl("/join")}`
+          ? `Thanks for asking to join the group. 👋 Your application is approved. Finish joining SimbaCasa and we’ll let you in.\n\n${siteUrl("/join")}`
           : person
-          ? `Thanks for asking to join the group. You can check your SimbaCasa application in Profile. Once we approve it, we’ll let you into the group.\n\n${siteUrl("/profile")}`
-          : `Hi from SimbaCasa. To apply, ask a SimbaCasa member for a personal invitation.\n\n${siteUrl("/join")}`,
+          ? `Thanks for asking to join the group. 👋 You can check your SimbaCasa application in Profile. Once we approve it, we’ll let you into the group.\n\n${siteUrl("/profile")}`
+          : `Hi from SimbaCasa. 🦁 To apply, ask a SimbaCasa member for a personal invitation.\n\n${siteUrl("/join")}`,
       });
     }
     return;

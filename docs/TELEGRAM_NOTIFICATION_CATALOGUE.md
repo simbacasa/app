@@ -44,7 +44,7 @@ Button **Meine Bewerbung** · `/join`
 
 ### English
 
-**Almost there!**
+**Almost there! ✍️**
 
 We just need a little more information.
 
@@ -62,7 +62,7 @@ Button **Meine Bewerbung** · `/join`
 
 ### English
 
-**Let's try once more.**
+**Let's try once more. 🪪**
 
 We couldn't verify your identity.
 
@@ -206,7 +206,7 @@ Button **Meinen Beitrag ansehen** · `/listing/42`
 
 ### English
 
-**Your search is out there! ☀️**
+**Your search is out there! 🔎**
 
 Button **View my search** · `/requests/42`
 
@@ -256,7 +256,7 @@ Button **Meine Mitgliedschaft** · `/profile/membership`
 
 ### English
 
-**A little hiccup.**
+**A little hiccup. 💳**
 
 Your membership payment didn't go through. You can check your payment details here.
 
@@ -274,7 +274,7 @@ Button **Meine Mitgliedschaft** · `/profile/membership`
 
 ### English
 
-**A little heads-up.**
+**A little heads-up. ⏳**
 
 Your membership ends on 11 January 2027. Your paid posts will stay online until 18 January 2027.
 
@@ -310,7 +310,7 @@ Button **Meine Mitgliedschaft** · `/profile/membership`
 
 ### English
 
-**Your posts are hidden for now.**
+**Your posts are hidden for now. 💤**
 
 We've hidden 2 of your posts and saved them for you. They can go back online when your membership is active and the dates are still valid.
 

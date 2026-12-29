@@ -29,7 +29,7 @@ export function moderationCopy(news: ModerationNews): DirectCopy & { scenario: E
       body: paragraphs(`${postName(news.post, news.title)} is hidden from other members for now.`,
         isHidingReason(news.reason) && news.reason !== "other" ? reasonForMember[news.reason] : news.explanation,
         "If you have questions or think this is a mistake, contact us."), ...contact };
-    case "postRestored": return { scenario: "post-restored", heading: news.online ? "Your post is back! 🦁" : "Your post is no longer hidden",
+    case "postRestored": return { scenario: "post-restored", heading: news.online ? "Your post is back! 🦁" : "Your post is no longer hidden 🦁",
       body: news.online ? `${postName(news.post, news.title)} is online again.`
         : `${postName(news.post, news.title)} is back in My Posts, just as it was before we hid it.`,
       button: "View my post", path: `${news.post === "offer" ? "/listing/" : "/requests/"}${news.id}` };

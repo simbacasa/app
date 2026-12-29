@@ -32,11 +32,11 @@ export function stayNewsCopy({ kind, toHost, by, title, periods, arrangement }: 
     case "recorded": return { scenario: "stay-recorded", heading: "A home found. ☀️",
       body: `${name} recorded your stay: ${stay}.\n\n${periods.every(({ ends_on: end }) => end !== null && end <= todayInBerlin()) ? "" : "Make yourself at home. "}If this isn’t right, please tell us.`,
       ...link, second: { button: "This isn’t right", path: `${link.path}?wrong=1` } };
-    case "cancelled": return { scenario: "stay-cancelled", heading: "A stay was cancelled.",
+    case "cancelled": return { scenario: "stay-cancelled", heading: "A stay was cancelled. 📅",
       body: `${name} cancelled the stay: ${stay}.${toHost ? "\n\nYou can put these dates back online." : ""}`, ...link };
-    case "changed": return { scenario: "stay-changed", heading: "A stay has new dates.",
+    case "changed": return { scenario: "stay-changed", heading: "A stay has new dates. 📅",
       body: `${name} changed the dates. The stay is now: ${stay}.`, ...link };
-    case "denied": return { scenario: "stay-denied", heading: "Did this stay happen?",
+    case "denied": return { scenario: "stay-denied", heading: "Did this stay happen? 📅",
       body: `${name} told us this one didn’t take place: ${stay}.\n\n${toHost
         ? "If that’s right, you can put free dates back online. If it did take place, you can still write your review."
         : "If it did take place, you can still write your review."}`, ...link };
@@ -123,12 +123,12 @@ export function reviewNewsCopy(news: ReviewNews): NewsCopy {
   switch (news.kind) {
     case "invite": return { scenario: "review-invite", heading: news.toHost ? "How was sharing your home? 🏠" : "How was your stay? 🏠",
       body: "Every shared home has a little story. We’d love to hear yours.", button: "Share your experience ›", path };
-    case "reminder": return { scenario: "review-reminder", heading: news.toHost ? "Still have a story to tell about sharing your home?" : "Still have a story to tell about your stay?",
+    case "reminder": return { scenario: "review-reminder", heading: news.toHost ? "Still have a story to tell about sharing your home? ✍️" : "Still have a story to tell about your stay? ✍️",
       body: `You can write your review until ${formatDay(news.lastDay)}. A few words are enough.`, button: "Share your experience ›", path };
-    case "written": return { scenario: "review-written", heading: `${firstName(news.by) ?? "The other member"} has written a review.`,
+    case "written": return { scenario: "review-written", heading: `${firstName(news.by) ?? "The other member"} has written a review. ✍️`,
       body: `Write yours too and you can both read them straight away. You have until ${formatDay(news.lastDay)}. A few words are enough.`,
       button: "Write your review ›", path };
-    case "out": return { scenario: "review-out", heading: news.both ? "Your reviews are out." : "You have a new review.",
+    case "out": return { scenario: "review-out", heading: news.both ? "Your reviews are out. 💬" : "You have a new review. 💬",
       body: `${news.by ? `${firstName(news.by)}’s review` : "The review of your stay"} is on your profile now${news.both ? " and yours is on theirs" : ""}. You can reply to it if you like.`,
       button: "Read the review ›", path };
     case "question": return { scenario: "review-question", heading: "We’d like to hear your side.",

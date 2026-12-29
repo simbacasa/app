@@ -35,7 +35,7 @@ export function searchAlertCopy(message: SearchAlertMessage) {
   const place = destination && message.listings.every(item => item.city === destination) ? ` in ${destination}` : "";
   const subject = single ? `A home matching your search${place}` : "New homes matching your search";
   const headline = `${single ? "A home" : "New homes"} matching your search${place}.`;
-  const telegramHeadline = single ? `A new home${place}.` : `${count} new homes${place}.`;
+  const telegramHeadline = single ? `A new home${place}. 🏠` : `${count} new homes${place}. 🏠`;
   const stay = message.listings[0]?.matchedStay;
   const intro = single && stay && !stay.flexible
     ? `Based on your home search for ${stay.dates}.`

@@ -20,26 +20,26 @@ export const claimNewsCopy = {
   question: (claim: ClaimNews): Copy => {
     const guest = first(claim.guest, "A member");
     const over = claimIsOver(claim.periods);
-    return { scenario: "stay-question", heading: `${over ? "Was" : "Is"} ${guest} your guest?`,
+    return { scenario: "stay-question", heading: `${over ? "Was" : "Is"} ${guest} your guest? 👋`,
       body: `${guest} told us they ${over ? "stayed" : "found a home"} with you: ${stay(claim)}.\n\nIs that right? Once you confirm it, ${over ? "you can both write a review." : "these dates go offline and you can both write a review after the stay."}`,
       button: "Have a look", path: `/stay-claims/${claim.id}` };
   },
   /** To the guest. */
   confirmed: (claim: ClaimNews): Copy => ({ scenario: "stay-recorded", heading: "Your stay is confirmed. ☀️",
     body: `${first(claim.host, "Your host")} confirmed your stay: ${stay(claim)}.${stillFound(claim)}`, button: "See the stay", path: `/experiences/${claim.arrangement}` }),
-  declined: (claim: ClaimNews): Copy => ({ scenario: "stay-answer", heading: "Your stay isn’t confirmed.",
+  declined: (claim: ClaimNews): Copy => ({ scenario: "stay-answer", heading: "Your stay isn’t confirmed. 📅",
     body: `${first(claim.host, "Your host")} told us this one isn’t right: ${stay(claim)}.\n\nIf you did agree on it, our team can have a look.${stillFound(claim)}`,
     button: "Ask our team", path: `/stay-claims/${claim.id}` }),
-  quiet: (claim: ClaimNews): Copy => ({ scenario: "stay-answer", heading: "Still waiting for an answer.",
+  quiet: (claim: ClaimNews): Copy => ({ scenario: "stay-answer", heading: "Still waiting for an answer. ⏳",
     body: `${first(claim.host, "Your host")} hasn’t confirmed your stay yet: ${stay(claim)}.\n\nIt may help to send them a message. Our team can also have a look.`,
     button: "Ask our team", path: `/stay-claims/${claim.id}` }),
   teamConfirmed: (claim: ClaimNews): Copy => ({ scenario: "stay-recorded", heading: "Your stay is confirmed. ☀️",
     body: `Our team had a look and recorded your stay: ${stay(claim)}.${stillFound(claim)}`, button: "See the stay", path: `/experiences/${claim.arrangement}` }),
-  teamClosed: (claim: ClaimNews): Copy => ({ scenario: "stay-answer", heading: "We couldn’t confirm your stay.",
+  teamClosed: (claim: ClaimNews): Copy => ({ scenario: "stay-answer", heading: "We couldn’t confirm your stay. 📅",
     body: `Our team had a look at this one and couldn’t confirm it: ${stay(claim)}.\n\nIf there’s something we should know, write to us.${stillFound(claim)}`,
     button: "Contact us", path: "/contact" }),
   /** To the host, once our team has decided. */
-  teamTellsHost: (claim: ClaimNews): Copy => ({ scenario: "stay-added", heading: "We recorded a stay at your home.",
+  teamTellsHost: (claim: ClaimNews): Copy => ({ scenario: "stay-added", heading: "We recorded a stay at your home. 📅",
     body: `${first(claim.guest, "A member")} asked our team to have a look and we recorded their stay: ${stay(claim)}.\n\nIf this isn’t right, write to us.`,
     button: "See the stay", path: `/experiences/${claim.arrangement}`, second: { button: "Contact us", path: "/contact" } }),
 };
@@ -52,10 +52,10 @@ function stillFound({ found }: ClaimNews) {
 export function outcomeCopy({ id, kind, title, city, startDay, endDay }: { id: string; kind: "offer" | "search"; title: string; city: string; startDay: number; endDay: number }): Copy {
   const path = `/found/${id}`;
   const no = { button: "No, not this time", path: `${path}?answer=no` };
-  return kind === "offer" ? { scenario: "home-outcome", heading: "Did you find someone?",
+  return kind === "offer" ? { scenario: "home-outcome", heading: "Did you find someone? 🔑",
     body: `The dates of “${title}” have passed: ${formatRange(startDay, endDay)}. Did someone stay with you?\n\nTell us who it was. If it was a SimbaCasa member, you can both write a review.`,
     button: "Yes, someone stayed", path, second: no }
-    : { scenario: "search-outcome", heading: "Did you find a home?",
+    : { scenario: "search-outcome", heading: "Did you find a home? 🔑",
       body: `The dates of your search in ${city} have passed: ${formatRange(startDay, endDay)}. Did you find a place to stay?\n\nIf it was with a SimbaCasa member, tell us whose home it was. Then you can both write a review.`,
       button: "Yes, I found a home", path, second: no };
 }

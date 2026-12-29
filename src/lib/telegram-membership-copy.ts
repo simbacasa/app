@@ -29,22 +29,22 @@ export function membershipNoticeCopy(kind: MembershipNotice, de: boolean, d: Not
     cancelled: [de ? "Bis bald! 🦁" : "See you around! 🦁",
       de ? `Deine Mitgliedschaft endet am ${end}. Du bleibst Teil unserer Community und kannst jederzeit zurückkommen.${grace ? ` Deine bezahlten Beiträge bleiben bis zum ${grace} online.` : ""}`
         : `Your membership will end on ${end}. You're still part of the community, and you can come back whenever you like.${grace ? ` Your paid posts will stay online until ${grace}.` : ""}`, membership, "/profile/membership"],
-    failed: [de ? "Ein kleiner Schluckauf." : "A little hiccup.",
+    failed: [de ? "Ein kleiner Schluckauf. 💳" : "A little hiccup. 💳",
       de ? "Die Zahlung für deine Mitgliedschaft ist fehlgeschlagen. Hier kannst du deine Zahlungsdaten prüfen. Du bleibst Teil unserer Community."
         : "Your membership payment didn't go through. You can check your payment details here. You're still part of the community.", membership, "/profile/membership"],
-    ending: [de ? "Ein kurzer Hinweis." : "A little heads-up.",
+    ending: [de ? "Ein kurzer Hinweis. ⏳" : "A little heads-up. ⏳",
       de ? `Deine Mitgliedschaft endet am ${end}. Deine bezahlten Beiträge bleiben bis zum ${grace} online. Du bleibst Teil unserer Community.`
         : `Your membership ends on ${end}. Your paid posts will stay online until ${grace}. You're still part of the community.`, membership, "/profile/membership"],
     ended: [de ? "Deine Mitgliedschaft ist beendet." : "Your membership has ended.",
       de ? `Für neue Beiträge brauchst du eine aktive Mitgliedschaft.${d.count ? ` Deine bezahlten Beiträge bleiben bis zum ${grace} online.` : ""} Du bleibst Teil unserer Community. 🦁`
         : `New posts need an active membership.${d.count ? ` Your paid posts stay online until ${grace}.` : ""} You're still part of the community. 🦁`, membership, "/profile/membership"],
-    graceReminder: [de ? "Deine Beiträge sind noch online." : "Your posts are still online.",
+    graceReminder: [de ? "Deine Beiträge sind noch online. ⏳" : "Your posts are still online. ⏳",
       d.unpaid
         ? (de ? `Deine Zahlung ist noch offen. Deine Beiträge bleiben bis zum ${grace} online. Prüfe bis dahin bitte deine Zahlungsdaten.`
           : `Your payment hasn't gone through yet. Your posts stay online until ${grace}. Please check your payment details before then.`)
         : (de ? `Deine Beiträge bleiben bis zum ${grace} online. Mit einer neuen Mitgliedschaft bleiben sie auch danach sichtbar.`
           : `Your posts stay online until ${grace}. Renew your membership to keep them up after that.`), membership, "/profile/membership"],
-    hidden: [de ? "Deine Beiträge sind vorerst ausgeblendet." : "Your posts are hidden for now.",
+    hidden: [de ? "Deine Beiträge sind vorerst ausgeblendet. 💤" : "Your posts are hidden for now. 💤",
       de ? `Wir haben ${d.count === 1 ? "einen" : d.count} deiner Beiträge ausgeblendet und für dich gespeichert. ${d.unpaid ? "Sobald deine Zahlung eingegangen ist," : "Mit einer aktiven Mitgliedschaft"} ${d.count === 1 ? "kann er" : "können sie"} wieder online gehen, wenn die Termine noch passen.`
         : `We've hidden ${d.count === 1 ? "one" : d.count} of your posts and saved ${d.count === 1 ? "it" : "them"} for you. ${d.count === 1 ? "It" : "They"} can go back online ${d.unpaid ? "once your payment goes through" : "when you renew your membership"}, as long as the dates still work.`, posts, "/my-posts"],
     reactivated: [de ? "Willkommen zurück! 🦁" : "Welcome back! 🦁",
@@ -71,7 +71,7 @@ export function membershipNoticeCopy(kind: MembershipNotice, de: boolean, d: Not
     combinedSearch: [de ? "Danke für deinen Beitrag! 🦁" : "Thanks for your roar! 🦁",
       de ? "Deine Mitgliedschaft ist aktiv und deine Suche ist online!" : "Your membership is active and your search is out there!",
       de ? "Meine Suche ansehen" : "View my search", `/requests/${d.id}`],
-    feedback: [de ? "Wie war dein Aufenthalt?" : "How was your stay?",
+    feedback: [de ? "Wie war dein Aufenthalt? 🏠" : "How was your stay? 🏠",
       de ? "Dein Feedback bleibt zwischen dir und dem SimbaCasa-Team." : "Your feedback stays between you and the SimbaCasa team.",
       de ? "Feedback geben" : "Share feedback", `/stays/${d.id}/feedback`],
   };

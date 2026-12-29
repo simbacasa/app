@@ -430,7 +430,7 @@ describe.skipIf(!hasTestDatabase)("member notices", () => {
     await sendMemberNotices(shift(end, 4));
     await sendMemberNotices(shift(end, 4));
     expect(await db`select payload->'design'->>'locale' as locale, payload->>'subject' as subject, payload->'design'->'delivery' as delivery from membership_billing_mail where user_id=${member} order by key`).toEqual([
-      { locale: "en", subject: "Your posts are still online.", delivery: null },
+      { locale: "en", subject: "Your posts are still online. ⏳", delivery: null },
     ]);
   });
 
