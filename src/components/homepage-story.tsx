@@ -98,11 +98,22 @@ export function HomepageStory({ action = null, needsInvitation = false, invitati
       if (pageScrollRegion() === document.documentElement) section.style.removeProperty("--screen");
       else section.style.setProperty("--screen", `${height}px`);
 
+      /** The free space below a stop, which the next one may use. */
+      let below = opening ? opening.offsetTop + opening.offsetHeight - (opening.lastElementChild as HTMLElement).offsetTop - (opening.lastElementChild as HTMLElement).offsetHeight : 0;
       for (const chapter of chapters) {
-        const parts = [...chapter.firstElementChild!.children].map(child => child.getBoundingClientRect());
-        const tall = Math.max(...parts.map(part => part.bottom)) - Math.min(...parts.map(part => part.top)) + 40;
+        // Read from the layout, because a window that hasn't popped up yet is drawn tiny.
+        const parts = [...chapter.firstElementChild!.children] as HTMLElement[];
+        const tall = Math.max(...parts.map(part => part.offsetTop + part.offsetHeight)) - Math.min(...parts.map(part => part.offsetTop)) + 40;
         // A chapter stands still for a moment while the lion walks on, but only where all of it fits.
-        chapter.toggleAttribute("data-hold", chapter.dataset.chapter !== "door" && !still.matches && tall <= room);
+        chapter.toggleAttribute("data-hold", !still.matches && tall <= room);
+        // On an invitation the stops move together, so the next one shows up while the last one is leaving.
+        if (invited) {
+          const blank = Math.max(0, (room - tall) / 2 + 20);
+          chapter.style.marginBlockStart = `${-Math.round(clamp(below + blank - Math.max(96, room * 0.2), 0, chapter === chapters[0] ? blank : room * 0.6))}px`;
+          below = blank;
+          // It starts to arrive as soon as it can be seen above the strip.
+          arrivals[chapters.indexOf(chapter)].from = blank / room + 0.08;
+        }
         // The first drawing follows right below the globe and rises to the middle, where the others already are.
         if (chapter === early) chapter.style.setProperty("--rise", `${Math.max(20, Math.floor((room - tall) / 2) + 20)}px`);
       }
@@ -152,21 +163,27 @@ export function HomepageStory({ action = null, needsInvitation = false, invitati
 
     /** Scrolling brings the drawing. Once it stands, the words follow by themselves, so nobody who stops is left with half a chapter. */
     function arrive(position: number, seconds: number, first = false) {
-      for (const arrival of arrivals) {
+      for (const [i, arrival] of arrivals.entries()) {
         const past = (position + stageRoom - arrival.top) / stageRoom;
         const gone = (position - arrival.top - arrival.stay) / stageRoom;
         let value = arrival.value;
-        if (still.matches || gone >= 1 || (first && past > 0)) value = 1;
+        if (still.matches || gone >= 1 || (first && past > (invited ? arrival.from : 0))) value = 1;
         else if (past <= 0) value = 0;
         else {
-          const goal = past >= arrival.from + 0.45 ? 1 : clamp((past - arrival.from) / 0.45, 0, 1) * ARRIVAL.picture;
-          const start = arrival.cover || goal === 0 ? value : Math.max(value, ARRIVAL.picture);
-          value = Math.max(value, Math.min(goal, start + seconds / ARRIVAL.seconds));
+          const door = arrival.element.dataset.chapter === "door";
+          const goal = past >= (door ? (invited ? arrival.from + 0.25 : 0.6) : arrival.from + (invited ? 0.3 : 0.45)) ? 1 : clamp((past - arrival.from) / (invited ? 0.3 : 0.45), 0, 1) * ARRIVAL.picture;
+          // Without a drawing the words start right away, and the window at the door pops up at once.
+          const start = arrival.cover || goal === 0 ? value : Math.max(value, door && goal === 1 ? 1 : ARRIVAL.picture);
+          // Someone who scrolls fast is already deep in the chapter, so it arrives faster.
+          const hurry = 1 + 4 * clamp((past - (invited ? 0.7 : 0.85)) / 0.35, 0, 1);
+          value = Math.max(value, Math.min(goal, start + seconds * hurry / ARRIVAL.seconds));
         }
         // The paper may still be changing its colour behind a drawing that is only half there.
         if (value !== arrival.value || (invited && arrival.cover && value > 0 && value < ARRIVAL.picture)) { arrival.value = value; show(arrival); }
-        // A chapter fades on its way out while the next drawing is already arriving.
-        const fade = still.matches || !arrival.cover ? 1 : 1 - clamp((gone - 0.15) / 0.5, 0, 1);
+        // A chapter fades on its way out while the next one is already arriving.
+        const next = invited ? arrivals[i + 1] : undefined;
+        const fade = still.matches || (invited ? !next : !arrival.cover) ? 1
+          : 1 - (next ? clamp(((position + stageRoom - next.top) / stageRoom - next.from - 0.2) / 0.35, 0, 1) : clamp((gone - 0.15) / 0.5, 0, 1));
         arrival.inner.style.opacity = fade === 1 ? "" : fade.toFixed(2);
       }
       if (invited) {

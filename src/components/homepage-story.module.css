@@ -30,6 +30,8 @@
 }
 
 .chapter[data-hold] { block-size: calc(var(--room) * 1.5); }
+/* The last window waits a little too, so a fast scroll never carries it off before it has popped up. */
+.chapter[data-hold][data-chapter="door"] { block-size: calc(var(--room) * 1.35); }
 .chapter[data-hold] .inner { position: sticky; inset-block-start: 0; }
 
 .chapter[data-first] .inner { min-block-size: 0; padding-block: 1.25rem var(--rise, 1.25rem); }
