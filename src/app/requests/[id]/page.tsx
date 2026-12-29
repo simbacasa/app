@@ -236,7 +236,7 @@ export default async function RequestPage({ params, searchParams }: {
               <ProfileQuestions answers={answers} locale={locale} />
               {experienceCount > 0 && profileHref && (
                 <Link href={`${profileHref}#home-sharing-experiences`} className="v6-link mt-2 inline-flex min-h-11 items-center text-sm">
-                  {de ? `${experienceCount} Wohnerfahrungen` : `${experienceCount} home-sharing ${experienceCount === 1 ? "experience" : "experiences"}`}
+                  {de ? `${experienceCount} Wohnerfahrungen` : `${experienceCount} shared ${experienceCount === 1 ? "stay" : "stays"}`}
                 </Link>
               )}
             </section>

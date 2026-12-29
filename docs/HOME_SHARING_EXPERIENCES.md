@@ -151,5 +151,6 @@ The local Brand Lab offer-location page compares the real form with a known neig
 
 ## Where members find their experiences
 
+- **Name (Boris, 29 Dec 2026):** members see "Shared stays" as the heading on profiles, on a home's page and in both windows. The empty text is "No shared stays yet." A single text is still a review, as in "Write a review".
 - Profiles list reviews on the page background, like the homes above them. The author's photo and first name light up together and lead to their profile. The rest of the review isn't a link and a long review unfolds in place with "Read more". On My Posts each stay shows the picture of the home and says who stayed with whom. A click anywhere on it opens the stay (`/experiences/<id>`), which only its two members can see. The stay window shows the home, with a link to its post while the viewer can open it. The sticker leads to the other member's profile. Once published, both reviews are shown in it, under the same rules as on the profiles. The summary leaves out answers nobody gave.
 - **My Posts** shows "Your stays" below the member's homes and searches. Cancelled ones wait behind "Cancelled stays". A note at the top appears only while a review can be written or dates of a stay are free again.

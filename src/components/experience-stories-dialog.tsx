@@ -14,9 +14,9 @@ export function ExperienceStoriesDialog({ count, children }: { count: number; ch
 
   return <>
     <button ref={trigger} type="button" className="btn btn-secondary mt-4" aria-haspopup="dialog" onClick={() => setOpen(true)}>
-      See all {count} experiences ›
+      See all {count} reviews ›
     </button>
-    {open && <RetroDialog title="Home sharing experiences" onClose={close} writing={count > 2} lockScroll wide>
+    {open && <RetroDialog title="Shared stays" onClose={close} writing={count > 2} lockScroll wide>
       {children}
     </RetroDialog>}
   </>;
