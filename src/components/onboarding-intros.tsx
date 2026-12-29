@@ -22,12 +22,7 @@ export function InvitationLanding({ inviter, signIn, children }: { inviter: stri
       className="mx-auto h-auto" />
     <p className={styles.about}>Feeling Home, Wherever You Are!</p>
     {children}
-  </>, signIn: <>
-    {signIn}
-    <p className="mt-3 text-sm text-ink-muted">We use Telegram so members can reach each other. The application only takes a few minutes.</p>
-    <p className="mt-2 text-sm text-ink-muted">{inviter ?? "The member who invited you"} will be notified when you join.</p>
-    <Link href="/legal#privacy" className="v6-link relative mt-1 inline-block text-sm font-normal !text-ink-muted after:absolute after:-inset-2">Privacy Notice</Link>
-  </> }} />;
+  </>, signIn, note: `We use Telegram so members can reach each other. ${inviter ?? "The member who invited you"} will be notified when you join.` }} />;
 }
 
 export function ApplicationIdentityIntro({ href }: { href: string }) {

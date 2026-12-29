@@ -40,7 +40,7 @@ export function HomepageStory({ action = null, needsInvitation = false, invitati
   action?: { label: string; href: string; message: string } | null;
   needsInvitation?: boolean;
   /** For someone with an invite link: what they see first, a few imagined posts and the sign-in at the door. The lion carries their letter. */
-  invitation?: { inviter: string | null; opening: ReactNode; signIn: ReactNode; examples: ReactNode[] };
+  invitation?: { inviter: string | null; opening: ReactNode; signIn: ReactNode; /** Stays next to the sign-in, together with the Privacy Notice. */ note: string; examples: ReactNode[] };
 }) {
   const invited = Boolean(invitation);
   const story = useRef<HTMLElement>(null);
@@ -314,6 +314,8 @@ export function HomepageStory({ action = null, needsInvitation = false, invitati
   const lead = invitation ? `${invitation.inviter ? `${invitation.inviter}’s` : "Your"} invitation got you to the door. Next comes a short application and an identity check.`
     : needsInvitation ? "Ask them to invite you." : action?.message;
 
+  const doorLinkText = `font-retro text-petrol ${invited ? "text-base sm:text-lg" : "text-lg"}`, doorLink = `v6-link inline-flex min-h-11 items-center ${doorLinkText}`;
+
   function goTo(name: keyof typeof STORY_STOPS) {
     story.current?.querySelector(`[data-chapter="${name}"]`)?.scrollIntoView({
       behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
@@ -358,13 +360,14 @@ export function HomepageStory({ action = null, needsInvitation = false, invitati
             <div className={styles.arrival}>
               <h2 className={`v6-display text-petrol ${styles.title}`}>{title}</h2>
               {lead && <p className={styles.lead}>{lead}</p>}
-              {invitation ? <div className="w-full max-w-64">{invitation.signIn}</div> : <div className="flex flex-wrap justify-center gap-3">
+              {invitation ? <><div className="w-full max-w-64">{invitation.signIn}</div><p className="text-balance text-sm text-ink-muted">{invitation.note}</p></> : <div className="flex flex-wrap justify-center gap-3">
                 <Link href="/membership" className={`btn !min-h-12 ${needsInvitation ? "btn-primary" : "order-1 btn-secondary"}`}>How membership works</Link>
                 {action && <Link href={action.href} prefetch={false} className={`btn !min-h-12 ${needsInvitation ? "btn-secondary" : "btn-primary"}`}>{action.label}</Link>}
               </div>}
-              <div className="flex flex-wrap justify-center gap-x-6">
-                <Link href="/about" className="v6-link inline-flex min-h-11 items-center font-retro text-lg text-petrol">More about SimbaCasa</Link>
-                <HouseRulesTrigger label="Our House Rules" />
+              <div className={`flex flex-wrap justify-center ${invited ? "gap-x-3 sm:gap-x-6" : "gap-x-6"}`}>
+                <Link href="/about" className={doorLink}>More about SimbaCasa</Link>
+                <HouseRulesTrigger label={invited ? "House Rules" : "Our House Rules"} className={invited ? doorLinkText : undefined} />
+                {invited && <Link href="/legal#privacy" className={doorLink}>Privacy Notice</Link>}
               </div>
             </div>
           </div>

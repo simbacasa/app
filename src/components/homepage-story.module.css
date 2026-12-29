@@ -102,6 +102,8 @@
 .window { padding: 3px; border: 1px solid var(--color-petrol-deep); background: var(--landing-cream); box-shadow: inset 2px 2px #fff9ec, inset -2px -2px #a99b83, 5px 6px 0 rgb(16 38 36 / 28%); }
 .arrival { display: grid; justify-items: center; gap: 1rem; padding: 1.5rem 1rem 1rem; text-align: center; }
 .arrival .lead { margin: 0; }
+.story[data-invited] .arrival { gap: 0.75rem; padding-block: 1.25rem 0.5rem; }
+.arrival details { margin-block-start: 0.75rem; }
 
 .stage { position: sticky; z-index: 1; inset-block-end: 0; block-size: var(--stage); overflow: hidden; border-block: 2px solid var(--color-petrol-deep); background: #c8bd9f; }
 .canvas { display: block; image-rendering: pixelated; }
