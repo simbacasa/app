@@ -2,7 +2,6 @@ import { ContactUs } from "@/components/contact-us";
 import { LegalLanguageSelector } from "@/components/legal-language-selector";
 import { Notification } from "@/components/v6/notification";
 import { MembershipCelebration } from "@/components/v6/membership-celebration";
-import { onboardingReady } from "@/lib/onboarding-progress";
 import Link from "next/link";
 import { noticeGlobeApplicationAction } from "@/lib/noticeglobe-application";
 import Image from "next/image";
@@ -19,6 +18,8 @@ import { ReturnToPublishingDraft } from "@/components/return-to-publishing-draft
 import { supportPreviewEnabled } from "@/lib/support-preview";
 import { freePostingText, lastFreeDay } from "@/lib/launch-copy";
 import { ANNUAL_CONTRIBUTION_EUROS, recurringContributionCents } from "@/lib/membership-contribution";
+import { MembershipIntroduction, joiningQuestion } from "@/components/membership-introduction";
+import { needsApplicationInvitation, onboardingReady } from "@/lib/onboarding-progress";
 import { MembershipPicker } from "@/components/membership-picker";
 import { HistoryBack } from "@/components/v6/history-back";
 import { formatDay, todayInBerlin } from "@/lib/dates";
@@ -49,6 +50,13 @@ const membershipDetails = {
     ["Was passiert mit meinen Beiträgen, wenn meine Mitgliedschaft endet?", "Berechtigte Beiträge aus der bezahlten Mitgliedschaft bleiben noch sieben Tage sichtbar. Danach werden sie ausgeblendet und bleiben für dich gespeichert. Du kannst berechtigte Beiträge in diesen sieben Tagen weiter bearbeiten. Wenn du deine Mitgliedschaft erneuerst, können sie wieder online gehen.\nGeschützte Beiträge aus der kostenlosen Startphase bleiben sichtbar, solange sie die üblichen Voraussetzungen erfüllen. Dein Zugang zur verifizierten Community bleibt bestehen."],
   ],
 };
+
+/** Only useful once someone has a post or a yearly membership. */
+const memberQuestions = new Set([
+  "Which changes to a post need a Roaring Membership?",
+  "Can I change my contribution?",
+  "What happens to my posts when my membership ends?",
+]);
 
 export default async function MembershipPage({ searchParams }: { searchParams: Promise<{ checkout?: string; billing?: string; recover?: string; paid?: string; amount?: string; interval?: string; option?: string; lang?: string }> }) {
   const [user, { checkout, billing: portal, recover, paid, amount, interval, option, lang }] = await Promise.all([currentUser(), searchParams]);
@@ -104,7 +112,6 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
       <MembershipCelebration onboarding locale={locale} periodEnd={justPaid.endsAt} cents={justPaid.amountCents} />
     </div>;
   }
-  const checkoutState = !viewer ? "visitor" : onboardingReady(viewer) ? "ready" : "joining";
   const { current, paidHistory } = personalMembership(billing, payments, now);
   const hasSubscription = billing?.subscriptionId && !["canceled", "incomplete_expired", "withdrawn"].includes(billing.status);
   const endsAt = !hasSubscription && !current ? payments.find(period => period.endsAt > now)?.endsAt : null;
@@ -128,16 +135,24 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
       </div>
     </div>;
   }
-  const showCheckoutDetails = recurring && checkoutState === "ready";
-  const applicationStep = viewer && checkoutState === "joining" ? noticeGlobeApplicationAction(viewer, locale) : null;
-  const expired = checkoutState === "ready" && (paidHistory.length > 0 || billing?.status === "canceled");
-  const pendingCheckout = checkoutState === "ready" && billing?.status === "pending" && Boolean(billing.checkoutId);
-  const freePosting = checkoutState === "ready" ? freePostingText(locale, now) : null;
+  if (!viewer || !onboardingReady(viewer)) {
+    // Joining is always in English. An explicit language also keeps a saved German choice from adding itself again.
+    if (de) redirect("/membership?lang=en");
+    return <MembershipIntroduction signedIn={Boolean(user)}
+      needsInvitation={!user || (!user.isBanned && needsApplicationInvitation(user))}
+      action={noticeGlobeApplicationAction(viewer, "en")}
+      freePosting={freePostingText("en", now)} taxNote={taxNote}
+      details={<>
+        <MembershipDetails locale="en" items={[joiningQuestion, ...membershipDetails.en.filter(([question]) => !memberQuestions.has(question))]} />
+        <GivingPromise />
+      </>} />;
+  }
+  const expired = paidHistory.length > 0 || billing?.status === "canceled";
+  const pendingCheckout = billing?.status === "pending" && Boolean(billing.checkoutId);
+  const freePosting = freePostingText(locale, now);
 
   return (
-    <div data-onboarding-payment={viewer ? true : undefined}
-      data-payment-step={viewer ? true : undefined}
-      className={viewer ? "onboarding-panel" : "mx-auto max-w-4xl px-5 pt-1 pb-8 sm:px-8 sm:pt-6"} lang={locale}>
+    <div data-onboarding-payment data-payment-step className="onboarding-panel" lang={locale}>
       <div className="flex flex-wrap items-center justify-between gap-x-4">
         <HistoryBack fallback="/">{de ? "Zurück" : "Back"}</HistoryBack>
         <LegalLanguageSelector locale={locale} />
@@ -163,12 +178,6 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
           {de ? "Alle drei Optionen bieten dieselben Vorteile. Wähle den Beitrag, der für dich passt."
             : "All three options include the same membership benefits. Choose the contribution that feels right for you."}
         </p>
-        {applicationStep && <Notification className="mt-3">
-          {applicationStep.message}
-          <Link className="v6-link ml-2" href={`${applicationStep.href}${applicationStep.href.includes("?") ? "&" : "?"}${new URLSearchParams({ next: `/membership?lang=${locale}` })}`}>
-            {applicationStep.label}
-          </Link>
-        </Notification>}
         {expired && <Notification className="mt-3">{billing?.status === "withdrawn"
           ? (de ? "Deine zahlende Mitgliedschaft wurde widerrufen." : "Your paid membership was withdrawn.")
           : (de ? "Deine zahlende Mitgliedschaft ist beendet. Wähle einen Beitrag, um sie zu erneuern."
@@ -181,8 +190,8 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
         <div id="choose-contribution" className="scroll-mt-4" />
         {recurring ? (
           <div className="mt-3 sm:mt-5">
-            <RecurringMembershipCheckout editorial state={checkoutState}
-              locale={locale} amount={annualAmount === null ? (pendingCheckout && billing?.billingInterval === "year" ? billing.contributionCents / 100 : ANNUAL_CONTRIBUTION_EUROS.mighty) : annualAmount / 100} initialOption={annualAmount !== null && option === "custom" ? "custom" : undefined} ownerId={viewer?.id} taxNote={taxNote} />
+            <RecurringMembershipCheckout editorial
+              locale={locale} amount={annualAmount === null ? (pendingCheckout && billing?.billingInterval === "year" ? billing.contributionCents / 100 : ANNUAL_CONTRIBUTION_EUROS.mighty) : annualAmount / 100} initialOption={annualAmount !== null && option === "custom" ? "custom" : undefined} ownerId={viewer.id} taxNote={taxNote} />
           </div>
         ) : (
           <>
@@ -191,16 +200,16 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
           </>
         )}
         <p className="mt-4 max-w-prose text-sm text-ink-muted">
-          {!showCheckoutDetails && (de ? "Die Jahresmitgliedschaft verlängert sich automatisch bis zur Kündigung. " : "Annual membership renews automatically until you cancel. ")}
+          {!recurring && (de ? "Die Jahresmitgliedschaft verlängert sich automatisch bis zur Kündigung. " : "Annual membership renews automatically until you cancel. ")}
           {de ? "Nach einer Kündigung kannst du bis zum Ende des bezahlten Zeitraums weiter veröffentlichen."
             : "If you cancel, you keep publishing access through the paid period."}
         </p>
-        {!showCheckoutDetails && <Link className="v6-link mt-1 inline-flex min-h-11 items-center text-sm" href={de ? "/legal?lang=de#terms-membership" : "/legal?lang=en#terms-membership"}>
+        {!recurring && <Link className="v6-link mt-1 inline-flex min-h-11 items-center text-sm" href={de ? "/legal?lang=de#terms-membership" : "/legal?lang=en#terms-membership"}>
           {de ? "Mitgliedschaft und Zahlungen" : "Membership and payment terms"}
         </Link>}
       </section>
 
-      {viewer && paidHistory.length > 0 && <div className="mt-4 border-t border-line pt-2">
+      {paidHistory.length > 0 && <div className="mt-4 border-t border-line pt-2">
         <PersonalMembership user={viewer} billing={billing} payments={payments} locale={locale} historyOnly />
       </div>}
 
@@ -210,8 +219,6 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
           <div className="mt-2 max-w-prose space-y-2 text-sm leading-relaxed text-ink-soft">
             <p>{de ? "Als verifiziertes Mitglied von SimbaCasa kannst du nach einem Zuhause suchen, mit anderen Mitgliedern in Kontakt treten und Freunde einladen. Dafür brauchst du keine Jahresmitgliedschaft."
               : "Once you're a verified member of SimbaCasa, you can explore homes, connect with other members and invite friends without an annual membership."}</p>
-            <p>{de ? "Zum Beitritt schlagen wir einen einmaligen Beitrag von 5 € vor. Du kannst ohne Beitrag beitreten oder einen ganzen Eurobetrag ab 1 € wählen."
-              : "When joining the community, we suggest a one-time contribution of €5. You can join without contributing or choose a whole-euro contribution of €1 or more."}</p>
             <p>{de ? "Mit einer Roaring Membership kannst du eigene Angebote und Gesuche veröffentlichen."
               : "A Roaring Membership allows you to publish your own home offers and searches."}
             {de ? " Außerdem kannst du Suchalarme einschalten: Wir schreiben dir per E-Mail oder Telegram, wenn ein neues Zuhause zu deinem Gesuch passt."
@@ -243,28 +250,35 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
             className="v6-link inline-flex min-h-11 items-center text-sm" />
         </section>
 
-        <section aria-labelledby="membership-details" className="text-left">
-          <h2 id="membership-details" className="v6-h2 text-[1.375rem] text-petrol sm:text-2xl">{de ? "Gut zu wissen." : "Good to know."}</h2>
-          <div className="mt-3">
-            {membershipDetails[locale].map(([title, copy]) => (
-              <details key={title} className="group border-b border-line">
-                <summary className="flex min-h-12 w-full cursor-pointer list-none items-center justify-between gap-3 py-2.5 text-base font-medium text-petrol underline-offset-4 hover:underline [&::-webkit-details-marker]:hidden">
-                  {title}
-                  <span aria-hidden="true" className="shrink-0 font-retro text-xl"><span className="group-open:hidden">+</span><span className="hidden group-open:inline">−</span></span>
-                </summary>
-                <div className="mb-3 max-w-prose space-y-2 text-[0.9375rem] leading-relaxed text-ink-muted">
-                  {copy.split("\n").map(paragraph => <p key={paragraph}>{paragraph}</p>)}
-                </div>
-              </details>
-            ))}
-          </div>
-        </section>
-
-        {!de && <p className="max-w-prose text-sm leading-relaxed text-ink-muted">
-          In every year SimbaCasa makes a profit, we give 10% of it to initiatives that help people find a home.
-          {" "}<Link className="v6-link" href="/about#giving">Read our promise</Link>
-        </p>}
+        <MembershipDetails locale={locale} items={membershipDetails[locale]} />
+        {!de && <GivingPromise />}
       </div>
     </div>
   );
+}
+
+function MembershipDetails({ locale, items }: { locale: "en" | "de"; items: string[][] }) {
+  return <section aria-labelledby="membership-details" className="text-left">
+    <h2 id="membership-details" className="v6-h2 text-[1.375rem] text-petrol sm:text-2xl">{locale === "de" ? "Gut zu wissen." : "Good to know."}</h2>
+    <div className="mt-3">
+      {items.map(([title, copy]) => (
+        <details key={title} className="group border-b border-line">
+          <summary className="flex min-h-12 w-full cursor-pointer list-none items-center justify-between gap-3 py-2.5 text-base font-medium text-petrol underline-offset-4 hover:underline [&::-webkit-details-marker]:hidden">
+            {title}
+            <span aria-hidden="true" className="shrink-0 font-retro text-xl"><span className="group-open:hidden">+</span><span className="hidden group-open:inline">−</span></span>
+          </summary>
+          <div className="mb-3 max-w-prose space-y-2 text-[0.9375rem] leading-relaxed text-ink-muted">
+            {copy.split("\n").map(paragraph => <p key={paragraph}>{paragraph}</p>)}
+          </div>
+        </details>
+      ))}
+    </div>
+  </section>;
+}
+
+function GivingPromise() {
+  return <p className="max-w-prose text-sm leading-relaxed text-ink-muted">
+    In every year SimbaCasa makes a profit, we give 10% of it to initiatives that help people find a home.
+    {" "}<Link className="v6-link" href="/about#giving">Read our promise</Link>
+  </p>;
 }

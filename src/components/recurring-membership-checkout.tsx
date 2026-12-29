@@ -10,8 +10,7 @@ import { MEMBERSHIP_TERMS_VERSION, contribution, type MembershipLocale } from "@
 import type { AnnualContributionOption, MembershipInterval } from "@/lib/membership-contribution";
 import { membershipCopy } from "@/lib/membership-copy";
 
-export function RecurringMembershipCheckout({ state, amount, initialOption, locale, ownerId, taxNote, editorial }: {
-  state: "visitor" | "joining" | "ready";
+export function RecurringMembershipCheckout({ amount, initialOption, locale, ownerId, taxNote, editorial }: {
   amount: number;
   initialOption?: AnnualContributionOption;
   locale: MembershipLocale;
@@ -29,11 +28,6 @@ export function RecurringMembershipCheckout({ state, amount, initialOption, loca
   }, [ownerId]);
 
   async function checkout(value: number, interval: MembershipInterval, option?: AnnualContributionOption) {
-    const target = `/membership?${new URLSearchParams({ amount: String(value), interval, lang: locale, ...(option ? { option } : {}) })}`;
-    if (state !== "ready") {
-      window.location.assign(`/${state === "visitor" ? "sign-in" : "join"}?next=${encodeURIComponent(target)}&lang=${locale}`);
-      return;
-    }
     setBusy(true);
     setError("");
     try {
@@ -60,10 +54,10 @@ export function RecurringMembershipCheckout({ state, amount, initialOption, loca
   return (
     <div aria-busy={busy}>
       <MembershipPicker editorial={editorial} locale={locale} initial={amount} initialOption={initialOption}
-        taxNote={state === "ready" ? undefined : taxNote} onContinue={busy ? undefined : checkout}
+        onContinue={busy ? undefined : checkout}
         onContributionChange={() => setError("")}
-        action={state === "ready" ? (de ? "Weiter zur Kasse" : "Continue to checkout") : undefined}
-        beforeAction={state === "ready" ? (value) => {
+        action={de ? "Weiter zur Kasse" : "Continue to checkout"}
+        beforeAction={(value) => {
           const price = contribution(value * 100, locale);
           return <>
             {publishAfterPayment && <p className="text-sm">{de
@@ -74,11 +68,11 @@ export function RecurringMembershipCheckout({ state, amount, initialOption, loca
               {taxNote && (de ? " Inkl. geltender MwSt." : " Includes applicable VAT.")}
             </p>
           </>;
-        } : undefined} />
-      {state === "ready" && <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm">
+        }} />
+      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm">
         <Link href={de ? "/legal?lang=de#terms-membership" : "/legal?lang=en#terms-membership"} className="v6-link" target="_blank" rel="noopener">{copy.terms}</Link>
         <Link href={de ? "/legal?lang=de#privacy" : "/legal?lang=en#privacy"} className="v6-link" target="_blank" rel="noopener">{de ? "Datenschutzerklärung" : "Privacy Notice"}</Link>
-      </div>}
+      </div>
       {error && <RetroError className="mt-4">{error}</RetroError>}
     </div>
   );
