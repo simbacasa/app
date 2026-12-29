@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useId, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import { reportPublishingIssue } from "@/lib/publishing-steps";
 import { SEARCH_ALERT_CONSENT, selectedNotificationChannels, type MatchNotificationMode, type MatchNotificationTransport, type MatchNotificationSelection } from "@/lib/match-notification-preference";
 
 export type SearchAlertChoice = { mode: MatchNotificationMode | null; transport: MatchNotificationSelection | null };
@@ -42,21 +43,20 @@ export function SearchAlertInvitation({ paused = false, onStatus }: {
   </div>;
 }
 
-export function SearchAlertFields({ options, value, onChange, onStatus }: {
-  options: SearchAlertOptions; value: SearchAlertChoice; onChange: (value: SearchAlertChoice) => void;
+export function SearchAlertFields({ id, options, value, onChange, onStatus }: {
+  id: string; options: SearchAlertOptions; value: SearchAlertChoice; onChange: (value: SearchAlertChoice) => void;
   onStatus?: (status: SearchAlertOptions) => void;
 }) {
-  const id = useId();
   const [connectingTelegram, setConnectingTelegram] = useState(false);
   useSearchAlertStatus(connectingTelegram && !options.telegram, onStatus);
   const enabled = value.mode !== "off";
   const channels = selectedNotificationChannels(value.transport);
   function toggleChannel(channel: MatchNotificationTransport, checked: boolean) {
     const next = checked ? [...channels, channel] : channels.filter(item => item !== channel);
-    onChange(next.length ? { ...value, transport: next.length === 2 ? "both" : next[0] } : { mode: "off", transport: null });
+    onChange({ ...value, transport: next.length === 2 ? "both" : next[0] ?? null });
   }
   return <div className="space-y-2">
-    <fieldset data-validation-picker className="flex items-center gap-1">
+    <fieldset className="flex items-center gap-1">
       <legend className="sr-only">Search alerts</legend>
       {(["Off", "On"] as const).map(label => {
         const on = label === "On";
@@ -70,7 +70,7 @@ export function SearchAlertFields({ options, value, onChange, onStatus }: {
     </fieldset>
     <p className="text-sm text-ink-muted">Get notified when a new home matches your search.</p>
     {enabled && <>
-      <fieldset>
+      <fieldset id={`${id}-frequency`} data-validation-picker>
         <legend className="label">How often?</legend>
         {([["daily", "Daily summary (suggested)"], ["instant", "As soon as a matching home appears"]] as const).map(([mode, label]) => (
           <label key={mode} className="flex min-h-9 items-center gap-2 text-sm">
@@ -80,7 +80,7 @@ export function SearchAlertFields({ options, value, onChange, onStatus }: {
           </label>
         ))}
       </fieldset>
-      <fieldset>
+      <fieldset id={`${id}-channels`} data-validation-picker>
         <legend className="label">Via</legend>
         {([["email", "Email"], ["telegram", "Telegram"]] as const).map(([transport, label]) => <label key={transport} className="flex min-h-9 items-center gap-2 text-sm">
           <input type="checkbox" name={`${id}-delivery`} checked={channels.includes(transport)} disabled={!options[transport] && !channels.includes(transport)}
@@ -100,13 +100,27 @@ export function SearchAlertFields({ options, value, onChange, onStatus }: {
   </div>;
 }
 
-export function searchAlertChoiceComplete(value: SearchAlertChoice, options: SearchAlertOptions) {
-  return value.mode === "off" || Boolean(value.mode && value.transport && selectedNotificationChannels(value.transport).every(channel => options[channel]));
+/** What is still missing before the alerts can be saved, and the part of the settings to show it at. */
+export function searchAlertIssue(value: SearchAlertChoice, options: SearchAlertOptions): { part: "frequency" | "channels"; message: string } | null {
+  if (value.mode === "off") return null;
+  const channels = selectedNotificationChannels(value.transport);
+  if (!value.mode) return { part: "frequency", message: channels.length
+    ? "Choose how often you’d like your search alerts."
+    : "Choose how often you’d like your search alerts and where to get them." };
+  const part = "channels";
+  if (channels.includes("telegram") && !options.telegram) return { part, message: "We can’t message you on Telegram yet. Connect it or untick it." };
+  if (channels.includes("email") && !options.email) return { part, message: "Verify your account email first or untick it." };
+  if (channels.length) return null;
+  return { part, message: options.email && options.telegram ? "Choose where to get your search alerts: email or Telegram."
+    : options.email ? "Tick Email or connect Telegram to get your search alerts."
+    : options.telegram ? "Tick Telegram to get your search alerts."
+    : "Connect Telegram or verify your account email to get search alerts." };
 }
 
 export function ManageSearchAlerts({ id, options: initialOptions, initial, linkMode }: {
   id: number; options: SearchAlertOptions; initial: SearchAlertChoice; linkMode?: "manage" | "off";
 }) {
+  const fieldsId = `search-alert-${id}`;
   const [status, setStatus] = useState<SearchAlertOptions | null>(null);
   const options = status ?? initialOptions;
   const off: SearchAlertChoice = { mode: "off", transport: null };
@@ -119,7 +133,13 @@ export function ManageSearchAlerts({ id, options: initialOptions, initial, linkM
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const choice = options.membership ? value : off;
-    if (saving || !searchAlertChoiceComplete(choice, options)) return;
+    if (saving) return;
+    const issue = searchAlertIssue(choice, options);
+    if (issue) {
+      setMessage("");
+      reportPublishingIssue(event.currentTarget, `${fieldsId}-${issue.part}`, issue.message);
+      return;
+    }
     setSaving(true);
     setMessage("");
     try {
@@ -132,7 +152,7 @@ export function ManageSearchAlerts({ id, options: initialOptions, initial, linkM
       setMessage("Couldn’t save your search alerts.");
     } finally { setSaving(false); }
   }
-  return <details id={`search-alert-${id}`} className="max-w-md" open={open} onToggle={event => setOpen(event.currentTarget.open)}>
+  return <details id={fieldsId} className="max-w-md" open={open} onToggle={event => setOpen(event.currentTarget.open)}>
     <summary className="min-h-11 cursor-pointer py-3">
       <span className="v6-link">Search alerts</span>
       <span className="text-sm text-ink-muted">{" · "}
@@ -144,8 +164,8 @@ export function ManageSearchAlerts({ id, options: initialOptions, initial, linkM
       {saved.mode !== "off" && <button type="submit" className="btn btn-secondary" disabled={saving}>Turn off alerts</button>}
       {message && <p role="status" className="text-sm">{message}</p>}
     </form> : <form onSubmit={save} className="space-y-3 pb-3">
-      <SearchAlertFields options={options} value={value} onStatus={setStatus} onChange={choice => { setValue(choice); setMessage(""); }} />
-      <button type="submit" className="btn btn-primary" disabled={saving || !searchAlertChoiceComplete(value, options)}>Save alerts</button>
+      <SearchAlertFields id={fieldsId} options={options} value={value} onStatus={setStatus} onChange={choice => { setValue(choice); setMessage(""); }} />
+      <button type="submit" className="btn btn-primary" disabled={saving}>Save alerts</button>
       {message && <p role="status" className="text-sm">{message}</p>}
     </form>}
   </details>;

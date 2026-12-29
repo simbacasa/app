@@ -4,7 +4,7 @@ import { draftHref } from "@/lib/account-draft-types";
 
 import { returnFromPostEditor } from "./post-edit-link";
 
-import { searchAlertChoiceComplete, SearchAlertFields, SearchAlertInvitation, type SearchAlertChoice, type SearchAlertOptions } from "./search-alert-settings";
+import { searchAlertIssue, SearchAlertFields, SearchAlertInvitation, type SearchAlertChoice, type SearchAlertOptions } from "./search-alert-settings";
 import { formatOpenEnded } from "@/lib/open-ended-availability";
 import { RetroDropdown } from "@/components/retro-dropdown";
 
@@ -301,10 +301,8 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
     setNeedsPublishingAccess(false);
     if (choosingMethod) { setError("Choose how you’d like to enter your details."); return; }
     if (wizard && !preview && !publishingStep(ev)) return;
-    if (searchAlerts?.membership && !searchAlertChoiceComplete(alert, searchAlerts)) {
-      issue("search-alert-options", "Choose how often and where to receive search alerts, or switch them off.");
-      return;
-    }
+    const alertIssue = searchAlerts?.membership && searchAlertIssue(alert, searchAlerts);
+    if (alertIssue) { issue(`search-alert-${alertIssue.part}`, alertIssue.message); return; }
     if (!place) {
       issue("place", "Pick the city from the suggestions.");
       return;
@@ -418,7 +416,7 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
   const overLimit = error === TOO_MANY_SEARCHES && wizard;
   const publicSharingOption = <PublicSharingOption checked={allowPublicSharing} onChange={setAllowPublicSharing} />;
   return (
-    <form data-publishing-editor aria-busy={saving} data-edit-state={e ? JSON.stringify([allowPublicSharing, currency, place, areas, note, checkIn, checkOut, extraPeriods, datesFlexible, flexibleMode, duration, openEnded, openMinimum, roomType, guests, withChildren, withPets, budget, budgetPeriod, currency, preferredAmenities, needsAnmeldung, flintaOnly, offerSwap, swapListingId]) : undefined} id={wizard?.formId} noValidate={Boolean(wizard)} onSubmit={submit} suppressHydrationWarning>
+    <form data-publishing-editor aria-busy={saving} data-edit-state={e ? JSON.stringify([allowPublicSharing, currency, place, areas, note, checkIn, checkOut, extraPeriods, datesFlexible, flexibleMode, duration, openEnded, openMinimum, roomType, guests, withChildren, withPets, budget, budgetPeriod, currency, preferredAmenities, needsAnmeldung, flintaOnly, offerSwap, swapListingId, alert]) : undefined} id={wizard?.formId} noValidate={Boolean(wizard)} onSubmit={submit} suppressHydrationWarning>
       {flow && (preview ? (
         <>
           {!wizard && <StepBar step={3} back={() => showStep(false)} />}
@@ -643,8 +641,8 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
       </details>
 
       {searchAlerts && <Section title="Search alerts">
-        <div id="search-alert-options" tabIndex={-1}>{searchAlerts.membership
-          ? <SearchAlertFields options={searchAlerts} value={alert} onStatus={setAlertStatus} onChange={setAlert} />
+        <div>{searchAlerts.membership
+          ? <SearchAlertFields id="search-alert" options={searchAlerts} value={alert} onStatus={setAlertStatus} onChange={setAlert} />
           : <SearchAlertInvitation paused={alert.mode !== "off"} onStatus={setAlertStatus} />}</div>
       </Section>}
 
