@@ -45,13 +45,18 @@ describe("public NoticeGlobe", () => {
     expect(noticeGlobeApplicationAction(invited, "en")).toMatchObject({ label: "Apply to join" });
     expect(noticeGlobeApplicationAction({ ...invited, onboardingProfileAt: at }, "en"))
       .toMatchObject({ label: "Continue application" });
+    expect(noticeGlobeApplicationAction({ ...invited, applicationProfile: { motivation: "", socialUrl: null,
+      draft: { step: 2, motivation: "To meet people", answers: {}, email: "", socialUrl: "" } } }, "en"))
+      .toMatchObject({ label: "Continue application", message: "You’ve already started your application. Pick up where you left off." });
+    expect(noticeGlobeApplicationAction({ ...invited, onboardingProfileAt: at, houseRulesAcceptedAt: at }, "en"))
+      .toMatchObject({ label: "Continue application", message: "Your ID check is next. Then your application is on its way to us." });
     expect(noticeGlobeApplicationAction({ ...invited, joinRequestedAt: at }, "en"))
       .toMatchObject({ label: "View application status" });
     expect(noticeGlobeApplicationAction({ ...invited, memberStatus: "member", joinRequestedAt: at, idCheckStatus: "verified" }, "en"))
       .toMatchObject({ label: "View application status", href: "/join",
         message: "Your application is with us. We'll be in touch on Telegram once we've reviewed it." });
     expect(noticeGlobeApplicationAction({ ...invited, joinRequestedAt: at, applicationFollowupRequestedAt: at }, "en"))
-      .toMatchObject({ label: "View application status", message: "We have a follow-up question about your application." });
+      .toMatchObject({ label: "Answer our question", message: "We have a follow-up question about your application." });
     expect(noticeGlobeApplicationAction({ ...invited, memberStatus: "member", joinRequestedAt: at,
       onboardingProfileAt: at, houseRulesAcceptedAt: at, communityApprovedAt: at }, "en"))
       .toMatchObject({ label: "Verify my identity" });

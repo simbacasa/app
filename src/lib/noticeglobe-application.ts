@@ -4,7 +4,7 @@ import { accountEmailNeeded, hasAcceptedOnboarding, canResumeApplication } from 
 
 type Applicant = Parameters<typeof eligibleForActivation>[0] & Pick<User,
   "onboardingProfileAt" | "houseRulesAcceptedAt" | "onboardingCompletedAt" | "accountEmailRequired" | "communityLaunchWaivedAt" | "invitedById" | "applicationFollowupRequestedAt" | "applicationFollowupAnsweredAt"
->;
+> & Partial<Pick<User, "applicationProfile">>;
 
 export type NoticeGlobeApplicationAction = { message: string; label: string; href: string };
 
@@ -61,7 +61,7 @@ export function noticeGlobeApplicationAction(viewer: Applicant | null, locale: "
   if (viewer?.memberStatus === "rejected" || viewer?.isBanned) return null;
   if (viewer?.memberStatus === "pending" && viewer.applicationFollowupRequestedAt && !viewer.applicationFollowupAnsweredAt) {
     return action("/join", ["We have a follow-up question about your application.", "Wir haben eine Rückfrage zu deiner Bewerbung."],
-      ["View application status", "Antragsstatus ansehen"]);
+      ["Answer our question", "Antragsstatus ansehen"]);
   }
   if (viewer?.joinRequestedAt && awaitingManualReview(viewer)) {
     return action("/join", ["Your application is with us. We'll be in touch on Telegram once we've reviewed it.",
@@ -87,7 +87,11 @@ export function noticeGlobeApplicationAction(viewer: Applicant | null, locale: "
   }
   if ((!viewer || !canResumeApplication(viewer)) && !verifiedInvite) return null;
   const joinPath = verifiedInvite ? `/join/${encodeURIComponent(verifiedInvite)}` : "/join";
-  if (viewer?.onboardingProfileAt || viewer?.houseRulesAcceptedAt) {
+  if (viewer && hasAcceptedOnboarding(viewer) && viewer.idCheckStatus === "none") {
+    return action(joinPath, ["Your ID check is next. Then your application is on its way to us.", "Du bist deinem neuen Zuhause ein Stück näher."], ["Continue application", "Antrag fortsetzen"]);
+  }
+  // The application saves every answer, so someone may be in the middle of it.
+  if (viewer?.onboardingProfileAt || viewer?.houseRulesAcceptedAt || viewer?.applicationProfile?.draft?.step) {
     return action(joinPath, ["You’ve already started your application. Pick up where you left off.", "Du bist deinem neuen Zuhause ein Stück näher."], ["Continue application", "Antrag fortsetzen"]);
   }
   return action(joinPath, ["Tell us a little about yourself and apply to join.", "Jede Begegnung fängt irgendwo an."], ["Apply to join", "Teil der Community werden"]);
