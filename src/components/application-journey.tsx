@@ -145,7 +145,7 @@ export function ApplicationJourney({ viewerId, code, continueHref, profile, emai
           <h1 className="v6-h1 text-balance">We’d love to get to know you.</h1>
           <p className="mt-2 font-sans font-normal">Behind every home is a person.</p>
           <p className="mt-1 font-sans font-normal">Tell us a bit about yourself.</p>
-          <p className="mx-auto mt-4 max-w-sm text-balance font-sans text-sm font-normal text-ink-muted">At the end there’s a quick ID check, so have your ID or passport nearby. It’s how we all know who we’re sharing our homes with.</p>
+          <p className="mx-auto mt-4 max-w-sm text-balance font-sans text-sm font-normal text-ink-muted">At the end there’s a quick ID check, so keep your passport or ID card nearby.</p>
         </>}
         {step === 1 && <h1 className="v6-h1" id="journey-question">What brings you to SimbaCasa?</h1>}
         {step === 2 && <>
