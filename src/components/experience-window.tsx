@@ -13,6 +13,7 @@ import type { StickerPreferences } from "@/lib/profile-sticker";
 import { RetroDialog } from "./v6/retro-dialog";
 import { RetroError } from "./v6/retro-error";
 import type { ExperienceReview } from "@/lib/home-sharing-experiences";
+import { rememberStayHappened, saidStayHappened } from "@/lib/stay-answer";
 
 const answerChoices = Object.entries(experienceAnswerLabels) as [ExperienceAnswer, string][];
 const recommendationChoices = [["absolutely", "Absolutely"], ["maybe", "Maybe"], ["no", "No"]] as const;
@@ -67,7 +68,6 @@ export function ExperienceWindow({ id, viewerId, profileHref, name, image, profi
   const [draft, setDraft] = useState<{ answers: string[]; recommendation: string; body: string; concern?: typeof noConcern }>(
     initial ? { ...initial, answers: initial.answers.map(answer => answer ?? "") } : { answers: ["", "", "", ""], recommendation: "", body: "" },
   );
-  const answerKey = `${key}:stay-happened`;
   const [confirmed, setConfirmed] = useState(Boolean(initial));
   const stayHappened = denied.mine ? false : confirmed ? true : null;
   const needsWords = draft.recommendation === "maybe" || draft.recommendation === "no";
@@ -89,13 +89,13 @@ export function ExperienceWindow({ id, viewerId, profileHref, name, image, profi
     try {
       const data = sessionStorage.getItem(key);
       if (data) setDraft(JSON.parse(data));
-      if (sessionStorage.getItem(answerKey) === "yes") setConfirmed(true);
     } catch { /* The form also works without browser storage. */ }
-  }, [answerKey, key, reviewOpen]);
+    if (saidStayHappened(viewerId, id)) setConfirmed(true);
+  }, [id, key, reviewOpen, viewerId]);
 
   function confirmStay(happened: boolean) {
     setConfirmed(happened);
-    try { if (happened) sessionStorage.setItem(answerKey, "yes"); else sessionStorage.removeItem(answerKey); } catch {}
+    rememberStayHappened(viewerId, id, happened);
   }
 
   function update(value: typeof draft) {
