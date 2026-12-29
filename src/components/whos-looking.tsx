@@ -2,7 +2,7 @@ import { PreviewContactRow } from "@/components/member-contact-row";
 import { canSeeNames } from "@/lib/access";
 import { currentUser } from "@/lib/session";
 import { FitReasons } from "@/components/listing-card";
-import Link from "next/link";
+import { AllPlacesLink } from "@/components/explore/all-places-link";
 import { HomeSearchCard } from "@/components/home-search-card";
 import { criteriaForListing, matchPeople } from "@/lib/people-search";
 import { formatRate } from "@/lib/pricing";
@@ -39,9 +39,9 @@ export async function WhosLooking({ listing }: { listing: Parameters<typeof crit
           ))}
         </div>
       )}
-      <Link href="/explore?tab=people" className="v6-link mt-3 inline-flex min-h-11 items-center text-sm">
+      <AllPlacesLink href="/explore?tab=people" className="v6-link mt-3 inline-flex min-h-11 items-center text-sm">
         See everyone who&apos;s looking ›
-      </Link>
+      </AllPlacesLink>
     </section>
   );
 }

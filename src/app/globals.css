@@ -2915,6 +2915,17 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
   height: 14px;
 }
 .explore-location-panel:popover-open { display: grid; gap: 8px; }
+.explore-anywhere {
+  min-height: 44px;
+  padding-inline: 12px;
+  border: 1px solid var(--color-petrol);
+  text-align: left;
+  color: var(--color-petrol);
+}
+@media (hover: hover) { .explore-anywhere:hover { background: #d7e7dc; } }
+.explore-anywhere[aria-pressed="true"] { background: #a8cdc0; }
+/* Cities that fit what is being typed need the room, above all over a phone's keyboard. */
+.explore-location-panel:has([role="listbox"]) > .explore-anywhere { display: none; }
 
 /* Changing a filter: the old results fade, the new ones fade in and their number lights up. */
 .explore-results { position: relative; scroll-margin-top: 12px; }

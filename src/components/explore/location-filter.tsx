@@ -6,6 +6,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useExploreNavigate } from "@/components/explore/updates";
 import { PlaceInput } from "@/components/place-input";
 import { RetroDropdown } from "@/components/retro-dropdown";
+import { rememberExplorePlace } from "@/lib/explore-place";
 import { exploreRadii } from "@/lib/explore-radius";
 import { citySurroundings, destinationScopeName } from "@/lib/noticeglobe-scope";
 import { noticeGlobeCityKey } from "@/lib/noticeglobe-featured";
@@ -85,10 +86,12 @@ export function LocationFilter({ city, cityLabel, destination }: {
     : grouped ? areas.find(option => option.value === area)?.label ?? city
     : cityLabel;
   const label = german ? "Ort" : "Location";
+  const invitation = german ? "Wo? Stadt eingeben" : "Where? Type a city";
 
   function navigate(next: URLSearchParams) {
     next.delete("n");
     next.delete("filters");
+    rememberExplorePlace(next);
     update(next.size ? `${pathname}?${next}` : pathname);
   }
 
@@ -112,18 +115,29 @@ export function LocationFilter({ city, cityLabel, destination }: {
 
   return <>
     <button ref={trigger} type="button" className="explore-control flex items-center gap-2 text-left"
-      popoverTarget={`${id}-location`} aria-controls={`${id}-location`} aria-expanded={open} aria-label={scopeLabel ? `${label}: ${scopeLabel}` : label}>
+      onClick={event => {
+        if (open || scopeLabel) return;
+        // Opened by hand, because phones only show the keyboard for a focus inside the tap itself.
+        event.preventDefault();
+        panel.current?.showPopover();
+        document.getElementById(id)?.focus({ preventScroll: true });
+      }}
+      popoverTarget={`${id}-location`} aria-controls={`${id}-location`} aria-expanded={open} aria-label={scopeLabel ? `${label}: ${scopeLabel}` : invitation}>
       <Icon name="pin" className="size-4 shrink-0" />
-      <span className="min-w-0 flex-1 truncate">{scopeLabel || label}</span>
+      <span className={`min-w-0 flex-1 truncate ${scopeLabel ? "text-petrol-deep" : "text-ink-muted"}`}>{scopeLabel || invitation}</span>
       <svg aria-hidden="true" viewBox="0 0 9 6" width="12" height="8" fill="currentColor" shapeRendering="crispEdges"><path d="M0 0h9v2H7v2H5v2H4V4H2V2H0z" /></svg>
     </button>
     <div ref={panel} id={`${id}-location`} popover="auto" className="explore-location-panel"
       role="group" aria-label={label} onToggle={event => setOpen(event.newState === "open")}>
     <label htmlFor={id} className="sr-only">{label}</label>
     <PlaceInput key={cityLabel} id={id} place={null} initialText={cityLabel}
-      placeholder={german ? "Ort eingeben …" : "Enter a place…"} destinationSearch inlineSuggestions
+      placeholder={german ? "Stadt oder Region eingeben" : "Type a city or region"} destinationSearch inlineSuggestions
       onChange={place => { if (place) searchCity(place); }}
       onClear={city ? () => searchCity() : undefined} />
+    <button type="button" aria-pressed={!scopeLabel} className="explore-anywhere" onClick={() => {
+      panel.current?.hidePopover();
+      if (scopeLabel) searchCity();
+    }}>{german ? "Überall" : "Anywhere"}</button>
     {(areas.length > 1 || (lat && lng)) && <div className="flex flex-wrap gap-1">
       {areas.length > 1 && <RetroDropdown label={german ? "Gebiet" : "Destination area"} options={areas}
         value={area} onChange={area => {

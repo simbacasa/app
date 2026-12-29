@@ -3,6 +3,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import Link from "next/link";
+import { AllPlacesLink } from "@/components/explore/all-places-link";
 import { useRouter } from "next/navigation";
 import type { NoticeGlobeApplicationAction } from "@/lib/noticeglobe-application";
 import { emptyNoticeGlobeCopy, noticeGlobePinKind } from "@/lib/noticeglobe-empty-state";
@@ -1007,8 +1008,8 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
 export function NoticeGlobeMarketplace({ de }: { de: boolean }) {
   return (
     <nav className={styles.marketplaceLinks} aria-label={de ? "Entdecken" : "Explore homes and searches"}>
-      <Link className="btn btn-primary" href={de ? "/explore?tab=homes&lang=de" : "/explore?tab=homes"}>{de ? "Alle Angebote ansehen ›" : "See all homes ›"}</Link>
-      <Link className="btn btn-primary" href={de ? "/explore?tab=people&lang=de" : "/explore?tab=people"}>{de ? "Alle Gesuche ansehen ›" : "See all searches ›"}</Link>
+      <AllPlacesLink className="btn btn-primary" href={de ? "/explore?tab=homes&lang=de" : "/explore?tab=homes"}>{de ? "Alle Angebote ansehen ›" : "See all homes ›"}</AllPlacesLink>
+      <AllPlacesLink className="btn btn-primary" href={de ? "/explore?tab=people&lang=de" : "/explore?tab=people"}>{de ? "Alle Gesuche ansehen ›" : "See all searches ›"}</AllPlacesLink>
     </nav>
   );
 }
@@ -1040,7 +1041,7 @@ function CommunityAccess({ de, activity }: { de: boolean; activity?: CityActivit
     {application && <div className={styles.communityAction}>
       {application.heading && <h4 className="display">{application.heading}</h4>}
       {application.message && <p>{application.message}</p>}
-      <Link prefetch={false} href={application.href} className="btn btn-primary">{application.label}</Link>
+      <AllPlacesLink prefetch={false} href={application.href} className="btn btn-primary">{application.label}</AllPlacesLink>
     </div>}
   </div>;
 }
