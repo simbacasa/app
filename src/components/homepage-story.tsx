@@ -10,7 +10,7 @@ import { drawStoryScene, GUEST_START, STORY_DOOR, STORY_ROUTE, STORY_SCENE_HEIGH
 import { doorWords, TwoWaysIn } from "./story-door";
 import styles from "./homepage-story.module.css";
 
-/** Asks the globe to turn to Berlin, where the walk begins. */
+/** Asks the globe to turn to Berlin, where the walk begins, and to stay there while the walk is in view. */
 export const TURN_TO_BERLIN = "simbacasa:berlin";
 
 /** `more` is left out of the earlier homepage walk. */
@@ -77,9 +77,6 @@ export function HomepageStory({ action = null, needsInvitation = false, guest = 
     /** Where an calm guest's lion is heading, the last scroll position and direction, and how long the page has been still. */
     let place: number = GUEST_START, before = 0, down = true, quiet = 0;
     let x = visitor ? GUEST_START : invited ? -44 : 6, speed = 0, stride = 0, rest = 0, there = 0, hello = 0, right = true, last = 0, request = 0, painted = "";
-
-    /** On the homepage the globe turns to Berlin once, as the strip comes into view. */
-    let turned = !visitor;
 
     const scrolled = () => pageScrollRegion().scrollTop;
     const visibleHeight = () => {
@@ -258,10 +255,6 @@ export function HomepageStory({ action = null, needsInvitation = false, guest = 
       last = now;
       const position = scrolled();
       arrive(position, seconds);
-      if (!turned) {
-        turned = true;
-        window.dispatchEvent(new Event(TURN_TO_BERLIN));
-      }
       const goal = calm ? placeOfGuest(position, seconds) : placeAt(position), gap = goal - x;
       let moving = false;
       if (still.matches) {
@@ -294,7 +287,9 @@ export function HomepageStory({ action = null, needsInvitation = false, guest = 
       last = performance.now();
       request = requestAnimationFrame(tick);
     }
-    const sight = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; run(); });
+    const sight = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; run();
+      if (visitor) window.dispatchEvent(new CustomEvent(TURN_TO_BERLIN, { detail: visible }));
+    });
     // An opened pin, a font or a picture above can move the story. Its places are read again each time.
     const size = new ResizeObserver(measure);
     measure();
@@ -392,7 +387,7 @@ export function HomepageStory({ action = null, needsInvitation = false, guest = 
 
       <div ref={stage} className={styles.stage}>
         <canvas ref={canvas} aria-hidden="true" className={styles.canvas} />
-        <button ref={skip} type="button" onClick={() => goTo("door")} aria-label="Skip to the door" className={`btn btn-secondary ${styles.skip}`}>
+        <button ref={skip} type="button" onClick={() => goTo("door")} aria-label="Skip to the door" className={`btn btn-secondary ${styles.skip} ${invited ? "" : styles.quietSkip}`}>
           Skip<span className="-ml-1 max-sm:hidden">to the door</span>
         </button>
       </div>

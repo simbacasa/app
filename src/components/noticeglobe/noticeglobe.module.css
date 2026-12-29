@@ -1039,9 +1039,12 @@ button.globeMarker:is(:hover, :active, :focus) {
   }
 }
 
+:global(.landing-page[data-public-home]) .discoveryTools { grid-template-columns: 1fr auto auto 1fr; }
+:global(.landing-page[data-public-home]) .discoveryTools > .rotationButton { grid-column: 2; }
+
 :global(.landing-page[data-public-home]) .destinationToggle {
   min-width: 72px;
-  padding-inline: 8px;
+  padding-inline: 8px 0;
   font-size: clamp(1.0625rem, 1.5vw, 1.25rem);
   text-underline-offset: 0.22em;
 }
