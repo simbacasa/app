@@ -39,7 +39,7 @@ const clamp = (value: number, min: number, max: number) => Math.max(min, Math.mi
 export function HomepageStory({ action = null, needsInvitation = false, invitation }: {
   action?: { label: string; href: string; message: string } | null;
   needsInvitation?: boolean;
-  /** For someone with an invite link: what they see first, a few imagined posts and the sign-in at the door. The lion hands their letter over at the door. */
+  /** For someone with an invite link: what they see first, a few imagined posts and the sign-in at the door. The lion is given their letter at the start and the key at the door. */
   invitation?: { inviter: string | null; opening: ReactNode; signIn: ReactNode; /** Stays next to the sign-in, together with the Privacy Notice. */ note: string; examples: ReactNode[] };
 }) {
   const invited = Boolean(invitation);
@@ -73,7 +73,7 @@ export function HomepageStory({ action = null, needsInvitation = false, invitati
     let path: [number, number][] = [];
     /** Where an invited guest's lion is heading, the last scroll position and direction, and how long the page has been still. */
     let place: number = GUEST_START, before = 0, down = true, quiet = 0;
-    let x = invited ? -44 : 6, speed = 0, stride = 0, rest = 0, there = 0, right = true, last = 0, request = 0, painted = "";
+    let x = invited ? -44 : 6, speed = 0, stride = 0, rest = 0, there = 0, hello = 0, right = true, last = 0, request = 0, painted = "";
 
     const scrolled = () => pageScrollRegion().scrollTop;
     const visibleHeight = () => {
@@ -250,7 +250,7 @@ export function HomepageStory({ action = null, needsInvitation = false, invitati
       const goal = invited ? placeOfGuest(position, seconds) : placeAt(position), gap = goal - x;
       let moving = false;
       if (still.matches) {
-        x = goal; rest = 9; there = goal >= door ? 9 : 0;
+        x = goal; rest = 9; hello = 9; there = goal >= door ? 9 : 0;
       } else {
         // Speeds up and slows down softly. An invited guest's lion strolls from stop to stop and only hurries when several were skipped.
         const pace = invited ? Math.max(140, (Math.abs(gap) - 150) * 1.6) : 2600;
@@ -261,14 +261,15 @@ export function HomepageStory({ action = null, needsInvitation = false, invitati
         if (moving && Math.abs(gap) > 2) right = speed > 0;
         stride += Math.min(0.045, Math.abs(speed) * seconds / 62);
         rest = moving ? 0 : rest + seconds;
+        if (x >= GUEST_START - 1) hello += seconds;
         there = x >= door - 1 ? there + seconds : 0;
       }
       skipButton.hidden = x > door - 220;
-      const resting = still.matches || (invited && !moving && rest > 1 && (there === 0 || there > 5));
+      const resting = still.matches || (invited && !moving && rest > 1 && hello > 3 && (there === 0 || there > 5));
       const key = resting ? `${x} ${view} ${zoom}` : "";
       if (key && key === painted) return;
       painted = key;
-      drawStoryScene(context, art, view, zoom, { x, moving, right: still.matches || right, stride, rest, there, invited, time: still.matches || (invited && there === 0) ? 0 : now / 1000 });
+      drawStoryScene(context, art, view, zoom, { x, moving, right: still.matches || right, stride, rest, there, invited, hello, time: still.matches || (invited && there === 0) ? 0 : now / 1000 });
     }
 
     let ready = false, visible = false, stopped = false;

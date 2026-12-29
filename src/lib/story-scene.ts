@@ -22,8 +22,10 @@ export type StoryMoment = {
   /** Seconds since the lion last moved, and since it reached the door. */
   rest: number; there: number;
   time: number;
-  /** An invited guest walks the shorter way and hands over an invitation letter at the door. Everyone else is given one there. */
+  /** An invited guest is given the letter in Berlin, walks the shorter way and is given the key at the door. Everyone else is given a letter there. */
   invited?: boolean;
+  /** Seconds since an invited guest's lion reached its first place. */
+  hello?: number;
 };
 
 const FEET = 80;
@@ -56,7 +58,7 @@ const light = [[51,27],[58,27],[58,24],[72,24],[72,21],[84,21],[84,19],[97,19],[
 
 /** Draws `view` drawn pixels, each `zoom` screen pixels wide. */
 export function drawStoryScene(c: CanvasRenderingContext2D, art: StoryArt, view: number, zoom: number, moment: StoryMoment) {
-  const { x: lionX, moving, right, stride, rest, there, time: t, invited = false } = moment;
+  const { x: lionX, moving, right, stride, rest, there, time: t, invited = false, hello = 0 } = moment;
   const W = invited ? INVITATION : HOMEPAGE, { skies, pride } = W;
   // The world slides by whole screen pixels, not whole drawn pixels, so it glides while the art stays crisp.
   const snap = (v: number) => Math.round(v * zoom) / zoom;
@@ -154,7 +156,24 @@ export function drawStoryScene(c: CanvasRenderingContext2D, art: StoryArt, view:
     if (there > .5) leo(hostX, FEET, out < 1 ? "walk" : there < 3 ? "stand" : "sit", false, t);
     pose = there < 3 ? "stand" : "sit";
     leo(lionX, FEET, pose, true, t);
-    if (there > .5) { const low = there < 3 ? 15 : 13, from = hostX - 8, to = lionX + 33; drawLetter(c, mix(invited ? to : from, invited ? from : to, give) - cam, FEET - low - Math.sin(Math.PI * give) * 6); }
+    if (there > .5) {
+      const y = FEET - (there < 3 ? 15 : 13);
+      // The key goes from mouth to mouth as in the "Mark as rented" window.
+      if (invited) drawKey(c, snap(mix(hostX - 10, lionX + 35, give) - cam), y);
+      else drawLetter(c, mix(hostX - 8, lionX + 33, give) - cam, y - Math.sin(Math.PI * give) * 6);
+    }
+    return;
+  }
+  if (invited) {
+    // A friend in Berlin gives the letter. Whoever walks on right away takes it along, and it goes behind the mane.
+    const gone = lionX - GUEST_START, given = Math.max(clamp((hello - .6) / .6), clamp(gone / 8)), away = clamp((gone - 8) / 30);
+    const friendX = GUEST_START + 49, up = hello < 1.9 && gone < 8, low = up ? 15 : 13;
+    leo(friendX, FEET, up ? "stand" : "sit", gone > 60, t);
+    if (up && hello > 0) pose = "stand";
+    const letter = () => drawLetter(c, mix(friendX - 8, lionX + 33 - 19 * away, given) - cam, FEET - (moving ? 15 - 2 * away : low) - Math.sin(Math.PI * given) * 6);
+    if (away > 0 && away < 1) letter();
+    leo(lionX, FEET, pose, right, pose === "walk" ? stride : t);
+    if (!away) letter();
     return;
   }
   if (lionX > -40) leo(lionX, FEET, pose, right, pose === "walk" ? stride : t);
