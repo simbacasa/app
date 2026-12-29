@@ -39,7 +39,7 @@ const clamp = (value: number, min: number, max: number) => Math.max(min, Math.mi
 export function HomepageStory({ action = null, needsInvitation = false, invitation }: {
   action?: { label: string; href: string; message: string } | null;
   needsInvitation?: boolean;
-  /** For someone with an invite link: what they see first, a few imagined posts and the sign-in at the door. The lion carries their letter. */
+  /** For someone with an invite link: what they see first, a few imagined posts and the sign-in at the door. The lion hands their letter over at the door. */
   invitation?: { inviter: string | null; opening: ReactNode; signIn: ReactNode; /** Stays next to the sign-in, together with the Privacy Notice. */ note: string; examples: ReactNode[] };
 }) {
   const invited = Boolean(invitation);
@@ -268,7 +268,7 @@ export function HomepageStory({ action = null, needsInvitation = false, invitati
       const key = resting ? `${x} ${view} ${zoom}` : "";
       if (key && key === painted) return;
       painted = key;
-      drawStoryScene(context, art, view, zoom, { x, moving, right: still.matches || right, stride, rest, there, letter: invited, time: still.matches || (invited && there === 0) ? 0 : now / 1000 });
+      drawStoryScene(context, art, view, zoom, { x, moving, right: still.matches || right, stride, rest, there, invited, time: still.matches || (invited && there === 0) ? 0 : now / 1000 });
     }
 
     let ready = false, visible = false, stopped = false;
