@@ -8,7 +8,7 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["pdfkit"],
   outputFileTracingIncludes: {
     // Pictures that go inside our emails.
-    "/**": ["./public/brand/email/*.png", "./public/brand-mark.png", "./public/icons/listing-information/document.png"],
+    "/**": ["./public/brand/email/*.png"],
     "/api/sharing/**": ["./src/lib/membership-pdf-assets/*.ttf", "./public/brand/simbacasa-golden-brush.webp", "./public/brand/publishing/lion-sprites.png", "./public/icons/noticeboard-pushpin.png", "./public/brand/noticeglobe/illustrations/home-*.webp", "./public/avatars/lions/*.png"],
     "/api/**/membership/invoices/**": ["./src/lib/membership-pdf-assets/*.ttf", "./src/lib/membership-pdf-assets/wordmark.png", "./public/brand-mark.png"],
     "/api/safe-home-sharing/**": ["./src/lib/membership-pdf-assets/*.ttf", "./src/lib/membership-pdf-assets/wordmark.png", "./public/brand-mark.png", "./public/safe-home-sharing/host.png", "./public/safe-home-sharing/guest.png"],

@@ -16,7 +16,7 @@ const scale = 3;
 const { outputFiles: [bundle] } = await build({ entryPoints: [join(here, "scenes.ts")], bundle: true, write: false, format: "iife", globalName: "email" });
 const dataUrl = async path => `data:image/png;base64,${(await readFile(path)).toString("base64")}`;
 const sources = { lion: await dataUrl(join(brand, "publishing/lion-sprites.png")), pin: await dataUrl(join(brand, "publishing/pushpin.png")) };
-for (const name of ["street", "berlin", "sofa", "room"]) sources[name] = await dataUrl(join(here, `${name}.png`));
+for (const name of ["street", "berlin", "sofa", "room", "desk", "letterbox"]) sources[name] = await dataUrl(join(here, `${name}.png`));
 
 const browser = await chromium.launch();
 const page = await browser.newPage();

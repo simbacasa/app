@@ -97,15 +97,11 @@ describe("approved transactional email collection", () => {
         expect(template).not.toContain('SC-DEMO');
         expect(template).not.toContain('aria-disabled="true"');
         const artwork = emailArtwork[scenario];
-        if (artwork) {
-          expect(template).toContain(`src="https://simbacasa.com/${artwork.path}"`);
-          expect(template.indexOf('class="email-artwork"')).toBeLessThan(template.indexOf("<h1"));
-          const png = readFileSync(`public/${artwork.path}`);
-          expect(png.subarray(1, 4).toString()).toBe("PNG");
-          expect(png.includes(Buffer.from("acTL"))).toBe(false);
-        } else {
-          expect(template).not.toContain('class="email-artwork"');
-        }
+        expect(template).toContain(`src="https://simbacasa.com/${artwork.path}"`);
+        expect(template.indexOf('class="email-artwork"')).toBeLessThan(template.indexOf("<h1"));
+        const png = readFileSync(`public/${artwork.path}`);
+        expect(png.subarray(1, 4).toString()).toBe("PNG");
+        expect(png.includes(Buffer.from("acTL"))).toBe(false);
       }
     }
   });
@@ -114,7 +110,8 @@ describe("approved transactional email collection", () => {
     const included = (await import("../../../next.config")).default.outputFileTracingIncludes!["/**"];
     for (const { path } of Object.values(emailArtwork)) {
       expect(readFileSync(`public/${path}`).length).toBeLessThanOrEqual(48 * 1024);
-      expect(included).toContain(path.startsWith("brand/email/") ? "./public/brand/email/*.png" : `./public/${path}`);
+      expect(included).toContain("./public/brand/email/*.png");
+      expect(path).toMatch(/^brand\/email\/[\w-]+\.png$/);
     }
   });
 
@@ -170,14 +167,14 @@ describe("approved transactional email collection", () => {
     expect(result.html).not.toContain("<img src=x");
   });
 
-  it.each(["en", "de"] as const)("keeps cancellation details before the action with a small document icon (%s)", locale => {
+  it.each(["en", "de"] as const)("keeps cancellation details before the action and below the picture (%s)", locale => {
     vi.stubEnv("BETTER_AUTH_URL", "https://simbacasa.com");
     try {
       const details = locale === "de" ? "Vertragsende: 15. Januar 2028" : "Effective date: 15 January 2028";
       const result = renderTransactionalEmail({ scenario: "cancellation-confirmed", locale,
         actionUrl: "https://simbacasa.com/profile/membership" }, details);
       const record = result.html.indexOf(details);
-      const artwork = result.html.indexOf('/icons/listing-information/document.png" width="40"');
+      const artwork = result.html.indexOf('/brand/email/scene-quiet-letterbox.png"');
       const action = result.html.indexOf('href="https://simbacasa.com/profile/membership"');
       expect(record).toBeGreaterThan(-1);
       expect(artwork).toBeGreaterThan(-1);

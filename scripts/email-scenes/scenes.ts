@@ -4,7 +4,7 @@ import { drawGoldenHeart } from "../../src/lib/support-scene";
 
 /** The still pictures in our emails. The lion, house, letter, key and heart are the ones from the website. */
 type Context = CanvasRenderingContext2D;
-type Images = Record<"lion" | "pin" | "street" | "berlin" | "sofa" | "room", HTMLImageElement>;
+type Images = Record<"lion" | "pin" | "street" | "berlin" | "sofa" | "room" | "desk" | "letterbox", HTMLImageElement>;
 type Pose = "stand" | "walk" | "crouch" | "sit";
 
 export const width = 270, height = 90;
@@ -211,15 +211,40 @@ export const scenes: Record<string, (c: Context, images: Images) => void> = {
     lion(c, images, 156, "walk", "right", 81, 4);
     for (const [x, y, size] of [[104, 46, 2], [152, 42, 2], [205, 52, 2], [196, 40, 1], [56, 50, 1]]) sparkle(c, x, y, size);
   },
+  // The quiet ones, for serious news. No lion, so nothing looks cheerful.
+  "quiet-desk"(c, images) {
+    c.drawImage(images.desk, 0, 0);
+    drawLetter(c, 179, 34);
+  },
+  "quiet-letterbox"(c, images) { c.drawImage(images.letterbox, 0, 0); },
+  "quiet-house"(c, images) {
+    c.drawImage(images.street, 0, 0);
+    house(c, 103, false);
+  },
+  "quiet-room"(c, images) {
+    c.drawImage(images.sofa, 0, 0);
+    drawLetter(c, 112, 42);
+  },
+  // The board before a post goes up. The lion walks past in two moments, so each half comes from the other one.
+  "quiet-board"(c, images) {
+    for (const [from, time] of [[0, 1.5], [90, 0]]) {
+      c.save();
+      c.beginPath();
+      c.rect(from, 0, from ? width - from : 90, height);
+      c.clip();
+      board(c, images, "offer", time);
+      c.restore();
+    }
+  },
   "home-online"(c, images) { board(c, images, "offer"); },
   "search-online"(c, images) { board(c, images, "search"); },
 };
 
-/** The end of the scene that plays after publishing. */
-function board(c: Context, images: Images, kind: "offer" | "search") {
+/** The scene that plays after publishing, by default its end. */
+function board(c: Context, images: Images, kind: "offer" | "search", time = PUBLISHING_SCENE_DURATION) {
   c.save();
   c.translate(-44, 1);
-  publishingSceneRenderer(c, images.lion, images.pin, kind)(PUBLISHING_SCENE_DURATION);
+  publishingSceneRenderer(c, images.lion, images.pin, kind)(time);
   c.restore();
   rect(c, 0, 0, width, 1, "#f1dfab");
   c.drawImage(c.canvas, 0, 88, width, 1, 0, 89, width, 1);

@@ -5,11 +5,9 @@ export type Artwork = { path: string; width: number };
 
 /** Drawn by scripts/email-scenes. */
 const scene = (name: string): Artwork => ({ path: `brand/email/scene-${name}.png`, width: 405 });
-const seal = { path: "brand-mark.png", width: 48 };
-const document = { path: "icons/listing-information/document.png", width: 40 };
 
-// Emails without a picture bring bad news or record a legal declaration.
-export const emailArtwork: Partial<Record<EmailScenario, Artwork>> = {
+// Serious news gets one of the quiet scenes, which have no lion.
+export const emailArtwork: Record<EmailScenario, Artwork> = {
   "search-alert": { path: "brand/email/search-alert-noticeglobe.png", width: 405 },
   "verify-email": scene("email"),
   "shared-invitation-verify": scene("email"),
@@ -33,8 +31,6 @@ export const emailArtwork: Partial<Record<EmailScenario, Artwork>> = {
   "review-reminder": scene("application"),
   "review-written": scene("letter-waiting"),
   "review-out": scene("letter-home"),
-  "review-question": seal,
-  "review-decision": seal,
   "posts-grace": scene("dates-running"),
   "posts-restored": scene("home-online"),
   "post-restored": scene("home-online"),
@@ -53,11 +49,28 @@ export const emailArtwork: Partial<Record<EmailScenario, Artwork>> = {
   "renewal-reminder-7": scene("one-date"),
   "card-expiring": scene("one-date"),
   "membership-contract": scene("new-member"),
-  "cancellation-confirmed": document,
+  "payment-failed": scene("quiet-desk"),
+  "payment-failed-reminder": scene("quiet-desk"),
+  "renewal-confirmation-required": scene("quiet-desk"),
+  "cancellation-received": scene("quiet-letterbox"),
+  "cancellation-confirmed": scene("quiet-letterbox"),
+  "withdrawal-received": scene("quiet-letterbox"),
+  "refund-confirmed": scene("quiet-letterbox"),
+  "membership-ending": scene("quiet-house"),
+  "membership-ended-posts": scene("quiet-house"),
+  "unpaid-ended": scene("quiet-house"),
+  "payment-returned": scene("quiet-house"),
+  "posts-paused": scene("quiet-board"),
+  "post-hidden": scene("quiet-board"),
+  "membership-removed": scene("quiet-room"),
+  "account-suspended": scene("quiet-room"),
+  "application-declined": scene("quiet-room"),
+  "review-question": scene("quiet-room"),
+  "review-decision": scene("quiet-room"),
 };
 
 /** The picture above the headline. A search alert shows the city of its homes. */
-export function emailPicture({ scenario, searchAlert }: EmailDesign): Artwork | undefined {
+export function emailPicture({ scenario, searchAlert }: EmailDesign): Artwork {
   return searchAlert && scenario === "search-alert"
     ? { path: `brand/email/${searchAlertPanorama(searchAlert).file}`, width: 405 } : emailArtwork[scenario];
 }
