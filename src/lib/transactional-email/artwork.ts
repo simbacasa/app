@@ -48,11 +48,11 @@ export const emailArtwork: Partial<Record<EmailScenario, Artwork>> = {
   "launch-ended": scene("next-chapter"),
   "payment-receipt": scene("thanks"),
   "joining-receipt": scene("thanks"),
-  "renewal-recovered": seal,
-  "renewal-reminder-30": seal,
-  "renewal-reminder-7": seal,
-  "card-expiring": seal,
-  "membership-contract": document,
+  "renewal-recovered": scene("thanks"),
+  "renewal-reminder-30": scene("one-date"),
+  "renewal-reminder-7": scene("one-date"),
+  "card-expiring": scene("one-date"),
+  "membership-contract": scene("new-member"),
   "cancellation-confirmed": document,
 };
 

@@ -142,6 +142,22 @@ export const scenes: Record<string, (c: Context, images: Images) => void> = {
     calendar(c, 92, 9, day => between(day, 7, 13) ? gold : undefined);
     lion(c, images, 164, "sit", "left");
   },
+  // One date to remember.
+  "one-date"(c, images) {
+    c.drawImage(images.room, 0, 0);
+    calendar(c, 92, 9, day => day === 17 ? gold : undefined);
+    lion(c, images, 164, "sit", "left");
+  },
+  // Welcomed at the house, with the golden heart above them.
+  "new-member"(c, images) {
+    c.drawImage(images.street, 0, 0);
+    house(c, 156, true);
+    lion(c, images, 116, "sit", "left");
+    lion(c, images, 60, "sit", "right");
+    drawGoldenHeart(c, 103, 40);
+    sparkle(c, 96, 49);
+    sparkle(c, 121, 44, 1);
+  },
   // A letter waits on the doorstep.
   "letter-waiting"(c, images) {
     c.drawImage(images.street, 0, 0);
