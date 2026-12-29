@@ -3,6 +3,7 @@
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { pageScrollRegion } from "@/lib/app-scroll";
+import { noteExploreOrigin } from "@/lib/explore-origin";
 
 function locationKey() {
   const { pathname, search } = window.location;
@@ -76,11 +77,18 @@ export function AppScrollRestoration() {
       pending.current = { key, top: 0 };
     }
 
+    // Before the first paint if the address is already there, so the back link
+    // never shows other words first.
+    let noted = !detailFromExplore || popped;
+    function noteOrigin() {
+      if (noted || locationKey() !== key) return;
+      noted = true;
+      noteExploreOrigin(previous);
+    }
+    noteOrigin();
+
     const frame = requestAnimationFrame(() => {
-      if (detailFromExplore && !popped && locationKey() === key) {
-        const state = window.history.state;
-        window.history.replaceState({ ...state, simbaExploreOrigin: previous }, "");
-      }
+      noteOrigin();
       restore();
     });
     return () => cancelAnimationFrame(frame);

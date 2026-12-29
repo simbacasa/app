@@ -365,7 +365,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
             <ShareOwnPost kind={tab === "people" ? "offer" : "search"} id={Number(raw.posted)} isPublic={ownSharing} title={tab === "people" ? "Share your home offer" : "Share your home search"} />
           </div>}
           {launchPost && <p className="mt-3">
-            It stays free, even after our free launch. If you’d like to support SimbaCasa,{" "}
+            If you’d like to support SimbaCasa,{" "}
             <Link href="/membership" className="v6-link">explore membership</Link>.
           </p>}
         </Moment>
