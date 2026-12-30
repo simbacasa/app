@@ -159,8 +159,8 @@ export function ExploreDaydreamCard({ place, category, de }: { place: Place; cat
       <DaydreamPrice>{lines.price}</DaydreamPrice>
     </div>
     <div data-offer-footer className="mt-3 pb-2 pt-2">
-      <div data-card-contact className="flex min-w-0 flex-col items-center gap-3 text-center">
-        <span className="block w-24 max-w-full">
+      <div data-card-contact>
+        <span className="block w-20 shrink-0">
           <ProfileSticker size="compact" name={host.title} image={`/brand/noticeglobe/illustrations/${host.art}.webp`}
             preferences={characterSticker(host.art)} />
         </span>

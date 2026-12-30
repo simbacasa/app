@@ -6,6 +6,8 @@ import { formatOpenEnded } from "@/lib/open-ended-availability";
 import { HomeSwapIndicator } from "@/components/home-swap-indicator";
 import { publishedSearchHomeTypes } from "@/lib/home-type-copy";
 import Link from "next/link";
+import { SaveButton } from "@/components/saved-posts";
+import { savedPostKey } from "@/lib/saved-post-key";
 import { PageLink } from "./page-navigation-loading";
 import type { User } from "@/db/schema";
 import { canSeeNames } from "@/lib/access";
@@ -77,11 +79,14 @@ export function PersonRow({ request, member, viewer, href, locale = "en", match,
           className={`block ${discovery ? "" : "px-2 pt-2"}`}>{portrait}</PageLink>}
       <div className="min-w-0" data-postcard-copy={discovery || undefined} data-seeker-copy>
         {previewOnly ? <p data-seeker-heading={!homepage || undefined} className={headingClass}><ListingInfoIcon name="home-type" /><span className="min-w-0">{description}</span></p> : (
-          <PageLink prefetch={false} href={destination} data-listing-trigger data-listing-label
-            data-seeker-heading={!homepage || undefined} className={headingClass}>
-            <ListingInfoIcon name="home-type" /><span className="min-w-0">{description}</span>
-            {homepage && where && <span className="sr-only"> · {where}</span>}
-          </PageLink>
+          <div className="flex items-start justify-between gap-2">
+            <PageLink prefetch={false} href={destination} data-listing-trigger data-listing-label
+              data-seeker-heading={!homepage || undefined} className={headingClass}>
+              <ListingInfoIcon name="home-type" /><span className="min-w-0">{description}</span>
+              {homepage && where && <span className="sr-only"> · {where}</span>}
+            </PageLink>
+            <SaveButton post={savedPostKey("search", request.id)} />
+          </div>
         )}
         {where && <p className="mt-1 flex min-w-0 items-center gap-1 text-sm text-ink-muted" title={where}>
           <ListingInfoIcon name="location" /><span className="truncate">{where}</span>
@@ -111,10 +116,6 @@ export function PersonRow({ request, member, viewer, href, locale = "en", match,
           <span className="min-w-0">{de ? "Bis" : "Up to"} {budget}{approximateBudget && <span className="font-normal text-ink-muted"> ({approximateBudget})</span>}</span>
         </p>
           : !homepage && <p className="mt-1 text-sm" data-card-slot="budget" />}
-        {discovery && !previewOnly && <PageLink prefetch={false} href={destination} tabIndex={-1} data-listing-trigger data-postcard-action
-          className="relative z-10 mt-1 inline-flex min-h-11 items-center v6-link font-retro">
-          {de ? "Wohnungsgesuch ansehen ›" : "View home search ›"}
-        </PageLink>}
         {!homepage && <div className="relative z-10" data-seeker-tools data-card-slot="match">{match}</div>}
         {!homepage && !previewOnly && <div className="relative z-10 self-start empty:hidden" data-seeker-tools data-seeker-contact>
           <PreviewContactRow actionsOnly compact kind="search" listingId={request.id} member={member} viewer={viewer} locale={locale} />

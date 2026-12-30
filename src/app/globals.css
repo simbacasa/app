@@ -3032,6 +3032,16 @@ p.explore-show {
 }
 .explore-paper [data-discovery-card="search"] [data-seeker-heading] { margin-top: 0; }
 
+/* Below the home, the person who shares it. */
+[data-card-contact] {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 14px;
+  padding-top: 12px;
+  border-top: 1px dashed #cdbfa6;
+}
+
 .explore-paper .explore-single-photo-strip { height: 6px; }
 .explore-paper [data-photo-gallery] > :last-child { min-height: 44px; }
 .explore-paper [data-listing-artwork]:not([data-sticker-artwork]) { padding-bottom: 0 !important; }
@@ -3056,10 +3066,6 @@ p.explore-show {
   .explore-paper:has([data-card-slot="swap"]:not(:empty)) [data-card-slot="swap"] { min-height: 24px; }
   .explore-paper:has([data-card-slot="match"]:not(:empty)) [data-card-slot="match"] { min-height: 32px; }
   .explore-paper [data-card-slot="match"] > p { min-height: 32px; align-content: center; }
-  .explore-paper:has([data-card-contact-action]) [data-card-contact]:not(:has([data-card-contact-action]))::after {
-    content: "";
-    height: 44px;
-  }
   .explore-paper [data-discovery-card="search"] [data-seeker-copy] {
     display: flex;
     flex: 1;
@@ -3088,6 +3094,8 @@ p.explore-show {
   }
   .explore-paper article[data-discovery-card="search"] > :first-child { padding: 0; }
   .explore-paper [data-seeker-copy] { min-width: 0; overflow-wrap: anywhere; }
+  /* Leaves room for "Save" beside it. */
+  .explore-paper [data-discovery-card="search"] [data-seeker-heading] { font-size: 1.125rem; }
 }
 
 /* The whole card opens its post. Photos to swipe, other links and buttons lie on top and keep their own job. */
@@ -3110,7 +3118,7 @@ p.explore-show {
   transition: translate 120ms ease-out, box-shadow 120ms ease-out;
 }
 
-[data-listing-group] :is([data-listing-label], [data-postcard-action]),
+[data-listing-group] [data-listing-label],
 [data-artwork-link] [data-interaction-label] {
   text-underline-offset: 3px;
 }
@@ -3236,7 +3244,6 @@ p.explore-show {
   gap: 0 .375rem;
 }
 [data-offer-composition="beside"] > [data-postcard-meta] { padding-block-start: 0; }
-[data-offer-composition="beside"] > [data-postcard-action] { grid-column: 1 / -1; }
 
 /* Category colour belongs to post identification and explicit category choices. */
 [data-post-accent="offer"] { --post-accent: var(--post-offer); }

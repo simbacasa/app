@@ -91,7 +91,7 @@ export function SavedPosts({ saved, own = none, away = none, children }: {
   </Saved>;
 }
 
-/** Next to "Say hello" on a card, or as a normal button on the post itself. Shows nothing where posts can't be saved. */
+/** Beside the title on a card, or as a normal button on the post itself. Shows nothing where posts can't be saved. */
 export function SaveButton({ post, button = false }: { post: string; button?: boolean }) {
   const state = useContext(Saved);
   useChanges();

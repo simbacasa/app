@@ -867,8 +867,6 @@ button.globeMarker:is(:hover, :active, :focus) {
   align-items: center;
 }
 
-.postcardCard article[data-discovery-card="search"] [data-postcard-action] { margin-top: .5rem; }
-
 /* The icon stands beside the text, as with the place and the dates below it. */
 .postcardCard article[data-discovery-card="search"]:not([data-illustrated-card]) :global(.public-card-title) { display: flex; align-items: center; }
 
@@ -886,16 +884,8 @@ button.globeMarker:is(:hover, :active, :focus) {
   line-height: 1.15;
 }
 
-.postcardCard [data-postcard-action] {
-  align-self: flex-start;
-  margin-top: auto;
-  text-decoration-thickness: 1px;
-}
-
 .postcardCard [data-postcard-copy] > [data-postcard-meta] { justify-content: center; margin-top: .5rem; }
 .postcardCard [data-postcard-meta] > a { display: flex; justify-content: center; }
-.postcardCard [data-postcard-meta] + [data-postcard-action] { align-self: center; margin-top: .25rem; }
-
 .postcardCard [data-postcard-property] {
   display: block;
   min-width: 0;
@@ -910,21 +900,30 @@ button.globeMarker:is(:hover, :active, :focus) {
   width: 4.625rem;
 }
 
-.postcardCard [data-postcard-property] ~ [data-postcard-copy] [data-postcard-action] {
-  align-self: flex-start;
-  margin-top: .5rem;
-}
-
-/* A home: photo and details, then the person with "Say hello" and the disk. */
+/* A home: photo and details, then below a line the person with "Say hello". */
 .postcardCard article[data-discovery-card="offer"]:not([data-illustrated-card]) {
-  grid-template-areas: "photo copy" "host tools";
+  grid-template-areas: "photo copy copy" "photo host tools";
+  grid-template-columns: minmax(0, 9fr) auto minmax(0, 7fr);
   grid-template-rows: auto 1fr;
 }
 .postcardCard article[data-discovery-card="offer"]:not([data-illustrated-card]) [data-postcard-property] { display: contents; }
 .postcardCard article[data-discovery-card="offer"] [data-postcard-photo] { grid-area: photo; }
 .postcardCard article[data-discovery-card="offer"]:not([data-illustrated-card]) [data-postcard-copy] { grid-area: copy; }
+.postcardCard article:has([data-postcard-host]) [data-postcard-copy] {
+  padding-bottom: 12px;
+  border-bottom: 1px dashed #cdbfa6;
+}
 .postcardCard [data-postcard-host] { grid-area: host; margin-top: 0; }
-.postcardCard [data-postcard-tools] { grid-area: tools; align-self: center; }
+.postcardCard [data-postcard-tools] { grid-area: tools; }
+.postcardCard article[data-discovery-card="offer"] [data-postcard-tools] { align-self: start; display: grid; min-height: 74px; align-items: center; }
+/* The button already says who it is. */
+.postcardCard article:has([data-postcard-tools] button) [data-postcard-host] [data-interaction-label] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
 .postcardCard article[data-discovery-card="search"]:not([data-illustrated-card]) { grid-template-areas: "sticker copy" "sticker tools"; }
 .postcardCard article[data-discovery-card="search"]:not([data-illustrated-card]) [data-postcard-sticker] { grid-area: sticker; }
 .postcardCard article[data-discovery-card="search"]:not([data-illustrated-card]) [data-postcard-copy] { grid-area: copy; }
@@ -1517,19 +1516,8 @@ button.globeMarker:is(:hover, :active, :focus) {
     grid-template-rows: auto auto 1fr;
   }
   .postcardCard article[data-discovery-card="offer"] [data-postcard-media] :global(.aspect-\[4\/3\]) { aspect-ratio: 2; }
-  .postcardCard article[data-discovery-card="offer"] [data-postcard-host] { align-self: center; }
-  .postcardCard [data-postcard-tools] { justify-self: end; }
   .postcardCard article[data-discovery-card="search"]:not([data-illustrated-card]) { grid-template-areas: "sticker copy" "tools tools"; }
   .postcardCard article[data-discovery-card="search"] [data-postcard-tools] { justify-self: center; }
-  /* The button already says who it is, and the disk keeps its name for screen readers. */
-  .postcardCard article:has([data-postcard-tools] button) [data-postcard-host] [data-interaction-label] {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-  .postcardCard [data-postcard-tools] button[aria-pressed] span { display: none; }
   /* A person needs less room than a home, so each list gets its own height. */
   .postcardSlide[data-inactive-category] { display: none; }
 
