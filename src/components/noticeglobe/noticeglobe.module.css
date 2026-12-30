@@ -865,6 +865,15 @@ button.globeMarker:is(:hover, :active, :focus) {
 
 .postcardCard article[data-discovery-card="search"] [data-postcard-action] { margin-top: .5rem; }
 
+/* The icon stands beside the text, as with the place and the dates below it. */
+.postcardCard article[data-discovery-card="search"]:not([data-illustrated-card]) :global(.public-card-title) { display: flex; align-items: center; }
+
+/* The person is the picture here, so the sticker fills its half of the card. */
+@media (min-width: 320px) and (max-width: 979px) {
+  .postcardCard article[data-discovery-card="search"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .postcardCard [data-postcard-sticker] [data-sticker-size="medium"] { width: 100%; }
+}
+
 .postcardCard [data-postcard-copy] > :first-child { padding-top: 0; }
 
 .postcardCard :global(.public-card-title) {
