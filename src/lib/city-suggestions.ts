@@ -1,7 +1,7 @@
 import { words, type PlaceSuggestion } from "./geo";
 
 /**
- * popular-cities.json holds well-known cities exactly as /api/places returned them on 28 Dec 2026,
+ * popular-cities.json holds well-known cities exactly as /api/places returned them on 28 and 30 Dec 2026,
  * most likely first, so they show up without waiting for a lookup. Aliases are other spellings.
  * popular-regions.json holds the islands and regions Explore offers as well.
  */

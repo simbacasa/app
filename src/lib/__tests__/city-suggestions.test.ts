@@ -10,7 +10,14 @@ it("offers popular cities from the first letters, in any spelling", () => {
   expect(labels("münchen")).toEqual(["Munich, Germany"]);
   expect(labels("Sao P")).toEqual(["São Paulo, Brazil"]);
   expect(labels("B")).toEqual([]);
-  expect(labels("lin")).toEqual(["Linz, Austria"]);
+  expect(labels("lin")).toEqual(["Linz, Austria", "Lindau (Bodensee), Germany"]);
+});
+
+it("offers smaller towns after the big cities", () => {
+  expect(labels("Celle")).toEqual(["Celle, Germany"]);
+  expect(labels("Konstanz")).toEqual(["Constance, Germany"]);
+  expect(labels("Ubud")).toEqual(["Ubud District, Indonesia"]);
+  expect(labels("Lu")[0]).toBe("Lübeck, Germany");
 });
 
 it("puts a full name before longer ones", () => {
