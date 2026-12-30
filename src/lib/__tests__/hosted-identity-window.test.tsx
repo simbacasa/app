@@ -95,6 +95,11 @@ describe("identity screen after an interruption", () => {
     expect(first).toContain(manual);
     expect(first).toContain("Don’t want an automated comparison?");
     expect(first.indexOf(didit)).toBeLessThan(first.indexOf(manual));
+    expect(first).toContain("Recommended");
+    expect(first).toContain("Usually done in a few minutes.");
+    // Nothing is agreed to in advance.
+    expect(first).not.toMatch(/<input[^>]*checked/);
+    expect(screen({ status: "inconclusive", failureReason: "retryable" })).not.toContain("Recommended");
     // Two choices of their own. The Stripe link belongs to the automatic one.
     expect(first.indexOf("Having problems")).toBeLessThan(first.indexOf("Check by our team"));
     expect(first.indexOf("Check by our team")).toBeLessThan(first.indexOf(manual));
