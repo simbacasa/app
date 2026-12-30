@@ -1,9 +1,9 @@
 export const explorePublishingCopy = {
   en: {
     search: "Post your search",
-    offer: "Share a home",
+    offer: "Post your home",
     shortSearch: "Post your search",
-    shortOffer: "Share a home",
+    shortOffer: "Post your home",
     filters: "Filters",
     newestSort: "Newest",
     bestMatch: "Best match",
@@ -25,7 +25,7 @@ export const explorePublishingCopy = {
     searchTitle: "Let the right home find you.",
     searchBody: "Post your search so members with a suitable home can find you. You can also see which homes best fit your dates and budget.",
     offerTitle: "No home up yet",
-    offerBody: "Share a home to see who’s looking, ranked by how well their search fits your offer.",
+    offerBody: "Post your home to see who’s looking, ranked by how well their search fits your offer.",
     manualSearch: "Or add dates and budget",
     manualOffer: "Or add your dates and price",
     newest: "Meanwhile, here’s everything, newest first.",

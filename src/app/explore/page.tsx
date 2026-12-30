@@ -428,7 +428,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
         {canFilterSwaps && <SwapToggle active={raw.swap === "1"}
           href={href({ swap: raw.swap === "1" ? null : "1", offer: null, n: null })}
           label={de ? "Nur Wohnungstausch" : "Home swaps only"} />}
-        <PublishingQuickStart key={publishKind} kind={publishKind} prefill={prefill} locale={locale}
+        <PublishingQuickStart key={publishKind} kind={publishKind} prefill={prefill} locale={locale} accent
           className="explore-publish min-h-11 gap-1 px-3">
           <span aria-hidden="true">+</span>{publishLabel}
         </PublishingQuickStart>

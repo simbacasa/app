@@ -2873,11 +2873,11 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
   }
 
   /* One row on phones: the results button stands out, posting stays lighter.
-     The post button's frame is 3px wider than its box on every side. */
+     The post button's frame is 4px wider than its box on every side. */
   .explore-toolbar .explore-publish {
     place-self: stretch;
     justify-content: center;
-    margin: 5px 3px 3px;
+    margin: 6px 4px 4px;
     background: #faf6ef;
     padding-inline: 4px;
   }
@@ -3226,6 +3226,7 @@ p.explore-show {
 [data-post-accent="offer"] { --post-accent: var(--post-offer); }
 [data-post-accent="search"] { --post-accent: var(--post-search); }
 
+/* Buttons that start something stay cream, with the category only in their frame. */
 .explore-publish {
   background: #faf6ef;
   color: var(--post-accent-ink);
@@ -3233,9 +3234,9 @@ p.explore-show {
 }
 
 .explore-publish {
-  box-shadow: 0 0 0 2px var(--signature-teal), 0 0 0 3px var(--post-accent-ink);
+  box-shadow: 0 0 0 3px var(--post-accent), 0 0 0 4px var(--post-accent-ink);
   /* Keep the ring in line with the page edge. */
-  margin-right: 3px;
+  margin-right: 4px;
 }
 
 .explore-publish:hover:not(:disabled) {
@@ -3255,21 +3256,30 @@ p.explore-show {
 }
 
 .btn[data-post-accent][aria-pressed="true"],
-.retro-tab[data-post-accent][aria-current="page"],
-.post-category-choice[data-post-accent] {
+.retro-tab[data-post-accent][aria-current="page"] {
   background: var(--post-accent);
   color: var(--post-accent-ink);
   border-color: var(--post-accent-ink);
 }
 
 .btn[data-post-accent][aria-pressed="true"]:hover:not(:disabled),
-.retro-tab[data-post-accent][aria-current="page"]:hover,
-.post-category-choice[data-post-accent]:hover:not(:disabled) {
+.retro-tab[data-post-accent][aria-current="page"]:hover {
   background: color-mix(in srgb, var(--post-accent) 92%, var(--post-accent-ink));
 }
 
+.post-category-choice[data-post-accent] {
+  background: #faf6ef;
+  color: var(--post-accent-ink);
+  border-color: var(--post-accent-ink);
+  box-shadow: inset 0 0 0 5px var(--post-accent);
+}
+
+.post-category-choice[data-post-accent]:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--post-accent) 22%, #faf6ef);
+}
+
 .post-category-choice[data-post-accent]:active:not(:disabled) {
-  background: color-mix(in srgb, var(--post-accent) 87%, var(--post-accent-ink));
+  background: color-mix(in srgb, var(--post-accent) 45%, #faf6ef);
 }
 
 .retro-tab[data-post-accent][aria-current="page"],
