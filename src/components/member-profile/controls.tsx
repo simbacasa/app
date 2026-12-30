@@ -8,7 +8,7 @@ import Link from "next/link";
 import { draftsAnchor } from "@/lib/account-draft-types";
 import { MyPostsLink } from "@/components/my-posts-back";
 import { useRouter } from "next/navigation";
-import { Ribbon } from "@/components/saved-posts";
+import { FloppyDisk } from "@/components/saved-posts";
 import { savedPostsHref } from "@/lib/saved-post-key";
 import { useEffect, useOptimistic, useRef, useState, type ReactNode } from "react";
 import { InviteTrigger } from "@/components/invite-link";
@@ -189,7 +189,7 @@ export function ProfileAccountActions({ telegramHandle, telegramLinked, isBanned
           {draftKinds.length > 0 && <> <span className="whitespace-nowrap">{draftKinds.length} {draftKinds.length === 1 ? "draft" : "drafts"}</span></>}
         </span></MyPostsLink>
         {saved !== undefined && <Link href={savedPostsHref} className={actionClass}>
-          <span className="grid w-5 shrink-0 place-items-center"><Ribbon saved height={20} /></span> Saved{saved > 0 && ` ${saved}`}
+          <FloppyDisk saved={false} className="size-5 shrink-0" /> Saved{saved > 0 && ` ${saved}`}
         </Link>}
         {membershipHref ? <Link href={membershipHref} className={actionClass}><LionSeal size={20} /> {de ? "Mitgliedschaft" : "Membership"}</Link> :
         <button type="button" ref={membershipTrigger} aria-haspopup="dialog" className={actionClass}

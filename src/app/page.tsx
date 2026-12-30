@@ -29,6 +29,9 @@ import { exampleCards } from "@/components/onboarding-intros";
 import { HomeDoors } from "@/components/home-doors";
 import { HomeRow } from "@/components/v6/home-row";
 import { PersonRow } from "@/components/v6/person-row";
+import { PreviewContactRow } from "@/components/member-contact-row";
+import { SavedPosts } from "@/components/saved-posts";
+import { savedKeys } from "@/lib/saved-posts";
 import { listMemberSearches } from "@/lib/requests";
 import { HouseRulesTrigger } from "@/components/house-rules-dialog";
 import { productionUrl, socialMetadata } from "@/lib/social-metadata";
@@ -218,7 +221,10 @@ async function MemberNoticeGlobe({ viewer, invitation, inviteCode, locale, city,
 }) {
   const restricted = !viewer || !onboardingReady(viewer);
   const de = locale === "de";
-  const activeDestinations = restricted ? [] : await noticeGlobeDestinations().catch(() => null);
+  const [activeDestinations, list] = await Promise.all([
+    restricted ? [] : noticeGlobeDestinations().catch(() => null),
+    restricted ? null : savedKeys(viewer.id).catch(() => null),
+  ]);
   const cities = featuredGlobeDestinations(activeDestinations ?? [], restricted);
   const latitude = lat ? Number(lat) : NaN;
   const longitude = lng ? Number(lng) : NaN;
@@ -255,13 +261,15 @@ async function MemberNoticeGlobe({ viewer, invitation, inviteCode, locale, city,
         const host = hosts.get(home.id) ?? null;
         return <HomeRow key={home.id} home={viewer ? home : { ...home, coverPhotoKey: null, photoKeys: [] }}
           locale={locale} discovery previewOnly={restricted} homepageHost={host} swap={swapIds.has(home.id)}
-          profileHref={host ? detailHref(`/members/${encodeURIComponent(host.id)}`) : undefined} href={detailHref(path)} />;
+          profileHref={host ? detailHref(`/members/${encodeURIComponent(host.id)}`) : undefined} href={detailHref(path)}
+          footer={<PreviewContactRow actionsOnly compact kind="offer" listingId={home.id} member={host} viewer={viewer} locale={locale} />} />;
       }),
       search: people.map(({ request, member }) => {
         const path = `/requests/${request.id}`;
         return <PersonRow key={request.id} request={request} member={member} viewer={restricted ? null : viewer}
           locale={locale} discovery previewOnly={restricted} homepage
-          href={detailHref(path)} />;
+          href={detailHref(path)}
+          footer={<PreviewContactRow actionsOnly compact kind="search" listingId={request.id} member={member} viewer={viewer} locale={locale} />} />;
       }),
     };
   })().catch(() => null) : null;
@@ -278,13 +286,13 @@ async function MemberNoticeGlobe({ viewer, invitation, inviteCode, locale, city,
     submittedAt: viewer?.memberStatus === "pending" ? viewer.joinRequestedAt?.getTime() : undefined,
   } : undefined;
   return <section className="landing-noticeboard">
-    <NoticeGlobe de={locale === "de"} live={{
+    <SavedPosts saved={list?.saved} own={list?.own}><NoticeGlobe de={locale === "de"} live={{
       cities: cities.map(({ latestHomeAt: _homeAt, latestSearchAt: _searchAt, homes, searches, canonicalCentre: _centre, ...place }) =>
         ({ ...place, homes: homes > 0, searches: searches > 0 })),
       selected: selected < 0 ? null : selected,
       loaded: destination ?? null, destination, cards, activity, restricted, inviteCode, artworkUrl, panoramaPlace, postcardLighting, quietArtwork, mobileVerticalOffers,
       area: selectedScope, unavailable: activeDestinations === null,
-    }} />
+    }} /></SavedPosts>
 
   </section>;
 }

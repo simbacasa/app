@@ -41,8 +41,8 @@ const Saved = createContext<State | null>(null);
 const none: string[] = [];
 
 /**
- * Cards inside get a ribbon. `own` posts don't, and an `away` post can't be put back once it is off the list.
- * Without `saved` the list couldn't be read, so there are no ribbons and the page works as usual.
+ * Cards inside get a floppy disk to save them. `own` posts don't, and an `away` post can't be put back once it is off the list.
+ * Without `saved` the list couldn't be read, so nothing can be saved and the page works as usual.
  */
 export function SavedPosts({ saved, own = none, away = none, children }: {
   saved: string[] | undefined; own?: string[]; away?: string[]; children: ReactNode;
@@ -87,44 +87,43 @@ export function SavedPosts({ saved, own = none, away = none, children }: {
       <span>{toast.text}</span>
       {toast.list && <Link href={savedPostsHref} onClick={() => setToast(null)}>See your list</Link>}
       {toast.undo && <button type="button" onClick={() => void set(toast.undo!, true)}>Undo</button>}
-    </div>, document.body)}
+    </div>, [...document.querySelectorAll("dialog[open]")].at(-1) ?? document.body)}
   </Saved>;
 }
 
-/** On a card, or as a normal button on the post itself. Shows nothing where posts can't be saved. */
-export function SaveButton({ post, labelled = false }: { post: string; labelled?: boolean }) {
+/** Next to "Say hello" on a card, or as a normal button on the post itself. Shows nothing where posts can't be saved. */
+export function SaveButton({ post, button = false }: { post: string; button?: boolean }) {
   const state = useContext(Saved);
   useChanges();
   const [pop, setPop] = useState(false);
   if (!state || state.own.has(post)) return null;
   const saved = isSaved(post, state.saved.has(post));
-  return <button type="button" aria-pressed={saved} aria-label={labelled ? undefined : `${saved ? "Saved" : "Save"}: this ${post.startsWith("offer") ? "home" : "search"}`}
-    data-saved={saved} data-pop={pop && saved || undefined}
-    className={labelled ? `${styles.labelled} btn btn-secondary min-h-11` : styles.ribbon}
+  return <button type="button" aria-pressed={saved}
+    aria-label={button ? undefined : `${saved ? "Saved" : "Save"}: this ${post.startsWith("offer") ? "home" : "search"}`}
+    data-pop={pop && saved || undefined}
+    className={button ? `${styles.button} btn btn-secondary min-h-11` : styles.onCard}
     onClick={() => { setPop(!saved); void state.set(post, !saved); }}>
-    <Ribbon saved={saved} height={labelled ? 24 : 32} /><span>{saved ? "Saved" : "Save"}</span>
+    <FloppyDisk saved={saved} /><span>{saved ? "Saved" : "Save"}</span>
   </button>;
 }
 
-const rows = [
-  "############", "#llllllllld#", ...Array<string>(9).fill("#laaaaaaaad#"),
-  "#laaa##aaad#", "#laa#..#aad#", "#la#....#ad#", "#d#......#d#", "##........##",
-];
-const outline = "#005253";
-const colours = {
-  saved: { "#": outline, l: "#f4dfa1", a: "#ffb528", d: "#d9922a" },
-  empty: { "#": outline, l: "#ffffff", a: "#fffcf6", d: "#eadfca" },
+const body = ["##########.", "#hmmm#mhb##", "#bmmm#mbbb#", "#bmmmmmbbb#", "#bbbbbbbbb#", "#bbbbbbbbb#"];
+const disks = {
+  empty: { rows: [...body, "#bpppppppb#", "#bp#####pb#", "#bpppppppb#", "#bp###pppb#", "###########"], b: "#7fb3ae", h: "#b9dcd5" },
+  // Golden, with a tick on its label.
+  saved: { rows: [...body, "#bpppppp#b#", "#bppppp#pb#", "#bp#pp#ppb#", "#bpp##pppb#", "###########"], b: "#ffb528", h: "#f4dfa1" },
 };
-const shape = (pixel: string) => rows.flatMap((row, y) => [...row].map((at, x) => at === pixel ? `M${x} ${y}h1v1h-1z` : "")).join("");
-const shapes = (["#", "l", "a", "d"] as const).map(pixel => [pixel, shape(pixel)] as const);
 
-export function Ribbon({ saved, height = 32 }: { saved: boolean; height?: number }) {
-  return <svg aria-hidden="true" width={height * 0.75} height={height} viewBox="0 0 12 16" shapeRendering="crispEdges">
-    {shapes.map(([pixel, d]) => <path key={pixel} d={d} fill={colours[saved ? "saved" : "empty"][pixel]} />)}
+/** 22 pixels, no bigger than the icons beside it. */
+export function FloppyDisk({ saved, className }: { saved: boolean; className?: string }) {
+  const { rows, b, h } = disks[saved ? "saved" : "empty"];
+  return <svg aria-hidden="true" className={className} width="22" height="22" viewBox="0 0 11 11" shapeRendering="crispEdges">
+    {Object.entries({ "#": "#005253", b, h, m: "#f2ead9", p: "#fffcf6" }).map(([pixel, fill]) => <path key={pixel} fill={fill}
+      d={rows.flatMap((row, y) => [...row].map((at, x) => at === pixel ? `M${x} ${y}h1v1h-1z` : "")).join("")} />)}
   </svg>;
 }
 
-/** The number follows the ribbons on the page. */
+/** The number follows the disks on the page. */
 export function SavedCount() {
   const state = useContext(Saved);
   useChanges();

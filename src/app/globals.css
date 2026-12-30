@@ -3150,6 +3150,16 @@ p.explore-show {
   box-shadow: 0 1px 1px #014e4c40;
 }
 
+/* Pressed, then opening: the title and the photo answer at once, also on phones. */
+[data-listing-group]:is(:has([data-listing-trigger]:active), :has([data-opening])) [data-listing-label] { text-decoration: underline; }
+[data-listing-group]:has([data-opening]) :is(
+  [data-listing-artwork]:not([data-sticker-artwork]), [data-sticker-artwork] [data-sticker-art]
+) {
+  translate: 0 -2px;
+  outline: 2px solid var(--color-petrol);
+  box-shadow: 1px 3px 4px #014e4c33;
+}
+
 @media (prefers-reduced-motion: reduce) {
   [data-listing-artwork]:not([data-sticker-artwork]),
   [data-sticker-art] { transition: none; }

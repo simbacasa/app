@@ -58,7 +58,8 @@ export function PageNavigationLoading({ children }: { children: ReactNode }) {
 function LinkLoadingStatus() {
   const { pending } = useLinkStatus();
   usePageNavigationLoading(pending);
-  return null;
+  // A card keeps its photo and title lifted until its post opens.
+  return pending ? <span hidden data-opening /> : null;
 }
 
 export function PageLink({ children, ...props }: ComponentProps<typeof Link>) {

@@ -2,7 +2,7 @@
 
 import { PixelIcon } from "@/components/brand/v2/analog";
 
-import Link from "next/link";
+import { PageLink } from "./v6/page-navigation-loading";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { WindowTitleBar } from "./v6/window-title-bar";
 import { RetroDialog } from "./v6/retro-dialog";
@@ -153,8 +153,8 @@ export function PhotoCarousel({
             );
 
             if (compact && href) {
-              return <Link key={`${i}-${url}`} href={href} prefetch={false} draggable={false} tabIndex={-1} data-listing-trigger
-                aria-label={listingTitle ? `${listingTitle} · ${label}` : label} className={slide}>{photo}</Link>;
+              return <PageLink key={`${i}-${url}`} href={href} prefetch={false} draggable={false} tabIndex={-1} data-listing-trigger
+                aria-label={listingTitle ? `${listingTitle} · ${label}` : label} className={slide}>{photo}</PageLink>;
             }
             if (!compact && !expanded) {
               return <button key={`${i}-${url}`} type="button" className={`${slide} cursor-zoom-in`} tabIndex={i === index ? 0 : -1}

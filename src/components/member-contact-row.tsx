@@ -7,6 +7,8 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { ProfileSticker } from "@/components/profile-sticker";
 import type { StickerPreferences } from "@/lib/profile-sticker";
+import { SaveButton } from "@/components/saved-posts";
+import { savedPostKey } from "@/lib/saved-post-key";
 import { contactCopy } from "@/lib/contact-copy";
 
 export function MemberContactRow({ kind, member, locale, extra, children, overview = false, sidebar = false }: {
@@ -59,7 +61,8 @@ export function PreviewContactRow({ kind, listingId, member, viewer, locale = "e
   compact?: boolean;
   locale?: keyof typeof contactCopy;
 }) {
-  if (!member && !complete) return null;
+  const save = compact && <SaveButton post={savedPostKey(kind, listingId)} />;
+  if (!member && !complete) return save;
   const visible = canSeeNames(viewer) ? member : null;
   const ownPost = Boolean(member && viewer?.id === member.id);
   const canContactOtherMember = !viewer?.isBanned && !ownPost;
@@ -71,8 +74,8 @@ export function PreviewContactRow({ kind, listingId, member, viewer, locale = "e
   const eligible = Boolean(viewer && onboardingReady(viewer));
   const showContact = canContactOtherMember && member?.contactable && (!compact || eligible);
   const showUnavailable = canContactOtherMember && !member?.contactable && Boolean(visible);
-  if (!complete && !visible && !showContact) return null;
-  if (compact && actionsOnly && !showContact) return null;
+  if (!complete && !visible && !showContact) return save;
+  if (compact && actionsOnly && !showContact) return save;
 
   const action = (
     <>
@@ -89,16 +92,17 @@ export function PreviewContactRow({ kind, listingId, member, viewer, locale = "e
   );
 
   if (compact && !actionsOnly) {
-    if (!visible) return null;
+    if (!visible) return save;
     const name = visible.name?.trim() || contactCopy[locale].anonymous;
     return <div data-card-contact className="flex min-w-0 flex-col items-center gap-3 text-center">
       <Link href={`/members/${visible.id}`} aria-label={kind === "offer" ? name : undefined} data-artwork-link className="relative z-10 block w-24 max-w-full text-petrol">
         <ProfileSticker size="compact" name={name} image={visible.image} preferences={visible.profileSticker}
           className={kind === "search" ? "max-w-20 shrink-0" : undefined} />
       </Link>
-      {showContact && <div data-card-contact-action className="relative z-10">{action}</div>}
+      <div data-card-contact-action={showContact || undefined} className="relative z-10 flex max-w-full items-center justify-center gap-3 empty:hidden">{showContact && action}{save}</div>
     </div>;
   }
+  if (compact) return <div className="flex max-w-full items-center gap-2">{action}{save}</div>;
   return actionsOnly ? action : (
     <MemberContactRow kind={kind} locale={locale} member={visible} overview>{action}</MemberContactRow>
   );

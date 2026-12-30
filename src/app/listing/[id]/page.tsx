@@ -268,7 +268,7 @@ export default async function ListingPage({ params, searchParams }: {
           href={searchUrl ?? (isOwner ? withMyPostsOrigin(de ? "/my-posts?lang=de" : "/my-posts", from) : de ? "/explore?lang=de" : "/explore")}>
           {searchUrl ? (de ? "Zurück zu den Ergebnissen" : "Back to results") : isOwner ? (de ? "Zurück zu meinen Beiträgen" : "Back to My Posts") : (de ? "Zurück zu Explore" : "Back to Explore")}
         </BackLink>
-        {saved && <SavedPosts saved={saved}><SaveButton labelled post={savedPostKey("offer", id)} /></SavedPosts>}
+        {saved && <SavedPosts saved={saved}><SaveButton button post={savedPostKey("offer", id)} /></SavedPosts>}
       </div>
       {listing.status === "hidden" && <HiddenPostNotice locale={locale} />}
       {isOwner && listing.status === "published" && <MembershipEndedNotice userId={viewer.id} kind="offer" id={id} locale={locale} />}

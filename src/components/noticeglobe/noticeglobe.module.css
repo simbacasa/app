@@ -915,6 +915,20 @@ button.globeMarker:is(:hover, :active, :focus) {
   margin-top: .5rem;
 }
 
+/* A home: photo and details, then the person with "Say hello" and the disk. */
+.postcardCard article[data-discovery-card="offer"]:not([data-illustrated-card]) {
+  grid-template-areas: "photo copy" "host tools";
+  grid-template-rows: auto 1fr;
+}
+.postcardCard article[data-discovery-card="offer"]:not([data-illustrated-card]) [data-postcard-property] { display: contents; }
+.postcardCard article[data-discovery-card="offer"] [data-postcard-photo] { grid-area: photo; }
+.postcardCard article[data-discovery-card="offer"]:not([data-illustrated-card]) [data-postcard-copy] { grid-area: copy; }
+.postcardCard [data-postcard-host] { grid-area: host; margin-top: 0; }
+.postcardCard [data-postcard-tools] { grid-area: tools; align-self: center; }
+.postcardCard article[data-discovery-card="search"]:not([data-illustrated-card]) { grid-template-areas: "sticker copy" "sticker tools"; }
+.postcardCard article[data-discovery-card="search"]:not([data-illustrated-card]) [data-postcard-sticker] { grid-area: sticker; }
+.postcardCard article[data-discovery-card="search"]:not([data-illustrated-card]) [data-postcard-copy] { grid-area: copy; }
+
 @media (min-width: 980px) and (max-height: 880px) {
   .postcardBody > .cityArtworkFrame :is(.cityArtwork, .cityArtworkPlaceholder) {
     max-block-size: clamp(110px, calc(100dvh - 505px), 210px);
@@ -1493,9 +1507,31 @@ button.globeMarker:is(:hover, :active, :focus) {
     overflow-wrap: anywhere;
   }
 
-  .postcardCard[data-mobile-vertical] article[data-discovery-card="offer"] {
+  .postcardCard article[data-discovery-card="offer"] {
     grid-template-columns: minmax(0, 1fr);
   }
+
+  .postcardCard article[data-discovery-card="offer"]:not([data-illustrated-card]) {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: "photo photo" "copy copy" "host tools";
+    grid-template-rows: auto auto 1fr;
+  }
+  .postcardCard article[data-discovery-card="offer"] [data-postcard-media] :global(.aspect-\[4\/3\]) { aspect-ratio: 2; }
+  .postcardCard article[data-discovery-card="offer"] [data-postcard-host] { align-self: center; }
+  .postcardCard [data-postcard-tools] { justify-self: end; }
+  .postcardCard article[data-discovery-card="search"]:not([data-illustrated-card]) { grid-template-areas: "sticker copy" "tools tools"; }
+  .postcardCard article[data-discovery-card="search"] [data-postcard-tools] { justify-self: center; }
+  /* The button already says who it is, and the disk keeps its name for screen readers. */
+  .postcardCard article:has([data-postcard-tools] button) [data-postcard-host] [data-interaction-label] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .postcardCard [data-postcard-tools] button[aria-pressed] span { display: none; }
+  /* A person needs less room than a home, so each list gets its own height. */
+  .postcardSlide[data-inactive-category] { display: none; }
 
   .postcardCard[data-mobile-vertical] article[data-discovery-card="offer"] [data-postcard-media] {
     width: 100%;

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { EmptyBoardScene } from "@/components/empty-board-scene";
 import { PreviewContactRow } from "@/components/member-contact-row";
-import { RemovedPost, SavedList, SavedPosts } from "@/components/saved-posts";
+import { RemovedPost, SaveButton, SavedList, SavedPosts } from "@/components/saved-posts";
 import styles from "@/components/saved-posts.module.css";
 import { BackLink } from "@/components/v6/back-link";
 import { HomeRow } from "@/components/v6/home-row";
@@ -17,7 +17,10 @@ import { swapListingIds } from "@/lib/swap";
 import { ExploreHeading, ExploreTabs } from "./heading";
 import { ExploreResults, ExploreUpdates } from "./updates";
 
-const awayNote = <p className={styles.note}><b>Not available right now</b>It comes back here by itself when it’s online again.</p>;
+const awayNote = (post: string) => <div className="space-y-1">
+  <p className={styles.note}><b>Not available right now</b>It comes back here by itself when it’s online again.</p>
+  <SaveButton post={post} />
+</div>;
 
 /** The member's own list. The other tabs keep their filters: `from` is the one it was opened from. */
 export async function SavedOnExplore({ viewer, raw }: { viewer: User; raw: Record<string, string | string[] | undefined> }) {
@@ -31,8 +34,8 @@ export async function SavedOnExplore({ viewer, raw }: { viewer: User; raw: Recor
     const away = post.state === "away";
     const content = "home" in post
       ? <HomeRow home={{ ...post.home, photoKeys: galleries.get(post.home.id) }} locale={locale} previewOnly={away} swap={swaps.has(post.home.id)}
-        footer={away ? awayNote : <PreviewContactRow compact kind="offer" listingId={post.home.id} member={hosts.get(post.home.id)} viewer={viewer} locale={locale} />} />
-      : <PersonRow request={post.search.request} member={post.search.member} viewer={viewer} locale={locale} previewOnly={away} match={away && awayNote} />;
+        footer={away ? awayNote(post.key) : <PreviewContactRow compact kind="offer" listingId={post.home.id} member={hosts.get(post.home.id)} viewer={viewer} locale={locale} />} />
+      : <PersonRow request={post.search.request} member={post.search.member} viewer={viewer} locale={locale} previewOnly={away} match={away && awayNote(post.key)} />;
     return away ? <div className={styles.away}>{content}</div> : content;
   }
   const section = (title: string, kind: "offer" | "search") =>
@@ -68,7 +71,7 @@ function NothingSaved() {
   return <section className="mt-5 max-w-md">
     <EmptyBoardScene />
     <h2 className="explore-lit v6-h2 mt-4 text-petrol">Nothing saved yet.</h2>
-    <p className="mt-2">Found a home you like, or someone who’d fit yours? Tap the ribbon on the post and it waits for you here. Only you can see your list.</p>
+    <p className="mt-2">Found a home you like, or someone who’d fit yours? Tap the floppy disk on the post and it waits for you here. Only you can see your list.</p>
     <Link href="/explore" className="btn btn-primary mt-4">Explore homes</Link>
   </section>;
 }
