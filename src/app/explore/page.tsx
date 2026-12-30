@@ -273,7 +273,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
   ].filter(Boolean).length + (tab === "homes" ? preferences.amenities.length : 0);
 
   const canSortByFit = dateSelected || (hasOwn && cards.some(card => card.fit() !== null));
-  const sortByFit = byFit || (tab === "homes" && dateSelected && raw.sort !== "newest");
+  const sortByFit = byFit || (dateSelected && raw.sort !== "newest");
   const sortControl = (
     <div className="explore-sort min-w-0">
       <ExploreSort locale={locale} current={sortByFit ? "fit" : "newest"} newest={href({ sort: "newest", offer: null })}

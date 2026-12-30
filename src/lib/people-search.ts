@@ -66,8 +66,8 @@ export interface PeopleMatch<R> {
   homeIncomplete?: boolean;
   /** How well the person fits, 0–100; 100 only when nothing is off. */
   fit: number;
-  /** They gave no budget to compare with the host's price. */
-  budgetMissing?: boolean;
+  /** Where they come in a list, when that isn't their fit: see noBudgetRank. */
+  rank?: number;
 }
 
 const noBudgetCopy = { en: "They haven’t given a budget.", de: "Budget nicht angegeben" };
@@ -137,8 +137,8 @@ export function matchPeople<R extends PeopleRequest>(requests: R[], c: PeopleCri
       if (budgetFit === "unknown" && r.maxBudgetCents !== null && comparesPrice) reasons.push("We couldn’t fully compare your price with their budget.");
       const budgetMissing = Boolean(c.requireKnownBudget && comparesPrice && r.maxBudgetCents === null);
       if (budgetMissing) reasons.push(noBudgetCopy[locale]);
-      const fit = budgetMissing ? personFit(1, 1, true) : reasons.length ? personFit(1, Math.min(share, 0.99)) : 100;
-      const match = { request: r, reasons, fit, ...(budgetMissing ? { budgetMissing } : {}), ...(reasons.length && budgetFit !== "over" ? { unknown: true } : {}), ...(homeIncomplete ? { homeIncomplete } : {}) };
+      const fit = reasons.length ? personFit(1, Math.min(share, 0.99)) : 100;
+      const match = { request: r, reasons, fit, ...(budgetMissing ? { rank: noBudgetRank(1) } : {}), ...(reasons.length && budgetFit !== "over" ? { unknown: true } : {}), ...(homeIncomplete ? { homeIncomplete } : {}) };
       (reasons.length ? near : exact).push(match);
       continue;
     }
@@ -241,9 +241,10 @@ export function matchPeople<R extends PeopleRequest>(requests: R[], c: PeopleCri
       } else if (c.requireKnownBudget && comparesPrice && (r.maxBudgetCents === null || !r.budgetPeriod)) {
         reasons.push(noBudgetCopy[locale]);
         budgetMissing = true;
+        unknown = true;
       }
-      const fit = Math.min(unknown || districtReason ? 99 : 100, personFit(dateShare, priceShare, budgetMissing));
-      const match = { request: r, reasons, fit, ...(budgetMissing ? { budgetMissing } : {}), ...(unknown ? { unknown } : {}), ...(homeIncomplete || costsMissing ? { homeIncomplete: true } : {}) };
+      const fit = Math.min(unknown || districtReason ? 99 : 100, personFit(dateShare, priceShare));
+      const match = { request: r, reasons, fit, ...(budgetMissing ? { rank: noBudgetRank(dateShare) } : {}), ...(unknown ? { unknown } : {}), ...(homeIncomplete || costsMissing ? { homeIncomplete: true } : {}) };
       if (!best || match.fit > best.fit) best = match;
       if (!reasons.length && fit === 100) break;
     }
@@ -283,6 +284,7 @@ export function criteriaForListing(l: {
     checkOut: first ? first.endDay : null,
     guests: l.maxGuests,
     near: { lat: l.lat, lng: l.lng },
+    requireKnownBudget: true,
     priceCents: rate ? rate[1] : null,
     pricePeriod: rate ? rate[0] : null,
     currency: l.currency,
@@ -311,17 +313,24 @@ export function ownCoveringSearch<R extends Pick<HousingRequest, "city" | "cityL
 
 /**
  * A person's fit, as on the homes side (fit-meter.ts): the share of their
- * nights you can host, times their budget as a share of your price. A person
- * who gave no budget counts as 10% short: they might well pay the price, so they
- * come before anyone clearly below it. Only a person with nothing off reads 100%.
+ * nights you can host, times their budget as a share of your price. Only
+ * a person with nothing off reads 100%.
  */
-export function personFit(dateShare: number, priceShare = 1, budgetMissing = false): number {
-  const share = dateShare * priceShare * (budgetMissing ? 0.9 : 1);
+export function personFit(dateShare: number, priceShare = 1): number {
+  const share = dateShare * priceShare;
   return share >= 1 ? 100 : Math.max(0, Math.min(99, Math.round(share * 100)));
 }
 
-/** Best fit first; at equal fits a known budget goes first, then they keep their order (newest first). */
-export function byFit<M extends { fit: number; budgetMissing?: boolean }>(matches: M[]): M[] {
+/**
+ * A person who gave no budget might well pay the price, so they come right
+ * after a budget 10% short of it and before anyone further below.
+ */
+function noBudgetRank(dateShare: number): number {
+  return personFit(dateShare, 0.9) - 0.5;
+}
+
+/** Best fit first; equal fits keep their order (newest first). */
+export function byFit<M extends { fit: number; rank?: number }>(matches: M[]): M[] {
   return matches.map((m, i) => [m, i] as const)
-    .sort((a, b) => b[0].fit - a[0].fit || Number(a[0].budgetMissing ?? false) - Number(b[0].budgetMissing ?? false) || a[1] - b[1]).map(([m]) => m);
+    .sort((a, b) => (b[0].rank ?? b[0].fit) - (a[0].rank ?? a[0].fit) || a[1] - b[1]).map(([m]) => m);
 }
