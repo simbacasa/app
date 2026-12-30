@@ -1658,7 +1658,22 @@ button.globeMarker:is(:hover, :active, :focus) {
   .cityWindow [data-postcard-photo] > a { display: grid; }
   .cityWindow article[data-discovery-card="offer"] [data-postcard-photo] :global(.aspect-\[4\/3\]) { position: relative; aspect-ratio: auto; min-height: var(--photo); }
   .cityWindow [data-postcard-photo] div > :is(img, span) { position: absolute; inset: 0; width: 100%; height: 100%; }
-  .cityWindow [data-illustrated-card] [data-postcard-media] > div { width: 100%; max-height: calc(var(--photo) + 40px); }
+
+  /* The invented homes are laid out like the real ones: the drawing across the card, then the lion below the line. */
+  .cityWindow article[data-illustrated-card][data-discovery-card="offer"] { grid-template-rows: 1fr auto; align-content: stretch; align-items: stretch; min-height: calc(var(--photo) + 274px); }
+  .cityWindow article[data-illustrated-card] [data-postcard-media] { display: grid; padding: 6px 6px 10px; background: #faf6ef; box-shadow: 0 1px 3px #57452b23; }
+  .cityWindow article[data-illustrated-card][data-discovery-card="offer"] [data-postcard-media] > div { aspect-ratio: auto; min-height: var(--photo); }
+  .cityWindow article[data-illustrated-card] [data-postcard-media] img { object-fit: cover; scale: 1.08; }
+  .cityWindow article[data-illustrated-card][data-discovery-card="offer"] [data-postcard-copy] { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; align-items: center; }
+  .cityWindow article[data-illustrated-card][data-discovery-card="offer"] [data-postcard-copy] > div:first-child { display: contents; }
+  .cityWindow article[data-illustrated-card][data-discovery-card="offer"] :is(h4, h4 + p) { grid-column: 1 / -1; }
+  .cityWindow article[data-illustrated-card][data-discovery-card="offer"] h4 + p { margin-bottom: 8px; padding-bottom: 12px; border-bottom: 1px dashed #cdbfa6; }
+  .cityWindow article[data-illustrated-card][data-discovery-card="offer"] h4 + p + p { grid-area: 3 / 2; margin: 0; }
+  .cityWindow article[data-illustrated-card][data-discovery-card="offer"] [data-postcard-meta] { grid-area: 3 / 1; width: 4.625rem; margin: 0; }
+
+  /* Where nobody has posted yet, the invitation takes the place of the arrows. */
+  .cityWindow .emptyPostcard { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 12px; margin-top: 6px; padding: 0; }
+  .cityWindow .emptyPostcard p { display: none; }
 
   /* Costs are explained on the post itself, and further dates stand beside the first ones. */
   .cityWindow [data-card-slot="price"] + p { display: none; }
