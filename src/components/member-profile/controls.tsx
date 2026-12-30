@@ -171,7 +171,7 @@ export function ProfileAccountActions({ telegramHandle, telegramLinked, isBanned
     }
   }
 
-  const settingsTitle = de ? "Kontoeinstellungen" : "Account settings";
+  const settingsTitle = de ? "Kontoeinstellungen" : "Account Settings";
   // Straight to the drafts. With both kinds, My Posts lists the home drafts first.
   const draftSection = draftKinds.length ? draftsAnchor[draftKinds.includes("offer") ? "offer" : "search"] : undefined;
   const verificationLabel = {
@@ -189,14 +189,14 @@ export function ProfileAccountActions({ telegramHandle, telegramLinked, isBanned
           {draftKinds.length > 0 && <> <span className="whitespace-nowrap">{draftKinds.length} {draftKinds.length === 1 ? "draft" : "drafts"}</span></>}
         </span></MyPostsLink>
         {saved !== undefined && <Link href={savedPostsHref} className={actionClass}>
-          <FloppyDisk saved={false} className="size-5 shrink-0" /> Saved posts{saved > 0 && ` · ${saved}`}
+          <FloppyDisk saved={false} className="size-5 shrink-0" /> Saved Posts{saved > 0 && ` · ${saved}`}
         </Link>}
         {membershipHref ? <Link href={membershipHref} className={actionClass}><LionSeal size={20} /> {de ? "Mitgliedschaft" : "Membership"}</Link> :
         <button type="button" ref={membershipTrigger} aria-haspopup="dialog" className={actionClass}
           onClick={() => setMembershipOpen(true)}><LionSeal size={20} /> {de ? "Mitgliedschaft" : "Membership"}</button>}
         {canInvite && <InviteTrigger className={actionClass}>
           <Image alt="" src="/landing/community-together.png" width={20} height={20} unoptimized className="shrink-0 [image-rendering:pixelated]" />
-          {de ? "Freunde einladen" : "Invite a friend"}
+          {de ? "Freunde einladen" : "Invite a Friend"}
         </InviteTrigger>}
       </>}
       <button type="button" ref={trigger} aria-haspopup="dialog" className={actionClass}
@@ -266,7 +266,7 @@ export function ProfileAccountActions({ telegramHandle, telegramLinked, isBanned
         <div className="flex min-h-16 items-stretch justify-between gap-2">
           <button type="button" className={`${settingsRowClass} flex-1 cursor-pointer text-left hover:bg-petrol-tint`} disabled={busy} onClick={() => accountAction("sign-out")}>
             <SettingsIcon src="/icons/navigation/sign-out.png" />
-            <span className="v6-h3">{de ? "Abmelden" : "Sign out"}</span>
+            <span className="v6-h3">{de ? "Abmelden" : "Sign Out"}</span>
           </button>
           {!isBanned && <button type="button" ref={deleteTrigger} className="min-h-11 shrink-0 cursor-pointer px-4 text-sm text-ink-muted underline underline-offset-4 hover:text-ink sm:px-5" disabled={busy}
             onClick={() => { setError(""); setConfirming(true); }}>{de ? "Konto löschen" : "Delete account"}</button>}

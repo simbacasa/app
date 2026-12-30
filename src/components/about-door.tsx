@@ -34,7 +34,7 @@ export function AboutDoor({ reader, action, needsInvitation }: {
           {twoWays ? <TwoWaysIn /> : lead && <p className={styles.lead}>{lead}</p>}
           <div className="flex flex-wrap justify-center gap-3">
             {member ? <>
-              <button ref={inviteButton} type="button" aria-haspopup="dialog" onClick={() => setInviting(true)} className="btn btn-primary !min-h-12">Invite a friend</button>
+              <button ref={inviteButton} type="button" aria-haspopup="dialog" onClick={() => setInviting(true)} className="btn btn-primary !min-h-12">Invite a Friend</button>
               <Link href="/explore" className="btn btn-secondary !min-h-12">Explore homes</Link>
             </> : invitation ? <Link href={`/join/${encodeURIComponent(invitation)}#door`} prefetch={false} className="btn btn-primary !min-h-12">Apply to join</Link>
               : action && <Link href={action.href} prefetch={false} className="btn btn-primary !min-h-12">{twoWays && reader === "visitor" ? "Sign in with Telegram" : action.label}</Link>}

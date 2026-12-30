@@ -186,7 +186,7 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
   const pointers = useRef(new Map<number, {x: number; y: number}>());
   const labels = { all: de ? "Alle" : "All", home: de ? "Zuhause" : "Homes", search: de ? "Suchende" : "People looking" };
 
-  const cityTabLabels = { home: de ? "Wohnangebote" : "Home offers", search: de ? "Wohnungssuchende" : "Home seekers" };
+  const cityTabLabels = { home: de ? "Wohnangebote" : "Home Offers", search: de ? "Wohnungssuchende" : "Home Seekers" };
 
   const activity = useMemo(() => (live || review?.state === "empty" || review?.state === "unavailable" ? [] : sampleActivity).filter(item => {
     // Local fixtures exercise both single-category empty states.

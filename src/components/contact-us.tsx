@@ -79,7 +79,7 @@ function ContactWindow({ email, topic, context, onClose }: {
     </div>
   );
 
-  return <RetroDialog title="Contact us" onClose={onClose} busy={busy}
+  return <RetroDialog title="Contact Us" onClose={onClose} busy={busy}
     framed writing topAction compactFrame centerCompact compactTitleBar compactFooter seafoam lockScroll
     bodyClassName="px-4 py-3 text-left font-sans sm:px-5"
     titleIcon={<svg aria-hidden="true" focusable="false" className="shrink-0" width="22" height="22"

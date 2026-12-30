@@ -185,7 +185,7 @@ export function HeaderBar({ viewer }: { viewer: HeaderViewer }) {
                     <Link href={locale === "de" ? "/profile?lang=de" : "/profile"} aria-current={current("/profile")} onNavigate={closeMenu}
                           className={menuLink}>
                       <CommunityMenuIcon kind="profile" />
-                      {locale === "de" ? "Mein Profil" : "My profile"}
+                      {locale === "de" ? "Mein Profil" : "My Profile"}
                     </Link>
                   </div>
                 )}
@@ -216,7 +216,7 @@ export function HeaderBar({ viewer }: { viewer: HeaderViewer }) {
                               setInviteOpen(true);
                             }}>
                       <CommunityMenuIcon kind="invite" />
-                      {locale === "de" ? "Freund:innen einladen" : "Invite a friend"}
+                      {locale === "de" ? "Freund:innen einladen" : "Invite a Friend"}
                     </button>
                   </div>
                 )}
@@ -225,7 +225,7 @@ export function HeaderBar({ viewer }: { viewer: HeaderViewer }) {
                     <button type="button" onClick={logOut} disabled={loggingOut}
                             className={`${menuLink} disabled:opacity-60`}>
                       <CommunityMenuIcon kind="exit" />
-                      {locale === "de" ? (loggingOut ? "Abmelden …" : "Abmelden") : (loggingOut ? "Signing out…" : "Sign out")}
+                      {locale === "de" ? (loggingOut ? "Abmelden …" : "Abmelden") : (loggingOut ? "Signing out…" : "Sign Out")}
                     </button>
                     {logoutError && <RetroError className="mb-2">{logoutError}</RetroError>}
                   </div>

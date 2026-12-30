@@ -15,7 +15,7 @@ export function ExploreHeading() {
 export type ExploreTab = "homes" | "people" | "saved";
 
 export function ExploreTabs({ current, hrefs, de }: { current: ExploreTab; hrefs: Record<ExploreTab, string>; de: boolean }) {
-  const label = { homes: de ? "Wohnangebote" : "Home offers", people: de ? "Wohnungssuchende" : "Home seekers", saved: <>Saved<SavedCount /></> };
+  const label = { homes: de ? "Wohnangebote" : "Home Offers", people: de ? "Wohnungssuchende" : "Home Seekers", saved: <>Saved<SavedCount /></> };
   return <nav aria-label="What to explore" className="explore-tabs flex min-w-0 items-end gap-1.5">
     {(["homes", "people", "saved"] as const).map(tab => (
       <ExploreLink key={tab} href={hrefs[tab]} aria-current={current === tab ? "page" : undefined}

@@ -152,7 +152,7 @@ export function InvitePanel({ standalone = false }: { standalone?: boolean }) {
 }
 
 export function InviteDialog({ onClose }: { onClose: () => void }) {
-  return <RetroDialog title="Invite a friend" writing lockScroll onClose={onClose}><InvitePanel /></RetroDialog>;
+  return <RetroDialog title="Invite a Friend" writing lockScroll onClose={onClose}><InvitePanel /></RetroDialog>;
 }
 
 export function InviteTrigger({ className, children }: { className?: string; children?: React.ReactNode }) {
@@ -160,7 +160,7 @@ export function InviteTrigger({ className, children }: { className?: string; chi
   const trigger = useRef<HTMLButtonElement>(null);
   return (
     <>
-      <button type="button" ref={trigger} className={className} aria-haspopup="dialog" onClick={() => setOpen(true)}>{children ?? "Invite a friend"}</button>
+      <button type="button" ref={trigger} className={className} aria-haspopup="dialog" onClick={() => setOpen(true)}>{children ?? "Invite a Friend"}</button>
       {open && <InviteDialog onClose={() => {
         setOpen(false);
         requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true }));

@@ -66,7 +66,7 @@ export function StayClaimWindow({ id, viewerId, asHost, name, image, title, date
       : over ? `${name} told us they stayed with you. Once you confirm it, you can both write a review.`
       : `${name} told us they found a home with you. Once you confirm it, these dates go offline and you can both write a review after the stay.`
     : state === "team" ? "We’ll let you know as soon as there’s an answer."
-    : state === "closed" ? "If there’s something we should know, use Contact us in your profile."
+    : state === "closed" ? "If there’s something we should know, use Contact Us in your profile."
     : state === "declined" ? `${name} told us this one isn’t right. If you did agree on it, our team can have a look.`
     : canAskTeam ? `${name} hasn’t answered yet. It may help to send them a message. Our team can also have a look.`
     : `We’ve asked ${name} to confirm your stay and we’ll let you know. If there’s no answer after three days, our team can help.`;

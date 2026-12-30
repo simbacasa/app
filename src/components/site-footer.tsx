@@ -23,7 +23,7 @@ export function LocalizedSiteFooter() {
     <div className="site-footer-content mx-auto flex max-w-6xl flex-col items-center px-3 py-3 text-center text-petrol">
       <nav aria-label={de ? "Hilfe" : "Help"} className="flex flex-wrap justify-center gap-x-6 font-retro text-lg leading-tight">
         <Link href={homeSharingGuideHref(locale)} className={mainLinkClass}>{homeSharingGuideName[locale]}</Link>
-        <ContactUs label={de ? "Kontakt" : "Contact us"} className={mainLinkClass} />
+        <ContactUs label={de ? "Kontakt" : "Contact Us"} className={mainLinkClass} />
       </nav>
       {/* One quiet style for all legal links. The cancel and withdraw links must stay easy to find. */}
       <div className="flex flex-wrap justify-center gap-x-4 text-xs text-ink-muted">
