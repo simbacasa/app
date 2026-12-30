@@ -124,17 +124,20 @@ export default async function MyPostsPage({ searchParams }: { searchParams: Prom
     <NextStep picture="handover" label="Handover guide" question="Moving in or out?" />
   </Link>;
   return (
-    <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
+    <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6 sm:py-8 lg:max-w-6xl [--post-photo:clamp(4.3125rem,22vw,8.625rem)]">
       {from && <div className="mb-2"><MyPostsBack href={from} /></div>}
-      <h1 className="v6-h1 mb-6 text-petrol">My Posts.</h1>
-      {(freePosting || hasLaunchPost) && <p className="-mt-4 mb-6 max-w-prose text-sm text-ink-muted">
-        {freePosting ?? LAUNCH_POST_EDITS[language]}
-      </p>}
+      <div className="mb-6 lg:mb-10 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:items-center lg:gap-12">
+        <div className="mb-6 lg:mb-0">
+          <h1 className="v6-h1 text-petrol">My Posts.</h1>
+          {(freePosting || hasLaunchPost) && <p className="mt-2 max-w-prose text-sm text-ink-muted">
+            {freePosting ?? LAUNCH_POST_EDITS[language]}
+          </p>}
+        </div>
+        <MyPostsAnimation kind={scenes[today % scenes.length]} compact />
+      </div>
       {feedbackSent === "sent" && (
         <Notification tone="success" className="mb-8">Thank you. The SimbaCasa team will read it.</Notification>
       )}
-
-      <div className="mb-6"><MyPostsAnimation kind={scenes[today % scenes.length]} compact /></div>
 
       <StayQuestions claims={claims} outcomes={outcomes} />
       <ExperiencesToDo arrangements={arrangements} locale={language} />
@@ -183,79 +186,83 @@ export default async function MyPostsPage({ searchParams }: { searchParams: Prom
         </section>
       )}
 
-      <div className={`grid gap-10 ${kinds.length ? "" : "md:grid-cols-2"}`}>
-        {(!kinds.length || kinds.includes("offer")) && <MyPostsSection kind="offer" populated={kinds.includes("offer")}>
-          {listings.length > 0 && (
-            <div className="-mb-5 divide-y divide-line-strong">
-              {listings.toSorted((a, b) => offerPriority(a) - offerPriority(b)).map(l => {
-                const href = withMyPostsOrigin(`/listing/${l.id}`, from);
-                const visible = l.status !== "draft";
-                const autoPaused = l.status === "paused" && l.pausedReason === "confirmation";
-                const grace = l.status === "published" && !l.expired && !l.launchEntitled ? graceLabel?.("offer", l.id) : null;
-                const status = l.status === "hidden" ? (language === "de" ? "Beitrag ausgeblendet" : "Your post is currently hidden.") : l.status === "draft" ? "Draft"
-                  : l.status === "taken" ? "Rented" : l.expired ? "Expired" : l.status === "archived" ? "Archived"
-                    : l.pausedReason === "membership_expiry" && l.status === "paused" ? (language === "de" ? "Nach Mitgliedschaftsende ausgeblendet" : "Hidden after membership ended")
-                    : autoPaused ? "Automatically paused" : l.status === "paused" ? "Paused by you"
-                    : "Active";
-                const dates = l.openEndedStartDay !== null ? formatOpenEnded(l.openEndedStartDay, l.minNights, language) : l.blocks.filter(block => block.endDay > today)
-                  .map(block => rentalDateRange(block.startDay, block.endDay, language)).join(" · ");
-                return <ManagedPost key={l.id} kind="offer" title={l.title} href={visible ? href : undefined}
-                  city={l.city} country={l.country} cover={photosFor.get(l.id)?.[0]?.key}
-                  position={coverPosition(l.propertyDetails?.coverFraming)} status={grace ?? status} attention={Boolean(grace || l.status === "paused" && !l.expired)}
-                  details={[publicPlace(l.city, [l.neighbourhood]), homeTypeCopy[language].options[l.roomType]]}
-                  price={l.pausedReason === "pricing_review" ? "Price review needed" : formatAdvertisedPrice(l, l.currency, language, true)}
-                  dates={dates}>
-                  {l.status === "hidden" ? null : l.pausedReason === "pricing_review" && !l.expired ? (
-                    <PostEditLink href={postEditorHref(`/listing/${l.id}`, from, "posts", language === "de")} className="btn btn-primary">Review price</PostEditLink>
-                  ) : <MyListingActions share={shareable.offer.has(l.id) && <ShareOwnPost kind="offer" id={l.id} title={l.title} detail={l.city} isPublic={shareable.offer.get(l.id)!} />} from={from} id={l.id} status={l.status} fixedPrice={Boolean(l.fixedStayPrice)}
-                    language={language} suggestedGuests={suggestedGuests.get(l.id)} blocks={l.blocks} openEnded={l.openEndedStartDay !== null} expired={l.expired} />}
-                </ManagedPost>;
-              })}
-            </div>
-          )}
-          <Drafts kind="offer" drafts={drafts} below={listings.length > 0} />
-        </MyPostsSection>}
+      <div className={kinds.length === 1 ? withTiles : ""}>
+        <div className={`grid gap-10 lg:gap-x-12 ${kinds.length === 1 ? kinds[0] === "offer" ? "lg:[--post-photo:15rem]" : "lg:[--post-photo:10.5rem]" : "md:grid-cols-2"}`}>
+          {(!kinds.length || kinds.includes("offer")) && <MyPostsSection kind="offer" populated={kinds.includes("offer")}>
+            {listings.length > 0 && (
+              <div className="-mb-5 divide-y divide-line-strong">
+                {listings.toSorted((a, b) => offerPriority(a) - offerPriority(b)).map(l => {
+                  const href = withMyPostsOrigin(`/listing/${l.id}`, from);
+                  const visible = l.status !== "draft";
+                  const autoPaused = l.status === "paused" && l.pausedReason === "confirmation";
+                  const grace = l.status === "published" && !l.expired && !l.launchEntitled ? graceLabel?.("offer", l.id) : null;
+                  const status = l.status === "hidden" ? (language === "de" ? "Beitrag ausgeblendet" : "Your post is currently hidden.") : l.status === "draft" ? "Draft"
+                    : l.status === "taken" ? "Rented" : l.expired ? "Expired" : l.status === "archived" ? "Archived"
+                      : l.pausedReason === "membership_expiry" && l.status === "paused" ? (language === "de" ? "Nach Mitgliedschaftsende ausgeblendet" : "Hidden after membership ended")
+                      : autoPaused ? "Automatically paused" : l.status === "paused" ? "Paused by you"
+                      : "Active";
+                  const dates = l.openEndedStartDay !== null ? formatOpenEnded(l.openEndedStartDay, l.minNights, language) : l.blocks.filter(block => block.endDay > today)
+                    .map(block => rentalDateRange(block.startDay, block.endDay, language)).join(" · ");
+                  return <ManagedPost key={l.id} kind="offer" title={l.title} href={visible ? href : undefined}
+                    city={l.city} country={l.country} cover={photosFor.get(l.id)?.[0]?.key}
+                    position={coverPosition(l.propertyDetails?.coverFraming)} status={grace ?? status} attention={Boolean(grace || l.status === "paused" && !l.expired)}
+                    details={[publicPlace(l.city, [l.neighbourhood]), homeTypeCopy[language].options[l.roomType]]}
+                    price={l.pausedReason === "pricing_review" ? "Price review needed" : formatAdvertisedPrice(l, l.currency, language, true)}
+                    dates={dates}>
+                    {l.status === "hidden" ? null : l.pausedReason === "pricing_review" && !l.expired ? (
+                      <PostEditLink href={postEditorHref(`/listing/${l.id}`, from, "posts", language === "de")} className="btn btn-primary">Review price</PostEditLink>
+                    ) : <MyListingActions share={shareable.offer.has(l.id) && <ShareOwnPost kind="offer" id={l.id} title={l.title} detail={l.city} isPublic={shareable.offer.get(l.id)!} />} from={from} id={l.id} status={l.status} fixedPrice={Boolean(l.fixedStayPrice)}
+                      language={language} suggestedGuests={suggestedGuests.get(l.id)} blocks={l.blocks} openEnded={l.openEndedStartDay !== null} expired={l.expired} />}
+                  </ManagedPost>;
+                })}
+              </div>
+            )}
+            <Drafts kind="offer" drafts={drafts} below={listings.length > 0} />
+          </MyPostsSection>}
 
-        {(!kinds.length || kinds.includes("search")) && <MyPostsSection kind="search" populated={kinds.includes("search")}>
-          {requests.length > 0 && (
-            <div className="-mb-5 divide-y divide-line-strong">
-              {requests.toSorted((a, b) => searchPriority(a) - searchPriority(b)).map(r => {
-                const live = isActiveRequest(r);
-                const status = effectiveStatus(r, today);
-                const autoPaused = status === "paused" && r.pausedReason === "confirmation";
-                const grace = status === "open" && !r.launchEntitled ? graceLabel?.("search", r.id) : null;
-                const label = status === "paused" && r.pausedReason === "membership_expiry" ? (language === "de" ? "Nach Mitgliedschaftsende ausgeblendet" : "Hidden after membership ended")
-                  : autoPaused ? "Automatically paused"
-                  : status === "open" ? "Active"
-                  : ({ paused: "Paused by you", expired: "Expired", found: "Found", closed: "Closed", hidden: language === "de" ? "Beitrag ausgeblendet" : "Your post is currently hidden." })[status];
-                const budget = r.maxBudgetCents !== null && r.budgetPeriod
-                  ? formatRate(r.maxBudgetCents, r.budgetPeriod, r.currency, language) : null;
-                return <ManagedPost key={r.id} kind="search" title={`Looking for a home in ${r.city}`}
-                  href={withMyPostsOrigin(`/requests/${r.id}`, from)} status={grace ?? label}
-                  portrait={<ProfileSticker name={user.name?.trim() || "Your profile"} image={user.image} preferences={user.profileSticker} />}
-                  attention={Boolean(grace || status === "paused")} price={budget} dates={formatRequestedPeriods(r, language)}
-                  details={[publicPlace(r.city, r.areas), homeTypeCopy[language].options[r.roomType], `${r.guests} ${r.guests === 1 ? "person" : "people"}`]}
-                  extra={<>
-                    {live && <Link href={`/explore?${ownSearchQuery(r)}`} className="v6-link inline-flex min-h-11 items-center gap-1.5 !font-retro text-lg">
-                      <Image src="/icons/navigation/explore.png" alt="" width={24} height={24} unoptimized className="size-6 object-contain [image-rendering:pixelated]" />Matching homes
-                    </Link>}
-                    {(live || status === "paused" || r.matchNotificationTransport) && <ManageSearchAlerts id={r.id} options={alerts}
-                      search={[r.city, formatRequestedPeriods(r, language)].filter(Boolean).join(" · ")}
-                      resting={status !== "open"} startOpen={openAlerts === r.id}
-                      initial={{ mode: r.matchNotificationMode, transport: r.matchNotificationTransport }} />}
-                  </>}>
-                  {status !== "hidden" && <RequestActions management share={shareable.search.has(r.id) && <ShareOwnPost kind="search" id={r.id} title={`Looking for a home in ${r.city}`} detail={r.city} isPublic={shareable.search.get(r.id)!} />} from={from} language={language} id={r.id} status={status}
-                    openEnded={r.checkOut === null} flexible={Boolean(r.flexibleDuration)} coveredPeriods={r.coveredPeriods?.filter(period => period.endDay > today)} datesPassed={r.checkOut !== null && r.checkOut <= today} />}
-                </ManagedPost>;
-              })}
-            </div>
-          )}
-          <Drafts kind="search" drafts={drafts} below={requests.length > 0} />
-        </MyPostsSection>}
+          {(!kinds.length || kinds.includes("search")) && <MyPostsSection kind="search" populated={kinds.includes("search")}>
+            {requests.length > 0 && (
+              <div className="-mb-5 divide-y divide-line-strong">
+                {requests.toSorted((a, b) => searchPriority(a) - searchPriority(b)).map(r => {
+                  const live = isActiveRequest(r);
+                  const status = effectiveStatus(r, today);
+                  const autoPaused = status === "paused" && r.pausedReason === "confirmation";
+                  const grace = status === "open" && !r.launchEntitled ? graceLabel?.("search", r.id) : null;
+                  const label = status === "paused" && r.pausedReason === "membership_expiry" ? (language === "de" ? "Nach Mitgliedschaftsende ausgeblendet" : "Hidden after membership ended")
+                    : autoPaused ? "Automatically paused"
+                    : status === "open" ? "Active"
+                    : ({ paused: "Paused by you", expired: "Expired", found: "Found", closed: "Closed", hidden: language === "de" ? "Beitrag ausgeblendet" : "Your post is currently hidden." })[status];
+                  const budget = r.maxBudgetCents !== null && r.budgetPeriod
+                    ? formatRate(r.maxBudgetCents, r.budgetPeriod, r.currency, language) : null;
+                  return <ManagedPost key={r.id} kind="search" title={`Looking for a home in ${r.city}`}
+                    href={withMyPostsOrigin(`/requests/${r.id}`, from)} status={grace ?? label}
+                    portrait={<ProfileSticker name={user.name?.trim() || "Your profile"} image={user.image} preferences={user.profileSticker} />}
+                    attention={Boolean(grace || status === "paused")} price={budget} dates={formatRequestedPeriods(r, language)}
+                    details={[publicPlace(r.city, r.areas), homeTypeCopy[language].options[r.roomType], `${r.guests} ${r.guests === 1 ? "person" : "people"}`]}
+                    extra={<>
+                      {live && <Link href={`/explore?${ownSearchQuery(r)}`} className="v6-link inline-flex min-h-11 items-center gap-1.5 !font-retro text-lg">
+                        <Image src="/icons/navigation/explore.png" alt="" width={24} height={24} unoptimized className="size-6 object-contain [image-rendering:pixelated]" />Matching homes
+                      </Link>}
+                      {(live || status === "paused" || r.matchNotificationTransport) && <ManageSearchAlerts id={r.id} options={alerts}
+                        search={[r.city, formatRequestedPeriods(r, language)].filter(Boolean).join(" · ")}
+                        resting={status !== "open"} startOpen={openAlerts === r.id}
+                        initial={{ mode: r.matchNotificationMode, transport: r.matchNotificationTransport }} />}
+                    </>}>
+                    {status !== "hidden" && <RequestActions management share={shareable.search.has(r.id) && <ShareOwnPost kind="search" id={r.id} title={`Looking for a home in ${r.city}`} detail={r.city} isPublic={shareable.search.get(r.id)!} />} from={from} language={language} id={r.id} status={status}
+                      openEnded={r.checkOut === null} flexible={Boolean(r.flexibleDuration)} coveredPeriods={r.coveredPeriods?.filter(period => period.endDay > today)} datesPassed={r.checkOut !== null && r.checkOut <= today} />}
+                  </ManagedPost>;
+                })}
+              </div>
+            )}
+            <Drafts kind="search" drafts={drafts} below={requests.length > 0} />
+          </MyPostsSection>}
+        </div>
+        <NextSteps tiles={[otherKind, !arrangements.length && addStay]} beside={kinds.length === 1} className="mt-8" />
       </div>
-      <NextSteps tiles={[otherKind, !arrangements.length && addStay]} className="mt-8" />
-      <MyPostExperiences arrangements={arrangements} locale={language} today={today} />
-      {arrangements.length > 0 && <NextSteps tiles={[addStay, handover]} className="mt-4" />}
+      {arrangements.length > 0 && <div className={`mt-10 lg:mt-14 ${withTiles}`}>
+        <MyPostExperiences arrangements={arrangements} locale={language} today={today} />
+        <NextSteps tiles={[addStay, handover]} beside className="mt-4" />
+      </div>}
     </div>
   );
 }
@@ -297,7 +304,9 @@ function Drafts({ kind, drafts, below }: { below: boolean; kind: "offer" | "sear
   </section>;
 }
 
-const postGrid = "grid grid-cols-[clamp(4.3125rem,22vw,8.625rem)_minmax(0,1fr)] items-start gap-3 sm:gap-4";
+const postGrid = "grid grid-cols-[var(--post-photo)_minmax(0,1fr)] items-start gap-x-3 sm:gap-x-4";
+/** On a wide screen the tiles stand beside what they belong to. */
+const withTiles = "lg:grid lg:grid-cols-[minmax(0,1fr)_17rem] lg:gap-x-12";
 
 function publicPlace(city: string, areas: (string | null)[]) {
   return [city, ...areas.filter(area => area && area.toLowerCase() !== city.toLowerCase())].join(", ");
@@ -317,26 +326,28 @@ function ManagedPost({ kind, title, href, cover, city, country, position, status
     {cover ? <ListingPhotograph src={photoUrl(cover, 400)} position={position} className="block aspect-[4/3] w-full object-cover" />
       : <IllustratedHomeOffer city={city} country={country} compact />}
   </div> : <span className="grid aspect-square place-items-center border border-line-strong"><PostIcon kind={kind} /></span>);
-  return <article className="py-5">
-    <div className={`relative ${postGrid}`}>
-      {visual}
-      <div className="min-w-0">
-        <p className={`inline-flex items-center gap-1 text-xs ${attention ? "text-flexible" : status.startsWith("Active") ? "text-petrol" : "text-ink-muted"}`}>
-          <Icon name={attention ? "calendar" : status.startsWith("Active") ? "verified" : "room"} className="size-3.5" />{status}
-        </p>
-        <h3 className="v6-h3 listing-preview-title text-petrol">
-          {href ? <Link href={href} className="underline-offset-2 after:absolute after:inset-0 hover:underline">{title}</Link> : title}
-        </h3>
-        <p className="mt-1 text-sm text-ink-muted">{details.join(" · ")}</p>
-        {price && <p className="mt-1 flex items-start gap-1.5 text-sm font-semibold monetary-amount text-petrol">
-          <ListingInfoIcon name="money" />{price}
-        </p>}
-        {dates && <p className="mt-1 flex items-start gap-1.5 text-sm text-ink-muted">
-          <ListingInfoIcon name="dates" />{dates}
-        </p>}
-      </div>
+  return <article className={`${postGrid} py-5 sm:grid-rows-[auto_1fr]`}>
+    <div className="min-w-0 sm:row-span-2">
+      {href ? <Link href={href} tabIndex={-1} aria-hidden="true">{visual}</Link> : visual}
     </div>
-    <div className="mt-3">{children}</div>
-    {extra && <div className="mt-1 flex flex-wrap items-center justify-between gap-x-6 sm:justify-start">{extra}</div>}
+    <div className="relative min-w-0">
+      <p className={`inline-flex items-center gap-1 text-xs ${attention ? "text-flexible" : status.startsWith("Active") ? "text-petrol" : "text-ink-muted"}`}>
+        <Icon name={attention ? "calendar" : status.startsWith("Active") ? "verified" : "room"} className="size-3.5" />{status}
+      </p>
+      <h3 className="v6-h3 listing-preview-title text-petrol">
+        {href ? <Link href={href} className="underline-offset-2 after:absolute after:inset-0 hover:underline">{title}</Link> : title}
+      </h3>
+      <p className="mt-1 text-sm text-ink-muted">{details.join(" · ")}</p>
+      {price && <p className="mt-1 flex items-start gap-1.5 text-sm font-semibold monetary-amount text-petrol">
+        <ListingInfoIcon name="money" />{price}
+      </p>}
+      {dates && <p className="mt-1 flex items-start gap-1.5 text-sm text-ink-muted">
+        <ListingInfoIcon name="dates" />{dates}
+      </p>}
+    </div>
+    <div className="col-span-2 mt-3 min-w-0 sm:col-span-1 sm:col-start-2">
+      {children}
+      {extra && <div className="mt-1 flex flex-wrap items-center justify-between gap-x-6 sm:justify-start">{extra}</div>}
+    </div>
   </article>;
 }

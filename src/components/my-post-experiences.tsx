@@ -90,7 +90,7 @@ export function MyPostExperiences({ arrangements, locale, today }: Props & { tod
   const list = "-mx-2 grid gap-x-6 gap-y-2 sm:grid-cols-2";
 
   return (
-    <section aria-labelledby="my-experiences" className="mt-10">
+    <section aria-labelledby="my-experiences">
       <h2 id="my-experiences" className="v6-h2 mb-3 text-petrol">{labels.heading}</h2>
       {shown.length > 0 && <ul className={list}>{shown.map(row)}</ul>}
       {rest.length > 0 && <details>
