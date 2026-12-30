@@ -10,11 +10,12 @@
 }
 
 .profileGrid > :is(a, button) { grid-column: span 2; }
-.profileGrid > .profileAction { grid-column: 2 / span 2; }
+.profileGrid > .profileAction:nth-child(odd) { grid-column: 2 / span 2; }
 
 @container profile-actions (min-width: 56rem) {
   .profileGrid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-  .profileGrid > :is(a, button), .profileGrid > .profileAction { grid-column: auto; }
+  .profileGrid:has(> :nth-child(6)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .profileGrid > :is(a, button), .profileGrid > .profileAction:nth-child(odd) { grid-column: auto; }
 }
 
 .pixelHeart {
