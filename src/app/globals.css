@@ -1418,8 +1418,9 @@
   }
 
   .landing-magazine-art {
-    width: 74%;
-    max-width: 22rem;
+    width: 94%;
+    max-width: 26rem;
+    margin-top: 0.9rem;
   }
 
   .landing-intro,
