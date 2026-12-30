@@ -309,7 +309,9 @@ function ManagedPost({ kind, title, href, cover, city, country, position, photoE
           {href ? <Link href={href} className="hover:underline underline-offset-2">{title}</Link> : title}
         </h3>
         <p className="mt-1 text-sm text-ink-muted">{details.join(" · ")}</p>
-        {price && <p className="mt-1 text-sm font-semibold monetary-amount text-petrol">{price}</p>}
+        {price && <p className="mt-1 flex items-start gap-1.5 text-sm font-semibold monetary-amount text-petrol">
+          <ListingInfoIcon name="money" />{price}
+        </p>}
         {dates && <p className="mt-1 flex items-start gap-1.5 text-sm text-ink-muted">
           <ListingInfoIcon name="dates" />{dates}
         </p>}

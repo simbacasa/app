@@ -6,7 +6,7 @@ const featureIcons = ["armchair", "bedrooms", "floor-plan", "floor-level", "paw"
 type FeatureIcon = typeof featureIcons[number];
 const isFeatureIcon = (name: string): name is FeatureIcon => featureIcons.some(icon => icon === name);
 
-type ListingInfoName = "location" | "dates" | "home-type" | "people" | "capacity" | FeatureIcon;
+type ListingInfoName = "location" | "dates" | "home-type" | "people" | "capacity" | "money" | FeatureIcon;
 
 export type ListingFactIconName = IconName | "pixel-house" | ListingInfoName | "text-only";
 
@@ -36,6 +36,7 @@ export function ListingFactIcon({ name, className = "" }: { name: ListingFactIco
     case "pixel-house": return <ListingInfoIcon name="home-type" className={className} />;
     case "capacity": return <ListingInfoIcon name="capacity" className={className} />;
     case "people": return <ListingInfoIcon name="people" className={className} />;
+    case "money": return <ListingInfoIcon name="money" className={className} />;
     default: return <Icon name={name} className={`size-4 shrink-0 text-petrol ${className}`} />;
   }
 }

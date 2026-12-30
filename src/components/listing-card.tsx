@@ -219,7 +219,9 @@ function StayPrice({ listing, stay, partial = false, locale }:
   const de = locale === "de";
   const approximate = approximatePrices(listing, listing.searchCurrency, locale, true).join(" · ");
   return (
-    <div className="mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+    <div className="mt-3 flex items-start gap-1">
+      <ListingInfoIcon name="money" className="mt-0.5" />
+      <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
       {quote ? (
         <>
           <span className="text-[1.125rem] font-semibold tabular-nums monetary-amount">
@@ -243,6 +245,7 @@ function StayPrice({ listing, stay, partial = false, locale }:
           {approximate && <span className="text-sm font-normal text-ink-muted"> ({approximate})</span>}
         </span>
       )}
+      </div>
     </div>
   );
 }

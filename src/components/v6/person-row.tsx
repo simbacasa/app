@@ -90,7 +90,10 @@ export function PersonRow({ request, member, viewer, href, locale = "en", match,
         </p>}
         {!homepage && <p className="pl-7 text-xs text-ink-muted" data-card-slot="date-note">{dateNote || null}</p>}
         {homepage ? swap && <div className="mt-1">{swap}</div> : <div data-card-slot="swap">{swap}</div>}
-        {budget ? <p className="mt-1 text-sm font-semibold monetary-amount text-ink">{de ? "Bis" : "Up to"} {budget}{approximateBudget && <span className="font-normal text-ink-muted"> ({approximateBudget})</span>}</p>
+        {budget ? <p className="mt-1 flex items-start gap-1 text-sm font-semibold monetary-amount text-ink" data-card-slot="budget">
+          <ListingInfoIcon name="money" />
+          <span className="min-w-0">{de ? "Bis" : "Up to"} {budget}{approximateBudget && <span className="font-normal text-ink-muted"> ({approximateBudget})</span>}</span>
+        </p>
           : !homepage && <p className="mt-1 text-sm" data-card-slot="budget" />}
         {discovery && !previewOnly && <Link prefetch={false} href={destination} tabIndex={-1} data-listing-trigger data-postcard-action
           className="relative z-10 mt-1 inline-flex min-h-11 items-center v6-link font-retro">

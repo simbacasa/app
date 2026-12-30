@@ -44,6 +44,7 @@ import { ListingCard, NearMissCard } from "@/components/listing-card";
 import { RequestActions } from "@/components/request-actions";
 import { RequestStatusBadge } from "@/components/request-status-badge";
 import { FitMeter, FitReasons } from "@/components/listing-card";
+import { ListingInfoIcon } from "@/components/listing-info-icon";
 import { bestPersonFit, type DetailFit } from "@/lib/detail-fit";
 import { criteriaForListing } from "@/lib/people-search";
 import { getListingsByHost } from "@/lib/listings";
@@ -198,7 +199,7 @@ export default async function RequestPage({ params, searchParams }: {
           <section aria-labelledby="home-search-overview" className={`${styles.terms} min-w-0`}>
             <h2 id="home-search-overview" className={budget ? "sr-only" : "v6-h2"}>{copy.overview}</h2>
             {budget && <p className={`monetary-amount ${styles.seekerBudget}`}>
-              <span className="block font-retro text-xl">Budget</span>
+              <span className="flex items-center gap-1.5 font-retro text-xl"><ListingInfoIcon name="money" />Budget</span>
               {copy.upTo} {budget}
             </p>}
             <div className="mt-3">
