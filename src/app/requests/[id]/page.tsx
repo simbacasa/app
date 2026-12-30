@@ -205,7 +205,7 @@ export default async function RequestPage({ params, searchParams }: {
             <div className="mt-3">
               <ListingFacts facts={facts} />
               {showMemberDetails && request.preferredAmenities?.length > 0 && (
-                <p className="mt-3 text-sm text-ink-muted">{de ? "Gewünschte Ausstattung" : "Amenities wanted"} · {request.preferredAmenities.map(key => amenityLabels[key]).join(" · ")}</p>
+                <p className="mt-3 text-sm text-ink-muted">{de ? "Gewünschte Ausstattung" : "Amenities wanted"}: {request.preferredAmenities.map(key => amenityLabels[key]).join(" · ")}</p>
               )}
             </div>
 

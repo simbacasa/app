@@ -215,12 +215,12 @@ export default async function ListingPage({ params, searchParams }: {
         })}
       </div>}
       {fixed && !sameAvailability(fixed.startDay, fixed.endDay) && <p className="text-sm text-ink-soft">
-        {de ? "Mietzeitraum" : "Rental period"} · {rentalDateRange(fixed.startDay, fixed.endDay, locale)}
+        {de ? "Mietzeitraum" : "Rental period"}: {rentalDateRange(fixed.startDay, fixed.endDay, locale)}
       </p>}
       {advertised.qualification && <p className="mt-1 text-sm text-ink-soft">{advertised.qualification}</p>}
       {listing.pausedReason === "pricing_review" && <p className="text-sm text-ink-soft">Review the rent for the remaining dates before sharing this home again.</p>}
       {(listing.recurringMandatoryCost || (listing.fixedStayPrice && listing.oneTimeMandatoryCostCents)) && <p className="mt-2 text-sm text-ink-soft">
-        {de ? "Miete" : "Rent"} · {listing.fixedStayPrice
+        {de ? "Miete" : "Rent"}: {listing.fixedStayPrice
           ? formatFixedStayPrice(listing.fixedStayPrice, listing.currency, locale)
           : rates.map(([period, cents]) => listingDetailRate(cents, period, listing.currency, locale)).join(" · ")}
       </p>}
@@ -232,14 +232,14 @@ export default async function ListingPage({ params, searchParams }: {
           && (de ? " Keine verpflichtenden Zusatzkosten." : " No additional mandatory costs.")}
       </p>}
       {listing.recurringMandatoryCost && <p className="mt-1 text-sm text-ink-soft">
-        {de ? "Verpflichtende laufende Zusatzkosten" : "Mandatory recurring costs outside rent"} ·{" "}
+        {de ? "Verpflichtende laufende Zusatzkosten" : "Mandatory recurring costs outside rent"}:{" "}
         {listingDetailRate(listing.recurringMandatoryCost.cents, listing.recurringMandatoryCost.period, listing.currency, locale)}
       </p>}
       {listing.oneTimeMandatoryCostCents && <p className="mt-1 text-sm text-ink-soft">
-        {de ? "Einmalige verpflichtende Zusatzkosten" : "One-time mandatory charge"} · {formatMoney(listing.oneTimeMandatoryCostCents, listing.currency, true, locale)}
+        {de ? "Einmalige verpflichtende Zusatzkosten" : "One-time mandatory charge"}: {formatMoney(listing.oneTimeMandatoryCostCents, listing.currency, true, locale)}
       </p>}
       {listing.mandatoryCosts && mandatoryCostDetails(listing.mandatoryCosts) && <p className="mt-1 break-words text-sm text-ink-soft">
-        {de ? "Verpflichtende Zusatzkosten" : "Mandatory costs outside rent"} · {listing.mandatoryCosts}
+        {de ? "Verpflichtende Zusatzkosten" : "Mandatory costs outside rent"}: {listing.mandatoryCosts}
       </p>}
     </>
   );
@@ -312,7 +312,7 @@ export default async function ListingPage({ params, searchParams }: {
               <h2 className="mb-1 flex items-center gap-1.5 v6-h3 text-petrol"><ListingInfoIcon name="money" />{de ? "Miete" : "Rent"}</h2>
               {price}
             </div>
-            {listing.depositCents > 0 && <p className="monetary-amount text-sm text-ink-soft">{de ? "Erstattungsfähige Kaution" : "Refundable deposit"} · {formatMoney(listing.depositCents, listing.currency, true, locale)}</p>}
+            {listing.depositCents > 0 && <p className="monetary-amount text-sm text-ink-soft">{de ? "Erstattungsfähige Kaution" : "Refundable deposit"}: {formatMoney(listing.depositCents, listing.currency, true, locale)}</p>}
             {(listing.minNights !== null || listing.maxNights !== null) && <p className="text-sm text-ink-soft">
               {listingStayLength(listing.minNights, listing.maxNights, locale)}
             </p>}
@@ -326,7 +326,7 @@ export default async function ListingPage({ params, searchParams }: {
             {fit && <div className="bg-[#E3EEE7] p-3">
               <FitMeter percent={fit.fit.percent} unknown={fit.fit.unknown} against={fit.filters ? "filters" : "search"} locale={locale} />
               {match && !matchDatesAlreadyShown && <p className="mt-1 text-sm">
-                {de ? "Passende Daten" : "Matching dates"} · {rentalDateRange(match.checkIn, match.checkOut, locale)} · {nightLabel(match.checkOut - match.checkIn)}
+                {de ? "Passende Daten" : "Matching dates"}: {rentalDateRange(match.checkIn, match.checkOut, locale)} · {nightLabel(match.checkOut - match.checkIn)}
               </p>}
               {match?.totalCents !== undefined && (!matchTotalAlreadyShown || match.aboveBudget) && <p className="mt-1 text-sm">
                 <strong>{formatMoney(match.totalCents, listing.currency, true, locale)} {de ? "insgesamt" : "total"}</strong>

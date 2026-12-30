@@ -81,8 +81,8 @@ export function describeProperty(details: PropertyDetails | null) {
     details.sizeSqm === null ? null : `${details.sizeSqm} m²`,
     details.bedrooms === null ? null : `${details.bedrooms} ${details.bedrooms === 1 ? "bedroom" : "bedrooms"}`,
     details.furnishing,
-    details.smoking ? `Smoking · ${details.smoking.toLowerCase()}` : null,
-    details.floor ? `Floor · ${details.floor}` : null,
+    details.smoking ? `Smoking: ${details.smoking.toLowerCase()}` : null,
+    details.floor ? `Floor: ${details.floor}` : null,
   ].filter((value): value is string => value !== null);
 }
 
