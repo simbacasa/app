@@ -13,8 +13,8 @@ import { noticeGlobeCityKey } from "@/lib/noticeglobe-featured";
 import { noticeboardNeighbourhood, selectedDistricts } from "@/lib/noticeboard-search";
 import type { PlaceSuggestion } from "@/lib/geo";
 
-export function LocationFilter({ city, country, cityLabel, destination }: {
-  city: string; country?: string; cityLabel: string; destination?: FilterDestination;
+export function LocationFilter({ city, country, cityLabel, destination, postsAround }: {
+  city: string; country?: string; cityLabel: string; destination?: FilterDestination; postsAround?: boolean;
 }) {
   const update = useExploreNavigate();
   const pathname = usePathname();
@@ -43,14 +43,15 @@ export function LocationFilter({ city, country, cityLabel, destination }: {
   }, [open]);
 
   const german = params.get("lang") === "de";
-  const choices = placeChoices({ city, country, destination, params: new URLSearchParams(params.toString()), de: german });
+  const choices = placeChoices({ city, country, destination, postsAround, params: new URLSearchParams(params.toString()), de: german });
   const selected = tapped ?? selectedDistricts(params.get("districts") ?? params.get("boardArea"));
   const isSelected = (name: string) => selected.some(value => noticeboardNeighbourhood(value) === noticeboardNeighbourhood(name));
   // A link can name a neighbourhood that isn't on our list.
   const neighbourhoods = choices.neighbourhoods.length ? [...choices.neighbourhoods,
     ...selected.filter(value => !choices.neighbourhoods.some(name => noticeboardNeighbourhood(name) === noticeboardNeighbourhood(value)))] : [];
 
-  const reachLabel = choices.distances.find(option => option.value === choices.reach)?.label;
+  const around = tapped === null && choices.reach === "around";
+  const reachLabel = around && choices.around ? choices.around.label : choices.distances.find(option => option.value === choices.reach)?.label;
   const scopeLabel = selected.length && city ? `${city} · ${neighbourhoodSummary(selected, german)}`
     : Number(choices.reach) ? `${choices.centre} · ${choices.reach} km`
     : choices.reach && reachLabel ? reachLabel
@@ -132,7 +133,7 @@ export function LocationFilter({ city, country, cityLabel, destination }: {
     else if (choices.centre !== city) group(next, choices.place);
     if (Number(value)) next.set("radiusKm", value);
     setTapped(null);
-    navigate(next);
+    navigate(next, { replace: tapped !== null });
   }
 
   return <div ref={box} className="relative"
@@ -166,19 +167,17 @@ export function LocationFilter({ city, country, cityLabel, destination }: {
       {neighbourhoods.length > 0 && <div className="explore-neighbourhoods">
         <button type="button" aria-expanded={showNeighbourhoods} aria-controls={`${id}-neighbourhoods`}
           onClick={() => setShowNeighbourhoods(!showNeighbourhoods)}>
-          <span className="min-w-0 flex-1 truncate">{!selected.length ? allNeighbourhoods
+          <span className="min-w-0 flex-1 truncate">{!selected.length ? (around && choices.around?.label) || allNeighbourhoods
             : selected.length <= 2 ? selected.join(", ") : neighbourhoodSummary(selected, german)}</span>
           <Arrow />
         </button>
         <div id={`${id}-neighbourhoods`} hidden={!showNeighbourhoods} role="group" aria-label={german ? "Stadtteile" : "Neighbourhoods"}>
-          {[allNeighbourhoods, ...neighbourhoods].map((name, index) => {
-            const active = index ? isSelected(name) : !selected.length;
-            return <button key={name} type="button" aria-pressed={active}
-              className={`retro-choice min-h-11 border px-2.5 text-sm ${active ? "border-petrol bg-petrol text-background" : "border-line-strong text-petrol hover:bg-petrol-tint"}`}
-              onClick={() => chooseNeighbourhoods(!index ? [] : active
-                ? selected.filter(value => noticeboardNeighbourhood(value) !== noticeboardNeighbourhood(name))
-                : [...selected, name])}>{name}</button>;
-          })}
+          <Choice active={!selected.length && !around} onClick={() => chooseNeighbourhoods([])}>{allNeighbourhoods}</Choice>
+          {choices.around && <Choice active={around} onClick={() => chooseDistance("around")}>{choices.around.label}</Choice>}
+          {neighbourhoods.map(name => <Choice key={name} active={isSelected(name)}
+            onClick={() => chooseNeighbourhoods(isSelected(name)
+              ? selected.filter(value => noticeboardNeighbourhood(value) !== noticeboardNeighbourhood(name))
+              : [...selected, name])}>{name}</Choice>)}
         </div>
       </div>}
       {choices.places.length > 0 && <RetroDropdown className="w-full" label={german ? "Ort in der Region" : `Where in ${city}`}
@@ -187,6 +186,11 @@ export function LocationFilter({ city, country, cityLabel, destination }: {
         options={choices.distances} value={choices.reach} onChange={chooseDistance} />}
     </div>}
   </div>;
+}
+
+function Choice({ active, onClick, children }: { active: boolean; onClick: () => void; children: string }) {
+  return <button type="button" aria-pressed={active} onClick={onClick}
+    className={`retro-choice min-h-11 border px-2.5 text-sm ${active ? "border-petrol bg-petrol text-background" : "border-line-strong text-petrol hover:bg-petrol-tint"}`}>{children}</button>;
 }
 
 function Arrow() {

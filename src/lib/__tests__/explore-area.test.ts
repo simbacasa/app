@@ -19,8 +19,13 @@ describe("one question at a time once a place is chosen", () => {
     const radius = placeChoices({ city: "Berlin", country: "DE", params: picked("&radiusKm=25") });
     expect(radius.distances).toEqual([{ value: "", label: "Only Berlin" }, { value: "25", label: "Within 25 km" }]);
     const globe = placeChoices({ city: "Berlin", country: "DE", destination: berlin, params: picked("&boardDestination=1") });
-    expect(globe.distances).toEqual([{ value: "", label: "Only Berlin" }, { value: "around", label: "Berlin & surroundings" }]);
-    expect(globe.reach).toBe("around");
+    expect([globe.around?.label, globe.reach, globe.distances]).toEqual(["Berlin & surroundings", "around", []]);
+  });
+
+  it("offers a big city's surroundings only when someone posted there", () => {
+    const ask = (postsAround: boolean) => placeChoices({ city: "Berlin", country: "DE", destination: berlin, postsAround, params: picked() });
+    expect([ask(true).around?.label, ask(true).reach, ask(true).distances]).toEqual(["Berlin & surroundings", "", []]);
+    expect(ask(false).around).toBeUndefined();
   });
 
   it("asks for a distance around a smaller place", () => {

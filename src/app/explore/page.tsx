@@ -162,6 +162,13 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
   const inHomeScope = (home: ExploreHome) => cityMatches(home.city, home.country) && (!selectedAreas.size || Boolean(home.neighbourhood && areaMatches(home.neighbourhood)));
   const inPeopleScope = ({ request }: (typeof people)[number]) =>
     cityMatches(request.city, request.country) && searchesNeighbourhood(request.areas, selectedAreas);
+  // Posts just outside the picked city, so the location field can offer them.
+  const nearby = matchingDestination && citySurroundings(matchingDestination)
+    ? new Set(destinationLocations(matchingDestination, "surroundings").flatMap(place => place.names.map(name => name.toLowerCase()))) : null;
+  const isNearby = (place: { city: string; country: string }) =>
+    Boolean(nearby?.has(place.city.toLowerCase())) && place.country === matchingDestination?.country;
+  const postsAround = tab === "homes" ? (loadedHomes ?? []).some(isNearby)
+    : (loadedSearches ?? []).some(({ request }) => request.seekerId !== viewer.id && isNearby(request));
   const places = tab === "homes" ? homes : people.map(({ request: r }) => r);
   const picked = readPicked(raw, places);
 
@@ -401,7 +408,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
         </nav>
         <div className="explore-location min-w-0">
           <Suspense fallback={<div className="h-11" />}>
-            <LocationFilter city={selectedCity} country={selectedCountry}
+            <LocationFilter city={selectedCity} country={selectedCountry} postsAround={postsAround}
               cityLabel={selectedCity && selectedCountry ? `${selectedCity}, ${countryName(selectedCountry)}` : selectedCity}
               destination={matchingDestination ? { name: matchingDestination.name, country: matchingDestination.country, lat: matchingDestination.lat, lng: matchingDestination.lng, kind: matchingDestination.kind, locations: matchingDestination.locations } : undefined} />
           </Suspense>
@@ -427,7 +434,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
         </PublishingQuickStart>
         {!unavailable && <ShowResults tab={tab} {...found} locale={locale} />}
         {!unavailable && found.count > 0 && <ResultCount tab={tab} count={found.count} fits={fits} locale={locale}
-          place={results ? undefined : resultPlace} around={radius !== null || area === "surroundings"} />}
+          place={results ? undefined : resultPlace} around={radius !== null || area === "surroundings" || (!scope.districts.length && !area && destination !== undefined && citySurroundings(destination))} />}
       </div>
       <ExploreResults locale={locale}>
       {unnamedHomes && <p className="mt-4 text-sm text-ink-muted">

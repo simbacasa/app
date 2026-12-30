@@ -13,12 +13,14 @@ export const areaKeys = ["boardDestination", "boardDestinationArea", "boardArea"
 
 /**
  * What Explore asks once a place is chosen, one question at a time: the
- * neighbourhoods of a big city, the places on an island or in a region, and
+ * neighbourhoods of a big city or its surroundings, the places on an island or in a region, and
  * the distance around a smaller place. A wider area that comes with a link
  * stays visible in a big city, so it can be taken off.
  */
-export function placeChoices({ city, country, destination, params, de = false }: {
-  city: string; country?: string; destination?: FilterDestination; params: URLSearchParams; de?: boolean;
+export function placeChoices({ city, country, destination, postsAround = false, params, de = false }: {
+  city: string; country?: string; destination?: FilterDestination;
+  /** Someone posted just outside the city. */
+  postsAround?: boolean; params: URLSearchParams; de?: boolean;
 }) {
   const grouped = params.get("boardDestination") === "1";
   const surroundings = Boolean(destination && citySurroundings(destination));
@@ -48,15 +50,17 @@ export function placeChoices({ city, country, destination, params, de = false }:
     : surroundings && grouped && area === "" ? "around" : surroundings && area === "surroundings" ? "outside" : "");
   // A whole island or region, also one without any posts yet.
   const everywhere = grouped && area === "" && !surroundings && !neighbourhoods.length;
+  const around = surroundings && !town && destination && (postsAround || reach === "around")
+    ? { value: "around", label: destinationScopeName(destination, undefined, de) } : undefined;
   const distances: Option[] = city && (!everywhere || radius) ? [
     { value: "", label: everywhere ? whole : de ? `Nur ${centre}` : `Only ${centre}` },
     ...(nearby ? [{ value: "nearby", label: de ? `${city} und Umgebung` : `${city} & nearby` }] : []),
-    ...(surroundings && !town && destination ? [{ value: "around", label: destinationScopeName(destination, undefined, de) }] : []),
+    ...(around && !neighbourhoods.length ? [around] : []),
     ...(reach === "outside" ? [{ value: "outside", label: de ? `Nur die Umgebung von ${city}` : `Only around ${city}` }] : []),
     ...(lat && lng ? exploreRadii.map(km => ({ value: String(km), label: de ? `${km} km Umkreis` : `Within ${km} km` })) : []),
   ].filter(({ value }) => !neighbourhoods.length || !value || value === reach) : [];
 
-  return { neighbourhoods, places: places.length > 1 ? places : [], place: area, distances: distances.length > 1 ? distances : [],
+  return { neighbourhoods, around: neighbourhoods.length ? around : undefined, places: places.length > 1 ? places : [], place: area, distances: distances.length > 1 ? distances : [],
     reach, centre, surroundings, position: lat && lng ? { lat, lng } : undefined };
 }
 
