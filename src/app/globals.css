@@ -2888,6 +2888,10 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
     grid-template-areas: "tabs tabs tabs tabs tabs" "location when budget filters sort" "swap swap swap . ." "count count count publish publish";
     gap: 8px;
   }
+
+  /* No results button next to it here, and white would blend in with the filters above. */
+  .explore-publish { background: var(--signature-teal); }
+  .explore-publish:hover:not(:disabled) { background: color-mix(in srgb, var(--signature-teal), var(--color-petrol) 8%); }
 }
 
 
