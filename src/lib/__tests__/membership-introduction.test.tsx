@@ -15,6 +15,7 @@ describe("the membership page before joining", () => {
     expect(html.indexOf("€5")).toBeGreaterThan(-1);
     expect(html.indexOf("€5")).toBeLessThan(html.indexOf("€20"));
     expect(html).toContain("nothing at all");
+    expect(html).toContain("Once you&#x27;ve joined, you won&#x27;t have to pay to join again.");
     expect(html).toContain("Ask them to invite you");
     expect(html).not.toMatch(/<(button|input|form)/);
   });

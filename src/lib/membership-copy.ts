@@ -60,3 +60,9 @@ export const membershipCopy = {
     language: "English",
   },
 };
+
+/** Shown beside the suggested joining amount, before joining and where people choose it. */
+export const joiningAmountNote = {
+  en: "We're just starting out, so you choose what you give to join. Later, new members may pay a set amount. Once you've joined, you won't have to pay to join again.",
+  de: "Wir fangen gerade erst an, deshalb entscheidest du selbst, was du zum Beitritt gibst. Später kann für neue Mitglieder ein fester Betrag gelten. Wenn du einmal dabei bist, musst du für den Beitritt nicht noch einmal zahlen.",
+};

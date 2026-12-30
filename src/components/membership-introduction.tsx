@@ -7,6 +7,7 @@ import { TwoWaysIn } from "@/components/story-door";
 import { HistoryBack } from "@/components/v6/history-back";
 import { JOINING_CENTS } from "@/lib/community-activation-policy";
 import { contribution } from "@/lib/membership-contract";
+import { joiningAmountNote } from "@/lib/membership-copy";
 import { ANNUAL_CONTRIBUTION_EUROS } from "@/lib/membership-contribution";
 import type { NoticeGlobeApplicationAction } from "@/lib/noticeglobe-application";
 
@@ -17,6 +18,7 @@ const joining = {
   amount: contribution(JOINING_CENTS, "en"),
   suffix: "once, sliding scale",
   detail: "Give more, less or nothing at all. It helps cover our running costs, including member verification.",
+  note: joiningAmountNote.en,
   question: ["Do I have to pay to join?", `No. When your application is approved, you choose what you'd like to give. We suggest ${contribution(JOINING_CENTS, "en")} once, but you can join without contributing.`],
 };
 
@@ -30,8 +32,8 @@ const heading = "v6-h2 text-[1.375rem] text-petrol sm:text-2xl";
 const seafoam = "bg-[color-mix(in_srgb,var(--pastel-seafoam,#a8cdc0)_58%,#f4eed8)]";
 
 /** Both offers share one layout: the title alone on top, price and benefits side by side, then one next step. */
-function Offer({ id, title, className, from, amount, suffix, detail, benefitsTitle, benefits, children }: {
-  id: string; title: string; className: string; from?: boolean; amount: string; suffix: string; detail: string;
+function Offer({ id, title, className, from, amount, suffix, detail, note, benefitsTitle, benefits, children }: {
+  id: string; title: string; className: string; from?: boolean; amount: string; suffix: string; detail: string; note?: string;
   benefitsTitle: string; benefits: string[]; children?: ReactNode;
 }) {
   return <section aria-labelledby={id} className={`mt-8 border border-petrol p-5 sm:p-7 ${className}`}>
@@ -44,6 +46,7 @@ function Offer({ id, title, className, from, amount, suffix, detail, benefitsTit
           <span>{suffix}</span>
         </p>
         <p className="mt-3 max-w-prose leading-relaxed">{detail}</p>
+        {note && <p className="mt-3 max-w-prose text-sm leading-relaxed">{note}</p>}
       </div>
       <div>
         <h3 className="font-retro text-xl text-petrol">{benefitsTitle}</h3>
@@ -94,7 +97,7 @@ export function MembershipIntroduction({ signedIn, needsInvitation, action, free
     </section>
 
     <Offer id="membership-joining" title="Join the community." className={seafoam}
-      amount={joining.amount} suffix={joining.suffix} detail={joining.detail}
+      amount={joining.amount} suffix={joining.suffix} detail={joining.detail} note={joining.note}
       benefitsTitle="As a member you can" benefits={["explore homes and home searches", "get in touch with other members", "invite your friends"]}>
       {action ? <>
         <p className="min-w-0 flex-1 basis-64">{approved ? "Your application is approved. Choose what you'd like to give and you're in." : action.message}</p>
