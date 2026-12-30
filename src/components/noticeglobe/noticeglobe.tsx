@@ -1011,9 +1011,9 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
           </>}
         </div>
       </section>
-      {live?.restricted && !de && <button type="button" className={`v6-link font-retro ${styles.more}`}
+      {live?.restricted && !de && <button type="button" className={`btn btn-primary !min-h-12 ${styles.more}`}
         onClick={() => document.getElementById("principles")?.scrollIntoView({ behavior: reduced ? "instant" : "smooth" })}>
-        There’s more below <span aria-hidden="true">↓</span>
+        Come along <span aria-hidden="true" className={styles.down}>↓</span>
       </button>}
       </div>}
       </div>
