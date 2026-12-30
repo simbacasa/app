@@ -91,18 +91,18 @@ export function SavedPosts({ saved, own = none, away = none, children }: {
   </Saved>;
 }
 
-/** On a card, or as a labelled button on the post itself. Shows nothing where posts can't be saved. */
+/** On a card, or as a normal button on the post itself. Shows nothing where posts can't be saved. */
 export function SaveButton({ post, labelled = false }: { post: string; labelled?: boolean }) {
   const state = useContext(Saved);
   useChanges();
   const [pop, setPop] = useState(false);
   if (!state || state.own.has(post)) return null;
   const saved = isSaved(post, state.saved.has(post));
-  return <button type="button" aria-pressed={saved} aria-label={labelled ? undefined : post.startsWith("offer") ? "Save this home" : "Save this search"}
+  return <button type="button" aria-pressed={saved} aria-label={labelled ? undefined : `${saved ? "Saved" : "Save"}: this ${post.startsWith("offer") ? "home" : "search"}`}
     data-saved={saved} data-pop={pop && saved || undefined}
     className={labelled ? `${styles.labelled} btn btn-secondary min-h-11` : styles.ribbon}
     onClick={() => { setPop(!saved); void state.set(post, !saved); }}>
-    <Ribbon saved={saved} />{labelled && (saved ? "Saved" : "Save")}
+    <Ribbon saved={saved} height={labelled ? 24 : 32} /><span>{saved ? "Saved" : "Save"}</span>
   </button>;
 }
 

@@ -1,19 +1,22 @@
+/* The ribbon with its word on a small label, so nobody has to guess what it is for. */
 .ribbon {
   position: absolute;
   z-index: 12;
   top: -3px;
   right: 6px;
-  display: grid;
-  justify-items: center;
-  align-content: start;
-  width: 48px;
-  height: 48px;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  min-height: 44px;
+  color: var(--color-petrol);
+  font: 18px/1 var(--font-retro), monospace;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
-.ribbon svg { display: block; filter: drop-shadow(1px 2px 0 #432f1c30); }
+.ribbon svg { flex: none; filter: drop-shadow(1px 2px 0 #432f1c30); }
+.ribbon span { order: -1; margin-top: 7px; padding: 3px 7px 4px; border: 1px solid var(--color-petrol); background: #fffcf6; box-shadow: 1px 2px 0 #432f1c30; }
 .ribbon:focus-visible { outline: 2px solid var(--color-petrol); outline-offset: 2px; }
-@media (hover: hover) { .ribbon:hover svg { translate: 0 2px; } }
+@media (hover: hover) { .ribbon:hover svg { translate: 0 2px; } .ribbon:hover span { background: var(--color-petrol-tint); } }
 
 .labelled { flex: none; gap: 8px; }
 .labelled svg { width: 18px; height: 24px; }
@@ -28,9 +31,11 @@
   .ribbon[data-pop] svg, .labelled[data-pop] svg { animation: none; }
 }
 
-/* On phones a seeker's title runs up to the edge of the card. */
+/* Beside a seeker's portrait there is no room for the label, so the word goes under the ribbon. */
+:global([data-discovery-card="search"]) > .ribbon { right: 2px; flex-direction: column; align-items: center; gap: 1px; min-width: 44px; }
+:global([data-discovery-card="search"]) > .ribbon span { order: 0; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; font-size: 16px; }
 @media (max-width: 767px) {
-  :global([data-discovery-card="search"]):has(> .ribbon) :global([data-seeker-heading]) { padding-right: 34px; }
+  :global([data-discovery-card="search"]):has(> .ribbon) :global([data-seeker-heading]) { padding-right: 40px; }
 }
 
 .toast {
