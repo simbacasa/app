@@ -1594,21 +1594,18 @@ button.globeMarker:is(:hover, :active, :focus) {
 .plain, .firstScreen { display: contents; }
 .more { display: none; }
 @media (max-width: 979px) {
+  /* The card and its button stand together a little above the middle, so the globe is not far when someone goes back up. The walk then starts closer below, where nothing is drawn yet. */
   :global(.landing-page:has(#principles)) .firstScreen {
     display: grid;
-    grid-template-rows: 1fr auto;
+    grid-template-rows: 3fr auto auto 5fr;
     justify-items: center;
     min-block-size: 100vh;
     min-block-size: 100lvh;
+    margin-block-end: calc(-1 * clamp(0px, 62lvh - 18rem, 11rem));
     scroll-margin-block-start: 1px;
   }
-  :global(.landing-page:has(#principles)) .firstScreen .postcardWindow { align-self: center; }
-  :global(.landing-page:has(#principles)) .more {
-    position: sticky;
-    inset-block-end: calc(0.75rem + env(safe-area-inset-bottom, 0px));
-    display: inline-flex;
-    margin-block: 0.75rem;
-  }
+  :global(.landing-page:has(#principles)) .firstScreen .postcardWindow { grid-row: 2; }
+  :global(.landing-page:has(#principles)) .more { display: inline-flex; grid-row: 3; margin-block-start: 1.75rem; }
 }
 /* The same arrow as on the invitation's button. */
 @media (prefers-reduced-motion: no-preference) {
