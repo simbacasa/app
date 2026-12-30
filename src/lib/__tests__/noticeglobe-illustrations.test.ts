@@ -116,6 +116,8 @@ describe("Noticeglobe illustrations", () => {
       const html = renderToStaticMarkup(createElement(ExploreDaydreamCard, { place: { name: "Berlin", country: "DE" }, category, de: false }));
       expect(html).toContain("A little daydream.");
       expect(html).not.toMatch(/<a |<button|€|Berlin/);
+      // A playful price only: no figure that could pass for an amount.
+      expect(html.match(/data-daydream-price.*?<span[^>]*>([^<]+)<\/span>/)?.[1]).toMatch(/^\D+$/);
     }
   });
 });

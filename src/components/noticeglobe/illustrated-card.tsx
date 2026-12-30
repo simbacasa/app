@@ -83,8 +83,10 @@ export function IllustratedCard({ place, category, de, example }: { place: Place
 }
 
 const daydreamLines = {
-  en: { label: "A little daydream.", place: "Somewhere in your imagination", room: "Room for one lion", dates: "Whenever you close your eyes" },
-  de: { label: "Ein kleiner Tagtraum.", place: "Irgendwo in deiner Fantasie", room: "Platz für einen Löwen", dates: "Immer wenn du die Augen schließt" },
+  en: { label: "A little daydream.", place: "Somewhere in your imagination", room: "Room for one lion", dates: "Whenever you close your eyes", price: "Priceless",
+    budgets: ["Up to three hugs / month", "Up to two songs and a pancake", "All my best stories"] },
+  de: { label: "Ein kleiner Tagtraum.", place: "Irgendwo in deiner Fantasie", room: "Platz für einen Löwen", dates: "Immer wenn du die Augen schließt", price: "Unbezahlbar",
+    budgets: ["Bis zu drei Umarmungen / Monat", "Bis zu zwei Lieder und ein Pfannkuchen", "Alle meine besten Geschichten"] },
 };
 
 function DaydreamLine({ icon, children, accent = false }: { icon: React.ComponentProps<typeof ListingInfoIcon>["name"]; children: React.ReactNode; accent?: boolean }) {
@@ -93,15 +95,28 @@ function DaydreamLine({ icon, children, accent = false }: { icon: React.Componen
   </p>;
 }
 
+/** Sits where a real card shows its amount, but only ever says something playful. */
+function DaydreamPrice({ children }: { children: React.ReactNode }) {
+  return <>
+    <p data-card-slot="date-note" className="text-xs" />
+    <div data-card-slot="swap" />
+    <p data-daydream-price className="mt-1 flex min-w-0 items-start gap-1 text-sm font-semibold text-ink">
+      <ListingInfoIcon name="money" /><span className="min-w-0">{children}</span>
+    </p>
+  </>;
+}
+
 /**
  * The invented card between real ones on Explore. It borrows the layout of
  * HomeRow and PersonRow, so the photo frame, title and sticker line up, but it
- * never shows a real place, date, price, link or contact button.
+ * never shows a real place, date, amount, link or contact button.
  */
 export function ExploreDaydreamCard({ place, category, de }: { place: Place; category: Category; de: boolean }) {
   const { title, caption, art, from, host } = illustratedScene(place, category, de);
   const lines = daydreamLines[de ? "de" : "en"];
   const lang = de ? "de" : "en";
+  // Every lion keeps its own budget.
+  const budget = lines.budgets[Number(String(art).match(/\d+/)?.[0] ?? 0) % lines.budgets.length];
   if (category === "search") return <article lang={lang} data-discovery-card="search" data-illustrated-card
     className={`${profileStickerFrame} relative !pb-2 sm:!pb-2`}>
     <div className="px-2 pt-2">
@@ -116,6 +131,7 @@ export function ExploreDaydreamCard({ place, category, de }: { place: Place; cat
         <DaydreamLine icon="preferences">{caption}</DaydreamLine>
         <DaydreamLine icon="dates" accent>{lines.dates}</DaydreamLine>
       </div>
+      <DaydreamPrice>{budget}</DaydreamPrice>
       <p className="mt-1 text-sm italic text-petrol">{lines.label}</p>
     </div>
   </article>;
@@ -136,8 +152,9 @@ export function ExploreDaydreamCard({ place, category, de }: { place: Place; cat
         <DaydreamLine icon="location">{lines.place}</DaydreamLine>
         <DaydreamLine icon="armchair">{caption}</DaydreamLine>
         <DaydreamLine icon="capacity">{lines.room}</DaydreamLine>
-        <DaydreamLine icon="dates" accent>{lines.dates}</DaydreamLine>
       </div>
+      <div className="mt-1"><DaydreamLine icon="dates" accent>{lines.dates}</DaydreamLine></div>
+      <DaydreamPrice>{lines.price}</DaydreamPrice>
     </div>
     <div data-offer-footer className="mt-3 pb-2 pt-2">
       <div data-card-contact className="flex min-w-0 flex-col items-center gap-3 text-center">
