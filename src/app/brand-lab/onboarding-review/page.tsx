@@ -15,6 +15,7 @@ import { RetroError } from "@/components/v6/retro-error";
 import { CommunityActivationActions, CommunityActivationWindow } from "@/components/community-activation-window";
 import { MembershipPicker } from "@/components/membership-picker";
 import { MembershipCelebration } from "@/components/v6/membership-celebration";
+import { MembershipConfirming } from "@/components/membership-confirming";
 import { membershipCopy } from "@/lib/membership-copy";
 import { JoiningPaymentStatus } from "@/components/joining-payment-status";
 import { JoiningCheckoutForm, JoiningContributionIntro } from "@/components/joining-checkout-form";
@@ -32,6 +33,7 @@ const states = {
   "joining-processing": ["Joining payment pending", "Beitrittszahlung ausstehend"],
   "annual-selection": ["Annual membership selection", "Jahresmitgliedschaft auswählen"],
   "annual-processing": ["Annual payment pending", "Jahreszahlung ausstehend"],
+  "annual-processing-late": ["Annual payment pending for a while", "Jahreszahlung länger ausstehend"],
   "annual-confirmed": ["Annual membership confirmed", "Jahresmitgliedschaft bestätigt"],
   "profile-active": ["Account activation", "Kontoaktivierung"],
   "pending-confirmed": ["Email confirmed · review pending", "E-Mail bestätigt · Prüfung läuft"],
@@ -82,10 +84,7 @@ export default async function OnboardingReview({ searchParams }: {
         <h2 className="v6-h2">{de ? "Wähle deinen Roar." : "Choose your roar."}</h2>
         <MembershipPicker editorial locale={lang} taxNote={de ? "Alle Beträge enthalten die jeweils geltende Mehrwertsteuer." : "All amounts include applicable VAT."} />
       </section> :
-      state === "annual-processing" ? <section className="onboarding-panel onboarding-centred space-y-3 text-center">
-        <h1 className="v6-h1">{de ? "Deine Mitgliedschaft" : "Your membership"}</h1>
-        <p role="status">{membershipCopy[lang].processing}</p>
-      </section> :
+      state === "annual-processing" || state === "annual-processing-late" ? <MembershipConfirming key={state} locale={lang} startLate={state === "annual-processing-late"} /> :
       state === "annual-confirmed" ? <MembershipCelebration onboarding locale={lang} periodEnd={new Date("2027-12-25T12:00:00Z")} cents={2000} /> :
       state === "free-activation" || state === "paid-activation" || state === "joining-processing" || state === "profile-active" ?
         <CommunityActivationWindow de={de} active={state === "profile-active"} centred={state === "profile-active" || state === "joining-processing"}>

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { personalMembership, personalMembershipLabel } from "../personal-membership";
+import { awaitingFirstPayment, personalMembership, personalMembershipLabel } from "../personal-membership";
 import { chargingHasStarted, chargingStartDay } from "../publishing-rights";
 
 const now = new Date("2026-12-12T12:00:00Z");
@@ -40,4 +40,16 @@ it("uses the configured launch boundary", () => {
   const end = chargingStartDay({ CHARGING_STARTS: "2027-01-23" });
   expect(chargingHasStarted(now, end)).toBe(false);
   expect(chargingHasStarted(new Date("2027-01-23T12:00:00Z"), end)).toBe(true);
+});
+
+it("waits for the first payment after checkout and stops once it is recorded or the checkout failed", () => {
+  const started = { ...billing, checkoutId: "cs_fixture", subscriptionId: null, status: "pending" };
+  expect(awaitingFirstPayment(started, [], now)).toBe(true);
+  const reported = { ...started, subscriptionId: "sub_fixture", status: "active" };
+  expect(awaitingFirstPayment(reported, [], now)).toBe(true);
+  const recorded = { ...payment, externalRef: "renewal:sub_fixture:in_fixture" };
+  expect(awaitingFirstPayment(reported, [recorded], now)).toBe(false);
+  expect(awaitingFirstPayment(reported, [recorded], next)).toBe(false);
+  expect(awaitingFirstPayment({ ...reported, status: "incomplete_expired" }, [], now)).toBe(false);
+  expect(awaitingFirstPayment(null, [], now)).toBe(false);
 });

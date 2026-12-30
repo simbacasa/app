@@ -22,6 +22,15 @@ export function personalMembership(billing: Billing, payments: Payments, now: Da
   return { current, paidHistory, failed, billingActive, paidCents, ends };
 }
 
+/** Back from checkout, and the first payment of this membership hasn't been recorded yet. */
+export function awaitingFirstPayment(billing: Billing, payments: Payments, now: Date) {
+  if (!billing?.checkoutId || payments.some(p => p.startsAt <= now && p.endsAt > now)) return false;
+  if (!billing.subscriptionId) return billing.status === "pending";
+  // Stripe can report the membership as active a moment before the payment itself arrives.
+  return ["active", "incomplete"].includes(billing.status)
+    && !payments.some(p => p.externalRef?.startsWith(`renewal:${billing.subscriptionId}:`));
+}
+
 export function personalMembershipLabel(state: ReturnType<typeof personalMembership>, billing: Billing,
   admitted: boolean, locale: MembershipLocale) {
   const de = locale === "de";

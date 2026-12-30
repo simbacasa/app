@@ -48,8 +48,7 @@ export async function PersonalMembership({ user, billing, payments, locale, chec
   const withdrawalPending = Boolean(billing?.subscriptionId && !billingPreview && billing.status !== "withdrawn"
     && await hasPendingWithdrawal(user.id, billing.subscriptionId));
   const scheduled = billing?.subscriptionId && !billingPreview ? await scheduledMembershipChange(user.id).catch(() => undefined) : undefined;
-  const processing = (checkout === "returned" && !current && !billingActive) ||
-    Boolean(billing?.checkoutId && !billing.subscriptionId && billing.status === "pending") ||
+  const processing = Boolean(billing?.checkoutId && !billing.subscriptionId && billing.status === "pending") ||
     Boolean(billing?.subscriptionId && !billingActive && !["active", "canceled", "withdrawn", "incomplete_expired"].includes(billing.status));
   const lastPaidEnd = paidHistory.find(period => period.endsAt <= now)?.endsAt;
   const graceEndsAt = lastPaidEnd && new Date(lastPaidEnd.getTime() + LISTING_GRACE_DAYS * 86_400_000);

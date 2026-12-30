@@ -11,8 +11,9 @@ import { membershipCopy, membershipLocale } from "@/lib/membership-copy";
 import { redirect } from "next/navigation";
 import { readContractConfirmation } from "@/lib/membership-contract-email";
 import { syncBillingEmail } from "@/lib/membership-renewal";
-import { loadPersonalMembership, personalMembership } from "@/lib/personal-membership";
+import { awaitingFirstPayment, loadPersonalMembership, personalMembership } from "@/lib/personal-membership";
 import { PersonalMembership } from "@/components/personal-membership";
+import { MembershipConfirming } from "@/components/membership-confirming";
 import { WindowTitleBar } from "@/components/v6/window-title-bar";
 import { ReturnToPublishingDraft } from "@/components/return-to-publishing-draft";
 import { supportPreviewEnabled } from "@/lib/support-preview";
@@ -105,6 +106,9 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
       </div>
     </div>;
   }
+  if (viewer && checkout === "returned" && awaitingFirstPayment(billing, payments, now)) {
+    return <MembershipConfirming locale={locale} email={viewer.accountEmail} />;
+  }
   const justPaid = viewer && paid && isStripeConfigured()
     ? payments.find(period => period.externalRef === paid && period.endsAt > now) : null;
   if (justPaid) {
@@ -115,7 +119,7 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
   const { current, paidHistory } = personalMembership(billing, payments, now);
   const hasSubscription = billing?.subscriptionId && !["canceled", "incomplete_expired", "withdrawn"].includes(billing.status);
   const endsAt = !hasSubscription && !current ? payments.find(period => period.endsAt > now)?.endsAt : null;
-  if (viewer && (!available || hasSubscription || current || endsAt || checkout === "returned")) {
+  if (viewer && (!available || hasSubscription || current || endsAt)) {
     const checkoutReturned = checkout === "returned";
     const title = de ? "Deine Mitgliedschaft" : "Your membership";
     return <div data-onboarding-payment={checkoutReturned || undefined}
