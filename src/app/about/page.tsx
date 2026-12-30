@@ -5,7 +5,6 @@ import { onboardingReady } from "@/lib/onboarding-progress";
 import { currentUser } from "@/lib/session";
 import Link from "next/link";
 import Image from "next/image";
-import { LionSeal } from "@/components/v6/lion-seal";
 import { freeLaunchWeeksText } from "@/lib/launch-copy";
 import { ANNUAL_CONTRIBUTION_EUROS } from "@/lib/membership-contribution";
 
@@ -68,6 +67,7 @@ export default async function AboutPage() {
             <div className={`mt-6 max-w-[55ch] space-y-3 ${editorialBody}`}>
               <p>SimbaCasa began with a simple idea: what if finding a home could happen through a community rather than an anonymous marketplace?</p>
               <p>What started as a small chat group in Berlin has grown to over 17,000 members, sharing their homes and helping each other find one.</p>
+              <p>Like lions in a pride, we look out for one another.</p>
             </div>
           </div>
           {/* On phones the drawing opens the page. It is small enough for the title and first lines to fit below it. */}
@@ -77,16 +77,6 @@ export default async function AboutPage() {
               alt="Friends sharing a meal by an open window overlooking hills."
               className="h-auto w-full" loading="eager" />
           </figure>
-        </section>
-
-        <section aria-labelledby="about-spirit" className="flex items-center gap-4 bg-[#f3e7c7] px-5 py-5 sm:gap-8 sm:px-7 sm:py-7 lg:gap-12 lg:px-10">
-          <LionSeal size={152} label="The SimbaCasa lion" className="!size-20 shrink-0 sm:!size-32 lg:!size-40" />
-          <div>
-            <h2 id="about-spirit" className="v6-h1 text-balance text-petrol">The spirit of SimbaCasa.</h2>
-            <div className={`mt-6 max-w-prose space-y-3 ${editorialBody}`}>
-              <p>Lions live in prides and look out for one another. The sun rays in our lion's mane stand for the warmth of a home.</p>
-            </div>
-          </div>
         </section>
 
         <section id="trust" aria-labelledby="about-trust" className="scroll-mt-6">
