@@ -13,6 +13,7 @@ import { HomePicker, type Choice } from "./member-picker";
 import { datesReady, StayDateFields } from "./stay-date-fields";
 import { claimNote } from "@/lib/stay-claim-copy";
 import { RetroDialog } from "./v6/retro-dialog";
+import { PostMenu } from "./post-menu";
 import { RetroError } from "./v6/retro-error";
 import { connectionCopy, type ConnectionLanguage } from "@/lib/connection-copy";
 
@@ -83,6 +84,8 @@ export function RequestActions({ id, share, from, management = false, status, da
   const actionsClass = management || share ? "flex flex-wrap gap-2" : "btn-row";
   const editLink = <PostEditLink href={postEditorHref(`/requests/${id}`, from, management ? "posts" : "detail", language === "de")} className="btn btn-secondary">{management ? "Edit post" : "Edit"}</PostEditLink>;
 
+  const foundLabel = language === "de" ? "Ich habe ein Zuhause gefunden" : "I've found a home";
+
   const refusal = failure && <PutBackRefusal kind="search" failure={failure} linkToPosts={!management} className="mt-2" />;
   const restore = coveredPeriods.length > 0 && <div className="space-y-2 py-2">
     {coveredPeriods.map(period => (
@@ -111,10 +114,13 @@ export function RequestActions({ id, share, from, management = false, status, da
         <div className={actionsClass}>
           {editLink}
           {share}
-          <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => updateStatus({ status: "paused" })}>Pause search</button>
-          <button type="button" onClick={() => setConfirming(true)} className={management ? "btn btn-butter" : "btn btn-primary"}>
-            {language === "de" ? "Ich habe ein Zuhause gefunden" : "I've found a home"}
-          </button>
+          {management ? <PostMenu title="Your search" disabled={busy} actions={[
+            { label: foundLabel, detail: "Tell us whose home it is.", onChoose: () => setConfirming(true) },
+            { label: "Pause search", detail: "Hide it until you put it back up.", onChoose: () => void updateStatus({ status: "paused" }) },
+          ]} /> : <>
+            <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => updateStatus({ status: "paused" })}>Pause search</button>
+            <button type="button" onClick={() => setConfirming(true)} className="btn btn-primary">{foundLabel}</button>
+          </>}
         </div>
         {!coveredPeriods.length && !confirming && refusal}
         {confirming && (

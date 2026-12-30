@@ -1,32 +1,31 @@
 "use client";
 
-import { useRef } from "react";
+import type { ReactNode } from "react";
+import { ChoiceButtons } from "./choice-buttons";
 import { SearchFilter } from "@/components/v6/search-filter";
 import { AccordionSummary } from "@/components/v6/accordion-summary";
 
-import { amenityLabels, type HomeAmenity, type PropertyDetails } from "@/lib/property-details";
+import { amenityLabels, furnishingOptions, type PropertyDetails } from "@/lib/property-details";
 
 import { filterableAmenities } from "@/lib/explore-filters";
 
-export function PropertyDetailsFields({ details, onChange, legacy }: {
+export function PropertyDetailsFields({ details, onChange, legacy, moreAnswers, children }: {
   details: PropertyDetails;
   onChange: (details: PropertyDetails) => void;
   legacy: boolean;
+  /** How many of the questions in children are answered. */
+  moreAnswers: number;
+  children: ReactNode;
 }) {
-  const previousFurnishing = useRef<Exclude<PropertyDetails["furnishing"], "Furnished">>(null);
-
-  function setAmenity(amenity: HomeAmenity, state: boolean | null) {
-    const amenities = details.amenities.filter(item => item !== amenity);
-    onChange({
-      ...details,
-      amenities: state === true ? [...amenities, amenity] : amenities,
-      featureFlags: { ...details.featureFlags, [amenity]: state },
-    });
+  function setAmenity(amenity: PropertyDetails["amenities"][number], offered: boolean) {
+    const others = details.amenities.filter(item => item !== amenity);
+    // The ticked list is the whole answer, so older per-feature answers go.
+    onChange({ ...details, amenities: offered ? [...others, amenity] : others, featureFlags: undefined });
   }
 
   return (
     <details>
-      <AccordionSummary count={details.amenities.length + Number(details.furnishing === "Furnished")}>Home details</AccordionSummary>
+      <AccordionSummary count={details.amenities.length + Number(Boolean(details.furnishing)) + moreAnswers}>Home details</AccordionSummary>
       <div className="mt-2 grid gap-3 sm:grid-cols-2">
         {legacy && <>
         <label>
@@ -49,57 +48,29 @@ export function PropertyDetailsFields({ details, onChange, legacy }: {
         </>}
       </div>
       <fieldset className="mt-3">
-        <legend className="sr-only">Home details</legend>
-        <p className="text-sm text-ink-muted">Select everything your home offers.</p>
-        <div className="mt-2 grid grid-cols-2 gap-2">
-          <SearchFilter label="Furnished" checked={details.furnishing === "Furnished"} onChange={checked => {
-            if (checked && details.furnishing !== "Furnished") previousFurnishing.current = details.furnishing;
-            onChange({ ...details, furnishing: checked ? "Furnished" : previousFurnishing.current });
-          }} />
+        <legend className="label">Is it furnished?</legend>
+        <ChoiceButtons label="Is it furnished?" value={details.furnishing}
+          options={furnishingOptions.map(option => ({ value: option, label: option }))}
+          onChange={option => onChange({ ...details, furnishing: details.furnishing === option ? null : option })} />
+      </fieldset>
+      <fieldset className="mt-4">
+        <legend className="label">What does your home offer?</legend>
+        <div className="grid grid-cols-2 gap-2">
           {filterableAmenities.map(amenity => (
-            <SearchFilter key={amenity} label={amenityLabels[amenity]}
-              checked={details.featureFlags?.[amenity] ?? details.amenities.includes(amenity)}
-              onChange={checked => setAmenity(amenity, checked ? true : null)} />
+            <SearchFilter key={amenity} label={amenityLabels[amenity]} checked={details.amenities.includes(amenity)}
+              onChange={checked => setAmenity(amenity, checked)} />
           ))}
           {legacy && (Object.keys(amenityLabels) as (keyof typeof amenityLabels)[])
             .filter(amenity => !filterableAmenities.some(key => key === amenity)).map((amenity) => (
               <label key={amenity} className="flex min-h-11 items-center gap-2 text-sm">
-                <input type="checkbox" checked={details.amenities.includes(amenity)} onChange={(event) => onChange({
-                  ...details,
-                  amenities: event.target.checked ? [...details.amenities, amenity] : details.amenities.filter((item) => item !== amenity),
-                })} />
+                <input type="checkbox" checked={details.amenities.includes(amenity)}
+                  onChange={(event) => setAmenity(amenity, event.target.checked)} />
                 {amenityLabels[amenity]}
               </label>
             ))}
         </div>
       </fieldset>
-      <details className="mt-3">
-        <AccordionSummary>Furnishing and unavailable features</AccordionSummary>
-        <div className="mt-2 space-y-3">
-          <label className="block">
-            <span className="label">Furnishing</span>
-            <select className="field" value={details.furnishing ?? ""}
-              onChange={event => {
-                const furnishing = (event.target.value || null) as PropertyDetails["furnishing"];
-                if (furnishing !== "Furnished") previousFurnishing.current = furnishing;
-                onChange({ ...details, furnishing });
-              }}>
-              <option value="">Unspecified</option>
-              <option>Furnished</option><option>Partly furnished</option><option>Unfurnished</option>
-            </select>
-          </label>
-          <fieldset>
-            <legend className="text-sm font-medium">Confirm features your home does not offer</legend>
-            <div className="mt-2 grid grid-cols-2 gap-2">
-              {filterableAmenities.map(amenity => (
-                <SearchFilter key={amenity} label={amenityLabels[amenity]}
-                  checked={details.featureFlags?.[amenity] === false}
-                  onChange={checked => setAmenity(amenity, checked ? false : null)} />
-              ))}
-            </div>
-          </fieldset>
-        </div>
-      </details>
+      {children}
     </details>
   );
 }

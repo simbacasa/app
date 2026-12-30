@@ -42,7 +42,7 @@ import { boxAround } from "@/lib/geo";
 import type { HousingRequest } from "@/lib/requests";
 import { REQUEST_NOTE_MAX } from "@/lib/request-rules";
 import { areasFor, normaliseNeighbourhoods } from "@/lib/areas";
-import { budgetCurrencies, currencyFor, currencyOptions, currencySymbol, namesOtherCurrency, supportedCurrencies } from "@/lib/currency";
+import { budgetCurrencies, currencyFor, currencyOptions, namesOtherCurrency, supportedCurrencies } from "@/lib/currency";
 import type { PlaceSuggestion } from "@/lib/geo";
 import type { PostPrefill } from "@/lib/post-prefill";
 import { usePublishingExtraction } from "./use-publishing-extraction";
@@ -53,6 +53,7 @@ import { PlaceInput } from "./place-input";
 import { formatRange } from "@/lib/dates";
 import { PeopleCounter } from "./people-counter";
 import { EditPostActions } from "./edit-post-actions";
+import { ChoiceButtons } from "./choice-buttons";
 import { SwapQuestion } from "./swap-question";
 import { PublishingSection as Section } from "./publishing-section";
 import { formatRate } from "@/lib/pricing";
@@ -111,6 +112,8 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
   const [duration, setDuration] = useState<FlexibleDuration>(e?.flexibleDuration ?? {
     unit: "month", desired: 0, minimum: null, maximum: null,
   });
+  const [showStayLimits, setShowStayLimits] = useState(false);
+  const stayLimitsShown = showStayLimits || duration.minimum !== null || duration.maximum !== null;
   const [datesFlexible, setDatesFlexible] = useState(e?.flexibleDuration ? false : e?.datesFlexible ?? false);
   const [place, setPlace] = useState<PlaceSuggestion | null>(e ? {
     name: e.city, label: e.city, country: e.country, lat: e.cityLat, lng: e.cityLng,
@@ -240,7 +243,6 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
     ...(e?.currency ? [e.currency] : []),
     ...(selectedCurrency ? [selectedCurrency] : []),
   ]);
-  const symbol = currencySymbol(currency);
 
   const [draftRestored, setDraftRestored] = useState(false);
   const [changesRestored, setChangesRestored] = useState(false);
@@ -497,16 +499,13 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
       </Section>
 
       <Section title={de ? "Wann" : "When"}>
-        <fieldset className="grid grid-cols-2 gap-x-3 gap-y-1 sm:flex sm:flex-wrap sm:gap-4">
-          <legend className="sr-only">Availability mode</legend>
-          <label className="inline-flex min-h-9 items-center gap-2 text-sm"><input type="radio" name="availabilityMode" checked={!flexibleMode && !openEnded} onChange={() => { setOpenEnded(false); setFlexibleMode(false); }} /> Specific dates</label>
-          <label className="inline-flex min-h-9 items-center gap-2 text-sm"><input type="radio" name="availabilityMode" checked={flexibleMode} onChange={() => { setOpenEnded(false); setFlexibleMode(true); }} /> Flexible dates</label>
-          <label className="col-span-2 inline-flex min-h-9 items-center gap-2 text-sm"><input type="radio" name="availabilityMode" checked={openEnded} onChange={() => {
-            setOpenEnded(true);
-            setFlexibleMode(false);
-            if (budgetPeriod === "total") setBudgetPeriod("month");
-          }} /> No fixed move-out date</label>
-        </fieldset>
+        <ChoiceButtons label="Dates" value={openEnded ? "open" : flexibleMode ? "flexible" : "fixed"}
+          options={[{ value: "fixed", label: "Fixed dates" }, { value: "flexible", label: "Flexible dates" }, { value: "open", label: "No end date" }]}
+          onChange={next => {
+            setOpenEnded(next === "open");
+            setFlexibleMode(next === "flexible");
+            if (next === "open" && budgetPeriod === "total") setBudgetPeriod("month");
+          }} />
         {confirmDates && <ConfirmDraftDates onConfirm={() => setDatesToConfirm(null)} />}
         {openEnded ? <div className="space-y-3">
           <label className="label block">{datesFlexible ? "Earliest move-in date" : "Move-in date"}
@@ -520,15 +519,22 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="label min-w-0">Earliest move-in date<input id="checkIn" type="date" className="field min-w-0" min={e ? undefined : today} value={checkIn} onChange={event => setCheckIn(event.target.value)} required /></label>
             <label className="label min-w-0">Latest move-out date<input id="checkOut" type="date" className="field min-w-0" min={checkIn || today} value={checkOut} onChange={event => setCheckOut(event.target.value)} required /></label>
-            <label className="label min-w-0">Desired stay<input id="flexible-desired" type="number" min="1" step="1" className="field min-w-0" value={duration.desired || ""} onChange={event => setDuration({ ...duration, desired: Number(event.target.value) })} required /></label>
-            <RetroDropdown label="Duration unit" value={duration.unit} onChange={unit => setDuration({ ...duration, unit: unit as FlexibleDuration["unit"] })}
-              options={[{ value: "night", label: "Nights" }, { value: "week", label: "Weeks" }, { value: "month", label: "Months" }]} />
-            <label className="label min-w-0">Minimum stay (optional)<input type="number" min="1" step="1" className="field min-w-0" value={duration.minimum ?? ""} onChange={event => setDuration({ ...duration, minimum: event.target.value ? Number(event.target.value) : null })} /></label>
-            <label className="label min-w-0">Maximum stay (optional)<input type="number" min="1" step="1" className="field min-w-0" value={duration.maximum ?? ""} onChange={event => setDuration({ ...duration, maximum: event.target.value ? Number(event.target.value) : null })} /></label>
+            <div className="sm:col-span-2">
+              <label className="label" htmlFor="flexible-desired">How long would you like to stay?</label>
+              <div className="grid grid-cols-2 gap-2">
+                <input id="flexible-desired" type="number" min="1" step="1" className="field min-w-0" value={duration.desired || ""} onChange={event => setDuration({ ...duration, desired: Number(event.target.value) })} required />
+                <RetroDropdown label="Nights, weeks or months" value={duration.unit} onChange={unit => setDuration({ ...duration, unit: unit as FlexibleDuration["unit"] })}
+                  options={[{ value: "night", label: "Nights" }, { value: "week", label: "Weeks" }, { value: "month", label: "Months" }]} />
+              </div>
+            </div>
+            {stayLimitsShown ? <>
+              <label className="label min-w-0">Shortest stay (optional)<input type="number" min="1" step="1" className="field min-w-0" value={duration.minimum ?? ""} onChange={event => setDuration({ ...duration, minimum: event.target.value ? Number(event.target.value) : null })} /></label>
+              <label className="label min-w-0">Longest stay (optional)<input type="number" min="1" step="1" className="field min-w-0" value={duration.maximum ?? ""} onChange={event => setDuration({ ...duration, maximum: event.target.value ? Number(event.target.value) : null })} /></label>
+            </> : <button type="button" className="v6-link min-h-11 justify-self-start" onClick={() => setShowStayLimits(true)}>+ Shorter or longer is fine too</button>}
           </div>
           {durationInvalid && duration.desired > 0 && <p className="text-sm text-ink-muted">Check that your desired stay fits between these dates and falls within your minimum and maximum.</p>}
         </> : <>
-        <AvailabilityPeriod specificOnly period={{ start: checkIn, end: checkOut }} min={e ? undefined : today} de={de}
+        <AvailabilityPeriod period={{ start: checkIn, end: checkOut }} min={e ? undefined : today} de={de}
           startId="checkIn" endId="checkOut" startHint={hint("checkIn")} endHint={hint("checkOut")}
           onChange={({ start, end }) => { setCheckIn(start); setCheckOut(end); }} />
         {invalidDates && <RetroError title={de ? "Daten prüfen" : "Check your dates"}>
@@ -537,7 +543,7 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
         {extraPeriods.map((period, index) => (
           <fieldset key={periodKeys[index] ?? String(index)} className="space-y-2 border-t border-line pt-3">
             <legend className="label">{de ? "Zeitraum" : "Period"} {index + 2}</legend>
-            <AvailabilityPeriod specificOnly period={period} de={de} min={e ? undefined : today}
+            <AvailabilityPeriod period={period} de={de} min={e ? undefined : today}
               startId={`publishing-period-${index}-start`} endId={`publishing-period-${index}-end`}
               onChange={value => setExtraPeriods(periods => periods.map((item, i) => i === index ? value : item))} />
             <button type="button" className="v6-link min-h-11" onClick={() => {
@@ -546,7 +552,7 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
             }}>{de ? "Zeitraum entfernen" : "Remove period"}</button>
           </fieldset>
         ))}
-        <Check checked={datesFlexible} onChange={setDatesFlexible} label={de ? "Flexibler Einzug" : "Flexible move-in"} />
+        <Check checked={datesFlexible} onChange={setDatesFlexible} label={de ? "Flexibler Einzug" : "My move-in date is flexible"} />
         <button type="button" className="v6-link min-h-11" disabled={!checkIn || !checkOut || invalidDates || extraPeriods.length >= 23}
           onClick={() => {
             setPeriodKeys([...extraPeriods.map((_, i) => periodKeys[i] ?? String(i)), crypto.randomUUID()]);
@@ -575,6 +581,15 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
           </div>
         </div>
 
+        <div className="space-y-3">
+          <Check checked={withPets} onChange={setWithPets} label="Coming with a pet" />
+          {/* Only once a city in Germany is picked: Anmeldung is German. */}
+          {place?.country === "DE" && (
+            <Check checked={needsAnmeldung} onChange={setNeedsAnmeldung} label={de ? "Ich benötige eine Anmeldung" : "I need address registration"} />
+          )}
+          <Check checked={flintaOnly} onChange={setFlintaOnly} label="Only FLINTA housing" />
+        </div>
+
         <SwapQuestion checked={offerSwap} onChange={setOfferSwap} de={de}>
         {ownPlaces.length > 0 ? (
           <div>
@@ -597,14 +612,11 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
         </SwapQuestion>
       </Section>
 
-      <Section title="Budget" hint={`Optional. The most you'd pay, in ${currency}.`}>
+      <Section title="Budget" hint="Optional. The most you'd pay.">
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
-          <div className="relative col-span-2 sm:col-span-1">
-            <input id="publishing-budget" suppressHydrationWarning type="number" min={0} step="0.01" className="field pr-12" value={budget}
-                   placeholder="Any" onChange={(e) => { setBudget(e.target.value); setReviewBudgetCurrency(false); }}
-                   aria-label={`Maximum budget in ${currency}`} />
-            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-ink-faint">{symbol}</span>
-          </div>
+          <input id="publishing-budget" suppressHydrationWarning type="number" min={0} step="0.01" className="field col-span-2 sm:col-span-1" value={budget}
+                 placeholder="Any" onChange={(e) => { setBudget(e.target.value); setReviewBudgetCurrency(false); }}
+                 aria-label={`Maximum budget in ${currency}`} />
           <RetroDropdown label="Budget currency" value={currency} options={availableCurrencies} onChange={value => {
             if (value === currency) return;
             if (budget.trim()) {
@@ -621,33 +633,12 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
       </Section>
 
       <details>
-        <AccordionSummary count={preferredAmenities.length}>Amenities</AccordionSummary>
+        <AccordionSummary count={preferredAmenities.length}>What would be nice to have?</AccordionSummary>
         <div className="mt-2 grid grid-cols-2 gap-2">
           {retainedHomeFeatures.map(key => <SearchFilter key={key} label={amenityLabels[key]} checked={preferredAmenities.includes(key)}
             onChange={checked => setPreferredAmenities(values => checked ? [...values, key] : values.filter(value => value !== key))} />)}
         </div>
       </details>
-
-      <details>
-        <AccordionSummary>Good to know</AccordionSummary>
-        <div className="space-y-4 pt-2">
-        <div className="space-y-3">
-          <Check checked={withPets} onChange={setWithPets} label="Coming with a pet" />
-          {/* Only once a city in Germany is picked: Anmeldung is German. */}
-          {place?.country === "DE" && (
-            <Check checked={needsAnmeldung} onChange={setNeedsAnmeldung} label={de ? "Ich benötige eine Anmeldung" : "I need address registration"} />
-          )}
-          <Check checked={flintaOnly} onChange={setFlintaOnly} label="Only FLINTA housing" />
-        </div>
-
-        </div>
-      </details>
-
-      {searchAlerts && <Section title="Search alerts">
-        <div>{searchAlerts.membership
-          ? <SearchAlertFields id="search-alert" options={searchAlerts} value={alert} onStatus={setAlertStatus} onChange={setAlert} />
-          : <SearchAlertInvitation paused={alert.mode !== "off"} onStatus={setAlertStatus} />}</div>
-      </Section>}
 
       <Section title="About your stay"
                hint="Optional. Tell members what brings you here or what would make a home work for you. Your profile already introduces you.">
@@ -658,6 +649,12 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
           <p className="mt-1.5 text-xs text-ink-faint text-right tabular-nums">{note.length}/{REQUEST_NOTE_MAX}</p>
         </div>
       </Section>
+
+      {searchAlerts && <Section title="Search alerts">
+        <div>{searchAlerts.membership
+          ? <SearchAlertFields id="search-alert" options={searchAlerts} value={alert} onStatus={setAlertStatus} onChange={setAlert} />
+          : <SearchAlertInvitation paused={alert.mode !== "off"} onStatus={setAlertStatus} />}</div>
+      </Section>}
 
       </div>
 

@@ -34,6 +34,7 @@ import { flushSync } from "react-dom";
 import { homeOfferConfirmationsCopy } from "@/lib/home-offer-confirmations";
 import { clearPublishingDraft, readPublishingDraft, savePublishingDraft } from "@/lib/membership-draft";
 import { useRouter, useSearchParams } from "next/navigation";
+import { ChoiceButtons } from "./choice-buttons";
 import { PropertyDetailsFields } from "./property-details-fields";
 import { amenityLabels, coverPosition, emptyPropertyDetails, type PropertyDetails } from "@/lib/property-details";
 import { AvailabilityEditor } from "./availability-editor";
@@ -138,7 +139,6 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
   const currency = existing?.currency ?? currencyFor(country);
   const [currencyReview, setCurrencyReview] = useState(false);
   const symbol = currencySymbol(currency);
-  const currencyName = symbol === currency ? currency : `${currency} (${symbol})`;
   const [petsAllowed, setPetsAllowed] = useState(existing?.petsAllowed ?? false);
   const [propertyDetails, setPropertyDetails] = useState(existing?.propertyDetails ?? emptyPropertyDetails);
   const [utilityStatus, setUtilityStatus] = useState<UtilityStatus | null>(readUtilityStatus(existing?.utilityStatus, existing?.utilitiesIncluded));
@@ -193,6 +193,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
         ? [priceNight, priceWeek, priceMonth][index] : eur(rate))] : null;
     if (rates) apply("rates", rates, ([fixed, nightly, weekly, monthly]) => {
       setFixedStay(fixed); setPriceNight(nightly); setPriceWeek(weekly); setPriceMonth(monthly);
+      setRentUnit(null);
     });
     apply("propertyDetails", {
       ...propertyDetails,
@@ -205,8 +206,8 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
       registrationByArrangement: d.propertyDetails.registrationByArrangement ?? (d.anmeldung === null ? propertyDetails.registrationByArrangement : undefined),
       floor: d.propertyDetails.floor ?? propertyDetails.floor,
       sharedLiving: d.propertyDetails.sharedLiving ?? propertyDetails.sharedLiving,
-      amenities: [...new Set([...propertyDetails.amenities, ...d.propertyDetails.amenities])].filter(key =>
-        key === "accessibleEntrance" || propertyDetails.featureFlags?.[key] !== false),
+      amenities: [...new Set([...propertyDetails.amenities, ...d.propertyDetails.amenities])],
+      featureFlags: undefined,
     }, setPropertyDetails);
     const extractedUtilities = readUtilityStatus(d.utilityStatus, d.utilitiesIncluded);
     if (extractedUtilities) apply("utilityStatus", extractedUtilities, setUtilityStatus);
@@ -244,7 +245,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
       setOpenEnded(true);
       setOpenStart(d.openEnded.start ?? "");
       setFixedStay("");
-      setRentUnit("month");
+      if (rentUnit === "total") setRentUnit(null);
     }
     if (d.periods.length) apply("availabilityPeriods", d.periods, setAvailabilityPeriods);
     setDatesToConfirm(d.datesToConfirm ? JSON.stringify(d.openEnded ? d.openEnded.start : d.periods) : null);
@@ -263,7 +264,8 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
   // The fields stay mounted while previewing, so Back keeps everything.
   const flow = !existing;
   const [pagePreview, setPreview] = useState(false);
-  const [rentUnit, setRentUnit] = useState<"night" | "week" | "month" | "total">("month");
+  /** The unit the member picked for the main rent. Until then it follows the rent already filled in. */
+  const [rentUnit, setRentUnit] = useState<"night" | "week" | "month" | "total" | null>(null);
   const [showOtherRates, setShowOtherRates] = useState(false);
   const [methodChosen, setMethodChosen] = useState(false);
   const [sourceText, setSourceText] = useState("");
@@ -337,7 +339,10 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
       const restored = typeof values.showStayLimits === "boolean" ? values.showStayLimits : Boolean(values.minNights || values.maxNights);
       setShowStayLimits(restored);
     }
-    if (values.rentUnit === "night" || values.rentUnit === "week" || values.rentUnit === "month" || values.rentUnit === "total") setRentUnit(values.rentUnit);
+    if (values.rentUnit === "night" || values.rentUnit === "week" || values.rentUnit === "month" || values.rentUnit === "total") {
+      const rents = { night: values.priceNight, week: values.priceWeek, month: values.priceMonth, total: values.fixedStay };
+      if (rents[values.rentUnit] || !Object.values(rents).some(Boolean)) setRentUnit(values.rentUnit);
+    }
     if (typeof values.cityHint === "string") setCityHint(values.cityHint);
     if ("photoKeys" in values) setPhotoKeys(values.photoKeys as typeof photoKeys);
     if (typeof values.openEnded === "boolean") setOpenEnded(values.openEnded);
@@ -583,10 +588,14 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
     { unit: "night", label: "Per night", value: priceNight, update: setPriceNight },
     { unit: "week", label: "Per week", value: priceWeek, update: setPriceWeek },
     { unit: "month", label: "Per month", value: priceMonth, update: setPriceMonth },
-    { unit: "total", label: "Total for one continuous period", value: fixedStay, update: setFixedStay },
+    { unit: "total", label: "Total stay", value: fixedStay, update: setFixedStay },
   ] as const;
   const availableRateFields = openEnded ? rateFields.filter(rate => rate.unit !== "total") : rateFields;
-  const primaryRate = availableRateFields.find((rate) => rate.value)?.unit ?? (openEnded && rentUnit === "total" ? "month" : rentUnit);
+  const primaryRate = (openEnded && rentUnit === "total" ? null : rentUnit) ?? availableRateFields.find(rate => rate.value)?.unit ?? "month";
+  const mainRate = rateFields.find(rate => rate.unit === primaryRate) ?? rateFields[2];
+  // A total stands alone, so nightly, weekly and monthly rents are the only ones to combine.
+  const otherRates = availableRateFields.filter(rate => rate.unit !== primaryRate && (rate.value || (showOtherRates && primaryRate !== "total" && rate.unit !== "total")));
+  const hasOtherRent = otherRates.some(rate => rate.value);
 
   const clarifications = ([
           !title.trim() && { label: "Give your home a title.", target: "title", step: 0 },
@@ -604,6 +613,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
   }
 
   const registration = addressRegistrationStatus(anmeldung, propertyDetails);
+  const petChoice = propertyDetails.petPolicy === undefined && petsAllowed ? "welcome" : propertyDetails.petPolicy;
 
   return (
     <form data-publishing-editor aria-busy={saving || photosBusy} data-edit-state={existing ? JSON.stringify([allowPublicSharing, currency, title, description, summary, swapDestination, offerSwap, addressCity, neighbourhood, streetArea, roomType, flatmateCount, maxGuests, fixedStay, priceNight, priceWeek, priceMonth, utilityStatus, hasAdditionalMandatoryCosts, mandatoryCosts, oneTimeCost, recurringCost, recurringCostPeriod, deposit, minNights, maxNights, availabilityPeriods, openEnded, openStart, propertyDetails, flintaOnly, anmeldung, petsAllowed, photoKeys]) : undefined} id={formId} noValidate={Boolean(wizard)} onSubmit={submit} suppressHydrationWarning>
@@ -813,15 +823,17 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
       </Section>
 
       <Section title="Availability">
-        <div id="publishing-availability">{hint("publishing-availability")}
-          {confirmDates && <ConfirmDraftDates onConfirm={() => setDatesToConfirm(null)} />}
-          <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={openEnded} onChange={event => {
-            setOpenEnded(event.target.checked);
-            if (event.target.checked) {
+        <ChoiceButtons label="Availability" value={openEnded ? "open" : "fixed"}
+          options={[{ value: "fixed", label: "Fixed dates" }, { value: "open", label: "No end date" }]}
+          onChange={next => {
+            setOpenEnded(next === "open");
+            if (next === "open") {
               setFixedStay("");
               if (!openStart) setOpenStart(availabilityPeriods[0]?.start ?? "");
             }
-          }} /> No fixed end date</label>
+          }} />
+        <div id="publishing-availability">{hint("publishing-availability")}
+          {confirmDates && <ConfirmDraftDates onConfirm={() => setDatesToConfirm(null)} />}
           {openEnded ? <label className="label block">Available from
             <input id="open-start" type="date" className="field" required value={openStart} onChange={event => setOpenStart(event.target.value)} />
           </label> : <AvailabilityEditor periods={availabilityPeriods} onChange={setAvailabilityPeriods} existing={Boolean(existing)} de={de} />}
@@ -859,8 +871,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
         </fieldset>
       </Section>
 
-      <Section title={de ? "Miete und Kosten" : "Rent and costs"}
-               hint={`Fill in whichever rates you offer, in ${currencyName}. People searching a long stay will see your monthly rate, short stays the nightly one.`}>
+      <Section title={de ? "Miete und Kosten" : "Rent and costs"}>
         {currencyReview && <p role="status" className="text-sm text-ink-muted">The location changed the currency to {currency}. Enter your rent, deposit and any additional costs again.</p>}
         {existing?.pausedReason === "pricing_review" && <RetroError title="Review your price">
           Your available dates changed. Enter a total for the remaining continuous period,
@@ -868,27 +879,25 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
         </RetroError>}
         <div id="publishing-rates" className="space-y-2">
           {hint("publishing-rates")}
-          {previewPrice.text && <p className="text-sm text-petrol">
-            {previewLabel} · {previewPrice.text}
-            {previewPrice.qualification && <span className="block text-xs text-ink-muted">{previewPrice.qualification}</span>}
-          </p>}
-          <div className="grid gap-3 sm:grid-cols-2">
-            {!rateFields.some(rate => Boolean(rate.value)) && <label className="block">
-              <span className="label">Rent unit</span>
-              <RetroDropdown label="Rent unit" className="flex w-full" value={primaryRate}
-                onChange={value => {
-                  const rate = rateFields.find(option => option.unit === value);
-                  if (rate) setRentUnit(rate.unit);
-                }} options={availableRateFields.map(rate => ({ value: rate.unit, label: rate.label }))} />
-            </label>}
-            {availableRateFields.filter((rate) => rate.unit === primaryRate || rate.value ||
-              (showOtherRates && primaryRate !== "total" && rate.unit !== "total")).map((rate) => (
-              <RateField key={rate.unit} label={rate.unit === "total" ? rate.label : `Rent per ${rate.unit}`} symbol={symbol} value={rate.value} onChange={(value) => {
-                if (rate.unit === primaryRate) setRentUnit(rate.unit);
-                rate.update(value);
-              }} />
-            ))}
+          <div className="grid grid-cols-2 items-end gap-2">
+            <RateField label="Rent" symbol={symbol} value={mainRate.value} onChange={value => {
+              setRentUnit(primaryRate);
+              mainRate.update(value);
+            }} />
+            <RetroDropdown label="Rent unit" className="flex w-full" value={primaryRate}
+              onChange={value => {
+                const next = availableRateFields.find(rate => rate.unit === value);
+                if (!next || next.unit === primaryRate) return;
+                setRentUnit(next.unit);
+                next.update(mainRate.value);
+                mainRate.update("");
+              }} options={availableRateFields.filter(rate => rate.unit === primaryRate || (!rate.value && !(rate.unit === "total" && hasOtherRent)))
+                .map(rate => ({ value: rate.unit, label: rate.label }))} />
           </div>
+          {otherRates.length > 0 && <div className="grid gap-3 sm:grid-cols-2">
+            {otherRates.map(rate => <RateField key={rate.unit} label={rate.label} symbol={symbol} value={rate.value}
+              placeholder="Optional" onChange={value => { setShowOtherRates(true); rate.update(value); }} />)}
+          </div>}
           {!showOtherRates && primaryRate !== "total" && <button type="button" className="v6-link min-h-11"
             onClick={() => setShowOtherRates(true)}>+ Add another rate</button>}
         </div>
@@ -936,20 +945,23 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
               <input id="publishing-one-time-cost" className="field" type="number" min="0.01" step="0.01"
                 value={oneTimeCost} onChange={event => setOneTimeCost(event.target.value)} />
             </div>
+            {previewPrice.text && <p className="text-sm text-petrol sm:col-span-2">
+              {previewLabel} · {previewPrice.text}
+              {previewPrice.qualification && <span className="block text-xs text-ink-muted">{previewPrice.qualification}</span>}
+            </p>}
           </>}
         </div>
-        <div className="pt-2">
-          <label className="label" htmlFor="deposit">Deposit ({symbol}, 0 for none)</label>
-          <input suppressHydrationWarning id="deposit" type="number" min={0} step="1" className="field sm:max-w-48"
-                 value={deposit} onChange={(e) => setDeposit(e.target.value)} />
+        <div className="relative sm:max-w-48">
+          <label className="label" htmlFor="deposit">Deposit</label>
+          <input suppressHydrationWarning id="deposit" type="number" min={0} step="1" className="field pr-12" placeholder="None"
+                 value={deposit === "0" ? "" : deposit} onChange={(e) => setDeposit(e.target.value || "0")} />
+          <span className="absolute bottom-3 right-3 text-sm text-ink-faint">{symbol}</span>
         </div>
       </Section>
 
-      <PropertyDetailsFields details={propertyDetails} onChange={setPropertyDetails} legacy={Boolean(existing)} />
-
-      <details>
-        <AccordionSummary>Good to know</AccordionSummary>
-        <div className="grid gap-3 pt-2 sm:grid-cols-2">
+      <PropertyDetailsFields details={propertyDetails} onChange={setPropertyDetails} legacy={Boolean(existing)}
+        moreAnswers={[hasAnmeldung(country) && registration !== "unspecified", petChoice, propertyDetails.smoking].filter(Boolean).length}>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
           {hasAnmeldung(country) && <div>
             <label className="label" htmlFor="offer-address-registration" title={registrationCopy.question}>{registrationCopy.label}</label>
             <RetroDropdown id="offer-address-registration" label={registrationCopy.label} className="flex w-full"
@@ -971,7 +983,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
           <label>
             <span className="label">Pets</span>
             <RetroDropdown label="Pets" className="flex w-full"
-              value={(propertyDetails.petPolicy === undefined && petsAllowed ? "welcome" : propertyDetails.petPolicy) ?? ""}
+              value={petChoice ?? ""}
               onChange={value => {
                 const petPolicy = value as PropertyDetails["petPolicy"] | "";
                 setPetsAllowed(petPolicy === "welcome");
@@ -988,17 +1000,17 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
                 ...(propertyDetails.smoking === "Ask me" ? [{ value: "Ask me", label: "Ask me" }] : [])]} />
           </label>
         </div>
-      </details>
+      </PropertyDetailsFields>
 
       {(roomType === "shared" || flintaOnly) && <details>
         <AccordionSummary>Living together</AccordionSummary>
         <div className="space-y-3 pt-2">
           {(roomType === "shared" || existing?.flintaOnly) && <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={flintaOnly} onChange={event => setFlintaOnly(event.target.checked)} />
-            FLINTA-only household requirement
+            FLINTA-only household
           </label>}
           {roomType === "shared" && <label className="block">
-            <span className="label">Anything else worth knowing?</span>
+            <span className="label">What is it like to live with you?</span>
             <textarea className="field" rows={2} maxLength={500}
               placeholder="We’re a vegetarian household, enjoy cooking together and appreciate quiet evenings…"
               value={propertyDetails.sharedLiving ?? ""}
@@ -1075,15 +1087,15 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
   );
 }
 
-/** One optional rate. Blank means the host doesn't offer that period. */
-function RateField({ label, symbol, value, onChange }:
-  { label: string; symbol: string; value: string; onChange: (v: string) => void }) {
+/** One rate. Blank means the host doesn't offer that period. */
+function RateField({ label, symbol, value, onChange, placeholder }:
+  { label: string; symbol: string; value: string; onChange: (v: string) => void; placeholder?: string }) {
   return (
     <label className="block">
       <span className="label">{label}</span>
       <div className="relative">
         <input suppressHydrationWarning aria-label={label} type="number" min={0} step="0.01" className="field pr-12" value={value}
-               placeholder="Optional" onChange={(e) => onChange(e.target.value)} />
+               placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
         <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-ink-faint">{symbol}</span>
       </div>
     </label>

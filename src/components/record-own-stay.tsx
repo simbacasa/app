@@ -1,8 +1,8 @@
 "use client";
 
-import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { QuietRow } from "@/components/quiet-row";
 import { claimNote } from "@/lib/stay-claim-copy";
 import { KeysScene } from "./keys-scene";
 import { HomePicker, type Choice } from "./member-picker";
@@ -42,15 +42,8 @@ export function RecordOwnStay() {
     } catch { setError("That didn’t go through. Try again."); } finally { setBusy(false); }
   }
 
-  return <div className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center">
-    <div className="flex min-w-0 flex-1 items-center gap-3">
-      <Image src="/icons/listing-information/home-type.png" width={48} height={48} alt="" unoptimized className="shrink-0 [image-rendering:pixelated]" />
-      <div className="min-w-0 flex-1">
-        <h3 className="v6-h3 text-petrol">Staying with a member?</h3>
-        <p className="text-sm text-ink-muted">Tell us whose home it is. Then you can both write a review.</p>
-      </div>
-    </div>
-    <button type="button" className="btn btn-primary min-h-11 self-start max-sm:ml-[3.75rem] sm:self-center" onClick={() => setOpen(true)}>Add your stay</button>
+  return <QuietRow question="Staying with a member?">
+    <button type="button" className="v6-link min-h-11 text-sm" onClick={() => setOpen(true)}>Add your stay</button>
     {open && <RetroDialog title="Your stay" onClose={leave} busy={busy} writing={!note} topAction lockScroll footer={<div className="btn-row">
       {note ? <button type="button" className="btn btn-primary" onClick={close}>Done</button> : <>
         <button type="button" className="btn btn-secondary" disabled={busy} onClick={leave}>Cancel</button>
@@ -72,5 +65,5 @@ export function RecordOwnStay() {
       </div>}>
       <p>What you’ve filled in hasn’t been sent to your host yet.</p>
     </RetroDialog>}
-  </div>;
+  </QuietRow>;
 }

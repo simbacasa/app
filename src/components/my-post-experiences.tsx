@@ -1,28 +1,25 @@
-import Image from "next/image";
 import Link from "next/link";
-import { MyPostsAnimation } from "@/app/my-posts/my-posts-animation";
 import { formatDay, formatRange } from "@/lib/dates";
 import { reviewWindowDays, type MemberArrangement } from "@/lib/home-sharing-experiences";
 import { photoUrl } from "@/lib/photos";
 import { stayLine, stayMoment } from "@/lib/stay-line";
 import { coverPosition } from "@/lib/property-details";
 import { ListingPhotograph, MissingListingPhotograph } from "./listing-photograph";
-import { RecordOwnStay } from "./record-own-stay";
 import { Notification } from "./v6/notification";
 
 const copy = {
   en: {
-    heading: "Your stays", moving: "Moving in or out?", guide: "Move-in, move-out and handover",
-    cancelled: "Cancelled", denied: "Didn’t take place", putBack: "Put dates back", outside: "Someone outside SimbaCasa", someone: "A SimbaCasa member", someoneElse: "a SimbaCasa member", cancelledStays: "Cancelled stays", partlyCancelled: "Some dates cancelled", confirmed: "Confirmed",
-    open: "See the stay", from: "Move-in", until: "Move-out", unknown: "Dates not recorded", all: "See all stays",
+    heading: "Your stays",
+    cancelled: "Cancelled", denied: "Didn’t take place", putBack: "Put dates back", outside: "Someone outside SimbaCasa", someone: "A SimbaCasa member", someoneElse: "a SimbaCasa member", partlyCancelled: "Some dates cancelled", confirmed: "Confirmed",
+    open: "See the stay", from: "Move-in", until: "Move-out", unknown: "Dates not recorded", more: "More stays",
     hosted: (name: string) => `How was sharing your home with ${name}?`, stayed: (name: string) => `How was your stay with ${name}?`,
     before: (day: string) => `You can write your review before ${day}.`, write: "Write a review",
     free: "These dates are free again.", putBackLong: "You can put them back online.",
   },
   de: {
-    heading: "Deine Aufenthalte", moving: "Einzug oder Auszug?", guide: "Einzug, Auszug und Übergabe",
-    cancelled: "Abgesagt", denied: "Hat nicht stattgefunden", putBack: "Termine wieder anbieten", outside: "Jemand außerhalb von SimbaCasa", someone: "Jemand von SimbaCasa", someoneElse: "jemandem von SimbaCasa", cancelledStays: "Abgesagte Aufenthalte", partlyCancelled: "Einige Termine abgesagt", confirmed: "Bestätigt",
-    open: "Aufenthalt ansehen", from: "Einzug", until: "Auszug", unknown: "Keine Termine erfasst", all: "Alle Aufenthalte ansehen",
+    heading: "Deine Aufenthalte",
+    cancelled: "Abgesagt", denied: "Hat nicht stattgefunden", putBack: "Termine wieder anbieten", outside: "Jemand außerhalb von SimbaCasa", someone: "Jemand von SimbaCasa", someoneElse: "jemandem von SimbaCasa", partlyCancelled: "Einige Termine abgesagt", confirmed: "Bestätigt",
+    open: "Aufenthalt ansehen", from: "Einzug", until: "Auszug", unknown: "Keine Termine erfasst", more: "Weitere Aufenthalte",
     hosted: (name: string) => `Wie war es, dein Zuhause mit ${name} zu teilen?`, stayed: (name: string) => `Wie war dein Aufenthalt bei ${name}?`,
     before: (day: string) => `Du kannst deine Bewertung vor dem ${day} schreiben.`, write: "Bewertung schreiben",
     free: "Diese Termine sind wieder frei.", putBackLong: "Du kannst sie wieder anbieten.",
@@ -46,9 +43,9 @@ export function ExperiencesToDo({ arrangements, locale }: Props) {
   </div>;
 }
 
-/** `canAdd`: this member can tell us about a stay themselves. */
-export function MyPostExperiences({ arrangements, locale, today, canAdd }: Props & { today: number; canAdd: boolean }) {
-  if (!arrangements.length && !canAdd) return null;
+/** Shows the stays that are ahead, going on or waiting for something, or else the latest one. The rest unfolds. */
+export function MyPostExperiences({ arrangements, locale, today }: Props & { today: number }) {
+  if (!arrangements.length) return null;
   const labels = copy[locale];
   const isCancelled = (arrangement: MemberArrangement) => arrangement.cancelled === arrangement.periods;
   const row = (arrangement: MemberArrangement) => {
@@ -84,32 +81,22 @@ export function MyPostExperiences({ arrangements, locale, today, canAdd }: Props
       </Link>
     </li>;
   };
+  const current = arrangements.filter(arrangement => !isCancelled(arrangement) &&
+    (arrangement.review_due || arrangement.dates_free || !arrangement.denied && stayMoment(arrangement.dates, today) !== "past"));
+  const shown = current.length ? current : arrangements.filter(arrangement => !isCancelled(arrangement)).slice(0, 1);
   // A cancelled stay is only worth a look when someone goes back to it.
-  const stays = arrangements.filter(arrangement => !isCancelled(arrangement));
-  const cancelled = arrangements.filter(isCancelled);
+  const rest = arrangements.filter(arrangement => !shown.includes(arrangement))
+    .toSorted((a, b) => Number(isCancelled(a)) - Number(isCancelled(b)));
   const list = "-mx-2 grid gap-x-6 gap-y-2 sm:grid-cols-2";
-  const more = (label: string, items: MemberArrangement[]) => items.length > 0 && <details>
-    <summary className="v6-link w-fit cursor-pointer py-3 text-sm">{label}</summary>
-    <ul className={list}>{items.map(row)}</ul>
-  </details>;
 
   return (
     <section aria-labelledby="my-experiences" className="mt-10">
       <h2 id="my-experiences" className="v6-h2 mb-3 text-petrol">{labels.heading}</h2>
-      <MyPostsAnimation kind="experience" compact />
-      {stays.length > 0 && <ul className={`mt-3 ${list}`}>{stays.slice(0, 4).map(row)}</ul>}
-      {more(labels.all, stays.slice(4))}
-      {more(`${labels.cancelledStays} (${cancelled.length})`, cancelled)}
-      <div className={`divide-y divide-line-strong ${arrangements.length ? "mt-3 border-t border-line-strong" : ""}`}>
-        {canAdd && <RecordOwnStay />}
-        {stays.length > 0 && <div className="flex items-center gap-3 py-4">
-          <Image src="/icons/listing-information/document.png" width={48} height={48} alt="" unoptimized className="shrink-0 [image-rendering:pixelated]" />
-          <div className="min-w-0">
-            <h3 className="v6-h3 text-petrol">{labels.moving}</h3>
-            <Link href="/safe-home-sharing#safe-home-handover" className="v6-link inline-flex min-h-11 items-center text-sm">{labels.guide}</Link>
-          </div>
-        </div>}
-      </div>
+      {shown.length > 0 && <ul className={list}>{shown.map(row)}</ul>}
+      {rest.length > 0 && <details>
+        <summary className="v6-link w-fit cursor-pointer py-3 text-sm">{labels.more} ({rest.length})</summary>
+        <ul className={list}>{rest.map(row)}</ul>
+      </details>}
     </section>
   );
 }
