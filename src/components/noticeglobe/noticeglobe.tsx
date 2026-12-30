@@ -604,7 +604,9 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
     pendingOpening.current = null;
     const mobile = viewport.matches;
     if (next.scroll && mobile) {
-      stopScroll.current = scrollToGlobePreview(element, reduced ? 0 : next.switching ? postcardTiming.switch : postcardTiming.mobile.open);
+      // With the walk below, the card has the first screen to itself and stands in the middle of it.
+      const screen = element.parentElement!;
+      stopScroll.current = scrollToGlobePreview(getComputedStyle(screen).display === "contents" ? element : screen, reduced ? 0 : next.switching ? postcardTiming.switch : postcardTiming.mobile.open);
     }
     if (reduced) { setOpening(false); return; }
     const animation = animatePostcard(element, { ...next, mobile });
@@ -940,7 +942,7 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
         {discovery && !live?.restricted && <NoticeGlobeMarketplace de={de} />}
       </section>
 
-      {panelOpen && place && <section id="globe-discovery-panel" ref={cityPicker} tabIndex={-1}
+      {panelOpen && place && <div className={live?.restricted ? styles.firstScreen : styles.plain}><section id="globe-discovery-panel" ref={cityPicker} tabIndex={-1}
         className={styles.postcardWindow} data-transitioning={opening || closing || undefined} aria-labelledby="globe-postcard-title"
         onKeyDown={e => { if (e.key === "Escape") { e.preventDefault(); dismissCityPicker(); } }}>
         <WindowTitleBar label={<h3 id="globe-postcard-title" className="font-retro">{place.label.split(",").length > 2 ? place.label : `${destinationTitle}, ${countryName(place.country)}`}</h3>}
@@ -1008,7 +1010,12 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
             </div>
           </>}
         </div>
-      </section>}
+      </section>
+      {live?.restricted && !de && <button type="button" className={`v6-link font-retro ${styles.more}`}
+        onClick={() => document.getElementById("principles")?.scrollIntoView({ behavior: reduced ? "instant" : "smooth" })}>
+        There’s more below <span aria-hidden="true">↓</span>
+      </button>}
+      </div>}
       </div>
       {discovery ? <div className={styles.activity}>
         {live?.unavailable && <p className="text-center text-sm" role="status">{de ? "Orte sind gerade nicht verfügbar." : "City activity is temporarily unavailable."}</p>}
