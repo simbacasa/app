@@ -173,9 +173,7 @@ export default async function ListingPage({ params, searchParams }: {
     }[details.smoking] : details.smoking });
     if (details.floor) facts.push({ icon: "floor-level", label: de ? "Etage" : "Floor", text: details.floor });
     for (const key of retainedHomeFeatures) {
-      const known = details.featureFlags?.[key];
-      if (known === true || details.amenities.includes(key)) facts.push({ icon: amenityFactIcons[key], text: amenityNames[key] });
-      else if (known === false) facts.push({ icon: amenityFactIcons[key], label: amenityNames[key], text: de ? "Nicht vorhanden" : "Not available" });
+      if (details.amenities.includes(key)) facts.push({ icon: amenityFactIcons[key], text: amenityNames[key] });
     }
     if (details.amenities.includes("accessibleEntrance")) facts.push({ icon: amenityFactIcons.accessibleEntrance, text: de ? "Barrierefreier Eingang" : amenityLabels.accessibleEntrance });
   }
