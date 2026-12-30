@@ -18,9 +18,10 @@ export const amenityFactIcons = {
 
 export function ListingInfoIcon({ name, className = "" }: { name: ListingInfoName; className?: string }) {
   // The approved PNGs are kept at their original resolution and colours.
+  // The coin carries the lion from the globe pins in finer pixels, so it is scaled smoothly.
   // eslint-disable-next-line @next/next/no-img-element
   return <img src={`/icons/listing-information/${name}.png`} alt="" aria-hidden="true"
-    width={24} height={24} className={`size-6 shrink-0 object-contain [image-rendering:pixelated] ${className}`} />;
+    width={24} height={24} className={`size-6 shrink-0 object-contain ${name === "money" ? "" : "[image-rendering:pixelated]"} ${className}`} />;
 }
 
 export function ListingFactIcon({ name, className = "" }: { name: ListingFactIconName; className?: string }) {
