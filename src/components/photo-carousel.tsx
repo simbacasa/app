@@ -165,7 +165,7 @@ export function PhotoCarousel({
           })}
         </div>
         {editorial && <span aria-hidden="true" className="pointer-events-none absolute right-2 bottom-2 grid size-8 place-items-center border border-petrol bg-paper text-petrol">
-          <PixelIcon name="expand" size={16} />
+          <PixelIcon name="zoom-in" size={20} />
         </span>}
         {sharedAt != null && <DateStamp date={sharedAt} className="absolute right-3 bottom-3" />}
       </div>
