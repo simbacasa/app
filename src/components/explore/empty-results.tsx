@@ -36,7 +36,7 @@ export function ExploreEmptyResults({ tab, city, locale, resetHref, prefill, ill
         : (de ? "Du hast Platz für jemanden? Sag der Community Bescheid." : "Have a place to share? Let the community know.")}</p>
       <div className="flex flex-wrap gap-3">
         <PublishingQuickStart kind={homes ? "search" : "offer"} locale={locale} prefill={prefill} className="btn btn-primary">
-          {homes ? (de ? "Wohnungsgesuch erstellen" : "Post your search") : (de ? "Dein Zuhause teilen" : "Share your home")}
+          {homes ? (de ? "Wohnungsgesuch erstellen" : "Post your search") : (de ? "Dein Zuhause teilen" : "Post your home")}
         </PublishingQuickStart>
         {city && <ExploreAllPlacesLink href={exploreHref(tab, new URLSearchParams(de ? { lang: "de" } : {}))} className="btn btn-secondary">
           {homes ? (de ? "Alle Angebote ansehen" : "See all homes") : (de ? "Alle Gesuche ansehen" : "See all searches")}

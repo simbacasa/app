@@ -6,7 +6,7 @@ export function emptyNoticeGlobeCopy(de: boolean, city: string, tab: "home" | "s
     : tab === "home" ? (de ? `Teile als Erstes dein Zuhause in ${city}.` : `Be the first to share your home in ${city}.`)
     : (de ? `Veröffentliche das erste Wohnungsgesuch in ${city}.` : `Be the first to post your home search in ${city}.`);
   const actions = [
-    ...(both || tab === "home" ? [{ kind: "offer" as const, label: de ? "Dein Zuhause teilen" : "Share your home" }] : []),
+    ...(both || tab === "home" ? [{ kind: "offer" as const, label: de ? "Dein Zuhause teilen" : "Post your home" }] : []),
     ...(both || tab === "search" ? [{ kind: "search" as const, label: de ? "Dein Wohnungsgesuch aufgeben" : "Post your search" }] : []),
   ];
   return { title, message, actions };

@@ -26,7 +26,7 @@ import { RetroError } from "@/components/v6/retro-error";
 import { readPostPrefill } from "@/lib/post-prefill";
 import type { PublishingEntry, PublishingKind, PublishingRequirement } from "@/lib/publishing-types";
 
-const titles = { offer: "Share your home", search: explorePublishingCopy.en.search } as const;
+const titles = { offer: "Post your home", search: explorePublishingCopy.en.search } as const;
 
 export function PublishingWindow({ kind, entry, error, onClose, onNavigate = onClose, choices, page = false }: {
   kind: PublishingKind | null;

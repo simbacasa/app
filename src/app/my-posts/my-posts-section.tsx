@@ -6,7 +6,7 @@ const sections = {
   offer: {
     title: "Homes you’re sharing",
     question: "Have a place to share?",
-    action: "Share a home",
+    action: "Post your home",
   },
   search: {
     title: "Homes you’re looking for",
