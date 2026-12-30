@@ -13,12 +13,14 @@ export async function loadPublishingEntry(kind: PublishingKind, search: string, 
   return response.json();
 }
 
-export function PublishingQuickStart({ kind, locale = "en", className, children, prefill }: {
+export function PublishingQuickStart({ kind, locale = "en", className, children, prefill, accent }: {
   kind: PublishingKind;
   locale?: "en" | "de";
   className: string;
   children: ReactNode;
   prefill?: string;
+  /** Shows the post's category colour, where people choose between the two. */
+  accent?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [entry, setEntry] = useState<PublishingEntry | null>(null);
@@ -51,7 +53,7 @@ export function PublishingQuickStart({ kind, locale = "en", className, children,
 
   return (
     <>
-      <button ref={trigger} type="button" lang={locale} aria-haspopup="dialog" className={`action-text ${className}`} onClick={start}>
+      <button ref={trigger} type="button" lang={locale} aria-haspopup="dialog" data-post-accent={accent ? kind : undefined} className={`action-text ${className}`} onClick={start}>
         {children}
       </button>
       {open && <PublishingWindow kind={kind} entry={entry} error={error} onClose={close} />}

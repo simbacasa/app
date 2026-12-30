@@ -4,20 +4,20 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, type ReactNode } from "react";
 import { PublishingWindow } from "../publishing-window";
 import { loadPublishingEntry } from "../publishing-quick-start";
-import { QuickChoiceContent, QuickChoices, quickChoiceClass } from "../quick-choice";
+import { postKindIcon, QuickChoiceContent, QuickChoices, quickChoiceClass } from "../quick-choice";
 import { leaveWindow } from "@/lib/window-history";
 import type { PublishingEntry, PublishingKind } from "@/lib/publishing-types";
 
 const options = [
-  { kind: "offer", title: "Share a home", hint: "An entire home or a room that's free for a while.", icon: "/landing/welcome-house.png" },
-  { kind: "search", title: "Post your search", hint: "Let the community know what kind of home you're looking for.", icon: "/icons/navigation/explore.png" },
+  { kind: "offer", title: "Post your home", hint: "An entire home or a room that's free for a while." },
+  { kind: "search", title: "Post your search", hint: "Let the community know what kind of home you're looking for." },
 ] as const;
 
 export function PostChoices({ onChoose }: { onChoose: (kind: PublishingKind) => void }) {
   return <QuickChoices>
-    {options.map(({ kind, title, hint, icon }) => (
+    {options.map(({ kind, title, hint }) => (
       <button key={kind} type="button" data-post-accent={kind} onClick={() => onChoose(kind)} className={`post-category-choice ${quickChoiceClass}`}>
-        <QuickChoiceContent icon={icon} title={title} description={hint} />
+        <QuickChoiceContent icon={postKindIcon[kind]} title={title} description={hint} />
       </button>
     ))}
   </QuickChoices>;

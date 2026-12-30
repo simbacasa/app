@@ -1,5 +1,8 @@
 import type { ReactNode } from "react";
 
+/** A house for homes on offer, a magnifying glass for people looking, as on My Posts. */
+export const postKindIcon = { offer: "/landing/welcome-house.png", search: "/icons/navigation/explore.png" } as const;
+
 export const quickChoiceClass = "grid min-h-[7.625rem] min-[360px]:min-h-[6.75rem] min-[380px]:min-h-[5.25rem] w-full grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-3 border border-petrol/35 bg-paper px-3 py-2 text-left text-petrol no-underline hover:bg-petrol-tint focus-visible:outline-2 focus-visible:outline-offset-2";
 
 export function QuickChoices({ children }: { children: ReactNode }) {

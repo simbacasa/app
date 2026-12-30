@@ -3246,21 +3246,6 @@ p.explore-show {
   background: color-mix(in srgb, var(--signature-teal) 87%, var(--post-accent-ink));
 }
 
-/* The homepage pop-up choices share the noticeboard's beige, a step darker than the cream window. */
-.quick-choice-action {
-  background: var(--noticeboard-paper, #eadcc4);
-  color: var(--color-petrol-deep);
-  border-color: var(--color-petrol-deep);
-}
-
-.quick-choice-action:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--noticeboard-paper, #eadcc4) 92%, var(--color-petrol-deep));
-}
-
-.quick-choice-action:active:not(:disabled) {
-  background: color-mix(in srgb, var(--noticeboard-paper, #eadcc4) 84%, var(--color-petrol-deep));
-}
-
 .retro-tab[data-post-accent]:not([aria-current="page"]) {
   background: var(--member-ivory);
 }
@@ -3294,7 +3279,6 @@ p.explore-show {
 }
 
 .home-entry-action:focus-visible,
-.quick-choice-action:focus-visible,
 .explore-publish:focus-visible,
 [data-post-accent]:is(a, button):focus-visible {
   outline: 2px solid var(--post-accent-ink);
