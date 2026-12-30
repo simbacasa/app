@@ -429,7 +429,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
           href={href({ swap: raw.swap === "1" ? null : "1", offer: null, n: null })}
           label={de ? "Nur Wohnungstausch" : "Home swaps only"} />}
         <PublishingQuickStart key={publishKind} kind={publishKind} prefill={prefill} locale={locale}
-          className="explore-publish min-h-11 gap-1 px-3">
+          className="btn btn-secondary explore-publish gap-1">
           <span aria-hidden="true">+</span>{publishLabel}
         </PublishingQuickStart>
         {!unavailable && <ShowResults tab={tab} {...found} locale={locale} />}

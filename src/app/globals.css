@@ -2836,10 +2836,6 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
 .explore-publish {
   grid-area: publish;
   justify-self: end;
-  display: inline-flex;
-  align-items: center;
-  text-align: left;
-  color: var(--color-petrol);
   font: 1.125rem/1.1 var(--font-retro);
 }
 
@@ -2872,16 +2868,8 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
       "show show show publish publish publish";
   }
 
-  /* One row on phones: the results button stands out, posting stays lighter.
-     The post button's frame is 3px wider than its box on every side. */
-  .explore-toolbar .explore-publish {
-    place-self: stretch;
-    justify-content: center;
-    margin: 5px 3px 3px;
-    background: #faf6ef;
-    padding-inline: 4px;
-  }
-  .explore-toolbar .explore-show { align-self: stretch; margin-top: 2px; min-height: 50px; padding-inline: 4px; }
+  /* One row on phones: the results button stands out, posting stays lighter. */
+  .explore-toolbar :is(.explore-show, .explore-publish) { place-self: stretch; margin-top: 2px; min-height: 50px; padding-inline: 4px; }
 
   .explore-toolbar .explore-sort > button {
     width: auto;
@@ -2899,10 +2887,6 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
     grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, .7fr) auto minmax(0, .95fr);
     grid-template-areas: "tabs tabs tabs tabs tabs" "location when budget filters sort" "swap swap swap . ." "count count count publish publish";
     gap: 8px;
-  }
-
-  .explore-publish {
-    padding-inline: 12px;
   }
 }
 
@@ -3226,26 +3210,6 @@ p.explore-show {
 [data-post-accent="offer"] { --post-accent: var(--post-offer); }
 [data-post-accent="search"] { --post-accent: var(--post-search); }
 
-.explore-publish {
-  background: #faf6ef;
-  color: var(--post-accent-ink);
-  border-color: var(--post-accent-ink);
-}
-
-.explore-publish {
-  box-shadow: 0 0 0 2px var(--signature-teal), 0 0 0 3px var(--post-accent-ink);
-  /* Keep the ring in line with the page edge. */
-  margin-right: 3px;
-}
-
-.explore-publish:hover:not(:disabled) {
-  background: var(--color-petrol-tint);
-}
-
-.explore-publish:active:not(:disabled) {
-  background: color-mix(in srgb, var(--signature-teal) 87%, var(--post-accent-ink));
-}
-
 /* The homepage pop-up choices share the noticeboard's beige, a step darker than the cream window. */
 .quick-choice-action {
   background: var(--noticeboard-paper, #eadcc4);
@@ -3295,7 +3259,6 @@ p.explore-show {
 
 .home-entry-action:focus-visible,
 .quick-choice-action:focus-visible,
-.explore-publish:focus-visible,
 [data-post-accent]:is(a, button):focus-visible {
   outline: 2px solid var(--post-accent-ink);
   outline-offset: 2px;
