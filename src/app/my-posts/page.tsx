@@ -38,7 +38,7 @@ import { myPostsOrigin, withMyPostsOrigin } from "@/lib/my-posts-navigation";
 import { homeTypeCopy } from "@/lib/home-type-copy";
 import { MyPostsSection, OtherKindTile } from "./my-posts-section";
 import { MyPostsAnimation } from "./my-posts-animation";
-import { NextStep, nextStepTile } from "@/components/next-step-tile";
+import { NextStep, NextSteps, nextStepTile } from "@/components/next-step-tile";
 import { RecordOwnStay } from "@/components/record-own-stay";
 import { PageLink as Link } from "@/components/v6/page-navigation-loading";
 import { redirect } from "next/navigation";
@@ -117,13 +117,12 @@ export default async function MyPostsPage({ searchParams }: { searchParams: Prom
   const hasStays = arrangements.some(arrangement => arrangement.cancelled !== arrangement.periods);
   // One scene for the page. The ones that fit this member take turns, a new one each day.
   const scenes = [...(kinds.length ? kinds : ["offer", "search"] as const), ...(arrangements.length ? ["experience"] as const : [])];
-  const nextSteps = [
-    kinds.length === 1 && <OtherKindTile kind={kinds[0] === "offer" ? "search" : "offer"} />,
-    canAddStay && <RecordOwnStay />,
-    hasStays && <Link href="/safe-home-sharing#safe-home-handover" className={nextStepTile}>
-      <NextStep picture="handover" label="Handover guide" question="Moving in or out?" />
-    </Link>,
-  ].filter(Boolean);
+  // Each tile sits with what it belongs to. Without a stay to show there is no section for "Add your stay" yet.
+  const otherKind = kinds.length === 1 && <OtherKindTile kind={kinds[0] === "offer" ? "search" : "offer"} />;
+  const addStay = canAddStay && <RecordOwnStay />;
+  const handover = hasStays && <Link href="/safe-home-sharing#safe-home-handover" className={nextStepTile}>
+    <NextStep picture="handover" label="Handover guide" question="Moving in or out?" />
+  </Link>;
   return (
     <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
       {from && <div className="mb-2"><MyPostsBack href={from} /></div>}
@@ -254,13 +253,9 @@ export default async function MyPostsPage({ searchParams }: { searchParams: Prom
           <Drafts kind="search" drafts={drafts} below={requests.length > 0} />
         </MyPostsSection>}
       </div>
+      <NextSteps tiles={[otherKind, !arrangements.length && addStay]} className="mt-8" />
       <MyPostExperiences arrangements={arrangements} locale={language} today={today} />
-      {nextSteps.length > 0 && <section aria-labelledby="next-steps" className="mt-10">
-        <h2 id="next-steps" className="v6-h2 mb-3 text-petrol">What’s next?</h2>
-        <ul className="grid auto-cols-fr grid-flow-col gap-2 sm:max-w-xl">
-          {nextSteps.map((step, index) => <li key={index} className="min-w-0">{step}</li>)}
-        </ul>
-      </section>}
+      {arrangements.length > 0 && <NextSteps tiles={[addStay, handover]} className="mt-4" />}
     </div>
   );
 }
