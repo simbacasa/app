@@ -135,7 +135,8 @@ export function drawStoryScene(c: CanvasRenderingContext2D, art: StoryArt, view:
   savanna();
   if (cam < W.berlinEnd) c.drawImage(art.berlin, -cam, 0);
   meet(W.berlinEnd - 28, 73, 90, "#d8b77c"); meet(W.berlinEnd - 28, 66, 73, "#a1af83"); box(W.berlinEnd - cam, 66, 60, 7, "#a1af83"); meet(W.berlinEnd + 32, 66, 73, "#d8b77c");
-  for (let x = W.street; x < cam + view; x += 270) if (x + 270 > cam) { c.drawImage(art.street, x - cam, 0); box(x + 163 - cam, 37, 32, 2, "#d8cbaf"); }
+  // Homes from many of the globe's cities, a little paler than on their cards.
+  for (let x = W.street; x < cam + view; x += art.street.width) if (x + art.street.width > cam) c.drawImage(art.street, x - cam, 0);
   meet(W.street - 28, 66, 90, "#d9d4b8");
   const dusk = Math.round(clamp((at - W.dusk[0]) / W.dusk[1]) * 6) / 6;
   if (dusk) { c.globalCompositeOperation = "multiply"; box(0, 0, view, 90, `rgba(205,175,190,${dusk * .35})`); c.globalCompositeOperation = "source-over"; }
