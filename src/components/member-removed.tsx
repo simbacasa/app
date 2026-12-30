@@ -12,6 +12,10 @@ export async function MemberRemoved({ viewer, removal }: {
 }) {
   const paid = (await membershipHistory(viewer.id)).filter(payment => hasDownloadableInvoice(payment.externalRef));
   return <div className="onboarding-panel onboarding-centred text-center">
+    {/* The room from the email about the same news. Phones see its middle, so the pixels stay whole. */}
+    {/* eslint-disable-next-line @next/next/no-img-element */}
+    <img src="/brand/email/scene-quiet-room.png" alt="" width={540} height={180}
+      className="mx-auto mb-6 block h-[180px] w-full max-w-[540px] object-cover object-[38%_50%] [image-rendering:pixelated]" />
     <h1 className="v6-h1">Your membership has ended.</h1>
     <p className="mt-3 text-body text-ink-muted">SimbaCasa ended your membership on {billingDate(removal.at, "en")}. Your posts are no longer visible.</p>
     {removal.reason && <p className="mt-3 break-words text-body"><span className="font-medium">Reason:</span> {removal.reason}</p>}
