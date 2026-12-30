@@ -52,9 +52,8 @@ import { WindowTitleBar } from "@/components/v6/window-title-bar";
 import { currencyFor } from "@/lib/currency";
 import { ExploreBudgetFilter } from "@/components/explore/budget-filter";
 import { DetailedSearch } from "@/components/explore/detailed-search";
-import { HomesResults } from "@/components/explore/homes-results";
-import { ExploreLink, ExploreResults, ExploreUpdates, ShowResults } from "@/components/explore/updates";
-import { ResultCount } from "@/components/explore/result-count";
+import { HomesResults, type OnCount } from "@/components/explore/homes-results";
+import { ExploreLink, ExploreResults, ExploreUpdates, ResultCount, ShowResults } from "@/components/explore/updates";
 import { PeopleResults } from "@/components/explore/people-results";
 import { exploreHomes, homeGalleries, type ExploreHome } from "@/lib/explore";
 import { countryName, inPicked, readPicked } from "@/lib/explore-locations";
@@ -320,7 +319,8 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
 
   // The detailed result views keep exact and near matches grouped by their existing rules.
   let found = { count: cards.length, close: 0 };
-  const onCount = (count: number, close: number) => { found = { count, close }; };
+  let fits = false;
+  const onCount: OnCount = (count, close, fitsSearch = false) => { found = { count, close }; fits = fitsSearch; };
   const results = unavailable ? null : tab === "homes"
     ? (raw.checkIn || raw.checkOut || raw.mine ? await HomesResults({ raw, empty: emptyResults, illustratedTail, locationNames, onCount }) : null)
     : await PeopleResults({ raw, viewer, searches, empty: emptyResults, illustratedTail, locationNames, onCount });
@@ -426,6 +426,8 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
           <span aria-hidden="true">+</span>{publishLabel}
         </PublishingQuickStart>
         {!unavailable && <ShowResults tab={tab} {...found} locale={locale} />}
+        {!unavailable && found.count > 0 && <ResultCount tab={tab} count={found.count} fits={fits} locale={locale}
+          place={results ? undefined : resultPlace} around={radius !== null || area === "surroundings"} />}
       </div>
       <ExploreResults locale={locale}>
       {unnamedHomes && <p className="mt-4 text-sm text-ink-muted">
@@ -439,8 +441,6 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
 
       {cards.length > 0 ? (
         <>
-          <ResultCount tab={tab} count={cards.length} place={resultPlace} locale={locale}
-            around={radius !== null || area === "surroundings"} />
           <div className="mt-3 grid gap-4 pt-1 md:grid-cols-3 md:gap-x-6 md:gap-y-6">
             {visibleCards.map((c) => (
               <div key={c.key} className="flex min-w-0 flex-col">{c.node()}</div>

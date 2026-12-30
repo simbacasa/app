@@ -49,6 +49,18 @@ export function ExploreResults({ children, locale }: { children: ReactNode; loca
   );
 }
 
+/** Computers: the same number as plain text, in the row above the results. Phones have it on the button below. */
+export function ResultCount({ tab, count, ...options }: {
+  tab: "homes" | "people"; count: number;
+} & NonNullable<Parameters<typeof resultCount>[2]>) {
+  const state = useContext(Updates)?.state;
+  return (
+    <div data-state={state} className="explore-count max-md:hidden">
+      <p role="status" className="explore-lit font-semibold text-petrol-deep">{resultCount(tab, count, options)}</p>
+    </div>
+  );
+}
+
 const updating = { en: "Updating…", de: "Wird aktualisiert …" };
 
 /**

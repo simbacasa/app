@@ -24,7 +24,6 @@ import { readHomePreferences, readHomeTypes } from "@/lib/explore-filters";
 import { RetroError } from "@/components/v6/retro-error";
 import { HomeRow } from "@/components/v6/home-row";
 import { MatchSummary } from "./match-summary";
-import { ResultCount } from "./result-count";
 import { explainShortfall, type NearMiss } from "@/lib/matching";
 import type { ResultListing } from "@/lib/search";
 import { SearchResultsMap } from "@/components/search-results-map";
@@ -35,7 +34,8 @@ import { swapListingIds, swapOffersOf, hostSearchesFor, findBothWays } from "@/l
 
 type Raw = Record<string, string | string[] | undefined>;
 /** How many posts fit, and how many come close, for the button below the filters. */
-export type OnCount = (count: number, close: number) => void;
+/** `fits`: the number counts only posts that fit everything entered. */
+export type OnCount = (count: number, close: number, fits?: boolean) => void;
 
 /**
  * Explore → Homes with a search: what fits, then what comes close, each
@@ -154,7 +154,7 @@ export async function HomesResults({ raw, sortControl, empty, illustratedTail, l
   if (raw.sort === "newest") nearMisses.sort((a, b) => b.createdAt - a.createdAt || b.id - a.id);
   const unknown = results.budgetUnknown ?? [];
   const unconfirmed = results.unconfirmed ?? [];
-  onCount?.(exact.length, nearMisses.length + unknown.length + unconfirmed.length);
+  onCount?.(exact.length, nearMisses.length + unknown.length + unconfirmed.length, true);
   if (exact.length === 0 && nearMisses.length === 0 && unknown.length === 0 && unconfirmed.length === 0) return <>{empty}</>;
   // Who's hosting is members-only, like on the listing page.
   const hosts = await hostsForListings([...exact, ...nearMisses, ...unknown, ...unconfirmed].map((l) => l.id)).catch(() => new Map());
@@ -263,7 +263,6 @@ export async function HomesResults({ raw, sortControl, empty, illustratedTail, l
         )}
 
         <section aria-labelledby={exact.length === 0 ? "fits" : undefined}>
-          {exact.length > 0 && <ResultCount tab="homes" count={exact.length} fits locale={locale} className="mb-1" />}
           <SectionHead id="fits" title={exact.length === 0
               ? unknown.length > 0 ? "These homes are free on your dates." : "Nothing fits those dates exactly."
               : undefined}
@@ -309,7 +308,7 @@ function Shell({ children, searchActions }: { children: React.ReactNode; searchA
   return (
     <div className="pt-1 pb-10 md:pt-3 lg:pb-6">
       {searchActions}
-      <div className={`${searchActions ? "mt-4" : "mt-1"} md:mt-6`}>{children}</div>
+      <div className={searchActions ? "mt-4 md:mt-6" : "mt-1"}>{children}</div>
     </div>
   );
 }

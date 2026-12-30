@@ -29,7 +29,7 @@ export function DetailedSearch({ tab, label = "Detailed search", quiet = false, 
           <span aria-hidden="true" className="relative mr-0.5 size-3 border border-current after:absolute after:-bottom-1 after:-right-1 after:h-px after:w-1.5 after:rotate-45 after:bg-current" />
         )}
         {showIcon && !homepage && !quiet && (
-          <span aria-hidden="true" className="flex w-3 flex-col items-center gap-0.5 md:hidden">
+          <span aria-hidden="true" className="flex w-3 flex-col items-center gap-0.5">
             <span className="h-px w-3 bg-current" />
             <span className="h-px w-2 bg-current" />
             <span className="h-px w-1 bg-current" />

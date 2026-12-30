@@ -17,7 +17,6 @@ import { formatRange, toDayNumber, todayInBerlin } from "@/lib/dates";
 import { byFit, criteriaForListing, matchPeople, type PeopleCriteria, type PeopleMatch } from "@/lib/people-search";
 import type { OnCount } from "./homes-results";
 import { MatchSummary } from "./match-summary";
-import { ResultCount } from "./result-count";
 import { readStayLength, searchRequestsStayLength } from "@/lib/explore-stay";
 import { requestPeriods } from "@/lib/request-periods";
 import type { User } from "@/db/schema";
@@ -122,7 +121,7 @@ export async function PeopleResults({ raw, sortControl, viewer, searches, empty,
   const ranked = offer ? byFit([...exact, ...near]) : exact;
   // Nothing to filter or rank by: Explore shows its newest-first board.
   if (!filtered && !offer) return null;
-  onCount?.(ranked.length, offer ? 0 : near.length);
+  onCount?.(ranked.length, offer ? 0 : near.length, !offer);
   if ((offer ? ranked.length : exact.length + near.length) === 0) return <>{empty}</>;
 
   const urlQuery = new URLSearchParams(Object.entries(raw).filter((e): e is [string, string] => typeof e[1] === "string")).toString();
@@ -163,7 +162,6 @@ export async function PeopleResults({ raw, sortControl, viewer, searches, empty,
         {ranked.length === 0 && !offer && (
           <h2 id="people-fit" className="explore-lit v6-h2">{place ? copy.noMatches("people", place) : "Nobody fits that exactly."}</h2>
         )}
-        {ranked.length > 0 && <ResultCount tab="people" count={ranked.length} fits={!offer} locale={locale} className="mb-1" />}
         {(offer || exact.length > 0) && (
           <p className="max-w-prose text-sm text-ink-muted">
             {offer

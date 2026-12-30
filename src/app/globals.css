@@ -2897,14 +2897,11 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
 @media (min-width: 768px) {
   .explore-toolbar {
     grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, .7fr) auto minmax(0, .95fr);
-    grid-template-areas: "tabs tabs tabs publish publish" "location when budget filters sort" "swap swap swap . .";
+    grid-template-areas: "tabs tabs tabs tabs tabs" "location when budget filters sort" "swap swap swap . ." "count count count publish publish";
     gap: 8px;
   }
 
   .explore-publish {
-    align-self: end;
-    border: 1px solid var(--color-petrol);
-    background: var(--color-petrol-tint);
     padding-inline: 12px;
   }
 }
@@ -2982,6 +2979,7 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
 }
 [data-state="loading"] p.explore-lit { visibility: hidden; }
 .explore-lit { width: fit-content; }
+.explore-count { grid-area: count; }
 /* On phones the button lights up instead. */
 @media (min-width: 768px) {
   [data-state="done"] .explore-lit { animation: explore-lit 1.8s ease-out; }
@@ -3214,7 +3212,7 @@ p.explore-show {
 [data-post-accent="search"] { --post-accent: var(--post-search); }
 
 .explore-publish {
-  background: var(--signature-teal);
+  background: #faf6ef;
   color: var(--post-accent-ink);
   border-color: var(--post-accent-ink);
 }
@@ -3226,7 +3224,7 @@ p.explore-show {
 }
 
 .explore-publish:hover:not(:disabled) {
-  background: var(--member-interaction-hover);
+  background: var(--color-petrol-tint);
 }
 
 .explore-publish:active:not(:disabled) {

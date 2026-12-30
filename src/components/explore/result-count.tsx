@@ -21,10 +21,3 @@ export function resultCount(tab: "homes" | "people", count: number, { place, aro
   if (!place) return found;
   return `${found} ${around ? (de ? "in und um" : "in and around") : "in"} ${place}`;
 }
-
-/** Phones have this number on the button below the filters instead. */
-export function ResultCount({ tab, count, className = "mt-4", ...options }: {
-  tab: "homes" | "people"; count: number; className?: string;
-} & NonNullable<Parameters<typeof resultCount>[2]>) {
-  return <p role="status" className={`${className} explore-lit max-md:hidden font-semibold text-petrol-deep`}>{resultCount(tab, count, options)}</p>;
-}
