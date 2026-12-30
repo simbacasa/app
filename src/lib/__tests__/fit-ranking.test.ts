@@ -7,7 +7,7 @@ describe("person fit", () => {
   it("is 100 only when nothing is off", () => {
     expect(personFit(1)).toBe(100);
     expect(personFit(1, 790 / 800)).toBe(99);
-    expect(personFit(1, 1, true)).toBe(67);
+    expect(personFit(1, 1, true)).toBe(90);
   });
   it("uses the share of their nights you can host", () => {
     expect(personFit(0.5)).toBe(50);
@@ -37,6 +37,36 @@ it("puts a budget just under the price before one far below it", () => {
   const { near } = matchPeople([{ ...base, id: 1, maxBudgetCents: 30000 }, { ...base, id: 2, maxBudgetCents: 79000 }],
     { checkIn: base.checkIn, checkOut: base.checkOut, priceCents: 80000, pricePeriod: "month", currency: "EUR" });
   expect(byFit(near).map((m) => [m.request.id, m.fit])).toEqual([[2, 99], [1, 38]]);
+});
+
+describe("people without a budget, for a home at €900 a month", () => {
+  const checkIn = toDayNumber("2027-03-01");
+  const checkOut = toDayNumber("2027-06-01");
+  const base = { city: "Berlin", cityLat: 52.52, cityLng: 13.405, roomType: "either" as const,
+    currency: "EUR", guests: 1, checkIn, checkOut };
+  const budget = (id: string, euros: number | null, over = {}) => ({ ...base, id,
+    maxBudgetCents: euros === null ? null : euros * 100, budgetPeriod: euros === null ? null : "month" as const, ...over });
+  const host = { checkIn, checkOut, priceCents: 90000, pricePeriod: "month" as const, currency: "EUR", requireKnownBudget: true };
+  const order = (people: Parameters<typeof matchPeople>[0]) => {
+    const { exact, near } = matchPeople(people, host);
+    return [...exact, ...byFit(near)].map((m) => (m.request as unknown as { id: string }).id);
+  };
+
+  it("come after budgets up to 10% short and before lower ones, whoever is newest", () => {
+    const people = [budget("none", null), budget("650", 650), budget("800", 800), budget("810", 810), budget("850", 850), budget("900", 900)];
+    const expected = ["900", "850", "810", "none", "800", "650"];
+    expect(order(people)).toEqual(expected);
+    expect(order([...people].reverse())).toEqual(expected);
+  });
+  it("still lose places for the nights the host can't cover", () => {
+    const half = { checkIn: checkIn + 46, checkOut: checkOut + 46 };
+    expect(order([budget("none half", null, half), budget("650", 650), budget("none", null)])).toEqual(["none", "650", "none half"]);
+  });
+  it("follow the same rule without a move-out date, with the note", () => {
+    const open = { checkOut: null, openEndedMinimumNights: 30, datesFlexible: true };
+    expect(order([budget("none open", null, open), budget("810", 810), budget("800", 800)])).toEqual(["810", "none open", "800"]);
+    expect(matchPeople([budget("none open", null, open)], host).near[0].reasons).toContain("They haven’t given a budget.");
+  });
 });
 
 describe("own search as a home search", () => {
