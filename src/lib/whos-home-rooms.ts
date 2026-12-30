@@ -9,6 +9,7 @@ const FLOOR = 82, P = "#164b4b", CREAM = "#faf5e8", GOLD = "#f3c269";
 
 export const WHOS_HOME_SOURCES = {
   lion: "/brand/publishing/lion-sprites.png",
+  lioness: "/brand/story/lioness-sprites.png",
   street: "/brand/story/street.png",
   room: "/brand/whos-home/room.png",
   warm: "/brand/whos-home/room-warm.png",
@@ -34,7 +35,8 @@ export const brush = (c: Pixels) => (x: number, y: number, w: number, h: number,
 };
 
 /** Our original lion, never redrawn. `x` is the left edge of its 40 pixels, `ground` where its paws stand, `lift` how high it jumps. */
-export function drawResident(c: Pixels, art: WhosHomeArt, x: number, ground: number, pose: Pose, right: boolean, t: number, lift = 0) {
+export function drawResident(c: Pixels, art: WhosHomeArt, x: number, ground: number, pose: Pose, right: boolean, t: number, lift = 0, she = false) {
+  const sheet = she ? art.lioness : art.lion;
   const row = pose === "walk" ? 1 : pose === "stand" ? 0 : 5, frame = pose === "walk" ? Math.floor(t * 10) % 6 : 0;
   x = Math.round(x); ground = Math.round(ground);
   c.fillStyle = "rgba(90,60,35,.32)";
@@ -54,7 +56,7 @@ export function drawResident(c: Pixels, art: WhosHomeArt, x: number, ground: num
       c.fillStyle = "#ffbb49"; c.fillRect(7, 10 + low, 1, 1);
       c.fillStyle = "#71391f"; c.fillRect(6, 11 + low, 3, 1);
     }
-  } else c.drawImage(art.lion, frame * 40, row * 26, 40, 26, 0, 0, 40, 26);
+  } else c.drawImage(sheet, frame * 40, row * 26, 40, 26, 0, 0, 40, 26);
   c.restore();
 }
 
@@ -97,6 +99,20 @@ function headband(c: Pixels, x: number, ground: number, right: boolean, colour: 
   const r = brush(c), top = ground - 24, at = (dx: number, dy: number, w: number) => r(right ? x + 40 - dx - w : x + dx, top + dy, w, 1, colour);
   at(6, 7, 4); at(8, 6, 5); at(12, 5, 4);
 }
+type Garment = readonly [dx: number, dy: number, w: number, h: number, colour: string];
+/** Party clothes, laid over a lion that looks to the left. Counted from the top left corner of its 40 by 26 pixels. */
+const PARTY_HAT = (a: string, b: string, x = 0, y = 0): Garment[] => ([[12, -5, 2, 2, CREAM], [12, -3, 2, 2, a], [11, -1, 4, 2, b], [10, 1, 6, 2, a], [9, 3, 8, 2, b]] as const)
+  .map(([dx, dy, w, h, colour]) => [dx + x, dy + y, w, h, colour]);
+const SHADES = (colour: string): Garment[] => [[3, 9, 7, 1, colour], [3, 10, 3, 2, colour], [7, 10, 3, 2, colour], [10, 9, 5, 1, colour], [4, 10, 1, 1, CREAM], [8, 10, 1, 1, CREAM]];
+const BOW_TIE = (colour: string): Garment[] => [[7, 15, 2, 5, colour], [9, 16, 1, 3, colour], [10, 17, 2, 1, P], [12, 16, 1, 3, colour], [13, 15, 2, 5, colour]];
+const FLOWER: Garment[] = [[12, 4, 2, 6, "#f08fb0"], [10, 6, 6, 2, "#f08fb0"], [12, 6, 2, 2, GOLD]];
+const PEARLS: Garment[] = [[8, 16, 1, 1, CREAM], [10, 17, 1, 1, CREAM], [12, 17, 1, 1, CREAM], [14, 16, 1, 1, CREAM], [16, 15, 1, 1, CREAM], [17, 13, 1, 1, CREAM]];
+/** A lion or lioness at the party. The lions themselves stay as they are. */
+function reveller(c: Pixels, art: WhosHomeArt, x: number, ground: number, pose: "stand" | "sit", right: boolean, lift: number, she: boolean, clothes: Garment[]) {
+  drawResident(c, art, x, ground, pose, right, 0, lift, she);
+  const r = brush(c), top = ground - lift - (pose === "sit" ? 22 : 24);
+  for (const [dx, dy, w, h, colour] of clothes) r(right ? x + 40 - dx - w : x + dx, top + dy, w, h, colour);
+}
 /** The guest comes in from the left, then sits down. */
 function guest(c: Pixels, art: WhosHomeArt, t: number, to: number, ground = FLOOR) {
   const from = 14, x = Math.min(to, from + t * 48);
@@ -133,10 +149,20 @@ export const ROOMS = {
     guest(c, art, t, 58, 85);
   } },
   record: { title: "Oh, I love this song.", draw(c, art, t, p) {
-    const r = brush(c), stopped = p < 1.6, beat = !stopped && t > 1.4 && Math.floor(t * 3.2) % 2;
+    // A tap lifts the needle: everyone sits down until the song goes on.
+    const r = brush(c), stopped = p < 1.8, beat = t * 3.2, music = !stopped;
     c.drawImage(art.warm, 0, 0);
+    // Bunting and two balloons.
+    r(0, 1, 270, 1, "#a5764f");
+    for (let i = 0; i < 23; i++) { const f = ["#c9705f", "#7fa79a", GOLD, "#8c7aa0"][i % 4]; r(3 + i * 12, 2, 7, 2, f); r(4 + i * 12, 4, 5, 2, f); r(6 + i * 12, 6, 1, 1, f); }
+    for (const [x, y, f, shine] of [[88, 20, "#c9705f", "#e5a194"], [98, 14, "#7fa79a", "#bcd8d2"]] as const) {
+      const sway = Math.round(Math.sin(t * 1.3 + x));
+      r(x + sway + 1, y, 8, 12, f); r(x + sway, y + 2, 10, 8, f); r(x + sway + 2, y + 2, 2, 3, shine); r(x + sway + 4, y + 12, 2, 1, f); r(x + 4, y + 13, 1, 54 - y, "#a58a6c");
+    }
     // Two sleeves on the wall.
-    for (const [x, a, b] of [[112, "#7fa79a", GOLD], [134, "#c98a72", CREAM]] as const) { r(x, 8, 16, 16, P); r(x + 1, 9, 14, 14, a); r(x + 5, 13, 6, 6, b); }
+    for (const [x, a, b] of [[114, "#7fa79a", GOLD], [134, "#c98a72", CREAM]] as const) { r(x, 9, 13, 13, P); r(x + 1, 10, 11, 11, a); r(x + 4, 13, 5, 5, b); }
+    c.save();
+    c.translate(0, -5);
     // Sideboard full of records.
     r(106, 51, 52, 27, P); r(108, 53, 48, 21, "#a5764f"); r(110, 56, 44, 16, "#5f3f2c"); r(110, 78, 3, 4, P); r(151, 78, 3, 4, P);
     ["#c98a72", "#7fa79a", "#f3d996", "#8c7aa0", "#e2b08c", "#5e8a86", "#d9d4b8", "#b8604a"].forEach((f, i) => { r(112 + i * 5, 58 + i % 2, 4, 14 - i % 2, f); });
@@ -145,9 +171,22 @@ export const ROOMS = {
     r(118, 42, 20, 4, "#22292e"); r(120, 41, 16, 6, "#22292e"); r(126, 43, 4, 2, GOLD);
     const turn = stopped ? 0 : Math.floor(t * 8) % 4; r([120, 123, 132, 134][turn], [44, 42, 42, 44][turn], 3, 1, "#6d7b83");
     r(141, 40, 2, 5, "#d9d4b8"); r(stopped ? 139 : 134, 40, 8, 1, "#d9d4b8");
-    if (!stopped) for (let i = 0; i < 3; i++) { const q = (t * .4 + i / 3) % 1; c.globalAlpha = q > .8 ? .4 : 1; note(c, 128 + i * 9 + Math.sin(q * 6) * 4, 34 - q * 30, i % 2 === 1); } c.globalAlpha = 1;
-    drawResident(c, art, 164, FLOOR - (beat ? 1 : 0), t > 1.4 && !stopped ? "stand" : "sit", false, t);
-    if (t > 1.6 && !stopped) drawResident(c, art, 62, FLOOR - (beat ? 0 : 1), "stand", true, t); else guest(c, art, t, 62);
+    c.restore();
+    if (music) for (let i = 0; i < 4; i++) { const q = (t * .35 + i / 4) % 1; c.globalAlpha = q > .8 ? .4 : 1; note(c, 126 + (i - 1.5) * (8 + q * 26) + Math.sin(q * 6) * 3, 34 - q * 26, i % 2 === 1); }
+    c.globalAlpha = 1;
+
+    // Everyone hops to the same beat, each in their own way.
+    const hop = (offset: number, height: number, slow = 1) => music ? Math.round(Math.abs(Math.sin((beat / slow + offset) * Math.PI / 2)) * height) : 0;
+    const pose = music ? "stand" : "sit", swing = music && Math.floor(beat / 8) % 2 === 1;
+    // At the back, on both sides of the player.
+    reveller(c, art, 64, 75, pose, true, hop(0, 3), true, PARTY_HAT("#c9705f", GOLD, -3, 3));
+    reveller(c, art, 160, 75, pose, false, hop(1, 2), false, [...SHADES("#22292e"), ...BOW_TIE("#c9705f")]);
+    // A couple in front, who turn away from each other and back again.
+    reveller(c, art, 93, 86, pose, !swing, hop(1, 5), false, BOW_TIE("#5e8a86"));
+    reveller(c, art, 134, 86, pose, swing, hop(0, 5), true, [...FLOWER, ...PEARLS]);
+    // One sits this song out.
+    reveller(c, art, 178, 88, "sit", false, hop(0, 1, 2), true, SHADES("#b8487a"));
+    if (t > 1.2) reveller(c, art, 48, 88, pose, true, hop(.5, 4), false, PARTY_HAT("#7fa79a", CREAM)); else guest(c, art, t, 48, 88);
   } },
 } satisfies Record<string, Room>;
 
