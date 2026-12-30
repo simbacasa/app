@@ -39,8 +39,8 @@ export function MembershipManagement({ children, details, locale, languageAbove 
     const container = trigger.current?.closest<HTMLElement>("[data-dialog-body]");
     position.current = container ? { container, top: container.scrollTop } : null;
     setView(action);
-    setTitle?.(action === "withdraw" ? (locale === "de" ? "Vertrag widerrufen" : "Withdraw from contract")
-      : (locale === "de" ? "Mitgliedschaft kündigen" : "Cancel membership"));
+    setTitle?.(action === "withdraw" ? (locale === "de" ? "Vertrag widerrufen" : "Withdraw from Contract")
+      : (locale === "de" ? "Mitgliedschaft kündigen" : "Cancel Membership"));
   }
 
   return <MembershipManagementContext.Provider value={open}>

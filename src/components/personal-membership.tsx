@@ -194,10 +194,10 @@ export async function PersonalMembership({ user, billing, payments, locale, chec
         {(billingActive || current?.source === "payment") && billing?.status !== "withdrawn" && !withdrawalPending && (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             {!cancelAt && <MembershipDeclarationLink de={de} className="v6-link inline-flex min-h-11 items-center text-sm">
-              {de ? "Mitgliedschaft kündigen" : "Cancel membership"}
+              {de ? "Mitgliedschaft kündigen" : "Cancel Membership"}
             </MembershipDeclarationLink>}
             <MembershipDeclarationLink withdraw de={de} className="v6-link inline-flex min-h-11 items-center text-sm font-semibold">
-              {de ? "Vertrag widerrufen" : "Withdraw from contract"}
+              {de ? "Vertrag widerrufen" : "Withdraw from Contract"}
             </MembershipDeclarationLink>
           </div>
         )}

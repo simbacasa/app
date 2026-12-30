@@ -64,10 +64,10 @@ export function LegalDocumentContent({ doc, lang, sectionTitleId }: {
           <Subheading className="v6-h2 text-petrol">{section.title}</Subheading>
           {section.id === "terms-membership" && <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <a className="v6-link inline-flex min-h-11 items-center text-sm" href={de ? "/membership/cancel?lang=de" : "/membership/cancel?lang=en"}>
-              {de ? "Mitgliedschaft kündigen" : "Cancel membership"}
+              {de ? "Mitgliedschaft kündigen" : "Cancel Membership"}
             </a>
             <a className="v6-link inline-flex min-h-11 items-center text-sm font-semibold" href={de ? "/membership/withdraw?lang=de" : "/membership/withdraw?lang=en"}>
-              {de ? "Vertrag widerrufen" : "Withdraw from contract"}
+              {de ? "Vertrag widerrufen" : "Withdraw from Contract"}
             </a>
           </div>}
           <div className="mt-2 space-y-3 font-sans text-ink-soft leading-relaxed">

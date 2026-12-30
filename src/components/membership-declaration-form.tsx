@@ -61,8 +61,8 @@ export function MembershipDeclarationForm({ locale, withdraw, prefill, onDismiss
     } catch { setError("send"); }
     finally { setBusy(false); }
   }
-  const title = withdraw ? (de ? "Vertrag widerrufen" : "Withdraw from contract")
-    : (de ? "Verträge hier kündigen" : "Cancel membership");
+  const title = withdraw ? (de ? "Vertrag widerrufen" : "Withdraw from Contract")
+    : (de ? "Verträge hier kündigen" : "Cancel Membership");
   const dismiss = () => onDismiss ? onDismiss(Boolean(receipt)) : leaveWindow(() => router.replace(back));
   const actions = <div lang={locale} className="flex flex-wrap items-center justify-between gap-2">
     {onDismiss ? <button type="button" className="btn btn-secondary" disabled={busy} onClick={dismiss}>

@@ -17,7 +17,7 @@ export const membershipCopy = {
     manage: "Manage membership",
     update: "Save contribution",
     portal: "Manage payment method and receipts",
-    cancel: "Cancel membership",
+    cancel: "Cancel Membership",
     reactivate: "Keep my membership",
     amountError: "Enter a whole euro amount within the range shown.",
     confirmCancel: "Confirm cancellation",

@@ -48,10 +48,10 @@ export default async function LegalPage({ searchParams }: {
       </nav>
       <nav aria-label={de ? "Vertragsaktionen" : "Contract actions"} className="mb-5 flex flex-wrap items-center gap-x-4">
         <a href={`/membership/cancel?lang=${locale}`} className="v6-link inline-flex min-h-11 items-center">
-          {de ? "Verträge hier kündigen" : "Cancel membership"}
+          {de ? "Verträge hier kündigen" : "Cancel Membership"}
         </a>
         <a href={`/membership/withdraw?lang=${locale}`} className="v6-link inline-flex min-h-11 items-center font-semibold">
-          {de ? "Vertrag widerrufen" : "Withdraw from contract"}
+          {de ? "Vertrag widerrufen" : "Withdraw from Contract"}
         </a>
       </nav>
       <div className="space-y-10">

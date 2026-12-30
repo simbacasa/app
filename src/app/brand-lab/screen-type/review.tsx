@@ -165,7 +165,7 @@ function Specimen({ id, animate, bannerLettering = false, redesign = false }: { 
         "Email: demo@example.invalid", "Received: 2026-12-14T10:00:00.000Z",
         "We’ll check the contract details and effective date.",
       ].join("\n");
-      return <MemberWindow title={withdrawal ? "Withdraw from contract" : "Cancel membership"} padded>
+      return <MemberWindow title={withdrawal ? "Withdraw from Contract" : "Cancel Membership"} padded>
         <span className="v6-link mb-1 inline-flex min-h-11 items-center text-sm">Auf Deutsch lesen</span>
         <section role="status">
           <h2 className="v6-h2">Declaration received</h2>
