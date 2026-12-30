@@ -67,6 +67,20 @@ describe("people without a budget, for a home at €900 a month", () => {
     expect(order([budget("none open", null, open), budget("810", 810), budget("800", 800)])).toEqual(["810", "none open", "800"]);
     expect(matchPeople([budget("none open", null, open)], host).near[0].reasons).toContain("They haven’t given a budget.");
   });
+  it("compares a typed price with budgets that have no move-out date", () => {
+    const open = { checkOut: null, openEndedMinimumNights: 30, datesFlexible: true };
+    expect(order([budget("300 open", 300, open), budget("none", null), budget("850 open", 850, open), budget("650", 650), budget("900 open", 900, open)]))
+      .toEqual(["900 open", "850 open", "none", "650", "300 open"]);
+    const [low] = matchPeople([budget("300 open", 300, open)], host).near;
+    expect(low).toMatchObject({ fit: 33 });
+    expect(low.reasons).toContain("Your price is above their budget.");
+    // Without dates, a budget that reaches the price has nothing off.
+    const undated = { ...host, checkIn: null, checkOut: null };
+    expect(matchPeople([budget("900 open", 900, open)], undated).exact).toHaveLength(1);
+    // A total for the whole stay is compared per night.
+    const total = { ...host, priceCents: null, fixedStayPrice: { cents: 270000, startDay: checkIn, endDay: checkOut } };
+    expect(matchPeople([budget("300 open", 300, open)], total).near[0].reasons).toContain("Your price is above their budget.");
+  });
 });
 
 describe("own search as a home search", () => {

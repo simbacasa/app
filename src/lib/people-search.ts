@@ -72,6 +72,18 @@ export interface PeopleMatch<R> {
 
 const noBudgetCopy = { en: "They haven’t given a budget.", de: "Budget nicht angegeben" };
 
+/** A price typed into the filters, as rates. It is the full price, so no costs are left open. */
+function typedPrices({ fixedStayPrice: fixed, priceCents, pricePeriod }: PeopleCriteria): Prices & AccommodationCosts | null {
+  const night = fixed ? fixed.cents / (fixed.endDay - fixed.startDay) : pricePeriod === "night" ? priceCents : null;
+  if (!fixed && (priceCents == null || !pricePeriod)) return null;
+  return {
+    priceNightCents: night ?? null,
+    priceWeekCents: !fixed && pricePeriod === "week" ? priceCents ?? null : null,
+    priceMonthCents: !fixed && pricePeriod === "month" ? priceCents ?? null : null,
+    mandatoryCosts: "None", utilityStatus: "included",
+  };
+}
+
 export function matchPeople<R extends PeopleRequest>(requests: R[], c: PeopleCriteria, locale: "en" | "de" = "en"): {
   exact: PeopleMatch<R>[]; near: PeopleMatch<R>[];
 } {
@@ -113,7 +125,8 @@ export function matchPeople<R extends PeopleRequest>(requests: R[], c: PeopleCri
           (!fixed || fixed.startDay === arrival && fixed.endDay === block.endDay);
       });
       if (constrained && openFrom == null && !fitsFinite) continue;
-      const { fit: budgetFit, share } = c.prices ? openEndedBudget(c.prices, r, c.currency ?? r.currency, c.exchangeRates ?? null)
+      const offered = c.prices ?? typedPrices(c);
+      const { fit: budgetFit, share } = offered ? openEndedBudget(offered, r, c.currency ?? r.currency, c.exchangeRates ?? null)
         : { fit: "unknown" as const, share: 1 };
       const reasons = openFrom == null && constrained
         ? ["Your dates cover their minimum stay. They have no fixed move-out date."]
