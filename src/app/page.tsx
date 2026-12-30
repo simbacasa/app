@@ -24,6 +24,7 @@ import { currentUser } from "@/lib/session";
 import { findInviter } from "@/lib/invites";
 import { KeepInvitation } from "@/components/kept-invitation";
 import { HomepageStory } from "@/components/homepage-story";
+import { WhosHome } from "@/components/whos-home";
 import { exampleCards } from "@/components/onboarding-intros";
 import { HomeDoors } from "@/components/home-doors";
 import { HomeRow } from "@/components/v6/home-row";
@@ -91,6 +92,7 @@ export default async function HomePage({ searchParams }: {
               quietArtwork={process.env.NODE_ENV === "development" && (postcardReview === "balanced" || postcardReview === "quiet") ? (postcardReview === "quiet" ? true : "balanced") : "architecture"}
               postcardLighting={process.env.NODE_ENV === "development" && (postcardLighting === "day" || postcardLighting === "night" || postcardLighting === "morning" || postcardLighting === "evening") ? postcardLighting : undefined} />
           </Suspense>}
+      {admitted && <WhosHome />}
       {showWorldWeShare && (locale === "de" ? <Community locale={locale} /> : <HomepageStory action={welcomeAction} needsInvitation={needsInvitation} guest={!viewer && Boolean(invitation)}
         // The earlier walk, only to compare the two locally.
         examples={process.env.NODE_ENV === "development" && walk === "before" ? undefined : exampleCards()} />)}

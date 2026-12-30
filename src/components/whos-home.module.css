@@ -1,0 +1,37 @@
+/* The street below the globe and at the end of Explore, on the paper of the page. Two screen pixels for each drawn pixel, as in all our lion scenes. */
+.home { background-color: var(--noticeboard-paper, var(--color-page)); background-image: var(--v3-grain); }
+/* Explore has its own paper. */
+:global(.explore-paper) .home { background: none; }
+.line { display: grid; place-items: center; min-block-size: 44px; margin: 0; }
+.line span { animation: arrive 500ms steps(5) both; }
+@keyframes arrive { from { opacity: 0; transform: translateY(6px); } }
+
+.strip { position: relative; block-size: 224px; overflow: hidden; }
+.strip canvas { display: block; max-inline-size: none; image-rendering: pixelated; }
+.lion, .door { position: absolute; touch-action: manipulation; }
+.lion { inline-size: 96px; block-size: 64px; }
+.door { inset-block-start: 20px; block-size: 146px; }
+.lion:focus-visible, .door:focus-visible, .view:focus-visible { outline: 3px solid var(--color-petrol); outline-offset: -3px; }
+
+.window {
+  position: absolute;
+  inset: 0 0 auto;
+  inline-size: min(100% - 12px, 544px);
+  block-size: 222px;
+  margin-inline: auto;
+  overflow: hidden;
+  border: 2px solid var(--color-petrol);
+  background: var(--color-background);
+  /* It grows out of the door. */
+  transform-origin: var(--from-x, 50%) var(--from-y, 50%);
+  animation: open 340ms steps(6) both;
+}
+.window[hidden] { display: none; }
+@keyframes open { from { transform: scale(.08, .16); } }
+.bar { block-size: 38px; padding-block: 0; padding-inline-end: 0; }
+.close { align-self: stretch; inline-size: 46px; font-size: 24px; }
+.close:focus-visible { outline: 2px solid var(--color-background); outline-offset: -5px; }
+.view { display: block; inline-size: 100%; block-size: 180px; overflow: hidden; }
+.view canvas { margin-inline: auto; }
+
+@media (prefers-reduced-motion: reduce) { .line span, .window { animation: none; } }

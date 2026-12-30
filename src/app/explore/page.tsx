@@ -37,6 +37,8 @@ import Link from "next/link";
 import Image from "next/image";
 import { Suspense } from "react";
 import { currentUser, isMember } from "@/lib/session";
+import { onboardingReady } from "@/lib/onboarding-progress";
+import { WhosHome } from "@/components/whos-home";
 import { BackLink } from "@/components/v6/back-link";
 import { HomeRow } from "@/components/v6/home-row";
 import { PersonRow } from "@/components/v6/person-row";
@@ -458,6 +460,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
       )}
       </ExploreResults>
     </div>
+    {onboardingReady(viewer) && <WhosHome />}
     </div>
     </ExploreUpdates>
   );
