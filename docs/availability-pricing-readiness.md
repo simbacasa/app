@@ -67,7 +67,7 @@ The application type check and 741 automated regression tests passed. The full s
 
 ## Flexible-length Home Searches
 
-The Home Search form has distinct Specific dates and Flexible dates modes. Flexible searches save an earliest move-in date, a latest move-out date and a desired length in nights, weeks or calendar months. An optional minimum and maximum widen the accepted length. The server validates the window before saving. Specific dates and existing alternative periods still use their existing representation.
+The Home Search form has three modes: Fixed dates, Flexible dates and No end date. Flexible searches save an earliest move-in date, a latest move-out date and a desired length in nights, weeks or calendar months. An optional minimum and maximum widen the accepted length. The server validates the window before saving. Fixed dates and existing alternative periods still use their existing representation.
 
 Migration 0079 adds a nullable duration field. In flexible mode the existing date columns bound the window and support the existing visibility and expiry queries. They do not represent a selected stay. Existing rows were not backfilled. A saved search expires at its latest departure date under existing publishing rules. Recurring availability reconfirmation stays off.
 

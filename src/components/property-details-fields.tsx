@@ -1,5 +1,7 @@
 "use client";
 
+import type { ReactNode } from "react";
+import { ChoiceButtons } from "./choice-buttons";
 import { SearchFilter } from "@/components/v6/search-filter";
 import { AccordionSummary } from "@/components/v6/accordion-summary";
 
@@ -7,10 +9,13 @@ import { amenityLabels, furnishingOptions, type PropertyDetails } from "@/lib/pr
 
 import { filterableAmenities } from "@/lib/explore-filters";
 
-export function PropertyDetailsFields({ details, onChange, legacy }: {
+export function PropertyDetailsFields({ details, onChange, legacy, moreAnswers, children }: {
   details: PropertyDetails;
   onChange: (details: PropertyDetails) => void;
   legacy: boolean;
+  /** How many of the questions in children are answered. */
+  moreAnswers: number;
+  children: ReactNode;
 }) {
   function setAmenity(amenity: PropertyDetails["amenities"][number], offered: boolean) {
     const others = details.amenities.filter(item => item !== amenity);
@@ -20,7 +25,7 @@ export function PropertyDetailsFields({ details, onChange, legacy }: {
 
   return (
     <details>
-      <AccordionSummary count={details.amenities.length + Number(Boolean(details.furnishing))}>Home details</AccordionSummary>
+      <AccordionSummary count={details.amenities.length + Number(Boolean(details.furnishing)) + moreAnswers}>Home details</AccordionSummary>
       <div className="mt-2 grid gap-3 sm:grid-cols-2">
         {legacy && <>
         <label>
@@ -44,13 +49,9 @@ export function PropertyDetailsFields({ details, onChange, legacy }: {
       </div>
       <fieldset className="mt-3">
         <legend className="label">Is it furnished?</legend>
-        <div className="grid grid-cols-3 gap-1">
-          {furnishingOptions.map(option => (
-            <button key={option} type="button" aria-pressed={details.furnishing === option}
-              className="btn btn-secondary retro-compact-control w-full min-w-0 !px-1"
-              onClick={() => onChange({ ...details, furnishing: details.furnishing === option ? null : option })}>{option}</button>
-          ))}
-        </div>
+        <ChoiceButtons label="Is it furnished?" value={details.furnishing}
+          options={furnishingOptions.map(option => ({ value: option, label: option }))}
+          onChange={option => onChange({ ...details, furnishing: details.furnishing === option ? null : option })} />
       </fieldset>
       <fieldset className="mt-4">
         <legend className="label">What does your home offer?</legend>
@@ -69,6 +70,7 @@ export function PropertyDetailsFields({ details, onChange, legacy }: {
             ))}
         </div>
       </fieldset>
+      {children}
     </details>
   );
 }

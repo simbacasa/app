@@ -179,11 +179,10 @@ export function PhotoUploader({
   return (
     <div ref={uploader}>
       <span className="sr-only" role="status">{orderStatus}</span>
-      <p className="mb-2 text-sm text-petrol">{de ? "Wähle ein paar Fotos, die einen Eindruck von deinem Zuhause vermitteln. Querformat eignet sich am besten." : "Choose a few photos that give people a feeling for your space. Landscape photos work best."}</p>
       {showPublishingRequirement && <p id="publishing-photo-requirement" tabIndex={-1} className="mb-2 text-sm text-ink-muted">
         {de ? "Füge vor dem Veröffentlichen mindestens ein Foto deines Zuhauses hinzu." : OFFER_PHOTO_REQUIRED}
       </p>}
-      <p className="mb-2 text-xs text-ink-muted">{de ? "Empfohlen: Querformat in 3:2 oder 4:3. Hochformat und quadratische Fotos sind auch möglich." : "Landscape in 3:2 or 4:3 works best. Portrait and square photos are welcome too."}</p>
+      <p className="mb-2 text-xs text-ink-muted">{de ? "Querformat eignet sich am besten." : "Landscape photos work best."}</p>
       {keys.length > 0 && <p className="retro text-lg text-petrol" aria-live="polite">
         {String(keys.length).padStart(2, "0")} / {MAX_PHOTOS_PER_LISTING} photos
       </p>}
