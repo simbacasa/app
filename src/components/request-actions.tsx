@@ -13,7 +13,8 @@ import { HomePicker, type Choice } from "./member-picker";
 import { datesReady, StayDateFields } from "./stay-date-fields";
 import { claimNote } from "@/lib/stay-claim-copy";
 import { RetroDialog } from "./v6/retro-dialog";
-import { PostMenu } from "./post-menu";
+import { FoundButton } from "./found-button";
+import { PauseButton } from "./pause-button";
 import { RetroError } from "./v6/retro-error";
 import { connectionCopy, type ConnectionLanguage } from "@/lib/connection-copy";
 
@@ -81,7 +82,7 @@ export function RequestActions({ id, share, from, management = false, status, da
 
   // Like a place's card: Edit on the left (deleting is inside it), the one
   // action that matters on the right, in gold.
-  const actionsClass = management || share ? "flex flex-wrap gap-2" : "btn-row";
+  const actionsClass = management || share ? "flex flex-wrap gap-2 max-[359px]:[&>.btn]:px-3" : "btn-row";
   const editLink = <PostEditLink href={postEditorHref(`/requests/${id}`, from, management ? "posts" : "detail", language === "de")} className="btn btn-secondary">{management ? "Edit post" : "Edit"}</PostEditLink>;
 
   const foundLabel = language === "de" ? "Ich habe ein Zuhause gefunden" : "I've found a home";
@@ -114,14 +115,12 @@ export function RequestActions({ id, share, from, management = false, status, da
         <div className={actionsClass}>
           {editLink}
           {share}
-          {management ? <PostMenu title="Your search" disabled={busy} actions={[
-            { label: foundLabel, detail: "Tell us whose home it is.", onChoose: () => setConfirming(true) },
-            { label: "Pause search", detail: "Hide it until you put it back up.", onChoose: () => void updateStatus({ status: "paused" }) },
-          ]} /> : <>
+          {management ? <PauseButton kind="search" disabled={busy} onPause={() => void updateStatus({ status: "paused" })} /> : <>
             <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => updateStatus({ status: "paused" })}>Pause search</button>
             <button type="button" onClick={() => setConfirming(true)} className="btn btn-primary">{foundLabel}</button>
           </>}
         </div>
+        {management && <FoundButton label={foundLabel} disabled={busy} onClick={() => setConfirming(true)} />}
         {!coveredPeriods.length && !confirming && refusal}
         {confirming && (
           <RetroDialog title={copy.seekerTitle} busy={busy} onClose={closeConfirmation} writing topAction footer={

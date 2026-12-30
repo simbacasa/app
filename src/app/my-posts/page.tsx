@@ -36,9 +36,8 @@ import { formatRequestedPeriods } from "@/lib/request-periods";
 import { MyPostsBack } from "@/components/my-posts-back";
 import { myPostsOrigin, withMyPostsOrigin } from "@/lib/my-posts-navigation";
 import { homeTypeCopy } from "@/lib/home-type-copy";
-import { MyPostsSection, OtherKindTile } from "./my-posts-section";
+import { MyPostsSection } from "./my-posts-section";
 import { MyPostsAnimation } from "./my-posts-animation";
-import { NextStep, NextSteps, nextStepTile } from "@/components/next-step-tile";
 import { PageLink as Link } from "@/components/v6/page-navigation-loading";
 import { redirect } from "next/navigation";
 import { onboardingReady } from "@/lib/onboarding-progress";
@@ -115,15 +114,11 @@ export default async function MyPostsPage({ searchParams }: { searchParams: Prom
   const { current: currentStays } = splitStays(arrangements, today);
   // One scene for the page. The ones that fit this member take turns, a new one each day.
   const scenes = [...(kinds.length ? kinds : ["offer", "search"] as const), ...(arrangements.length ? ["experience"] as const : [])];
-  const otherKind = kinds.length === 1 && <OtherKindTile kind={kinds[0] === "offer" ? "search" : "offer"} />;
-  const handover = <Link href="/safe-home-sharing#safe-home-handover" className={nextStepTile}>
-    <NextStep picture="handover" label="Handover guide" question="Moving in or out?" />
-  </Link>;
   return (
     <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6 sm:py-8 lg:max-w-6xl [--post-photo:clamp(4.3125rem,22vw,8.625rem)]">
       {from && <div className="mb-2"><MyPostsBack href={from} /></div>}
-      <div className="mb-6 lg:mb-10 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:items-center lg:gap-12">
-        <div className="mb-6 lg:mb-0">
+      <div className="mb-6 lg:mb-8">
+        <div className="mb-6 lg:mb-5">
           <h1 className="v6-h1 text-petrol">My Posts.</h1>
           {(freePosting || hasLaunchPost) && <p className="mt-2 max-w-prose text-sm text-ink-muted">
             {freePosting ?? LAUNCH_POST_EDITS[language]}
@@ -182,9 +177,9 @@ export default async function MyPostsPage({ searchParams }: { searchParams: Prom
         </section>
       )}
 
-      <div className={kinds.length === 1 ? withTiles : ""}>
-        <div className={`grid gap-10 lg:gap-x-12 ${kinds.length === 1 ? kinds[0] === "offer" ? "lg:[--post-photo:15rem]" : "lg:[--post-photo:10.5rem]" : "md:grid-cols-2"}`}>
-          {(!kinds.length || kinds.includes("offer")) && <MyPostsSection kind="offer" populated={kinds.includes("offer")}>
+      {/* The kind this member uses comes first. The other one keeps its place beside it. */}
+      <div className="grid gap-10 lg:grid-cols-2 lg:gap-x-12">
+          <MyPostsSection kind="offer" populated={kinds.includes("offer")}>
             {listings.length > 0 && (
               <div className="-mb-5 divide-y divide-line-strong">
                 {listings.toSorted((a, b) => offerPriority(a) - offerPriority(b)).map(l => {
@@ -214,9 +209,9 @@ export default async function MyPostsPage({ searchParams }: { searchParams: Prom
               </div>
             )}
             <Drafts kind="offer" drafts={drafts} below={listings.length > 0} />
-          </MyPostsSection>}
+          </MyPostsSection>
 
-          {(!kinds.length || kinds.includes("search")) && <MyPostsSection kind="search" populated={kinds.includes("search")}>
+          <MyPostsSection kind="search" populated={kinds.includes("search")} first={kinds.length === 1 && kinds[0] === "search"}>
             {requests.length > 0 && (
               <div className="-mb-5 divide-y divide-line-strong">
                 {requests.toSorted((a, b) => searchPriority(a) - searchPriority(b)).map(r => {
@@ -251,13 +246,10 @@ export default async function MyPostsPage({ searchParams }: { searchParams: Prom
               </div>
             )}
             <Drafts kind="search" drafts={drafts} below={requests.length > 0} />
-          </MyPostsSection>}
-        </div>
-        <NextSteps tiles={[otherKind]} beside={kinds.length === 1} className="mt-8" />
+          </MyPostsSection>
       </div>
-      {currentStays.length > 0 && <div className={`mt-10 lg:mt-14 ${withTiles}`}>
+      {currentStays.length > 0 && <div className="mt-10 lg:mt-14">
         <CurrentStays stays={currentStays} locale={language} today={today} />
-        <NextSteps tiles={[handover]} beside className="mt-4" />
       </div>}
     </div>
   );
@@ -301,8 +293,6 @@ function Drafts({ kind, drafts, below }: { below: boolean; kind: "offer" | "sear
 }
 
 const postGrid = "grid grid-cols-[var(--post-photo)_minmax(0,1fr)] items-start gap-x-3 sm:gap-x-4";
-/** On a wide screen the tiles stand beside what they belong to. */
-const withTiles = "lg:grid lg:grid-cols-[minmax(0,1fr)_17rem] lg:gap-x-12";
 
 function publicPlace(city: string, areas: (string | null)[]) {
   return [city, ...areas.filter(area => area && area.toLowerCase() !== city.toLowerCase())].join(", ");

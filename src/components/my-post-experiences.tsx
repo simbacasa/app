@@ -11,7 +11,7 @@ const copy = {
   en: {
     heading: "Your stays",
     cancelled: "Cancelled", denied: "Didn’t take place", putBack: "Put dates back", outside: "Someone outside SimbaCasa", someone: "A SimbaCasa member", someoneElse: "a SimbaCasa member", partlyCancelled: "Some dates cancelled", confirmed: "Confirmed",
-    open: "See the stay", from: "Move-in", until: "Move-out", unknown: "Dates not recorded",
+    open: "See the stay", handover: "Handover guide", from: "Move-in", until: "Move-out", unknown: "Dates not recorded",
     hosted: (name: string) => `How was sharing your home with ${name}?`, stayed: (name: string) => `How was your stay with ${name}?`,
     before: (day: string) => `You can write your review before ${day}.`, write: "Write a review",
     free: "These dates are free again.", putBackLong: "You can put them back online.",
@@ -19,7 +19,7 @@ const copy = {
   de: {
     heading: "Deine Aufenthalte",
     cancelled: "Abgesagt", denied: "Hat nicht stattgefunden", putBack: "Termine wieder anbieten", outside: "Jemand außerhalb von SimbaCasa", someone: "Jemand von SimbaCasa", someoneElse: "jemandem von SimbaCasa", partlyCancelled: "Einige Termine abgesagt", confirmed: "Bestätigt",
-    open: "Aufenthalt ansehen", from: "Einzug", until: "Auszug", unknown: "Keine Termine erfasst",
+    open: "Aufenthalt ansehen", handover: "Übergabe", from: "Einzug", until: "Auszug", unknown: "Keine Termine erfasst",
     hosted: (name: string) => `Wie war es, dein Zuhause mit ${name} zu teilen?`, stayed: (name: string) => `Wie war dein Aufenthalt bei ${name}?`,
     before: (day: string) => `Du kannst deine Bewertung vor dem ${day} schreiben.`, write: "Bewertung schreiben",
     free: "Diese Termine sind wieder frei.", putBackLong: "Du kannst sie wieder anbieten.",
@@ -61,7 +61,7 @@ const listClass = "-mx-2 grid gap-x-6 gap-y-2 sm:grid-cols-2";
 export function CurrentStays({ stays, locale, today }: { stays: MemberArrangement[]; locale: keyof typeof copy; today: number }) {
   return <section aria-labelledby="my-experiences">
     <h2 id="my-experiences" className="v6-h2 mb-3 text-petrol">{copy[locale].heading}</h2>
-    <ul className={listClass}>{stays.map(stay => <StayRow key={stay.id} arrangement={stay} locale={locale} today={today} />)}</ul>
+    <ul className="-mx-2 grid gap-x-8 gap-y-2 lg:grid-cols-2">{stays.map(stay => <StayRow key={stay.id} arrangement={stay} locale={locale} today={today} handover={!stay.review_due && !stay.dates_free} />)}</ul>
   </section>;
 }
 
@@ -82,7 +82,7 @@ export function FinishedStays({ stays, today }: { stays: MemberArrangement[]; to
   </section>;
 }
 
-function StayRow({ arrangement, locale, today }: { arrangement: MemberArrangement; locale: keyof typeof copy; today: number }) {
+function StayRow({ arrangement, locale, today, handover = false }: { handover?: boolean; arrangement: MemberArrangement; locale: keyof typeof copy; today: number }) {
   const labels = copy[locale];
   const cancelled = isCancelled(arrangement);
   const moment = cancelled || arrangement.denied ? null : stayMoment(arrangement.dates, today);
@@ -90,9 +90,10 @@ function StayRow({ arrangement, locale, today }: { arrangement: MemberArrangemen
     : arrangement.cancelled ? labels.partlyCancelled : moment === "ahead" ? labels.confirmed : null;
   const name = arrangement.other_name ?? (arrangement.outside ? labels.outside : arrangement.as_host ? labels.someone : labels.someoneElse);
   const photoClassName = "aspect-[4/3] w-full object-cover [&>span]:gap-0 [&>span]:p-1 [&_svg]:size-4";
+  const columns = cancelled ? "grid-cols-[4rem_minmax(0,1fr)]" : "grid-cols-[var(--post-photo,clamp(6rem,30vw,8rem))_minmax(0,1fr)]";
   return <li>
     <Link href={`/experiences/${arrangement.id}`} data-artwork-link
-      className={`grid min-w-0 items-start gap-3 p-2 hover:bg-paper focus-visible:bg-paper ${cancelled ? "grid-cols-[4rem_minmax(0,1fr)]" : "grid-cols-[clamp(6rem,30vw,8rem)_minmax(0,1fr)]"}`}>
+      className={`grid min-w-0 items-start gap-x-3 p-2 hover:bg-paper focus-visible:bg-paper sm:gap-x-4 ${columns}`}>
       <span data-sticker-art className="block min-w-0">
         {arrangement.photo_key
           ? <ListingPhotograph src={photoUrl(arrangement.photo_key, 400)} position={coverPosition(arrangement.photo_framing)} className={photoClassName} locale={locale} />
@@ -114,5 +115,8 @@ function StayRow({ arrangement, locale, today }: { arrangement: MemberArrangemen
         </span>
       </span>
     </Link>
+    {handover && <div className={`-mt-2 grid gap-x-3 px-2 sm:gap-x-4 ${columns}`}>
+      <Link href="/safe-home-sharing#safe-home-handover" className="v6-link col-start-2 inline-flex min-h-11 w-fit items-center text-sm">{labels.handover}</Link>
+    </div>}
   </li>;
 }

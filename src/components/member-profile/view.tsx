@@ -39,7 +39,6 @@ import { ProfileSticker } from "@/components/profile-sticker";
 import { ExperienceBreakdown, experienceCounts } from "@/components/experience-breakdown";
 import { ExperienceStories } from "@/components/experience-stories";
 import { FinishedStays, splitStays } from "@/components/my-post-experiences";
-import { NextStep, NextSteps, nextStepTile } from "@/components/next-step-tile";
 import { RecordOwnStay } from "@/components/record-own-stay";
 import { completedExperienceCount, listMemberArrangements, publishedExperiences } from "@/lib/home-sharing-experiences";
 import { PROFILE_QUESTIONS_HEADING, answeredProfilePrompts } from "@/lib/profile-prompts";
@@ -265,12 +264,7 @@ export async function MemberProfile({ id, lang, owner, next, editProfile }: {
         <ExperienceStories reviews={reviews} name={reviewName} ownProfile={isSelf} />
         {owner && <>
           <FinishedStays stays={finishedStays} today={today} />
-          <NextSteps className="mt-4" tiles={[
-            onboardingReady(owner) && <RecordOwnStay />,
-            finishedStays.length > 0 && <Link href="/safe-home-sharing#safe-home-handover" className={nextStepTile}>
-              <NextStep picture="handover" label="Handover guide" question="Moving in or out?" />
-            </Link>,
-          ]} />
+          {onboardingReady(owner) && <div className="mt-5"><RecordOwnStay /></div>}
         </>}
       </section>}
       {owner && <section className="mt-6 sm:mt-8">

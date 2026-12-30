@@ -73,7 +73,8 @@ function offer(c, w, t, sprite) {
     sky(c, w, '#b9b8cb', '#edd0b6');
     cloud(c, X(17), 11);
     // Quiet city silhouettes, stepped roofline and a warmly lit front porch.
-    for (const [x, y, a, b] of [[-25, 35, 34, 25], [8, 43, 35, 17], [44, 31, 34, 29], [69, 43, 24, 17]]) {
+    cloud(c, X(-170), 17);
+    for (const [x, y, a, b] of [[-262, 41, 38, 19], [-218, 33, 30, 27], [-176, 44, 42, 16], [-122, 37, 28, 23], [-82, 43, 44, 17], [-25, 35, 34, 25], [8, 43, 35, 17], [44, 31, 34, 29], [69, 43, 24, 17]]) {
         rect(c, X(x), y, a, b, '#b9b6a4');
         rect(c, X(x + 4), y - 2, a - 8, 2, '#b9b6a4');
     }
@@ -90,6 +91,9 @@ function offer(c, w, t, sprite) {
     }
     window(c, X(103), 17, 23, 27);
     window(c, X(201), 17, 23, 27);
+    // Across a whole page the wall goes on.
+    for (const x of [262, 323, 384, 445, 506])
+        window(c, X(x), 17, 23, 27);
     // Door lintel, threshold, recessed door frame.
     rect(c, X(151), 9, 42, 3, '#c5a285');
     rect(c, X(154), 12, 36, 49, '#b69c81');
@@ -195,17 +199,22 @@ function search(c, w, t, sprite) {
     sky(c, w, '#aebfce', '#d7d9bb');
     cloud(c, X(22), 8);
     cloud(c, X(185), 12);
+    cloud(c, X(-150), 13);
+    cloud(c, X(390), 9);
     // City park setting, separate palette and geometry from the doorway.
-    for (const [x, y, a, h, col] of [[-20, 34, 36, 27, '#91aca1'], [19, 43, 31, 18, '#a4b8a4'], [51, 36, 31, 25, '#98b29f'], [206, 36, 44, 25, '#a3b8a0']]) {
+    for (const [x, y, a, h, col] of [[-254, 40, 32, 21, '#a4b8a4'], [-206, 33, 38, 28, '#91aca1'], [-120, 42, 42, 19, '#a4b8a4'], [-66, 36, 30, 25, '#98b29f'],
+        [282, 41, 36, 20, '#a4b8a4'], [344, 34, 32, 27, '#91aca1'], [424, 42, 44, 19, '#a4b8a4'], [482, 36, 34, 25, '#98b29f'], [-20, 34, 36, 27, '#91aca1'], [19, 43, 31, 18, '#a4b8a4'], [51, 36, 31, 25, '#98b29f'], [206, 36, 44, 25, '#a3b8a0']]) {
         rect(c, X(x), y, a, h, col);
         rect(c, X(x + 5), y - 3, a - 10, 3, col);
         for (let cw = 7; cw < a - 5; cw += 10)
             rect(c, X(x + cw), y + 8, 3, 5, '#c3cdb3');
     }
-    rect(c, X(15), 34, 4, 36, '#7f8b70');
-    rect(c, X(3), 24, 27, 17, '#71967f');
-    rect(c, X(8), 19, 17, 8, '#85a786');
-    rect(c, X(0), 31, 33, 8, '#85a786');
+    for (const x of [-156, 0, 308, 392]) {
+        rect(c, X(x + 15), 34, 4, 36, '#7f8b70');
+        rect(c, X(x + 3), 24, 27, 17, '#71967f');
+        rect(c, X(x + 8), 19, 17, 8, '#85a786');
+        rect(c, X(x), 31, 33, 8, '#85a786');
+    }
     ground(c, w, 63);
     // Noticeboard, original petrol-frame visual language.
     rect(c, X(135), 47, 4, 21, '#45655b');
@@ -341,6 +350,13 @@ function experience(c, w, t, sprite) {
     rect(c, X(256), 13, 30, 49, '#8f7f69');
     rect(c, X(256), 57, 30, 5, '#b8a88a');
     plant(c, X(298), 66);
+    // Across a whole page the room goes on to both sides.
+    pictureAndShelf(c, X(-160), 14);
+    plant(c, X(-190), 66);
+    window(c, X(-250), 9, 45, 30);
+    window(c, X(338), 9, 45, 30);
+    pictureAndShelf(c, X(408), 14);
+    lamp(c, X(470), 6);
     // During each visit the picture on the wall gets its heart.
     framedHeart(c, X(163), 13, t >= 6.4 && t < 12.2);
     rug(c, X(55), 68);

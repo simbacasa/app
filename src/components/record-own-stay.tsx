@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { NextStep, nextStepTile } from "./next-step-tile";
+import { StartRow } from "./start-row";
 import { claimNote } from "@/lib/stay-claim-copy";
 import { KeysScene } from "./keys-scene";
 import { HomePicker, type Choice } from "./member-picker";
@@ -43,9 +43,9 @@ export function RecordOwnStay() {
   }
 
   return <>
-    <button type="button" className={nextStepTile} onClick={() => setOpen(true)}>
-      <NextStep picture="stay" label="Add your stay" question="Staying with a member?" />
-    </button>
+    <StartRow picture="stay" question="Stayed with a member?">
+      <button type="button" className="btn btn-primary" onClick={() => setOpen(true)}>Add your stay</button>
+    </StartRow>
     {open && <RetroDialog title="Your stay" onClose={leave} busy={busy} writing={!note} topAction lockScroll footer={<div className="btn-row">
       {note ? <button type="button" className="btn btn-primary" onClick={close}>Done</button> : <>
         <button type="button" className="btn btn-secondary" disabled={busy} onClick={leave}>Cancel</button>

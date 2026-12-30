@@ -10,7 +10,8 @@ import { PublishingQuickStart } from "@/components/publishing-quick-start";
 import { PutBackRefusal, type PutBackFailure } from "./post-limit-notice";
 import { RetroError } from "@/components/v6/retro-error";
 import { RetroDialog } from "./v6/retro-dialog";
-import { PostMenu } from "./post-menu";
+import { FoundButton } from "./found-button";
+import { PauseButton } from "./pause-button";
 import { PostEditLink } from "./post-edit-link";
 import { postEditorHref } from "@/lib/my-posts-navigation";
 import { useRouter } from "next/navigation";
@@ -24,7 +25,7 @@ import type { Block } from "@/lib/matching";
 
 /**
  * A place's buttons on My Posts. Recording agreed dates keeps what's on the
- * board true, so it comes first in the menu. It asks who's staying, so host
+ * board true, so it has a button of its own. It asks who's staying, so host
  * and guest can review each other after the stay.
  */
 export function MyListingActions({ id, share, from, status, blocks, expired, openEnded = false, fixedPrice = false, language = "en", suggestedGuests = [] }: {
@@ -74,18 +75,14 @@ export function MyListingActions({ id, share, from, status, blocks, expired, ope
 
   return (
     <>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2 max-[359px]:[&>.btn]:px-3">
         {hasDates && <PostEditLink href={postEditorHref(`/listing/${id}`, from, "posts", language === "de")} className="btn btn-secondary">Edit post</PostEditLink>}
         {share}
         {(expired || !hasDates) && (
           <PublishingQuickStart kind="offer" className="btn btn-secondary">Post new dates</PublishingQuickStart>
         )}
         {status === "published" && !expired ? (
-          <PostMenu title="Your home" disabled={busy} actions={[
-            { label: openEnded ? "Mark as rented" : connectionCopy[language].providerTitle,
-              detail: openEnded ? "Someone is moving in. Your home goes offline." : "Someone is moving in. Tell us who and when.", onChoose: () => setAsking(true) },
-            { label: "Pause post", detail: "Hide it until you put it back up.", onChoose: () => void setStatus("paused") },
-          ]} />
+          <PauseButton kind="post" disabled={busy} onPause={() => void setStatus("paused")} />
         ) : status === "taken" && !expired && hasDates ? (
           <button onClick={() => setStatus("published")} disabled={busy} className="btn btn-primary">
             Available again
@@ -96,6 +93,8 @@ export function MyListingActions({ id, share, from, status, blocks, expired, ope
           </button>
         ) : null}
       </div>
+      {status === "published" && !expired && <FoundButton disabled={busy} onClick={() => setAsking(true)}
+        label={openEnded ? "Mark as rented" : language === "de" ? connectionCopy.de.providerTitle : "I've found someone"} />}
       {failure && !asking && <PutBackRefusal kind="offer" failure={failure} className="mt-2" />}
 
       {connection && <ConnectionConfirmation host partial={connection.partial} language={language} onClose={() => setConnection(null)} />}
