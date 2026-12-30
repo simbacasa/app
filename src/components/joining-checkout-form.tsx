@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { JOINING_CENTS, MAX_JOINING_CENTS, parseJoiningAmount } from "@/lib/community-activation-policy";
 import { trackLaunchEvent } from "@/lib/launch-analytics";
+import { joiningAmountNote } from "@/lib/membership-copy";
 
 export function JoiningCheckoutForm({ de, next, checkout = true }: { de: boolean; next?: string | null; checkout?: boolean }) {
   const [amount, setAmount] = useState(String(JOINING_CENTS / 100));
@@ -39,6 +40,7 @@ export function JoiningCheckoutForm({ de, next, checkout = true }: { de: boolean
         </span>
         <span className="text-sm text-ink-muted">{de ? "Vorgeschlagener Betrag: 5 €" : "Suggested amount: €5"}</span>
       </label>
+      <p className="text-center text-sm leading-relaxed text-pretty text-ink-soft">{joiningAmountNote[de ? "de" : "en"]}</p>
       {cents === null && <p id="joining-amount-hint" role="status" className="text-center text-sm text-petrol">
         {de ? "Wähle 0 € oder einen ganzen Eurobetrag von 1 € bis 1.000 €."
           : "Please choose €0 or a whole-euro amount from €1 to €1,000."}
@@ -58,10 +60,6 @@ export function JoiningCheckoutForm({ de, next, checkout = true }: { de: boolean
 }
 
 export function JoiningContributionIntro({ de }: { de: boolean }) {
-  return <div className="space-y-2 text-center">
-    <p>{de ? "Du entscheidest selbst, wie viel du beim Beitritt zu SimbaCasa beitragen möchtest."
-      : "You decide how much you'd like to contribute when joining SimbaCasa."}</p>
-    <p>{de ? "Diese einmalige Zahlung hilft uns, unsere laufenden Kosten zu decken, etwa für die Verifizierung von Mitgliedern."
-      : "This one-time payment helps cover our running costs, including member verification."}</p>
-  </div>;
+  return <p className="text-center">{de ? "Dein einmaliger Beitrag hilft uns, unsere laufenden Kosten zu decken, etwa für die Verifizierung von Mitgliedern."
+    : "Your one-time contribution helps cover our running costs, including member verification."}</p>;
 }
