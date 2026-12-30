@@ -38,11 +38,11 @@ export async function SavedOnExplore({ viewer, raw }: { viewer: User; raw: Recor
       : <PersonRow request={post.search.request} member={post.search.member} viewer={viewer} locale={locale} previewOnly={away} match={away && awayNote(post.key)} />;
     return away ? <div className={styles.away}>{content}</div> : content;
   }
-  const section = (title: string, kind: "offer" | "search") =>
-    ({ title, posts: posts.filter(post => post.kind === kind).map(post => ({ post: post.key, card: card(post) })) });
+  const section = (id: "homes" | "people", title: string, kind: "offer" | "search") =>
+    ({ id, title, posts: posts.filter(post => post.kind === kind).map(post => ({ post: post.key, card: card(post) })) });
 
   const other = (tab: "homes" | "people") => {
-    const { from, ...kept } = raw;
+    const { from, list: _list, ...kept } = raw;
     // The other tab counts money and dates its own way, so it starts without them, as when switching directly.
     return exploreHref(tab, (from === "people") === (tab === "people") ? kept
       : { ...kept, sort: undefined, mine: undefined, offer: undefined, budgetUnit: undefined, maxPrice: undefined });
@@ -58,7 +58,7 @@ export async function SavedOnExplore({ viewer, raw }: { viewer: User; raw: Recor
             <ExploreTabs current="saved" de={locale === "de"} hrefs={{ homes: other("homes"), people: other("people"), saved: savedPostsHref }} />
           </div>
           <ExploreResults locale={locale}>
-            <SavedList sections={[section("Homes", "offer"), section("Home seekers", "search")]} empty={<NothingSaved />} />
+            <SavedList sections={[section("homes", "Homes", "offer"), section("people", "Home Seekers", "search")]} empty={<NothingSaved />} />
           </ExploreResults>
         </div>
         <WhosHome />

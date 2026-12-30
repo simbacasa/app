@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { savedPostsHref } from "@/lib/saved-post-key";
 import styles from "./saved-posts.module.css";
 
@@ -135,14 +135,15 @@ export function SavedCount() {
 
 /** The list itself. A post that comes off it goes at once, so nobody has to reload. */
 export function SavedList({ sections, empty }: {
-  sections: { title: string; posts: { post: string; card: ReactNode }[] }[]; empty: ReactNode;
+  sections: { id: string; title: string; posts: { post: string; card: ReactNode }[] }[]; empty: ReactNode;
 }) {
   const router = useRouter();
+  const params = useSearchParams();
   const list = useRef<HTMLDivElement>(null);
   useChanges();
   const loaded = new Set(sections.flatMap(({ posts }) => posts.map(({ post }) => post)));
   const missing = [...changes].filter(([post, saved]) => saved && !loaded.has(post)).map(([post]) => post).join();
-  const shown = sections.map(({ title, posts }) => ({ title, posts: posts.filter(({ post }) => isSaved(post, true)) }))
+  const shown = sections.map(({ posts, ...section }) => ({ ...section, posts: posts.filter(({ post }) => isSaved(post, true)) }))
     .filter(({ posts }) => posts.length > 0);
   const count = shown.reduce((sum, { posts }) => sum + posts.length, 0);
   const previous = useRef(count);
@@ -155,15 +156,29 @@ export function SavedList({ sections, empty }: {
     previous.current = count;
   }, [count]);
 
+  // Coming from Home Seekers, the saved home seekers are up first. The address keeps the choice for the way back from a post.
+  const wanted = params.get("list") ?? params.get("from");
+  const open = shown.find(({ id }) => id === wanted) ?? shown[0];
+  const choose = (id: string) => {
+    const next = new URLSearchParams(params);
+    next.set("list", id);
+    window.history.replaceState(null, "", `?${next}`);
+  };
+
   return <div ref={list} tabIndex={-1} className="outline-none">
-    {count === 0 ? empty : <>
+    {!open ? empty : <>
       <p className="mt-3 text-sm text-ink-muted">Only you can see this list.</p>
-      {shown.map(({ title, posts }) => <section key={title} className="mt-3 first-of-type:mt-2 [&+section]:mt-8">
-        <h2 className="v6-h2 text-petrol">{title}</h2>
+      {shown.length > 1 && <div role="group" aria-label="What you saved" className={styles.kinds}>
+        {shown.map(({ id, title, posts }) => <button key={id} type="button" aria-pressed={id === open.id} onClick={() => choose(id)}>
+          {title} {posts.length}
+        </button>)}
+      </div>}
+      <section key={open.id} className="mt-3">
+        <h2 className={shown.length > 1 ? "sr-only" : "v6-h2 text-petrol"}>{open.title}</h2>
         <div className="mt-2 grid gap-4 pt-1 md:grid-cols-3 md:gap-x-6 md:gap-y-6">
-          {posts.map(({ post, card }) => <div key={post} className="flex min-w-0 flex-col">{card}</div>)}
+          {open.posts.map(({ post, card }) => <div key={post} className="flex min-w-0 flex-col">{card}</div>)}
         </div>
-      </section>)}
+      </section>
     </>}
   </div>;
 }
