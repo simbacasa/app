@@ -248,7 +248,7 @@ export default async function MyPostsPage({ searchParams }: { searchParams: Prom
             <Drafts kind="search" drafts={drafts} below={requests.length > 0} />
           </MyPostsSection>
       </div>
-      {currentStays.length > 0 && <div className="mt-10 lg:mt-14">
+      {currentStays.length > 0 && <div className="mt-10 lg:mt-12 lg:border-t lg:border-line-strong lg:pt-8">
         <CurrentStays stays={currentStays} locale={language} today={today} />
       </div>}
     </div>

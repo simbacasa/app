@@ -57,11 +57,11 @@ export function splitStays(arrangements: MemberArrangement[], today: number) {
 
 const listClass = "-mx-2 grid gap-x-6 gap-y-2 sm:grid-cols-2";
 
-/** On My Posts: only stays that are ahead, going on or waiting for this member. */
+/** On My Posts: only stays that are ahead, going on or waiting for this member. Centred below both columns on wide screens. */
 export function CurrentStays({ stays, locale, today }: { stays: MemberArrangement[]; locale: keyof typeof copy; today: number }) {
   return <section aria-labelledby="my-experiences">
-    <h2 id="my-experiences" className="v6-h2 mb-3 text-petrol">{copy[locale].heading}</h2>
-    <ul className="-mx-2 grid gap-x-8 gap-y-2 lg:grid-cols-2">{stays.map(stay => <StayRow key={stay.id} arrangement={stay} locale={locale} today={today} handover={!stay.review_due && !stay.dates_free} />)}</ul>
+    <h2 id="my-experiences" className="v6-h2 mb-3 text-petrol lg:text-center">{copy[locale].heading}</h2>
+    <ul className="-mx-2 grid gap-x-8 gap-y-2 lg:flex lg:flex-wrap lg:justify-center lg:[&>li]:max-w-[calc(50%-1rem)]">{stays.map(stay => <StayRow key={stay.id} arrangement={stay} locale={locale} today={today} handover={!stay.review_due && !stay.dates_free} />)}</ul>
   </section>;
 }
 
