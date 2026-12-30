@@ -28,6 +28,13 @@ describe("one question at a time once a place is chosen", () => {
     expect(ask(false).around).toBeUndefined();
   });
 
+  it("offers a big city without neighbourhoods only distances, so nothing is said twice", () => {
+    const hamburg = { ...at("Hamburg", "DE", 53.55, 9.99), kind: "city" as const, locations: [at("Hamburg", "DE", 53.55, 9.99), at("Ahrensburg", "DE", 53.68, 10.23)] };
+    const ask = (extra = "") => placeChoices({ city: "Hamburg", country: "DE", destination: hamburg, postsAround: true, params: picked(extra) });
+    expect(values(ask().distances)).toEqual(["", "10", "25", "50", "100"]);
+    expect(values(ask("&boardDestination=1").distances)).toEqual(["", "around", "10", "25", "50", "100"]);
+  });
+
   it("asks for a distance around a smaller place", () => {
     const choices = placeChoices({ city: "Ubud", country: "ID", params: picked() });
     expect(choices.distances[0].label).toBe("Only Ubud");

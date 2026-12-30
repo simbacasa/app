@@ -55,7 +55,8 @@ export function placeChoices({ city, country, destination, postsAround = false, 
   const distances: Option[] = city && (!everywhere || radius) ? [
     { value: "", label: everywhere ? whole : de ? `Nur ${centre}` : `Only ${centre}` },
     ...(nearby ? [{ value: "nearby", label: de ? `${city} und Umgebung` : `${city} & nearby` }] : []),
-    ...(around && !neighbourhoods.length ? [around] : []),
+    // "Within 25 km" already says it, so the name only shows for someone who came with it from the globe.
+    ...(around && reach === "around" && !neighbourhoods.length ? [around] : []),
     ...(reach === "outside" ? [{ value: "outside", label: de ? `Nur die Umgebung von ${city}` : `Only around ${city}` }] : []),
     ...(lat && lng ? exploreRadii.map(km => ({ value: String(km), label: de ? `${km} km Umkreis` : `Within ${km} km` })) : []),
   ].filter(({ value }) => !neighbourhoods.length || !value || value === reach) : [];
