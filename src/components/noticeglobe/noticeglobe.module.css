@@ -1600,3 +1600,5 @@ button.globeMarker:is(:hover, :active, :focus) {
   .down { display: inline-block; animation: down 1.2s steps(2, jump-none) 3s infinite alternate; }
 }
 @keyframes down { from { translate: 0 -2px; } to { translate: 0 2px; } }
+/* Never shows below the globe before the page knows that it's on a phone. */
+@media (max-width: 979px) { :global(.landing-page:has(#principles)) .besideGlobe { display: none; } }

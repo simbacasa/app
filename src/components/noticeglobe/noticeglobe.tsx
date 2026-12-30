@@ -653,12 +653,22 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
   }, []);
   /** On phones a visitor's city opens in a window over the globe, so the page and the walk below stay where they are. */
   const [inWindow, setInWindow] = useState(false);
+  const reopened = useRef(Boolean(initialCity && !automatic));
   useEffect(() => {
     const phone = matchMedia("(max-width: 979px)");
-    const update = () => setInWindow(phone.matches && Boolean(live?.restricted) && !de && Boolean(document.getElementById("principles")));
+    const possible = () => phone.matches && Boolean(live?.restricted) && !de && Boolean(document.getElementById("principles"));
+    const update = () => setInWindow(possible());
     update();
+    // The address still names the city after a reload. The page starts without a window then.
+    if (reopened.current && possible()) {
+      setPlace(null);
+      setDestinationPaused(false);
+      updateListings(null);
+    }
+    reopened.current = false;
     phone.addEventListener("change", update);
     return () => phone.removeEventListener("change", update);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [live?.restricted, de]);
   function comeAlong() {
     dismissCityPicker();
@@ -965,7 +975,7 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
         <CommunityAccess de={de} activity={live?.activity} onComeAlong={comeAlong} />
       </CityWindow>}
       {panelOpen && place && !inWindow && <section id="globe-discovery-panel" ref={cityPicker} tabIndex={-1}
-        className={styles.postcardWindow} data-transitioning={opening || closing || undefined} aria-labelledby="globe-postcard-title"
+        className={`${styles.postcardWindow} ${live?.restricted && !de ? styles.besideGlobe : ""}`} data-transitioning={opening || closing || undefined} aria-labelledby="globe-postcard-title"
         onKeyDown={e => { if (e.key === "Escape") { e.preventDefault(); dismissCityPicker(); } }}>
         <WindowTitleBar label={<h3 id="globe-postcard-title" className="font-retro">{place.label.split(",").length > 2 ? place.label : `${destinationTitle}, ${countryName(place.country)}`}</h3>}
           action={<button type="button" className="btn btn-secondary" aria-label={de ? "Fenster schließen" : "Close discovery"} onClick={dismissCityPicker}>×</button>} />
