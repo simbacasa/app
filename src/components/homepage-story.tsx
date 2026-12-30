@@ -62,8 +62,6 @@ export function HomepageStory({ action = null, needsInvitation = false, guest = 
     const early = calm ? null : chapters[0];
     const opening = section.querySelector<HTMLElement>("[data-opening]");
     const still = matchMedia("(prefers-reduced-motion: reduce)");
-    /** The globe opens a city below itself here, not beside it. */
-    const narrow = matchMedia("(max-width: 979px)");
     const arrivals = chapters.map((element): Arrival => {
       const steps = (["title", "text", "pop"] as const).flatMap(part => {
         const words = [...element.querySelectorAll<HTMLElement>(`[data-arrives="${part}"]`)], [from, to] = ARRIVAL[part === "pop" && words.length > 1 ? "cards" : part];
@@ -255,13 +253,10 @@ export function HomepageStory({ action = null, needsInvitation = false, guest = 
       request = requestAnimationFrame(tick);
       const seconds = Math.min(0.05, (now - last) / 1000);
       last = now;
+      // The page stands still behind an open city, and so does the lion.
+      if (document.querySelector("[data-city-window]")) return;
       const position = scrolled();
       arrive(position, seconds);
-      // On phones the street only rises once an open city has left the screen, so there's never one below the other.
-      const city = document.getElementById("globe-discovery-panel");
-      const waiting = Boolean(city && narrow.matches && city.getBoundingClientRect().bottom > 0);
-      strip.toggleAttribute("data-waiting", waiting);
-      if (waiting) return;
       const goal = calm ? placeOfGuest(position, seconds) : placeAt(position), gap = goal - x;
       let moving = false;
       if (still.matches) {

@@ -1590,23 +1590,11 @@ button.globeMarker:is(:hover, :active, :focus) {
 /* For visitors, who may not know that they can play with it. */
 .hint { margin: 0.25rem 0 0.375rem; text-align: center; font-family: var(--font-retro); font-size: 1.125rem; color: var(--color-petrol); }
 
-/* On phones an open city keeps the screen to itself, so its street and the one of the walk are never seen together. */
-.plain, .firstScreen { display: contents; }
-.more { display: none; }
-@media (max-width: 979px) {
-  /* The card and its button stand together a little above the middle, so the globe is not far when someone goes back up. The walk then starts closer below, where nothing is drawn yet. */
-  :global(.landing-page:has(#principles)) .firstScreen {
-    display: grid;
-    grid-template-rows: 3fr auto auto 5fr;
-    justify-items: center;
-    min-block-size: 100vh;
-    min-block-size: 100lvh;
-    margin-block-end: calc(-1 * clamp(0px, 62lvh - 18rem, 11rem));
-    scroll-margin-block-start: 1px;
-  }
-  :global(.landing-page:has(#principles)) .firstScreen .postcardWindow { grid-row: 2; }
-  :global(.landing-page:has(#principles)) .more { display: inline-flex; grid-row: 3; margin-block-start: 1.75rem; }
-}
+/* A visitor's city in a window over the globe, on phones. */
+.cityWindow { display: grid; min-width: 0; padding: 8px 10px 16px; background: var(--member-cream, #f5ecdd); }
+.cityWindow > .cityArtworkFrame { width: 100%; margin: 0 0 8px; }
+.cityWindow :global(a.btn-primary) { text-decoration: none; }
+.windowActions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; }
 /* The same arrow as on the invitation's button. */
 @media (prefers-reduced-motion: no-preference) {
   .down { display: inline-block; animation: down 1.2s steps(2, jump-none) 3s infinite alternate; }

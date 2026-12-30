@@ -116,8 +116,6 @@
 @media (max-width: 43.75rem) { .ways strong { display: block; } }
 
 .stage { position: sticky; z-index: 1; inset-block-end: 0; block-size: var(--stage); overflow: hidden; border-block: 2px solid var(--color-petrol-deep); background: #c8bd9f; }
-.stage { clip-path: inset(0); transition: clip-path 420ms steps(10); }
-.stage[data-waiting] { clip-path: inset(100% 0 0); pointer-events: none; transition: none; }
 .canvas { display: block; image-rendering: pixelated; }
 .skip { position: absolute; inset: 0.625rem 0.75rem auto auto; min-block-size: 2.75rem; }
 .skip[hidden] { display: none; }
@@ -144,7 +142,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .story[data-invited], .story [data-arrives], .story [data-arrives="pop"], .story[data-invited] [data-arrives="pop"], .stage { transition: none; }
+  .story[data-invited], .story [data-arrives], .story [data-arrives="pop"], .story[data-invited] [data-arrives="pop"] { transition: none; }
 }
 
 /* The same door at the end of the About page, where nothing moves. It keeps the page's paper and distances. */

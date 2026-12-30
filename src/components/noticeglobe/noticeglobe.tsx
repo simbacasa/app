@@ -18,13 +18,14 @@ import type { PlaceSuggestion } from "@/lib/geo";
 import { PlaceInput, placeToParams } from "@/components/place-input";
 import { DropdownOptions } from "@/components/retro-dropdown";
 import { WindowTitleBar } from "@/components/v6/window-title-bar";
+import { RetroDialog } from "@/components/v6/retro-dialog";
 import { cities as fixtureCities, sampleActivity, type Activity } from "./fixtures";
 import { drawGlobe, globeSize, projectVisibleDestination, type View, type GlobePalette } from "./projection";
 import { IllustratedCard } from "./illustrated-card";
 import { ShootingStar } from "./shooting-star";
 import { nightLights, subsolarPoint, type GlobeAtmosphere, type GlobeNight } from "./atmosphere";
 import { clusterDropdown } from "./cluster-layout";
-import { animatePostcard, postcardEase, postcardFrame, postcardTiming } from "./postcard-transition";
+import { animatePostcard, postcardEase, postcardFrame, postcardTiming, type ScreenPoint } from "./postcard-transition";
 import { fitDesktopGlobePreview, scrollToGlobePreview } from "./preview-scroll";
 import { ReviewIcon } from "./review-icons";
 
@@ -547,6 +548,8 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
   const [opening, setOpening] = useState(false);
   const [openingRequest, setOpeningRequest] = useState(0);
   const [closing, setClosing] = useState(false);
+  /** Where the window comes from: the pin on the globe. */
+  const windowOrigin = useRef<ScreenPoint | undefined>(undefined);
   const markerFor = (destination: PlaceSuggestion | null) => {
     const index = cities.findIndex(city => sameCity(city, destination));
     if (index < 0) return undefined;
@@ -577,6 +580,8 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
         { duration: 165, easing: "ease-out" },
       );
     }
+    windowOrigin.current = point;
+    if (inWindow) { setOpening(false); return Boolean(point); }
     pendingOpening.current = { point, stageLeft: stage.current?.getBoundingClientRect().left, switching: panelOpen, interrupted, scroll };
     setOpeningRequest(request => request + 1);
     return Boolean(point);
@@ -604,9 +609,7 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
     pendingOpening.current = null;
     const mobile = viewport.matches;
     if (next.scroll && mobile) {
-      // With the walk below, the card has the first screen to itself and stands in the middle of it.
-      const screen = element.parentElement!;
-      stopScroll.current = scrollToGlobePreview(getComputedStyle(screen).display === "contents" ? element : screen, reduced ? 0 : next.switching ? postcardTiming.switch : postcardTiming.mobile.open);
+      stopScroll.current = scrollToGlobePreview(element, reduced ? 0 : next.switching ? postcardTiming.switch : postcardTiming.mobile.open);
     }
     if (reduced) { setOpening(false); return; }
     const animation = animatePostcard(element, { ...next, mobile });
@@ -648,6 +651,20 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
     window.addEventListener(TURN_TO_BERLIN, visit);
     return () => window.removeEventListener(TURN_TO_BERLIN, visit);
   }, []);
+  /** On phones a visitor's city opens in a window over the globe, so the page and the walk below stay where they are. */
+  const [inWindow, setInWindow] = useState(false);
+  useEffect(() => {
+    const phone = matchMedia("(max-width: 979px)");
+    const update = () => setInWindow(phone.matches && Boolean(live?.restricted) && !de && Boolean(document.getElementById("principles")));
+    update();
+    phone.addEventListener("change", update);
+    return () => phone.removeEventListener("change", update);
+  }, [live?.restricted, de]);
+  function comeAlong() {
+    dismissCityPicker();
+    // The window gives the page its scroll position back first.
+    window.setTimeout(() => document.getElementById("principles")?.scrollIntoView({ behavior: reduced ? "instant" : "smooth" }), 60);
+  }
   const spun = useRef(false);
   const turnToBerlin = useRef(() => {});
   useEffect(() => {
@@ -734,6 +751,7 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
       });
       opener.current = null;
     };
+    if (inWindow) { finish(); return; }
     const element = cityPicker.current;
     const interrupted = panelAnimation.current && element ? postcardFrame(element) : undefined;
     panelAnimation.current?.cancel();
@@ -942,7 +960,11 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
         {discovery && !live?.restricted && <NoticeGlobeMarketplace de={de} />}
       </section>
 
-      {panelOpen && place && <div className={live?.restricted ? styles.firstScreen : styles.plain}><section id="globe-discovery-panel" ref={cityPicker} tabIndex={-1}
+      {panelOpen && place && inWindow && <CityWindow title={`${destinationTitle}, ${countryName(place.country)}`} from={windowOrigin.current} still={reduced} onClose={dismissCityPicker}>
+        {cityPanorama && <div className={styles.cityArtworkFrame}>{cityPanorama}</div>}
+        <CommunityAccess de={de} activity={live?.activity} onComeAlong={comeAlong} />
+      </CityWindow>}
+      {panelOpen && place && !inWindow && <section id="globe-discovery-panel" ref={cityPicker} tabIndex={-1}
         className={styles.postcardWindow} data-transitioning={opening || closing || undefined} aria-labelledby="globe-postcard-title"
         onKeyDown={e => { if (e.key === "Escape") { e.preventDefault(); dismissCityPicker(); } }}>
         <WindowTitleBar label={<h3 id="globe-postcard-title" className="font-retro">{place.label.split(",").length > 2 ? place.label : `${destinationTitle}, ${countryName(place.country)}`}</h3>}
@@ -1010,12 +1032,7 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
             </div>
           </>}
         </div>
-      </section>
-      {live?.restricted && !de && <button type="button" className={`btn btn-primary !min-h-12 ${styles.more}`}
-        onClick={() => document.getElementById("principles")?.scrollIntoView({ behavior: reduced ? "instant" : "smooth" })}>
-        Come along <span aria-hidden="true" className={styles.down}>↓</span>
-      </button>}
-      </div>}
+      </section>}
       </div>
       {discovery ? <div className={styles.activity}>
         {live?.unavailable && <p className="text-center text-sm" role="status">{de ? "Orte sind gerade nicht verfügbar." : "City activity is temporarily unavailable."}</p>}
@@ -1071,7 +1088,24 @@ function EmptyListingCategory({ de, city, tab, prefill, preview }: {
   </div>;
 }
 
-function CommunityAccess({ de, activity }: { de: boolean; activity?: CityActivity }) {
+function CityWindow({ title, from, still, onClose, children }: {
+  title: string; from?: ScreenPoint; still: boolean; onClose: () => void; children: ReactNode;
+}) {
+  const content = useRef<HTMLDivElement>(null);
+  const start = useRef({ from, still });
+  useEffect(() => {
+    const dialog = content.current?.closest("dialog");
+    if (!dialog || start.current.still) return;
+    const animation = animatePostcard(dialog, { point: start.current.from });
+    void animation.finished.then(() => animation.cancel()).catch(() => undefined);
+    return () => animation.cancel();
+  }, []);
+  return <RetroDialog title={title} lockScroll softBackdrop onClose={onClose} closeLabel="Close discovery" bodyClassName="p-0">
+    <div ref={content} data-city-window className={styles.cityWindow}>{children}</div>
+  </RetroDialog>;
+}
+
+function CommunityAccess({ de, activity, onComeAlong }: { de: boolean; activity?: CityActivity; onComeAlong?: () => void }) {
   const application = activity?.application;
   return <div className={styles.communityActivity}>
     {!application?.message && !application?.heading && <div className={styles.visitorInvitation}>
@@ -1083,7 +1117,10 @@ function CommunityAccess({ de, activity }: { de: boolean; activity?: CityActivit
     {application && <div className={styles.communityAction}>
       {application.heading && <h4 className="display">{application.heading}</h4>}
       {application.message && <p>{application.message}</p>}
-      <AllPlacesLink prefetch={false} href={application.href} className="btn btn-primary">{application.label}</AllPlacesLink>
+      <div className={onComeAlong && styles.windowActions}>
+        <AllPlacesLink prefetch={false} href={application.href} className="btn btn-primary">{application.label}</AllPlacesLink>
+        {onComeAlong && <button type="button" onClick={onComeAlong} className="btn btn-primary">Come along <span aria-hidden="true" className={styles.down}>↓</span></button>}
+      </div>
     </div>}
   </div>;
 }
