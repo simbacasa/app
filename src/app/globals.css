@@ -3084,6 +3084,21 @@ p.explore-show {
   .explore-paper [data-seeker-copy] { min-width: 0; overflow-wrap: anywhere; }
 }
 
+/* The whole card opens its post. Photos to swipe, other links and buttons lie on top and keep their own job. */
+[data-discovery-card][data-listing-group] a[data-listing-label]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+:where([data-discovery-card][data-listing-group]) :where(section, [data-artwork-link], [data-offer-footer], [data-seeker-tools], [data-card-slot="match"]) {
+  position: relative;
+  z-index: 2;
+}
+[data-discovery-card][data-listing-group] :is(section, [data-offer-footer], [data-seeker-tools], [data-card-slot="match"]) { pointer-events: none; }
+[data-discovery-card][data-listing-group] section > * { pointer-events: auto; }
+[data-discovery-card][data-listing-group] :is([data-offer-footer], [data-seeker-tools], [data-card-slot="match"]) :is(a, button, summary, label, input, details[open], dialog) { pointer-events: auto; }
+
 [data-listing-artwork]:not([data-sticker-artwork]),
 [data-sticker-art] {
   transition: translate 120ms ease-out, box-shadow 120ms ease-out;
