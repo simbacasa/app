@@ -84,9 +84,9 @@ export function IllustratedCard({ place, category, de, example }: { place: Place
 
 const daydreamLines = {
   en: { label: "A little daydream.", place: "Somewhere in your imagination", room: "Room for one lion", dates: "Whenever you close your eyes", price: "Priceless",
-    budgets: ["Up to three hugs / month", "Up to two songs and a pancake", "All my best stories"] },
+    budgets: ["Up to three hugs / month", "Up to two songs and a pancake", "One good story / night"] },
   de: { label: "Ein kleiner Tagtraum.", place: "Irgendwo in deiner Fantasie", room: "Platz für einen Löwen", dates: "Immer wenn du die Augen schließt", price: "Unbezahlbar",
-    budgets: ["Bis zu drei Umarmungen / Monat", "Bis zu zwei Lieder und ein Pfannkuchen", "Alle meine besten Geschichten"] },
+    budgets: ["Bis zu drei Umarmungen / Monat", "Bis zu zwei Lieder und ein Pfannkuchen", "Eine gute Geschichte / Nacht"] },
 };
 
 function DaydreamLine({ icon, children, accent = false }: { icon: React.ComponentProps<typeof ListingInfoIcon>["name"]; children: React.ReactNode; accent?: boolean }) {
