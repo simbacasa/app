@@ -79,7 +79,7 @@ export function ExploreBudgetFilter({ tab, locale, currency, nights, lengthNight
         setUnit(active ? activeUnit : suggestedUnit);
         setOpen(true);
       }}>
-      <ListingInfoIcon name="money" className={`!size-4 ${active ? "max-md:hidden" : ""}`} />
+      <ListingInfoIcon name="money" className={`!size-[1.125rem] ${active ? "max-md:hidden" : ""}`} />
       <span className="min-w-0">{button}</span>
     </button>
     {open && <RetroDialog title={title} onClose={() => setOpen(false)} framed compactFrame centerCompact lockScroll
