@@ -30,6 +30,8 @@
 }
 
 .chapter[data-hold] { block-size: calc(var(--room) * 1.5); }
+/* The two cards fill more of the screen, so nothing new shows up for longer. They hold more briefly to keep one pace. */
+.chapter[data-hold][data-chapter="peek"] { block-size: calc(var(--room) * 1.3); }
 /* The last window waits a little too, so a fast scroll never carries it off before it has popped up. */
 .chapter[data-hold][data-chapter="door"] { block-size: calc(var(--room) * 1.35); }
 .chapter[data-hold] .inner { position: sticky; inset-block-start: 0; }
