@@ -4,7 +4,7 @@ import { currentUser } from "@/lib/session";
 import { FitReasons } from "@/components/listing-card";
 import { AllPlacesLink } from "@/components/explore/all-places-link";
 import { HomeSearchCard } from "@/components/home-search-card";
-import { criteriaForListing, matchPeople } from "@/lib/people-search";
+import { byFit, criteriaForListing, matchPeople } from "@/lib/people-search";
 import { formatRate } from "@/lib/pricing";
 import { listMemberSearches, REQUEST_ROOM_LABEL } from "@/lib/requests";
 
@@ -12,9 +12,9 @@ import { listMemberSearches, REQUEST_ROOM_LABEL } from "@/lib/requests";
 export async function WhosLooking({ listing }: { listing: Parameters<typeof criteriaForListing>[0] & { city: string } }) {
   const viewer = await currentUser();
   const rows = (await listMemberSearches()).map(({ request, member }) => ({ ...request, member }));
-  const { exact, near } = matchPeople(rows, criteriaForListing(listing));
+  const { exact, near } = matchPeople(rows, { ...criteriaForListing(listing), requireKnownBudget: false });
   // Nobody exactly yet: the closest ones, each saying what doesn't fit.
-  const shown = (exact.length > 0 ? exact : near).slice(0, 3);
+  const shown = (exact.length > 0 ? exact : byFit(near)).slice(0, 3);
   return (
     <section aria-labelledby="whos-looking" className="mb-8 max-w-2xl">
       <h2 id="whos-looking" className="v6-h2">Who&apos;s looking for these dates</h2>
