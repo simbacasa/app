@@ -189,7 +189,7 @@ export function ProfileAccountActions({ telegramHandle, telegramLinked, isBanned
           {draftKinds.length > 0 && <> <span className="whitespace-nowrap">{draftKinds.length} {draftKinds.length === 1 ? "draft" : "drafts"}</span></>}
         </span></MyPostsLink>
         {saved !== undefined && <Link href={savedPostsHref} className={actionClass}>
-          <FloppyDisk saved={false} className="size-5 shrink-0" /> Saved{saved > 0 && ` ${saved}`}
+          <FloppyDisk saved={false} className="size-5 shrink-0" /> Saved posts{saved > 0 && ` · ${saved}`}
         </Link>}
         {membershipHref ? <Link href={membershipHref} className={actionClass}><LionSeal size={20} /> {de ? "Mitgliedschaft" : "Membership"}</Link> :
         <button type="button" ref={membershipTrigger} aria-haspopup="dialog" className={actionClass}
