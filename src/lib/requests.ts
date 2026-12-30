@@ -10,7 +10,7 @@ import { homeTypeCopy } from "@/lib/home-type-copy";
  * /search, so "places that fit your request" and a manual search for the same
  * dates can never disagree.
  */
-import { eq, ne, and, desc, getTableColumns, inArray, sql } from "drizzle-orm";
+import { eq, ne, and, desc, getTableColumns, inArray, sql, type SQL } from "drizzle-orm";
 import { getDb } from "@/db";
 import { housingRequestPeriods, housingRequests, listings, users } from "@/db/schema";
 import { normaliseRequestPeriods, requestPeriods } from "./request-periods";
@@ -136,7 +136,14 @@ export async function listMemberSearches(recent?: { location: string; limit?: nu
   const filter = recent?.names ? inArray(sql`lower(${housingRequests.city})`, recent.names.map(name => name.toLowerCase()))
     : location.startsWith("city:") ? sql`lower(${housingRequests.city}) = lower(${location.slice(5)})`
     : location.startsWith("area:") ? sql`${location.slice(5)} = ANY(${housingRequests.areas})` : undefined;
-  const query = getDb().select({
+  const query = memberSearches(and(liveMemberSearch(), filter, recent?.country ? eq(housingRequests.country, recent.country) : undefined))
+    .orderBy(desc(recent ? housingRequests.createdAt : housingRequests.updatedAt), desc(housingRequests.id));
+  return recent?.limit === undefined ? query : query.limit(recent.limit);
+}
+
+/** Searches as the cards show them. The caller decides which ones a member may see. */
+export function memberSearches(filter: SQL | undefined) {
+  return getDb().select({
     request: {
       ...discoveryRequestFields(),
       swapListingId: sql<number | null>`(
@@ -150,9 +157,7 @@ export async function listMemberSearches(recent?: { location: string; limit?: nu
       idChecked: sql<boolean>`(${users.idCheckStatus} = 'verified')`,
       contactable: sql<boolean>`coalesce(${users.telegramHandle}, '') <> ''` },
   }).from(housingRequests).innerJoin(users, eq(users.id, housingRequests.seekerId))
-    .where(and(liveMemberSearch(), filter, recent?.country ? eq(housingRequests.country, recent.country) : undefined))
-    .orderBy(desc(recent ? housingRequests.createdAt : housingRequests.updatedAt), desc(housingRequests.id));
-  return recent?.limit === undefined ? query : query.limit(recent.limit);
+    .where(filter);
 }
 
 async function readActiveSearch(id: number, db: Executor, eligibility: ReturnType<typeof liveSearchFilter>): Promise<HousingRequest | null> {

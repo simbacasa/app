@@ -6,6 +6,11 @@ export function openedFromExplore() {
   return typeof origin === "string" && origin.startsWith("/explore?");
 }
 
+/** Their own saved list, which is a tab on Explore. */
+export function openedFromSaved() {
+  return openedFromExplore() && new URL(window.history.state.simbaExploreOrigin, window.location.origin).searchParams.get("tab") === "saved";
+}
+
 export function noteExploreOrigin(origin: string | null) {
   window.history.replaceState({ ...window.history.state, simbaExploreOrigin: origin }, "");
   listeners.forEach(listener => listener());

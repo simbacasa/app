@@ -34,7 +34,6 @@ import { getDb } from "@/db";
 import { housingRequests, listings } from "@/db/schema";
 import { postEditorHref } from "@/lib/my-posts-navigation";
 import Link from "next/link";
-import Image from "next/image";
 import { Suspense } from "react";
 import { currentUser, isMember } from "@/lib/session";
 import { onboardingReady } from "@/lib/onboarding-progress";
@@ -43,6 +42,11 @@ import { BackLink } from "@/components/v6/back-link";
 import { HomeRow } from "@/components/v6/home-row";
 import { PersonRow } from "@/components/v6/person-row";
 import { MatchSummary } from "@/components/explore/match-summary";
+import { ExploreHeading, ExploreTabs } from "@/components/explore/heading";
+import { SavedOnExplore } from "@/components/explore/saved";
+import { SavedPosts } from "@/components/saved-posts";
+import { savedPostsHref } from "@/lib/saved-post-key";
+import { savedKeys } from "@/lib/saved-posts";
 import { ExploreSort } from "@/components/explore/sort-selector";
 import { acceptsStayLength, stayLengthEnd, staysForLength, readStayLength, searchRequestsStayLength } from "@/lib/explore-stay";
 import { requestPeriods } from "@/lib/request-periods";
@@ -86,6 +90,7 @@ type Raw = Record<string, string | string[] | undefined>;
  */
 export default async function ExplorePage({ searchParams }: { searchParams: Promise<Raw> }) {
   const raw = await searchParams;
+  const savedTab = raw.tab === "saved";
   const tab: "homes" | "people" = raw.tab === "people" ? "people" : "homes";
   const locale = raw.lang === "de" ? "de" : "en";
   const copy = explorePublishingCopy[locale];
@@ -93,9 +98,11 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
   const shown = Number.isSafeInteger(requested) ? Math.max(PAGE, requested) : PAGE;
   const byFit = raw.sort === "fit"; // ?sort=newest|fit, newest by default
   const viewer = await currentUser().catch(() => null);
-  if (!viewer) redirect(`/sign-in?${new URLSearchParams({ next: exploreHref(tab, raw) })}`);
-  requireNotBlocked(viewer, exploreHref(tab, raw), locale === "de");
-  requireVerifiedMarketplace(viewer, exploreHref(tab, raw), locale === "de");
+  const here = savedTab ? savedPostsHref : exploreHref(tab, raw);
+  if (!viewer) redirect(`/sign-in?${new URLSearchParams({ next: here })}`);
+  requireNotBlocked(viewer, here, locale === "de");
+  requireVerifiedMarketplace(viewer, here, locale === "de");
+  if (savedTab) return <SavedOnExplore viewer={viewer} raw={raw} />;
   const remembered = rememberedExploreHref(tab, raw, (await cookies()).get(explorePlaceCookie)?.value);
   if (remembered) redirect(remembered);
   after(() => catchUpOnVisit());
@@ -134,12 +141,13 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
 
   const radius = exploreRadius(raw);
   const requestedScope = noticeboardScope(raw);
-  const [loadedHomes, loadedSearches, matchingDestination] = await Promise.all([
+  const [loadedHomes, loadedSearches, matchingDestination, list] = await Promise.all([
     tab === "homes" ? exploreHomes(viewer.id).catch(() => null) : [],
     tab === "people" ? listMemberSearches().catch(() => null) : [],
     requestedScope.city && requestedScope.country
       ? exploreDestination(requestedScope.city, requestedScope.country).catch(() => undefined)
       : undefined,
+    savedKeys(viewer.id).catch(() => null),
   ]);
   const unavailable = loadedHomes === null || loadedSearches === null;
   const homes = (loadedHomes ?? []).filter(home => insideExploreRadius(radius, home.lat, home.lng));
@@ -274,6 +282,9 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
     return q ? `/explore?${q}` : "/explore";
   };
 
+  const tabHref = (t: "homes" | "people") =>
+    href({ tab: t, sort: null, mine: null, offer: null, ...(t !== tab ? { budgetUnit: null, maxPrice: null } : {}) });
+
   const filterCount = [
     tab === "people" && Number.isInteger(guests) && guests >= 1 && guests <= 20, roomTypes.length > 0,
     tab === "homes" && raw.anmeldung === "1", tab === "homes" && raw.pets === "1",
@@ -367,16 +378,11 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
 
   return (
     <ExploreUpdates>
+    <SavedPosts saved={list?.saved} own={list?.own}>
     <div className="explore-paper min-h-full">
     <div className="mx-auto max-w-6xl px-4 pb-10 md:px-5 lg:px-6">
       <BackLink href="/">{de ? "Zurück" : "Back"}</BackLink>
-      <h1 className="mb-2 flex min-w-0 items-center gap-[10px]">
-        <span className="sr-only">Explore</span>
-        <Image src="/landing/explore-heading-icon.png" alt="" width={32} height={32} unoptimized
-          className="size-[46px] shrink-0 [image-rendering:pixelated] sm:size-[54px]" />
-        <Image src="/landing/explore-outlined.webp" alt="" width={279} height={70} unoptimized
-          className="h-[30px] w-auto min-w-0 object-contain [image-rendering:pixelated] sm:h-[36px]" />
-      </h1>
+      <ExploreHeading />
 
       {/* Just posted: say so, then the ranked list does the rest. */}
       {typeof raw.posted === "string" && /^\d+$/.test(raw.posted) && viewer && (
@@ -398,14 +404,8 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
       )}
 
       <div className="explore-toolbar">
-        <nav aria-label="What to explore" className="explore-tabs flex min-w-0 items-end gap-1.5">
-          {(["homes", "people"] as const).map((t) => (
-            <ExploreLink key={t} href={href({ tab: t, sort: null, mine: null, offer: null, ...(t !== tab ? { budgetUnit: null, maxPrice: null } : {}) })} aria-current={tab === t ? "page" : undefined} data-post-accent={t === "homes" ? "offer" : "search"}
-                  className="retro-tab justify-center whitespace-nowrap max-md:px-2 max-md:text-sm max-md:aria-[current=page]:min-h-11 max-md:aria-[current=page]:pt-0">
-              {t === "homes" ? (de ? "Wohnangebote" : "Home offers") : (de ? "Wohnungssuchende" : "Home seekers")}
-            </ExploreLink>
-          ))}
-        </nav>
+        <ExploreTabs current={tab} de={de} hrefs={{ homes: tabHref("homes"), people: tabHref("people"),
+          saved: href({ tab: "saved", from: tab === "people" ? tab : null }) }} />
         <div className="explore-location min-w-0">
           <Suspense fallback={<div className="h-11" />}>
             <LocationFilter city={selectedCity} country={selectedCountry} postsAround={postsAround}
@@ -469,6 +469,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
     </div>
     {onboardingReady(viewer) && <WhosHome />}
     </div>
+    </SavedPosts>
     </ExploreUpdates>
   );
 }

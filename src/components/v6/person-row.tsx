@@ -5,6 +5,8 @@ import { formatOpenEnded } from "@/lib/open-ended-availability";
 import { HomeSwapIndicator } from "@/components/home-swap-indicator";
 import { publishedSearchHomeTypes } from "@/lib/home-type-copy";
 import Link from "next/link";
+import { SaveButton } from "@/components/saved-posts";
+import { savedPostKey } from "@/lib/saved-post-key";
 import type { User } from "@/db/schema";
 import { canSeeNames } from "@/lib/access";
 import { formatFlexibleDuration } from "@/lib/flexible-search";
@@ -73,7 +75,7 @@ export function PersonRow({ request, member, viewer, href, locale = "en", match,
           data-postcard-sticker={discovery || undefined} aria-label={`${description} · ${where}`}
           className={`block ${discovery ? "" : "px-2 pt-2"}`}>{portrait}</Link>}
       <div className="min-w-0" data-postcard-copy={discovery || undefined} data-seeker-copy>
-        {previewOnly ? <p className={headingClass}><ListingInfoIcon name="home-type" /><span>{description}</span></p> : (
+        {previewOnly ? <p data-seeker-heading={!homepage || undefined} className={headingClass}><ListingInfoIcon name="home-type" /><span className="min-w-0">{description}</span></p> : (
           <Link prefetch={false} href={destination} data-listing-trigger data-listing-label
             data-seeker-heading={!homepage || undefined} className={headingClass}>
             <ListingInfoIcon name="home-type" /><span className="min-w-0">{description}</span>
@@ -113,10 +115,11 @@ export function PersonRow({ request, member, viewer, href, locale = "en", match,
           {de ? "Wohnungsgesuch ansehen ›" : "View home search ›"}
         </Link>}
         {!homepage && <div className="relative z-10" data-seeker-tools data-card-slot="match">{match}</div>}
-        {!homepage && <div className="relative z-10 self-start empty:hidden" data-seeker-tools data-seeker-contact>
+        {!homepage && !previewOnly && <div className="relative z-10 self-start empty:hidden" data-seeker-tools data-seeker-contact>
           <PreviewContactRow actionsOnly compact kind="search" listingId={request.id} member={member} viewer={viewer} locale={locale} />
         </div>}
       </div>
+      <SaveButton post={savedPostKey("search", request.id)} />
     </article>
   );
 }

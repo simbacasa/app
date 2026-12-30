@@ -7,6 +7,8 @@ import { coverPosition } from "@/lib/property-details";
 import { listingDetailCopy } from "@/lib/listing-detail-copy";
 import { homeTypeCopy } from "@/lib/home-type-copy";
 import Link from "next/link";
+import { SaveButton } from "@/components/saved-posts";
+import { savedPostKey } from "@/lib/saved-post-key";
 import type { ResultHost } from "@/lib/search";
 import { ListingPhotograph } from "@/components/listing-photograph";
 import { ProfileSticker } from "@/components/profile-sticker";
@@ -138,6 +140,7 @@ export function HomeRow({ home, locale = "en", footer, href, match, homepageHost
       </div>
       {!homepage && <div className="relative z-10 mt-1 empty:mt-0" data-card-slot="match">{match}</div>}
       {!homepage && footer && <div data-offer-footer className="mt-3 pb-2 pt-2">{footer}</div>}
+      <SaveButton post={savedPostKey("offer", home.id)} />
     </article>
   );
 }

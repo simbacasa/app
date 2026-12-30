@@ -51,6 +51,7 @@ import { onboardingReady } from "@/lib/onboarding-progress";
 import { onboardingReturnPath } from "@/lib/onboarding-return";
 import { pendingAccountEmail } from "@/lib/account-email";
 import { EditProfileTrigger, ProfileAccountActions } from "./controls";
+import { savedCount } from "@/lib/saved-posts";
 import { accountDraftKinds } from "@/lib/account-drafts";
 import styles from "./view.module.css";
 
@@ -82,7 +83,7 @@ export async function MemberProfile({ id, lang, owner, next, editProfile }: {
   const today = todayInBerlin();
   const showExperiences = viewer.memberStatus === "member" && !viewer.isBanned
     && person.memberStatus === "member" && !person.isBanned;
-  const [reviews, experienceCount, places, searches, billingInformation, pendingEmail, draftKinds, arrangements] = await Promise.all([
+  const [reviews, experienceCount, places, searches, billingInformation, pendingEmail, draftKinds, arrangements, saved] = await Promise.all([
     showExperiences ? publishedExperiences(id) : [],
     showExperiences ? completedExperienceCount(id) : 0,
     db.select({
@@ -102,6 +103,7 @@ export async function MemberProfile({ id, lang, owner, next, editProfile }: {
     owner && !owner.isBanned ? pendingAccountEmail(id).catch(() => undefined) : undefined,
     owner && !owner.isBanned ? accountDraftKinds(id) : [],
     owner && showExperiences ? listMemberArrangements(id, onboardingReady(owner)) : [],
+    owner && onboardingReady(owner) ? savedCount(id).catch(() => undefined) : undefined,
   ]);
   const { finished: finishedStays } = splitStays(arrangements, today);
   const ids = places.map((place) => place.id);
@@ -278,6 +280,7 @@ export async function MemberProfile({ id, lang, owner, next, editProfile }: {
         accountEmail={owner.accountEmail}
         pendingEmail={pendingEmail}
         draftKinds={draftKinds}
+        saved={saved}
         paidMembership={billingInformation ? losesPaidDays(billingInformation) : false}
         suggestedEmail={billingInformation?.billing?.email || (owner.emailVerified && !owner.email.endsWith(".invalid") ? owner.email : undefined)}
         verificationStatus={owner.idCheckStatus}

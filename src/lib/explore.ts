@@ -38,9 +38,9 @@ function utilitiesIncluded(row: Pick<typeof listings.$inferSelect, "utilityStatu
 const { description, privateAddress, location, correctionBaseline, ...homeFields } = getTableColumns(listings);
 
 /** Every eligible published home, newest first, with its cover photo. */
-export async function exploreHomes(viewerId?: string): Promise<ExploreHome[]> {
+export async function exploreHomes(viewerId?: string, filter = liveOfferFilter()): Promise<ExploreHome[]> {
   const db = getDb();
-  const eligible = await db.select({ listing: homeFields }).from(listings).innerJoin(users, eq(listings.hostId, users.id)).where(liveOfferFilter())
+  const eligible = await db.select({ listing: homeFields }).from(listings).innerJoin(users, eq(listings.hostId, users.id)).where(filter)
     .orderBy(desc(listings.createdAt), desc(listings.id));
   const rows = eligible.map(({ listing }) => listing);
   if (rows.length === 0) return [];

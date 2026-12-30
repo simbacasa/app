@@ -2918,6 +2918,12 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
   padding-top: 0;
   box-shadow: inset 1px 1px #fff, inset -2px -2px #014e4c24;
 }
+.app-shell .explore-tabs > .retro-tab[data-saved-tab] { background: var(--member-ivory); }
+.app-shell .explore-tabs > .retro-tab[data-saved-tab][aria-current="page"] { background: var(--signature-teal); text-decoration: underline; text-underline-offset: .21em; }
+@media (max-width: 359px) {
+  .explore-tabs { gap: 4px; }
+  .explore-tabs > .retro-tab { padding-inline: 3px; letter-spacing: -.02em; }
+}
 .explore-toolbar .explore-when > div > button:first-child { font: inherit; }
 .explore-toolbar .explore-control svg:not(:last-child),
 .explore-toolbar .explore-when > div > button:first-child svg {

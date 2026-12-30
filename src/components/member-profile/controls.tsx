@@ -8,6 +8,8 @@ import Link from "next/link";
 import { draftsAnchor } from "@/lib/account-draft-types";
 import { MyPostsLink } from "@/components/my-posts-back";
 import { useRouter } from "next/navigation";
+import { Ribbon } from "@/components/saved-posts";
+import { savedPostsHref } from "@/lib/saved-post-key";
 import { useEffect, useOptimistic, useRef, useState, type ReactNode } from "react";
 import { InviteTrigger } from "@/components/invite-link";
 import { ProfileForm, type EditableProfile } from "@/components/profile-form";
@@ -113,12 +115,14 @@ function ConnectionSwitch({ visible, de }: { visible: boolean; de: boolean }) {
   </form>;
 }
 
-export function ProfileAccountActions({ telegramHandle, telegramLinked, isBanned, canInvite, accountEmail, pendingEmail, suggestedEmail, verificationStatus, de, membershipContent, membershipTitle, membershipHref, connectionVisibility, invitationHidden, supportHref, draftKinds = [], paidMembership = false }: {
+export function ProfileAccountActions({ telegramHandle, telegramLinked, isBanned, canInvite, accountEmail, pendingEmail, suggestedEmail, verificationStatus, de, membershipContent, membershipTitle, membershipHref, connectionVisibility, invitationHidden, supportHref, draftKinds = [], paidMembership = false, saved }: {
   telegramHandle: string | null; telegramLinked: boolean; isBanned: boolean; canInvite: boolean;
   accountEmail: string | null; pendingEmail?: string; suggestedEmail?: string; verificationStatus: User["idCheckStatus"]; de: boolean;
   membershipContent?: ReactNode; membershipTitle?: string; membershipHref?: string; connectionVisibility?: boolean; invitationHidden?: boolean; supportHref?: string;
   /** Deleting the account ends a paid membership without a refund. */
   paidMembership?: boolean;
+  /** How many posts are on their list. Left out where there is no list yet. */
+  saved?: number;
   /** One entry per unfinished draft. Private to the owner. */
   draftKinds?: ("offer" | "search")[];
 }) {
@@ -184,6 +188,9 @@ export function ProfileAccountActions({ telegramHandle, telegramLinked, isBanned
           <span className="whitespace-nowrap">{de ? "Meine Beiträge" : "My Posts"}{draftKinds.length > 0 && " ·"}</span>
           {draftKinds.length > 0 && <> <span className="whitespace-nowrap">{draftKinds.length} {draftKinds.length === 1 ? "draft" : "drafts"}</span></>}
         </span></MyPostsLink>
+        {saved !== undefined && <Link href={savedPostsHref} className={actionClass}>
+          <span className="grid w-5 shrink-0 place-items-center"><Ribbon saved height={20} /></span> Saved{saved > 0 && ` ${saved}`}
+        </Link>}
         {membershipHref ? <Link href={membershipHref} className={actionClass}><LionSeal size={20} /> {de ? "Mitgliedschaft" : "Membership"}</Link> :
         <button type="button" ref={membershipTrigger} aria-haspopup="dialog" className={actionClass}
           onClick={() => setMembershipOpen(true)}><LionSeal size={20} /> {de ? "Mitgliedschaft" : "Membership"}</button>}

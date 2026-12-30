@@ -30,6 +30,9 @@ import { hasAcceptedOnboarding } from "@/lib/onboarding-progress";
 import { requireNotBlocked, requireVerifiedMarketplace, canSeeNames, withoutIdentity } from "@/lib/access";
 import { MembershipEndedNotice } from "@/components/membership-ended-notice";
 import { NavTab } from "@/components/v6/nav-tab";
+import { SaveButton, SavedPosts } from "@/components/saved-posts";
+import { savedPostKey } from "@/lib/saved-post-key";
+import { savedKeys } from "@/lib/saved-posts";
 import { BackLink } from "@/components/v6/back-link";
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
@@ -254,16 +257,18 @@ export default async function ListingPage({ params, searchParams }: {
   const neighbourhood = listing.neighbourhood?.trim();
   const place = neighbourhood && neighbourhood.toLowerCase() !== listing.city.toLowerCase()
     ? `${neighbourhood}, ${listing.city}` : `${listing.city}, ${countryName(listing.country, locale)}`;
+  const saved = isOwner ? undefined : (await savedKeys(viewer.id).catch(() => null))?.saved;
 
   return (
     <div className={styles.canvas} lang={locale}>
     <div className={styles.page}>
       <NavTab tab={isOwner && !searchUrl ? "my-posts" : "explore"} />
-      <div className="mb-2">
+      <div className="mb-2 flex items-center justify-between gap-3">
         <BackLink exploreReturn exploreLabel={isOwner && !searchUrl ? (de ? "Zurück zu Explore" : "Back to Explore") : undefined}
           href={searchUrl ?? (isOwner ? withMyPostsOrigin(de ? "/my-posts?lang=de" : "/my-posts", from) : de ? "/explore?lang=de" : "/explore")}>
           {searchUrl ? (de ? "Zurück zu den Ergebnissen" : "Back to results") : isOwner ? (de ? "Zurück zu meinen Beiträgen" : "Back to My Posts") : (de ? "Zurück zu Explore" : "Back to Explore")}
         </BackLink>
+        {saved && <SavedPosts saved={saved}><SaveButton labelled post={savedPostKey("offer", id)} /></SavedPosts>}
       </div>
       {listing.status === "hidden" && <HiddenPostNotice locale={locale} />}
       {isOwner && listing.status === "published" && <MembershipEndedNotice userId={viewer.id} kind="offer" id={id} locale={locale} />}

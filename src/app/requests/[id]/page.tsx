@@ -23,6 +23,9 @@ import { MembershipEndedNotice } from "@/components/membership-ended-notice";
 import { NavTab } from "@/components/v6/nav-tab";
 import { canSeeNames } from "@/lib/access";
 import { PostUnavailable } from "@/components/post-unavailable";
+import { SaveButton, SavedPosts } from "@/components/saved-posts";
+import { savedPostKey } from "@/lib/saved-post-key";
+import { savedKeys } from "@/lib/saved-posts";
 import { BackLink } from "@/components/v6/back-link";
 import { notFound, redirect } from "next/navigation";
 import Image from "next/image";
@@ -153,16 +156,18 @@ export default async function RequestPage({ params, searchParams }: {
     if (request.needsAnmeldung) facts.push({ icon: "document", text: copy.needsRegistration });
     if (request.flintaOnly) facts.push({ icon: "text-only", text: "FLINTA*" });
   }
+  const saved = isOwner ? undefined : (await savedKeys(viewer.id).catch(() => null))?.saved;
 
   return (
     <div className={styles.canvas} lang={locale}>
     <div className={styles.page} data-search>
       <NavTab tab={isOwner ? "my-posts" : "explore"} />
-      <div className="mb-2">
+      <div className="mb-2 flex items-center justify-between gap-3">
         <BackLink exploreReturn exploreLabel={isOwner ? (de ? "Zurück zu Explore" : "Back to Explore") : undefined}
           href={isOwner ? withMyPostsOrigin(de ? "/my-posts?lang=de" : "/my-posts", from) : `/explore?tab=people${de ? "&lang=de" : ""}`}>
           {isOwner ? (de ? "Zurück zu meinen Beiträgen" : "Back to My Posts") : de ? "Zurück zu Explore" : "Back to Explore"}
         </BackLink>
+        {saved && <SavedPosts saved={saved}><SaveButton labelled post={savedPostKey("search", id)} /></SavedPosts>}
       </div>
       {status === "hidden" && <HiddenPostNotice locale={locale} />}
       {isOwner && status === "open" && <MembershipEndedNotice userId={viewer.id} kind="search" id={id} locale={locale} />}

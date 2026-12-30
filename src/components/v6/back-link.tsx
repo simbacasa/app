@@ -4,7 +4,7 @@ import { useLayoutEffect, useState, useSyncExternalStore } from "react";
 import { PixelIcon } from "@/components/brand/v2/analog";
 
 import { PageLink as Link } from "@/components/v6/page-navigation-loading";
-import { openedFromExplore, subscribeToExploreOrigin } from "@/lib/explore-origin";
+import { openedFromExplore, openedFromSaved, subscribeToExploreOrigin } from "@/lib/explore-origin";
 
 export const backLinkClass = "action-text inline-flex min-h-11 items-center gap-1.5 text-petrol";
 
@@ -25,9 +25,13 @@ export function BackLink({ href, children = "Back", exploreReturn = false, explo
   const hydrating = useSyncExternalStore(noChange, () => false, () => true);
   const [reloaded] = useState(hydrating);
   const [fromExplore, setFromExplore] = useState(false);
+  const [fromSaved, setFromSaved] = useState(false);
   // A layout effect, so the right words are there from the first paint.
   useLayoutEffect(() => {
-    const read = () => setFromExplore(openedFromExplore());
+    const read = () => {
+      setFromExplore(openedFromExplore());
+      setFromSaved(openedFromSaved());
+    };
     read();
     return subscribeToExploreOrigin(read);
   }, []);
@@ -38,7 +42,7 @@ export function BackLink({ href, children = "Back", exploreReturn = false, explo
       event.preventDefault();
       window.history.back();
     }}>
-      <BackChevron />{renamed ? exploreLabel : children}
+      <BackChevron />{exploreReturn && fromSaved && !reloaded ? "Back to Saved" : renamed ? exploreLabel : children}
     </Link>
   );
 }

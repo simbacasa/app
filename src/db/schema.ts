@@ -418,6 +418,22 @@ export const contactReveals = pgTable("contact_reveals", {
   index("idx_reveals_listing").on(t.listingId),
 ]);
 
+/** Homes and searches a member keeps. A deleted post leaves its row behind, so the list can say so. */
+export const savedPosts = pgTable("saved_posts", {
+  id: serial("id").primaryKey(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  kind: text("kind", { enum: ["offer", "search"] }).notNull(),
+  listingId: integer("listing_id").references(() => listings.id, { onDelete: "set null" }),
+  requestId: integer("request_id").references(() => housingRequests.id, { onDelete: "set null" }),
+  savedAt: timestamp("saved_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("saved_posts_offer").on(t.userId, t.listingId),
+  uniqueIndex("saved_posts_search").on(t.userId, t.requestId),
+  index("idx_saved_posts_listing").on(t.listingId),
+  index("idx_saved_posts_request").on(t.requestId),
+  check("saved_post_kind", sql`(${t.kind} = 'offer' AND ${t.requestId} IS NULL) OR (${t.kind} = 'search' AND ${t.listingId} IS NULL)`),
+]);
+
 export const supportRequests = pgTable("support_requests", {
   id: uuid("id").primaryKey(),
   accountId: text("account_id").references(() => users.id, { onDelete: "cascade" }),
