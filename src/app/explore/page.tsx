@@ -26,6 +26,7 @@ import { exploreRadius, insideExploreRadius } from "@/lib/explore-radius";
 import { citySurroundings, destinationLocations } from "@/lib/noticeglobe-scope";
 import { exploreDestination } from "@/lib/noticeglobe-destinations";
 import { noticeboardNeighbourhood, noticeboardScope } from "@/lib/noticeboard-search";
+import { searchesNeighbourhood } from "@/lib/explore-area";
 import { postPrefillQuery } from "@/lib/post-prefill";
 import { PublishingQuickStart } from "@/components/publishing-quick-start";
 import { and, eq } from "drizzle-orm";
@@ -159,7 +160,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
   const areaMatches = (area: string) => selectedAreas.has(noticeboardNeighbourhood(area));
   const inHomeScope = (home: ExploreHome) => cityMatches(home.city, home.country) && (!selectedAreas.size || Boolean(home.neighbourhood && areaMatches(home.neighbourhood)));
   const inPeopleScope = ({ request }: (typeof people)[number]) =>
-    cityMatches(request.city, request.country) && (!selectedAreas.size || request.areas.some(areaMatches));
+    cityMatches(request.city, request.country) && searchesNeighbourhood(request.areas, selectedAreas);
   const places = tab === "homes" ? homes : people.map(({ request: r }) => r);
   const picked = readPicked(raw, places);
 
@@ -266,7 +267,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
   };
 
   const filterCount = [
-    tab === "people" && Number.isInteger(guests) && guests >= 1 && guests <= 20, scope.districts.length > 0, roomTypes.length > 0,
+    tab === "people" && Number.isInteger(guests) && guests >= 1 && guests <= 20, roomTypes.length > 0,
     tab === "homes" && raw.anmeldung === "1", tab === "homes" && raw.pets === "1",
     tab === "homes" && raw.flintaOnly === "1",
     tab === "homes" && preferences.furnished, tab === "homes" && preferences.utilities, tab === "homes" && preferences.smokeFree,
@@ -295,7 +296,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
     ? homes.some(matchesLocation)
     : people.some(({ request }) => matchesLocation(request));
   const hasFilters = Boolean((canFilterSwaps && raw.swap === "1") || filterCount || length || raw.checkIn || raw.checkOut || raw.mine || raw.offer
-    || scope.area || radius || raw.bbox || (selectedCity && selectedCountry && Number.isFinite(price) && price >= 0));
+    || scope.districts.length || scope.area || radius || raw.bbox || (selectedCity && selectedCountry && Number.isFinite(price) && price >= 0));
   const reset = new URLSearchParams(tab === "people" ? { tab } : {});
   if (de) reset.set("lang", "de");
   if (selectedCity) reset.set("boardCity", selectedCity);
@@ -327,6 +328,13 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
     const ids = visibleCards.map(card => card.key);
     [hosts, galleries] = await Promise.all([hostsForListings(ids).catch(() => new Map()), homeGalleries(ids).catch(() => new Map())]);
   }
+
+  // Homes without a neighbourhood can't be picked by one, so say that they exist.
+  const unnamedHomes = selectedAreas.size > 0 && homes.some(home => !home.own && !home.neighbourhood && cityMatches(home.city, home.country));
+  const resultPlace = selectedCity && scope.districts.length
+    ? scope.districts.length === 1 ? scope.districts[0]
+      : de ? `${scope.districts.length} Stadtteilen von ${selectedCity}` : `${scope.districts.length} ${selectedCity} neighbourhoods`
+    : selectedCity;
 
   const publishKind = tab === "homes" ? "search" : "offer";
   const publishLabel = copy[publishKind];
@@ -391,7 +399,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
         </nav>
         <div className="explore-location min-w-0">
           <Suspense fallback={<div className="h-11" />}>
-            <LocationFilter city={selectedCity}
+            <LocationFilter city={selectedCity} country={selectedCountry}
               cityLabel={selectedCity && selectedCountry ? `${selectedCity}, ${countryName(selectedCountry)}` : selectedCity}
               destination={matchingDestination ? { name: matchingDestination.name, country: matchingDestination.country, lat: matchingDestination.lat, lng: matchingDestination.lng, kind: matchingDestination.kind, locations: matchingDestination.locations } : undefined} />
           </Suspense>
@@ -418,6 +426,10 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
         {!unavailable && <ShowResults tab={tab} {...found} locale={locale} />}
       </div>
       <ExploreResults locale={locale}>
+      {unnamedHomes && <p className="mt-4 text-sm text-ink-muted">
+        {de ? `Manche Wohnangebote in ${selectedCity} nennen keinen Stadtteil. ` : `Some homes in ${selectedCity} don’t say which neighbourhood they’re in. `}
+        <ExploreLink href={href({ districts: null, boardArea: null })} className="v6-link">{de ? `Ganz ${selectedCity} ansehen` : `See all of ${selectedCity}`}</ExploreLink>
+      </p>}
       {unavailable ? <div className="mt-4"><RetroError>{de ? "Beiträge sind gerade nicht verfügbar." : "Posts are temporarily unavailable."}</RetroError></div>
       : results ? <div className={emptyStyles.detailed}>{results}</div> : (
       <>
@@ -425,7 +437,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
 
       {cards.length > 0 ? (
         <>
-          <ResultCount tab={tab} count={cards.length} place={selectedCity} locale={locale}
+          <ResultCount tab={tab} count={cards.length} place={resultPlace} locale={locale}
             around={radius !== null || area === "surroundings"} />
           <div className="mt-3 grid gap-4 pt-1 md:grid-cols-3 md:gap-x-6 md:gap-y-6">
             {visibleCards.map((c) => (

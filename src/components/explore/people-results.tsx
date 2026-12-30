@@ -4,6 +4,7 @@ import { approximateAmount } from "@/lib/accommodation-cost";
 import { explorePublishingCopy } from "@/lib/explore-copy";
 import { PublishInvitation } from "@/components/explore/publish-invitation";
 import { noticeboardNeighbourhood, noticeboardScope } from "@/lib/noticeboard-search";
+import { searchesNeighbourhood } from "@/lib/explore-area";
 import { exploreRadius } from "@/lib/explore-radius";
 import { postPrefillQuery } from "@/lib/post-prefill";
 import { postEditorHref } from "@/lib/my-posts-navigation";
@@ -110,7 +111,7 @@ export async function PeopleResults({ raw, sortControl, viewer, searches, empty,
     && (radius || (locationNames ? locationNames.some(name => name.toLowerCase() === r.city.toLowerCase())
       : !scope.city || r.city.toLowerCase() === scope.city.toLowerCase()))
     && (radius || !scope.country || r.country === scope.country)
-    && (!selectedAreas.size || r.areas.some((area) => selectedAreas.has(noticeboardNeighbourhood(area)))));
+    && searchesNeighbourhood(r.areas, selectedAreas));
   const locale = raw.lang === "de" ? "de" : "en";
   const rates = c.currency && candidates.some(request => request.maxBudgetCents !== null && request.currency !== c.currency)
     && (c.priceCents != null || c.prices || c.fixedStayPrice) ? await exchangeRateSnapshot() : null;

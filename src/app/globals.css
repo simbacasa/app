@@ -2843,17 +2843,21 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
   font: 1.125rem/1.1 var(--font-retro);
 }
 
+/* Part of the page, so it scrolls along with its field. */
 .explore-location-panel {
-  position: fixed;
-  inset: auto;
-  margin: 0;
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 4px);
+  left: 0;
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  min-width: 290px;
   padding: 10px;
   border: 1px solid var(--color-petrol);
   border-radius: 0;
   background: #faf6ef;
   box-shadow: 2px 2px #014e4c26;
-  overflow: auto;
-  overscroll-behavior: contain;
 }
 
 @media (max-width: 767px) {
@@ -2923,7 +2927,6 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
   width: 14px;
   height: 14px;
 }
-.explore-location-panel:popover-open { display: grid; gap: 8px; }
 .explore-anywhere {
   min-height: 44px;
   padding-inline: 12px;
@@ -2934,7 +2937,27 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
 @media (hover: hover) { .explore-anywhere:hover { background: #d7e7dc; } }
 .explore-anywhere[aria-pressed="true"] { background: #a8cdc0; }
 /* Cities that fit what is being typed need the room, above all over a phone's keyboard. */
-.explore-location-panel:has([role="listbox"]) > .explore-anywhere { display: none; }
+.explore-location-panel:has([role="combobox"][aria-expanded="true"]) > :is(.explore-anywhere, .explore-neighbourhoods, [aria-haspopup="listbox"]) { display: none; }
+
+.explore-neighbourhoods { border: 1px solid var(--color-petrol); color: var(--color-petrol); }
+.explore-neighbourhoods > button {
+  display: flex;
+  width: 100%;
+  min-height: 42px;
+  align-items: center;
+  gap: 8px;
+  padding-inline: 10px;
+  text-align: left;
+}
+.explore-neighbourhoods > button[aria-expanded="true"] { background: var(--color-petrol-tint); }
+@media (hover: hover) { .explore-neighbourhoods > button:hover { background: #d7e7dc; } }
+.explore-neighbourhoods > div:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  border-top: 1px solid var(--color-petrol);
+  padding: 8px;
+}
 
 /* Changing a filter: the old results fade, the new ones fade in and their number lights up. */
 .explore-results { position: relative; scroll-margin-top: 12px; }

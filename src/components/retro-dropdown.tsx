@@ -55,6 +55,14 @@ export function RetroDropdown({ label, value, options, onChange, id, className =
     const menu = panel.current;
     if (!open || !button || !menu) return;
     menu.showPopover?.();
+    // Following a scrolling page lags behind on phones, so scrolling the page away closes the list.
+    let byHand = false;
+    const hand = () => { byHand = true; };
+    function scrolled(event: Event) {
+      if (event.target instanceof Node && menu?.contains(event.target)) return;
+      if (byHand) setOpen(false);
+      else position();
+    }
     function position() {
       if (!button || !menu) return;
       const box = button.getBoundingClientRect();
@@ -78,13 +86,17 @@ export function RetroDropdown({ label, value, options, onChange, id, className =
     position();
     menu.querySelectorAll("button")[initialOption.current]?.focus({ preventScroll: true });
     document.addEventListener("pointerdown", outside);
-    window.addEventListener("scroll", position, true);
+    window.addEventListener("scroll", scrolled, true);
+    window.addEventListener("touchmove", hand, { passive: true });
+    window.addEventListener("wheel", hand, { passive: true });
     window.addEventListener("resize", position);
     window.visualViewport?.addEventListener("resize", position);
     return () => {
       menu.hidePopover?.();
       document.removeEventListener("pointerdown", outside);
-      window.removeEventListener("scroll", position, true);
+      window.removeEventListener("scroll", scrolled, true);
+      window.removeEventListener("touchmove", hand);
+      window.removeEventListener("wheel", hand);
       window.removeEventListener("resize", position);
       window.visualViewport?.removeEventListener("resize", position);
     };

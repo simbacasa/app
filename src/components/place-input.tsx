@@ -108,17 +108,19 @@ export function PlaceInput({
     return () => document.removeEventListener("mousedown", onDown);
   }, []);
 
-  // In a window, a list opened near the lower edge would stay out of sight.
+  // A list opened near the lower edge, or behind a phone's keyboard, would stay out of sight.
   useEffect(() => {
     if (!open) return;
-    const body = boxRef.current?.closest("[data-dialog-body]");
+    const body = boxRef.current?.closest(inlineSuggestions ? "[data-dialog-body], #app-scroll" : "[data-dialog-body]");
     const menu = menuRef.current;
     if (!body || !menu) return;
     const frame = body.getBoundingClientRect();
-    const hidden = menu.getBoundingClientRect().bottom - frame.bottom;
+    const view = window.visualViewport;
+    const bottom = Math.min(frame.bottom, view ? view.offsetTop + view.height : innerHeight);
+    const hidden = menu.getBoundingClientRect().bottom - bottom;
     const room = boxRef.current!.getBoundingClientRect().top - frame.top;
     if (hidden > 0) body.scrollBy({ top: Math.min(hidden, room) });
-  }, [open, suggestions]);
+  }, [open, suggestions, inlineSuggestions]);
 
   function closeSuggestions() {
     request.current?.abort();

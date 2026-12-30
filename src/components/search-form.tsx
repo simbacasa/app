@@ -110,7 +110,7 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch, 
 
   function resetFilters() {
     const next = new URLSearchParams(params.toString());
-    for (const key of [...additionalFilterKeys, "budgetCurrency", "districts", "boardArea", "filters", "n", "radiusKm", "mine", "offer", "sort"]) next.delete(key);
+    for (const key of [...additionalFilterKeys, "budgetCurrency", "filters", "n", "mine", "offer", "sort"]) next.delete(key);
     if (params.get("mine")) {
       for (const key of ["checkIn", "checkOut", "bbox", "place", "lat", "lng", "city"]) next.delete(key);
       if (scopedCity) next.set("boardCity", scopedCity);
@@ -211,7 +211,6 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch, 
 
   return (
     <form id={formId} onSubmit={submit} onReset={event => { if (locationInToolbar) { event.preventDefault(); resetFilters(); } }} suppressHydrationWarning className={`v3-search ${compact ? "p-4 lg:p-5" : "p-4 sm:p-6"}`}>
-      {locationInToolbar && neighbourhoodPicker}
       {!locationInToolbar && <>
       {/* The essentials, always visible. On a wide screen with `compact`
           (the results page) they sit in one row with the button. */}
