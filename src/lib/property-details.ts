@@ -18,6 +18,7 @@ export const retainedHomeFeatures = ["wifi", "workspace", "elevator", "stepFreeE
 export type HomeAmenity = typeof retainedHomeFeatures[number];
 export const homeAmenitySchema = z.enum(retainedHomeFeatures);
 
+export const furnishingOptions = ["Furnished", "Partly furnished", "Unfurnished"] as const;
 export const indoorSmokingOptions = ["Allowed", "Not allowed"] as const;
 export const petPolicies = ["welcome", "by_agreement", "not_allowed"] as const;
 
@@ -51,7 +52,7 @@ export function coverPosition(framing?: CoverFraming | null) {
 export const propertyDetailsSchema = z.object({
   sizeSqm: z.number().positive().max(10_000).nullable(),
   bedrooms: z.number().int().min(0).max(100).nullable(),
-  furnishing: z.enum(["Furnished", "Partly furnished", "Unfurnished"]).nullable(),
+  furnishing: z.enum(furnishingOptions).nullable(),
   smoking: z.enum(["Allowed", "Not allowed", "Ask me"]).nullable(),
   registrationPossible: z.boolean().nullable().optional(),
   registrationByArrangement: z.literal(true).optional(),

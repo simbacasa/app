@@ -66,6 +66,22 @@ export interface PeopleMatch<R> {
   homeIncomplete?: boolean;
   /** How well the person fits, 0–100; 100 only when nothing is off. */
   fit: number;
+  /** They gave no budget to compare with the host's price. */
+  budgetMissing?: boolean;
+}
+
+const noBudgetCopy = { en: "They haven’t given a budget.", de: "Budget nicht angegeben" };
+
+/** A price typed into the filters, as rates. It is the full price, so no costs are left open. */
+function typedPrices({ fixedStayPrice: fixed, priceCents, pricePeriod }: PeopleCriteria): Prices & AccommodationCosts | null {
+  const night = fixed ? fixed.cents / (fixed.endDay - fixed.startDay) : pricePeriod === "night" ? priceCents : null;
+  if (!fixed && (priceCents == null || !pricePeriod)) return null;
+  return {
+    priceNightCents: night ?? null,
+    priceWeekCents: !fixed && pricePeriod === "week" ? priceCents ?? null : null,
+    priceMonthCents: !fixed && pricePeriod === "month" ? priceCents ?? null : null,
+    mandatoryCosts: "None", utilityStatus: "included",
+  };
 }
 
 export function matchPeople<R extends PeopleRequest>(requests: R[], c: PeopleCriteria, locale: "en" | "de" = "en"): {
@@ -109,7 +125,8 @@ export function matchPeople<R extends PeopleRequest>(requests: R[], c: PeopleCri
           (!fixed || fixed.startDay === arrival && fixed.endDay === block.endDay);
       });
       if (constrained && openFrom == null && !fitsFinite) continue;
-      const { fit: budgetFit, share } = c.prices ? openEndedBudget(c.prices, r, c.currency ?? r.currency, c.exchangeRates ?? null)
+      const offered = c.prices ?? typedPrices(c);
+      const { fit: budgetFit, share } = offered ? openEndedBudget(offered, r, c.currency ?? r.currency, c.exchangeRates ?? null)
         : { fit: "unknown" as const, share: 1 };
       const reasons = openFrom == null && constrained
         ? ["Your dates cover their minimum stay. They have no fixed move-out date."]
@@ -118,8 +135,10 @@ export function matchPeople<R extends PeopleRequest>(requests: R[], c: PeopleCri
       if (districtReason) reasons.push(districtReason);
       if (budgetFit === "over") reasons.push("Your price is above their budget.");
       if (budgetFit === "unknown" && r.maxBudgetCents !== null && comparesPrice) reasons.push("We couldn’t fully compare your price with their budget.");
-      const fit = reasons.length ? personFit(1, Math.min(share, 0.99)) : 100;
-      const match = { request: r, reasons, fit, ...(reasons.length && budgetFit !== "over" ? { unknown: true } : {}), ...(homeIncomplete ? { homeIncomplete } : {}) };
+      const budgetMissing = Boolean(c.requireKnownBudget && comparesPrice && r.maxBudgetCents === null);
+      if (budgetMissing) reasons.push(noBudgetCopy[locale]);
+      const fit = budgetMissing ? personFit(1, 1, true) : reasons.length ? personFit(1, Math.min(share, 0.99)) : 100;
+      const match = { request: r, reasons, fit, ...(budgetMissing ? { budgetMissing } : {}), ...(reasons.length && budgetFit !== "over" ? { unknown: true } : {}), ...(homeIncomplete ? { homeIncomplete } : {}) };
       (reasons.length ? near : exact).push(match);
       continue;
     }
@@ -220,11 +239,11 @@ export function matchPeople<R extends PeopleRequest>(requests: R[], c: PeopleCri
         unknown = true;
         reasons.push(de ? "Budgetvergleich nicht verfügbar." : "Budget comparison unavailable.");
       } else if (c.requireKnownBudget && comparesPrice && (r.maxBudgetCents === null || !r.budgetPeriod)) {
-        reasons.push(de ? "Budget nicht angegeben" : "They haven’t given a budget.");
+        reasons.push(noBudgetCopy[locale]);
         budgetMissing = true;
       }
       const fit = Math.min(unknown || districtReason ? 99 : 100, personFit(dateShare, priceShare, budgetMissing));
-      const match = { request: r, reasons, fit, ...(unknown ? { unknown } : {}), ...(homeIncomplete || costsMissing ? { homeIncomplete: true } : {}) };
+      const match = { request: r, reasons, fit, ...(budgetMissing ? { budgetMissing } : {}), ...(unknown ? { unknown } : {}), ...(homeIncomplete || costsMissing ? { homeIncomplete: true } : {}) };
       if (!best || match.fit > best.fit) best = match;
       if (!reasons.length && fit === 100) break;
     }
@@ -293,15 +312,16 @@ export function ownCoveringSearch<R extends Pick<HousingRequest, "city" | "cityL
 /**
  * A person's fit, as on the homes side (fit-meter.ts): the share of their
  * nights you can host, times their budget as a share of your price. A person
- * who gave no budget loses a third. Only a person with nothing off reads 100%.
+ * who gave no budget counts as 10% short: they might well pay the price, so they
+ * come before anyone clearly below it. Only a person with nothing off reads 100%.
  */
 export function personFit(dateShare: number, priceShare = 1, budgetMissing = false): number {
-  const share = dateShare * priceShare * (budgetMissing ? 2 / 3 : 1);
+  const share = dateShare * priceShare * (budgetMissing ? 0.9 : 1);
   return share >= 1 ? 100 : Math.max(0, Math.min(99, Math.round(share * 100)));
 }
 
-/** Best fit first; equal fits keep their order (newest first). */
-export function byFit<M extends { fit: number }>(matches: M[]): M[] {
+/** Best fit first; at equal fits a known budget goes first, then they keep their order (newest first). */
+export function byFit<M extends { fit: number; budgetMissing?: boolean }>(matches: M[]): M[] {
   return matches.map((m, i) => [m, i] as const)
-    .sort((a, b) => b[0].fit - a[0].fit || a[1] - b[1]).map(([m]) => m);
+    .sort((a, b) => b[0].fit - a[0].fit || Number(a[0].budgetMissing ?? false) - Number(b[0].budgetMissing ?? false) || a[1] - b[1]).map(([m]) => m);
 }
