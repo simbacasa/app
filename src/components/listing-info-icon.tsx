@@ -6,7 +6,7 @@ const featureIcons = ["armchair", "bedrooms", "floor-plan", "floor-level", "paw"
 type FeatureIcon = typeof featureIcons[number];
 const isFeatureIcon = (name: string): name is FeatureIcon => featureIcons.some(icon => icon === name);
 
-type ListingInfoName = "location" | "dates" | "home-type" | "people" | "capacity" | FeatureIcon;
+type ListingInfoName = "location" | "dates" | "home-type" | "people" | "capacity" | "money" | FeatureIcon;
 
 export type ListingFactIconName = IconName | "pixel-house" | ListingInfoName | "text-only";
 
@@ -18,9 +18,10 @@ export const amenityFactIcons = {
 
 export function ListingInfoIcon({ name, className = "" }: { name: ListingInfoName; className?: string }) {
   // The approved PNGs are kept at their original resolution and colours.
+  // The coin carries the lion from the globe pins in finer pixels, so it is scaled smoothly.
   // eslint-disable-next-line @next/next/no-img-element
   return <img src={`/icons/listing-information/${name}.png`} alt="" aria-hidden="true"
-    width={24} height={24} className={`size-6 shrink-0 object-contain [image-rendering:pixelated] ${className}`} />;
+    width={24} height={24} className={`size-6 shrink-0 object-contain ${name === "money" ? "" : "[image-rendering:pixelated]"} ${className}`} />;
 }
 
 export function ListingFactIcon({ name, className = "" }: { name: ListingFactIconName; className?: string }) {
@@ -36,6 +37,7 @@ export function ListingFactIcon({ name, className = "" }: { name: ListingFactIco
     case "pixel-house": return <ListingInfoIcon name="home-type" className={className} />;
     case "capacity": return <ListingInfoIcon name="capacity" className={className} />;
     case "people": return <ListingInfoIcon name="people" className={className} />;
+    case "money": return <ListingInfoIcon name="money" className={className} />;
     default: return <Icon name={name} className={`size-4 shrink-0 text-petrol ${className}`} />;
   }
 }

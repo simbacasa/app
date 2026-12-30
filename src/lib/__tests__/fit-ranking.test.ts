@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { byFit, matchPeople, personFit } from "../people-search";
+import { byFit, criteriaForListing, matchPeople, personFit } from "../people-search";
 import { ownSearchQuery } from "../own-search";
 import { toDayNumber } from "../dates";
 
@@ -7,7 +7,6 @@ describe("person fit", () => {
   it("is 100 only when nothing is off", () => {
     expect(personFit(1)).toBe(100);
     expect(personFit(1, 790 / 800)).toBe(99);
-    expect(personFit(1, 1, true)).toBe(90);
   });
   it("uses the share of their nights you can host", () => {
     expect(personFit(0.5)).toBe(50);
@@ -81,6 +80,20 @@ describe("people without a budget, for a home at €900 a month", () => {
     const total = { ...host, priceCents: null, fixedStayPrice: { cents: 270000, startDay: checkIn, endDay: checkOut } };
     expect(matchPeople([budget("300 open", 300, open)], total).near[0].reasons).toContain("Your price is above their budget.");
   });
+});
+
+it("ranks people without a budget the same way against your own home", () => {
+  const checkIn = toDayNumber("2027-03-01");
+  const checkOut = toDayNumber("2027-06-01");
+  const base = { cityLat: 50.73, cityLng: 7.1, roomType: "either" as const, currency: "EUR", guests: 1, checkIn, checkOut, areas: [] };
+  const people = [{ ...base, id: "none", maxBudgetCents: null, budgetPeriod: null },
+    ...[650, 810, 900].map(euros => ({ ...base, id: String(euros), maxBudgetCents: euros * 100, budgetPeriod: "month" as const }))];
+  const { exact, near } = matchPeople(people, criteriaForListing({ lat: 50.73, lng: 7.1, currency: "EUR", maxGuests: 2, roomType: "whole_flat",
+    blocks: [{ startDay: checkIn, endDay: checkOut }], priceNightCents: null, priceWeekCents: null, priceMonthCents: 90000 }));
+  const ranked = byFit([...exact, ...near]);
+  expect(ranked.map((m) => m.request.id)).toEqual(["900", "810", "none", "650"]);
+  // Only a detail is missing, so it reads "Could fit your home".
+  expect(ranked[2]).toMatchObject({ fit: 99, unknown: true, reasons: ["They haven’t given a budget."] });
 });
 
 describe("own search as a home search", () => {

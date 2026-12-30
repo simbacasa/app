@@ -97,7 +97,7 @@ it("quotes matching dates with one-time charges and only marks a comparable budg
 it("tells a host what their own post leaves out, and a seeker what to ask", () => {
   const startDay = d("2030-01-01");
   const search = { city: "Berlin", cityLat: 52.52, cityLng: 13.405, checkIn: startDay, checkOut: startDay + 10, guests: 1,
-    roomType: "either" as const, maxBudgetCents: null, budgetPeriod: null, currency: "EUR", areas: [] };
+    roomType: "either" as const, maxBudgetCents: 1_000_000, budgetPeriod: "month" as const, currency: "EUR", areas: [] };
   const loft = { ...home, title: "Loft", city: "Berlin", lat: 52.52, lng: 13.405, roomType: "whole_flat" as const,
     blocks: [{ startDay, endDay: startDay + 30 }], maxGuests: null };
   const asHost = bestPersonFit(search, [loft], criteriaForListing)!;

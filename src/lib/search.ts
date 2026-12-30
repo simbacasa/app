@@ -285,7 +285,16 @@ export async function runSearch(raw: SearchParams & { swapOnly?: boolean; includ
       else if (uncertain) budgetUnknown.push(uncertain);
       else if (nearMatch) nearMisses.push(nearMatch);
     }
-    return { ...splitConfirmed(exact), budgetUnknown, nearMisses: nearMisses.sort(compareNearMiss).slice(0, NEAR_MISS_LIMIT), ...stay };
+    // Cheapest first here too: per night, as the stays can differ in length.
+    const nightly = (listing: ResultListing) => {
+      const total = accommodationQuote(listing, listing.matchingStay!)?.totalCents;
+      const cents = total === undefined ? undefined
+        : convertIndicative(total, listing.currency, params.budgetCurrency ?? exactRows[0].currency, rates, today);
+      return cents === undefined ? Infinity : cents / (listing.matchingStay!.checkOut - listing.matchingStay!.checkIn);
+    };
+    const byCost = (list: ResultListing[]) => list.map(listing => ({ listing, cost: nightly(listing) }))
+      .sort((a, b) => (a.cost === b.cost ? 0 : a.cost - b.cost) || a.listing.id - b.listing.id).map(({ listing }) => listing);
+    return { ...splitConfirmed(byCost(exact)), budgetUnknown: byCost(budgetUnknown), nearMisses: nearMisses.sort(compareNearMiss).slice(0, NEAR_MISS_LIMIT), ...stay };
   }
   const budgetInListingCurrency = (listing: ResultListing) => {
     const amount = params.totalBudgetCents ?? budget;
@@ -413,7 +422,7 @@ export async function runOpenEndedSearch(request: HousingRequest, options: { lis
   const rates = request.maxBudgetCents !== null && offers.some(offer => offer.currency !== request.currency)
     ? await exchangeRateSnapshot() : null;
   const photos = await fetchListingPhotos(offers.map(offer => offer.id), false, db);
-  return offers.flatMap(offer => {
+  const matches = offers.flatMap(offer => {
     const startDay = Math.max(request.checkIn, offer.open_ended_start_day!, todayInBerlin());
     if (!request.datesFlexible && offer.open_ended_start_day! > Math.max(request.checkIn, todayInBerlin())) return [];
     if (offer.max_nights !== null) return [];
@@ -429,6 +438,12 @@ export async function runOpenEndedSearch(request: HousingRequest, options: { lis
       matchChangedAt: Number(offer.match_changed_at), cover: photos.get(offer.id)?.[0], coverFraming: offer.cover_framing, location: areaOf(offer.address, offer.city, offer.neighbourhood),
       minimumNights: Math.max(request.openEndedMinimumNights ?? 1, offer.min_nights ?? 1), capacityUnknown: offer.max_guests === null,
       neighbourhoodFit: neighbourhoodFit(request.areas, offer.neighbourhood, offer.city),
-      budgetFit: budget.fit } ];
+      budgetFit: budget.fit, budgetShare: budget.share,
+      nightCents: convertIndicative(offer.price_per_night_cents, offer.currency, request.currency, rates, todayInBerlin()) ?? Infinity } ];
   });
+  // What fits, then what needs a question, then what is over budget, the closest first. Cheapest first within each.
+  const step = (home: typeof matches[number]) => home.budgetFit === "over" ? 2
+    : home.capacityUnknown || home.neighbourhoodFit !== "preferred" || (home.budgetFit === "unknown" && request.maxBudgetCents !== null) ? 1 : 0;
+  return matches.sort((a, b) => step(a) - step(b) || b.budgetShare - a.budgetShare
+    || (a.nightCents === b.nightCents ? 0 : a.nightCents - b.nightCents) || a.id - b.id);
 }

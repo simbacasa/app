@@ -153,8 +153,8 @@ function SelectedCard({ listing, searchUrl, onClose }: { listing: ResultListing;
           </div>
           <div className="min-w-0 flex-1 pr-6">
             <h3 className="font-medium text-sm leading-snug line-clamp-2">{listing.title}</h3>
-            <p className="mt-1 text-sm font-medium tabular-nums monetary-amount">
-              {formatAdvertisedPrice(listing, listing.currency, "en", true)}
+            <p className="mt-1 flex items-start gap-1 text-sm font-medium tabular-nums monetary-amount">
+              <ListingInfoIcon name="money" />{formatAdvertisedPrice(listing, listing.currency, "en", true)}
             </p>
             <p className="flex flex-wrap items-center gap-x-2 text-xs text-ink-faint">
               {listing.maxGuests !== null && <span className="inline-flex items-center gap-1">

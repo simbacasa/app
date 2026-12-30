@@ -113,9 +113,12 @@ export function HomeRow({ home, locale = "en", footer, href, match, homepageHost
           {!homepage && <p className="pl-7 text-xs text-ink-muted" data-card-slot="date-note">{dateNote}</p>}
           {homepage ? swap && <div className="mt-1"><HomeSwapIndicator locale={locale} /></div>
             : <div data-card-slot="swap">{swap && <HomeSwapIndicator locale={locale} />}</div>}
-          {price.text && <p className="mt-1 text-sm font-semibold tabular-nums monetary-amount text-ink">{price.text}{approximate && <span className="font-normal text-ink-muted"> ({approximate})</span>}</p>}
-          {homepage ? price.text && price.qualification && <p className="mt-0.5 text-xs text-ink-muted">{price.qualification}</p>
-            : <p className="mt-0.5 text-xs text-ink-muted" data-card-slot="price-note">{price.text ? price.qualification : null}</p>}
+          {price.text && <p className="mt-1 flex items-start gap-1 text-sm font-semibold tabular-nums monetary-amount text-ink" data-card-slot="price">
+            <ListingInfoIcon name="money" />
+            <span className="min-w-0">{price.text}{approximate && <span className="font-normal text-ink-muted"> ({approximate})</span>}</span>
+          </p>}
+          {homepage ? price.text && price.qualification && <p className="pl-7 text-xs text-ink-muted">{price.qualification}</p>
+            : <p className="pl-7 text-xs text-ink-muted" data-card-slot="price-note">{price.text ? price.qualification : null}</p>}
         </div>
         {homepage && !discovery && hostName && <div
           className="mt-2 flex items-center gap-2 text-sm text-petrol">
