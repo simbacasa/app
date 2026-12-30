@@ -3,10 +3,8 @@ import { listAccountDrafts } from "@/lib/account-drafts";
 import { draftHref, draftsAnchor } from "@/lib/account-draft-types";
 import { DeleteAccountDraft } from "@/components/delete-account-draft";
 import { ListingInfoIcon } from "@/components/listing-info-icon";
-import { OfferPhotoEditor } from "@/components/offer-photo-editor";
 import { PostEditLink } from "@/components/post-edit-link";
 import { postEditorHref } from "@/lib/my-posts-navigation";
-import type { CoverFraming, PhotoFramings } from "@/lib/property-details";
 import { IllustratedHomeOffer } from "@/components/illustrated-home-offer";
 import { ManageSearchAlerts } from "@/components/search-alert-settings";
 import { searchAlertOptions } from "@/lib/search-alert-settings";
@@ -38,7 +36,10 @@ import { formatRequestedPeriods } from "@/lib/request-periods";
 import { MyPostsBack } from "@/components/my-posts-back";
 import { myPostsOrigin, withMyPostsOrigin } from "@/lib/my-posts-navigation";
 import { homeTypeCopy } from "@/lib/home-type-copy";
-import { MyPostsScene } from "./my-posts-scene";
+import { MyPostsSection, OtherKindRow } from "./my-posts-section";
+import { MyPostsAnimation } from "./my-posts-animation";
+import { QuietRow } from "@/components/quiet-row";
+import { RecordOwnStay } from "@/components/record-own-stay";
 import { PageLink as Link } from "@/components/v6/page-navigation-loading";
 import { redirect } from "next/navigation";
 import { onboardingReady } from "@/lib/onboarding-progress";
@@ -110,6 +111,12 @@ export default async function MyPostsPage({ searchParams }: { searchParams: Prom
     const status = effectiveStatus(post, today);
     return priority(status === "paused" && post.pausedReason === "confirmation", status === "open");
   };
+  const kinds = (["offer", "search"] as const).filter(kind =>
+    (kind === "offer" ? listings : requests).length > 0 || drafts.some(draft => draft.kind === kind));
+  const canAddStay = onboardingReady(user);
+  const hasStays = arrangements.some(arrangement => arrangement.cancelled !== arrangement.periods);
+  // One scene for the page. The ones that fit this member take turns, a new one each day.
+  const scenes = [...(kinds.length ? kinds : ["offer", "search"] as const), ...(arrangements.length ? ["experience"] as const : [])];
   return (
     <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
       {from && <div className="mb-2"><MyPostsBack href={from} /></div>}
@@ -120,6 +127,8 @@ export default async function MyPostsPage({ searchParams }: { searchParams: Prom
       {feedbackSent === "sent" && (
         <Notification tone="success" className="mb-8">Thank you. The SimbaCasa team will read it.</Notification>
       )}
+
+      <div className="mb-6"><MyPostsAnimation kind={scenes[today % scenes.length]} compact /></div>
 
       <StayQuestions claims={claims} outcomes={outcomes} />
       <ExperiencesToDo arrangements={arrangements} locale={language} />
@@ -168,10 +177,10 @@ export default async function MyPostsPage({ searchParams }: { searchParams: Prom
         </section>
       )}
 
-      <div className={`grid gap-10 ${listings.length === 0 && requests.length === 0 ? "md:grid-cols-2" : ""}`}>
-        <MyPostsScene kind="offer" populated={listings.length > 0}>
+      <div className={`grid gap-10 ${kinds.length ? "" : "md:grid-cols-2"}`}>
+        {(!kinds.length || kinds.includes("offer")) && <MyPostsSection kind="offer" populated={kinds.includes("offer")}>
           {listings.length > 0 && (
-            <div className="-mb-5 mt-1 divide-y divide-line-strong">
+            <div className="-mb-5 divide-y divide-line-strong">
               {listings.toSorted((a, b) => offerPriority(a) - offerPriority(b)).map(l => {
                 const href = withMyPostsOrigin(`/listing/${l.id}`, from);
                 const visible = l.status !== "draft";
@@ -186,7 +195,7 @@ export default async function MyPostsPage({ searchParams }: { searchParams: Prom
                   .map(block => rentalDateRange(block.startDay, block.endDay, language)).join(" · ");
                 return <ManagedPost key={l.id} kind="offer" title={l.title} href={visible ? href : undefined}
                   city={l.city} country={l.country} cover={photosFor.get(l.id)?.[0]?.key}
-                  photoEdit={l.status !== "hidden" ? { id: l.id, keepPhoto: l.status === "published", keys: (photosFor.get(l.id) ?? []).map(photo => photo.key), framing: l.propertyDetails?.coverFraming, framings: l.propertyDetails?.photoFramings } : undefined} position={coverPosition(l.propertyDetails?.coverFraming)} status={grace ?? status} attention={Boolean(grace || l.status === "paused" && !l.expired)}
+                  position={coverPosition(l.propertyDetails?.coverFraming)} status={grace ?? status} attention={Boolean(grace || l.status === "paused" && !l.expired)}
                   details={[publicPlace(l.city, [l.neighbourhood]), homeTypeCopy[language].options[l.roomType]]}
                   price={l.pausedReason === "pricing_review" ? "Price review needed" : formatAdvertisedPrice(l, l.currency, language, true)}
                   dates={dates}>
@@ -198,12 +207,12 @@ export default async function MyPostsPage({ searchParams }: { searchParams: Prom
               })}
             </div>
           )}
-          <Drafts kind="offer" drafts={drafts} />
-        </MyPostsScene>
+          <Drafts kind="offer" drafts={drafts} below={listings.length > 0} />
+        </MyPostsSection>}
 
-        <MyPostsScene kind="search" populated={requests.length > 0}>
+        {(!kinds.length || kinds.includes("search")) && <MyPostsSection kind="search" populated={kinds.includes("search")}>
           {requests.length > 0 && (
-            <div className="-mb-5 mt-1 divide-y divide-line-strong">
+            <div className="-mb-5 divide-y divide-line-strong">
               {requests.toSorted((a, b) => searchPriority(a) - searchPriority(b)).map(r => {
                 const live = isActiveRequest(r);
                 const status = effectiveStatus(r, today);
@@ -221,11 +230,11 @@ export default async function MyPostsPage({ searchParams }: { searchParams: Prom
                   attention={Boolean(grace || status === "paused")} price={budget} dates={formatRequestedPeriods(r, language)}
                   details={[publicPlace(r.city, r.areas), homeTypeCopy[language].options[r.roomType], `${r.guests} ${r.guests === 1 ? "person" : "people"}`]}
                   extra={<>
+                    {live && <Link href={`/explore?${ownSearchQuery(r)}`} className="v6-link inline-flex min-h-11 items-center text-sm">See matching homes</Link>}
                     {(live || status === "paused" || r.matchNotificationTransport) && <ManageSearchAlerts id={r.id} options={alerts}
                       search={[r.city, formatRequestedPeriods(r, language)].filter(Boolean).join(" · ")}
                       resting={status !== "open"} startOpen={openAlerts === r.id}
                       initial={{ mode: r.matchNotificationMode, transport: r.matchNotificationTransport }} />}
-                    {live && <Link href={`/explore?${ownSearchQuery(r)}`} className="v6-link inline-flex min-h-12 items-center">See matching homes</Link>}
                   </>}>
                   {status !== "hidden" && <RequestActions management share={shareable.search.has(r.id) && <ShareOwnPost kind="search" id={r.id} title={`Looking for a home in ${r.city}`} detail={r.city} isPublic={shareable.search.get(r.id)!} />} from={from} language={language} id={r.id} status={status}
                     openEnded={r.checkOut === null} flexible={Boolean(r.flexibleDuration)} coveredPeriods={r.coveredPeriods?.filter(period => period.endDay > today)} datesPassed={r.checkOut !== null && r.checkOut <= today} />}
@@ -233,20 +242,26 @@ export default async function MyPostsPage({ searchParams }: { searchParams: Prom
               })}
             </div>
           )}
-          <Drafts kind="search" drafts={drafts} />
-        </MyPostsScene>
+          <Drafts kind="search" drafts={drafts} below={requests.length > 0} />
+        </MyPostsSection>}
       </div>
-      <MyPostExperiences arrangements={arrangements} locale={language} today={today} canAdd={onboardingReady(user)} />
+      <MyPostExperiences arrangements={arrangements} locale={language} today={today} />
+      {(kinds.length === 1 || canAddStay || hasStays) && <ul className="mt-10 divide-y divide-line-strong border-y border-line-strong">
+        {kinds.length === 1 && <OtherKindRow kind={kinds[0] === "offer" ? "search" : "offer"} />}
+        {canAddStay && <RecordOwnStay />}
+        {hasStays && <QuietRow question="Moving in or out?">
+          <Link href="/safe-home-sharing#safe-home-handover" className="v6-link inline-flex min-h-11 items-center text-sm">Handover guide</Link>
+        </QuietRow>}
+      </ul>}
     </div>
   );
 }
 
-function Drafts({ kind, drafts }: { kind: "offer" | "search"; drafts: Awaited<ReturnType<typeof listAccountDrafts>> }) {
+function Drafts({ kind, drafts, below }: { below: boolean; kind: "offer" | "search"; drafts: Awaited<ReturnType<typeof listAccountDrafts>> }) {
   const matching = drafts.filter(draft => draft.kind === kind);
   if (!matching.length) return null;
   const name = (value: unknown) => value && typeof value === "object" && "name" in value && typeof value.name === "string" ? value.name : "";
-  return <section id={draftsAnchor[kind]} className="mt-5 scroll-mt-6 border-t border-line-strong pt-4">
-    <h3 className="v6-h3 text-petrol">Drafts</h3>
+  return <section id={draftsAnchor[kind]} aria-label="Drafts" className={`-mb-5 scroll-mt-6 divide-y divide-line-strong ${below ? "mt-5 border-t border-line-strong" : ""}`}>
     {matching.map(draft => {
       const snapshot = draft.snapshot ?? {};
       const location = name(snapshot.addressCity) || name(snapshot.place) ||
@@ -258,25 +273,28 @@ function Drafts({ kind, drafts }: { kind: "offer" | "search"; drafts: Awaited<Re
       const framing = propertyDetailsSchema.shape.coverFraming.safeParse(
         snapshot.propertyDetails && typeof snapshot.propertyDetails === "object" && "coverFraming" in snapshot.propertyDetails
           ? snapshot.propertyDetails.coverFraming : undefined);
-      return <article key={draft.id} className="flex min-w-0 items-start gap-3 py-3 sm:gap-4">
-        {photo ? <Image alt="" width={100} height={75} unoptimized src={photoUrl(photo, 400)}
-          className="aspect-[4/3] w-20 shrink-0 object-cover" style={{ objectPosition: coverPosition(framing.data) }} />
-          : <span className="grid aspect-[4/3] w-20 shrink-0 place-items-center border border-line-strong"><PostIcon kind={kind} /></span>}
-        <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-          <h4 className="display text-lg leading-tight text-petrol">{title}</h4>
-          {location && <p className="text-sm">{location}</p>}
-          <p className="text-sm text-ink-muted">Not published · Last edited <time dateTime={draft.updatedAt.toISOString()}>
-            {new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "Europe/Berlin" }).format(draft.updatedAt)}
-          </time></p>
-          <div className="mt-2 flex flex-wrap items-center gap-x-3">
-            <Link href={draftHref(kind, draft.id)} prefetch={false} className="btn btn-primary">Continue editing</Link>
-            <DeleteAccountDraft id={draft.id} version={draft.version} />
+      return <article key={draft.id} className="py-5">
+        <div className={postGrid}>
+          {photo ? <Image alt="" width={100} height={75} unoptimized src={photoUrl(photo, 400)}
+            className="aspect-[4/3] w-full object-cover" style={{ objectPosition: coverPosition(framing.data) }} />
+            : <span className="grid aspect-[4/3] w-full place-items-center border border-line-strong"><PostIcon kind={kind} /></span>}
+          <div className="min-w-0 [overflow-wrap:anywhere]">
+            <p className="text-xs text-ink-muted">Draft · Last edited <time dateTime={draft.updatedAt.toISOString()}>
+              {new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "Europe/Berlin" }).format(draft.updatedAt)}
+            </time></p>
+            <h3 className="v6-h3 text-petrol">{title}</h3>
+            <div className="flex flex-wrap items-center gap-x-5">
+              <Link href={draftHref(kind, draft.id)} prefetch={false} className="v6-link inline-flex min-h-11 items-center text-sm">Continue editing</Link>
+              <DeleteAccountDraft id={draft.id} version={draft.version} />
+            </div>
           </div>
         </div>
       </article>;
     })}
   </section>;
 }
+
+const postGrid = "grid grid-cols-[clamp(4.3125rem,22vw,8.625rem)_minmax(0,1fr)] items-start gap-3 sm:gap-4";
 
 function publicPlace(city: string, areas: (string | null)[]) {
   return [city, ...areas.filter(area => area && area.toLowerCase() !== city.toLowerCase())].join(", ");
@@ -288,9 +306,8 @@ function PostIcon({ kind }: { kind: "offer" | "search" }) {
     className="size-8 shrink-0 object-contain [image-rendering:pixelated]" />;
 }
 
-function ManagedPost({ kind, title, href, cover, city, country, position, photoEdit, status, attention, details, price, dates, extra, portrait, children }: {
+function ManagedPost({ kind, title, href, cover, city, country, position, status, attention, details, price, dates, extra, portrait, children }: {
   kind: "offer" | "search"; title: string; href?: string; cover?: string; city?: string; country?: string; position?: string; status: string; attention: boolean;
-  photoEdit?: { id: number; keepPhoto: boolean; keys: string[]; framing?: CoverFraming | null; framings?: PhotoFramings };
   details: string[]; price: string | null; dates: string; portrait?: ReactNode; extra?: ReactNode; children: ReactNode;
 }) {
   const visual = portrait ?? (kind === "offer" ? <div className="block border border-line bg-paper p-1 pb-2.5 shadow-sm">
@@ -298,15 +315,14 @@ function ManagedPost({ kind, title, href, cover, city, country, position, photoE
       : <IllustratedHomeOffer city={city} country={country} compact />}
   </div> : <span className="grid aspect-square place-items-center border border-line-strong"><PostIcon kind={kind} /></span>);
   return <article className="py-5">
-    <div className="grid grid-cols-[clamp(4.3125rem,22vw,8.625rem)_minmax(0,1fr)] items-start gap-3 sm:gap-4">
-      {photoEdit ? <OfferPhotoEditor id={photoEdit.id} photoKeys={photoEdit.keys} keepPhoto={photoEdit.keepPhoto} framing={photoEdit.framing} framings={photoEdit.framings} city={city} country={country}>{visual}</OfferPhotoEditor>
-        : href ? <Link href={href} aria-label={`View ${title}`}>{visual}</Link> : visual}
+    <div className={`relative ${postGrid}`}>
+      {visual}
       <div className="min-w-0">
         <p className={`inline-flex items-center gap-1 text-xs ${attention ? "text-flexible" : status.startsWith("Active") ? "text-petrol" : "text-ink-muted"}`}>
           <Icon name={attention ? "calendar" : status.startsWith("Active") ? "verified" : "room"} className="size-3.5" />{status}
         </p>
         <h3 className="v6-h3 listing-preview-title text-petrol">
-          {href ? <Link href={href} className="hover:underline underline-offset-2">{title}</Link> : title}
+          {href ? <Link href={href} className="underline-offset-2 after:absolute after:inset-0 hover:underline">{title}</Link> : title}
         </h3>
         <p className="mt-1 text-sm text-ink-muted">{details.join(" · ")}</p>
         {price && <p className="mt-1 text-sm font-semibold monetary-amount text-petrol">{price}</p>}
@@ -315,10 +331,7 @@ function ManagedPost({ kind, title, href, cover, city, country, position, photoE
         </p>}
       </div>
     </div>
-    <div className="mt-3 flex flex-wrap items-start gap-x-3 gap-y-1">
-      <div className="min-w-0">{children}</div>
-      {href && <Link href={href} className="v6-link inline-flex min-h-11 items-center text-sm">View post ›</Link>}
-    </div>
-    {extra && <div className="mt-2 flex flex-wrap items-start gap-x-6">{extra}</div>}
+    <div className="mt-3">{children}</div>
+    {extra && <div className="mt-1 flex flex-wrap items-center justify-between gap-x-6 sm:justify-start">{extra}</div>}
   </article>;
 }

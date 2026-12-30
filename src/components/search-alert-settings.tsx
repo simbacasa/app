@@ -124,7 +124,7 @@ export function searchAlertIssue(value: SearchAlertChoice, options: SearchAlertO
 
 const channelNames = { email: "Email", telegram: "Telegram", both: "Email and Telegram" } as const;
 
-/** The alerts of one search on My Posts: a button that says how they stand and a window to change them. */
+/** The alerts of one search on My Posts: a link that says how they stand and a window to change them. */
 export function ManageSearchAlerts({ id, search, resting = false, options: initialOptions, initial, startOpen = false }: {
   id: number;
   /** City and dates, because someone can have several searches. */
@@ -182,9 +182,9 @@ export function ManageSearchAlerts({ id, search, resting = false, options: initi
   const turnOff = on && <button type="button" className="btn btn-secondary" disabled={saving} onClick={() => void save(off)}>Turn off alerts</button>;
 
   return <div id={fieldsId} className="scroll-mt-6">
-    <button type="button" className="btn btn-secondary gap-2" aria-haspopup="dialog" onClick={start}>
+    <button type="button" className="v6-link inline-flex min-h-11 items-center gap-1.5 text-left text-sm" aria-haspopup="dialog" onClick={start}>
       <PixelIcon name="bell" size={16} className="shrink-0" />
-      <span>Search alerts: <span role="status">{state}</span></span>
+      <span><span className="sr-only">Search </span>Alerts: <span role="status">{state}</span></span>
     </button>
     {open && <RetroDialog title="Search alerts" busy={saving} onClose={() => setOpen(false)}
       footer={options.membership ? <div className="flex flex-wrap items-center gap-2">
