@@ -1,5 +1,6 @@
 import { ListingInfoIcon } from "@/components/listing-info-icon";
-import { listingStayLength } from "@/lib/listing-detail-copy";
+import { CardDates } from "./card-dates";
+import { listingDetailCopy } from "@/lib/listing-detail-copy";
 import { formatOpenEnded } from "@/lib/open-ended-availability";
 import { HomeSwapIndicator } from "@/components/home-swap-indicator";
 import { publishedSearchHomeTypes } from "@/lib/home-type-copy";
@@ -52,8 +53,14 @@ export function PersonRow({ request, member, viewer, href, locale = "en", match,
     duration,
     request.datesFlexible ? (de ? "Flexibler Einzug" : "Flexible move-in") : null,
   ].filter(Boolean).join(" · ");
-  const dateNote = first ? secondaryDates
-    : request.openEndedMinimumNights ? listingStayLength(request.openEndedMinimumNights, null, locale) : null;
+  const shortNotes = request.flexibleDuration
+    ? [`${de ? "für" : "for"} ${formatFlexibleDuration(request.flexibleDuration, locale)}`]
+    : [
+      morePeriods.length > 0 && `+${morePeriods.length} ${de ? "weitere" : "more"}`,
+      request.datesFlexible && (de ? "flexibel" : "flexible"),
+      // The dates already say it, so the number of nights only shows where there is room.
+      duration !== null && { text: duration, wideOnly: true },
+    ];
   const swap = identity && request.swapListingId != null ? <HomeSwapIndicator locale={locale} /> : null;
   const portrait = <ProfileSticker size={discovery ? "medium" : "full"} name={name} image={identity?.image} preferences={identity?.profileSticker}
     className={discovery ? undefined : "mx-auto max-w-40"} />;
@@ -76,19 +83,25 @@ export function PersonRow({ request, member, viewer, href, locale = "en", match,
         {where && <p className="mt-1 flex min-w-0 items-center gap-1 text-sm text-ink-muted" title={where}>
           <ListingInfoIcon name="location" /><span className="truncate">{where}</span>
         </p>}
-        {request.checkOut === null && <p className="mt-1 flex items-start gap-1 text-sm text-petrol" data-card-slot="dates">
-          <ListingInfoIcon name="dates" />
-          <span>{formatOpenEnded(request.checkIn, homepage ? request.openEndedMinimumNights : null, locale)}</span>
-        </p>}
-        {first && <p className="mt-1 flex items-start gap-1 text-sm text-petrol" data-card-slot="dates">
-          <ListingInfoIcon name="dates" />
-          <span>{compactDateRange(first.startDay, first.endDay, locale)}
-            {homepage && secondaryDates && <span className={discovery ? "block text-xs text-ink-muted" : undefined}>
-              {discovery ? "" : " · "}{secondaryDates}
-            </span>}
-          </span>
-        </p>}
-        {!homepage && <p className="pl-7 text-xs text-ink-muted" data-card-slot="date-note">{dateNote || null}</p>}
+        {homepage ? <>
+          {request.checkOut === null && <p className="mt-1 flex items-start gap-1 text-sm text-petrol" data-card-slot="dates">
+            <ListingInfoIcon name="dates" />
+            <span>{formatOpenEnded(request.checkIn, request.openEndedMinimumNights, locale)}</span>
+          </p>}
+          {first && <p className="mt-1 flex items-start gap-1 text-sm text-petrol" data-card-slot="dates">
+            <ListingInfoIcon name="dates" />
+            <span>{compactDateRange(first.startDay, first.endDay, locale)}
+              {secondaryDates && <span className={discovery ? "block text-xs text-ink-muted" : undefined}>
+                {discovery ? "" : " · "}{secondaryDates}
+              </span>}
+            </span>
+          </p>}
+        </> : <>
+          {request.checkOut === null && <CardDates notes={[request.openEndedMinimumNights ? listingDetailCopy[locale].nightsOrMore(request.openEndedMinimumNights) : null]}>
+            {formatOpenEnded(request.checkIn, null, locale)}
+          </CardDates>}
+          {first && <CardDates notes={shortNotes}>{compactDateRange(first.startDay, first.endDay, locale)}</CardDates>}
+        </>}
         {homepage ? swap && <div className="mt-1">{swap}</div> : <div data-card-slot="swap">{swap}</div>}
         {budget ? <p className="mt-1 flex items-start gap-1 text-sm font-semibold monetary-amount text-ink" data-card-slot="budget">
           <ListingInfoIcon name="money" />

@@ -3048,8 +3048,7 @@ p.explore-show {
   .explore-paper [data-discovery-card="offer"] .public-card-title { min-height: 2lh; }
   .explore-paper [data-card-slot="capacity"] { min-height: 24px; }
   .explore-paper [data-card-slot="budget"] { min-height: 24px; }
-  .explore-paper:has([data-card-slot="date-note"]:not(:empty)) [data-card-slot="date-note"],
-  .explore-paper:has([data-card-slot="price-note"]:not(:empty)) [data-card-slot="price-note"] { min-height: 1lh; }
+  .explore-paper [data-card-dates] { max-height: 1lh; }
   .explore-paper:has([data-card-slot="swap"]:not(:empty)) [data-card-slot="swap"] { min-height: 24px; }
   .explore-paper:has([data-card-slot="match"]:not(:empty)) [data-card-slot="match"] { min-height: 32px; }
   .explore-paper [data-card-slot="match"] > p { min-height: 32px; align-content: center; }
@@ -3072,7 +3071,7 @@ p.explore-show {
   .explore-paper [data-card-slot="type"],
   .explore-paper [data-card-slot="capacity"],
   .explore-paper [data-card-slot="dates"] { min-height: 2lh; }
-  .explore-paper:has([data-card-slot="date-note"]:not(:empty)) [data-card-slot="date-note"] { min-height: 2lh; }
+  .explore-paper [data-card-dates] { max-height: 2lh; }
   .explore-paper [data-seeker-heading] { min-height: 2lh; }
 }
 

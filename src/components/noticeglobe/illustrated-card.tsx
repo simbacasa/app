@@ -89,16 +89,18 @@ const daydreamLines = {
     budgets: ["Bis zu drei Umarmungen / Monat", "Bis zu zwei Lieder und ein Pfannkuchen", "Eine gute Geschichte / Nacht"] },
 };
 
+/** The same slots as on a real card, so the lines stay level on narrow columns. */
+const lineSlots: Partial<Record<string, string>> = { armchair: "type", capacity: "capacity", dates: "dates" };
+
 function DaydreamLine({ icon, children, accent = false }: { icon: React.ComponentProps<typeof ListingInfoIcon>["name"]; children: React.ReactNode; accent?: boolean }) {
-  return <p className={`flex min-w-0 items-start gap-1 text-sm ${accent ? "text-petrol" : "text-ink-muted"}`}>
-    <ListingInfoIcon name={icon} /><span className="min-w-0 pt-0.5">{children}</span>
+  return <p data-card-slot={lineSlots[icon]} className={`flex min-w-0 items-start gap-1 text-sm ${accent ? "text-petrol" : "text-ink-muted"}`}>
+    <ListingInfoIcon name={icon} /><span className={`min-w-0 ${accent ? "" : "pt-0.5"}`}>{children}</span>
   </p>;
 }
 
 /** Sits where a real card shows its amount, but only ever says something playful. */
 function DaydreamPrice({ children }: { children: React.ReactNode }) {
   return <>
-    <p data-card-slot="date-note" className="text-xs" />
     <div data-card-slot="swap" />
     <p data-daydream-price className="mt-1 flex min-w-0 items-start gap-1 text-sm font-semibold text-ink">
       <ListingInfoIcon name="money" /><span className="min-w-0">{children}</span>
@@ -149,7 +151,7 @@ export function ExploreDaydreamCard({ place, category, de }: { place: Place; cat
     <div className="min-w-0 pt-2">
       <h4 className="public-card-title text-petrol-deep">{title}</h4>
       <div className="mt-1 flex flex-col gap-y-0.5">
-        <DaydreamLine icon="location">{lines.place}</DaydreamLine>
+        <DaydreamLine icon="location"><span className="whitespace-nowrap">{lines.place}</span></DaydreamLine>
         <DaydreamLine icon="armchair">{caption}</DaydreamLine>
         <DaydreamLine icon="capacity">{lines.room}</DaydreamLine>
       </div>

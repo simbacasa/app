@@ -1,9 +1,10 @@
 import { ListingInfoIcon } from "@/components/listing-info-icon";
+import { CardDates } from "./card-dates";
 import { IllustratedHomeOffer } from "@/components/illustrated-home-offer";
 import { formatOpenEnded } from "@/lib/open-ended-availability";
 import { HomeSwapIndicator } from "@/components/home-swap-indicator";
 import { coverPosition } from "@/lib/property-details";
-import { listingDetailCopy, listingStayLength } from "@/lib/listing-detail-copy";
+import { listingDetailCopy } from "@/lib/listing-detail-copy";
 import { homeTypeCopy } from "@/lib/home-type-copy";
 import Link from "next/link";
 import type { ResultHost } from "@/lib/search";
@@ -50,11 +51,9 @@ export function HomeRow({ home, locale = "en", footer, href, match, homepageHost
   const [next, ...later] = home.blocks;
   const tentative = next && home.tentativeDays.some(day => day >= next.startDay && day < next.endDay);
 
-  const dateNote = [
-    !homepage && home.openEndedStartDay != null && home.minNights ? listingStayLength(home.minNights, null, locale) : null,
-    later.length > 0 ? `+${later.length} ${de ? "weitere" : "more"}` : null,
-    tentative ? (de ? "Teils nach Absprache" : "Some dates by agreement") : null,
-  ].filter(Boolean).join(" · ") || null;
+  const moreDates = later.length > 0 ? `+${later.length} ${de ? "weitere" : "more"}` : null;
+  const dateNote = [moreDates, tentative ? (de ? "Teils nach Absprache" : "Some dates by agreement") : null].filter(Boolean).join(" · ") || null;
+  const shortNotes = [moreDates, tentative ? (de ? "teils nach Absprache" : "some on request") : null];
   const flatmates = home.roomType === "shared" ? home.flatmateCount : null;
 
   const media = photos.length > 0 && !homepage && !previewOnly ? (
@@ -100,25 +99,31 @@ export function HomeRow({ home, locale = "en", footer, href, match, homepageHost
               {home.maxGuests != null && <><ListingInfoIcon name="capacity" />{listingDetailCopy[locale].sleeps(home.maxGuests)}</>}
             </span>}
           </div>
-          {home.openEndedStartDay != null && <p className="mt-1 flex items-start gap-1 text-sm text-petrol" data-card-slot="dates">
-            <ListingInfoIcon name="dates" />
-            <span>{formatOpenEnded(home.openEndedStartDay, homepage ? home.minNights : null, locale)}</span>
-          </p>}
-          {next && <p className="mt-1 flex items-start gap-1 text-sm text-petrol" data-card-slot="dates">
-            <ListingInfoIcon name="dates" />
-            <span title={rentalDateHint[locale]}><span className="sr-only">{rentalDateHint[locale]} </span>{rentalDateRange(next.startDay, next.endDay, locale)}
-              {homepage && dateNote && <span className={discovery ? "block text-xs text-ink-muted" : undefined}>{discovery ? "" : " · "}{dateNote}</span>}
-            </span>
-          </p>}
-          {!homepage && <p className="pl-7 text-xs text-ink-muted" data-card-slot="date-note">{dateNote}</p>}
+          {homepage ? <>
+            {home.openEndedStartDay != null && <p className="mt-1 flex items-start gap-1 text-sm text-petrol" data-card-slot="dates">
+              <ListingInfoIcon name="dates" />
+              <span>{formatOpenEnded(home.openEndedStartDay, home.minNights, locale)}</span>
+            </p>}
+            {next && <p className="mt-1 flex items-start gap-1 text-sm text-petrol" data-card-slot="dates">
+              <ListingInfoIcon name="dates" />
+              <span title={rentalDateHint[locale]}><span className="sr-only">{rentalDateHint[locale]} </span>{rentalDateRange(next.startDay, next.endDay, locale)}
+                {dateNote && <span className={discovery ? "block text-xs text-ink-muted" : undefined}>{discovery ? "" : " · "}{dateNote}</span>}
+              </span>
+            </p>}
+          </> : <>
+            {home.openEndedStartDay != null && <CardDates notes={[home.minNights ? listingDetailCopy[locale].nightsOrMore(home.minNights) : null, ...(next ? [] : shortNotes)]}>
+              {formatOpenEnded(home.openEndedStartDay, null, locale)}
+            </CardDates>}
+            {next && <CardDates hint={rentalDateHint[locale]} notes={shortNotes}>{rentalDateRange(next.startDay, next.endDay, locale)}</CardDates>}
+          </>}
           {homepage ? swap && <div className="mt-1"><HomeSwapIndicator locale={locale} /></div>
             : <div data-card-slot="swap">{swap && <HomeSwapIndicator locale={locale} />}</div>}
           {price.text && <p className="mt-1 flex items-start gap-1 text-sm font-semibold tabular-nums monetary-amount text-ink" data-card-slot="price">
             <ListingInfoIcon name="money" />
             <span className="min-w-0">{price.text}{approximate && <span className="font-normal text-ink-muted"> ({approximate})</span>}</span>
           </p>}
-          {homepage ? price.text && price.qualification && <p className="pl-7 text-xs text-ink-muted">{price.qualification}</p>
-            : <p className="pl-7 text-xs text-ink-muted" data-card-slot="price-note">{price.text ? price.qualification : null}</p>}
+          {/* Explore leaves cost notes to the post itself. */}
+          {homepage && price.text && price.qualification && <p className="pl-7 text-xs text-ink-muted">{price.qualification}</p>}
         </div>
         {homepage && !discovery && hostName && <div
           className="mt-2 flex items-center gap-2 text-sm text-petrol">
