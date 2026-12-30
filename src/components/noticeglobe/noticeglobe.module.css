@@ -618,6 +618,10 @@
   text-align: center;
 }
 
+@media (max-width: 359px) {
+  .marketplaceLinks a { padding-inline: 2px; font-size: 1rem; }
+}
+
 .listingSection + .listingSection {
   margin-top: 16px;
 }
@@ -1102,6 +1106,11 @@ button.globeMarker:is(:hover, :active, :focus) {
   margin-inline-start: auto;
 }
 
+.contextLinks > * { justify-content: flex-end; text-align: right; }
+
+/* Keep the pin clear of the title. */
+.postcardCard :global(.pinned-listing)::before { inset-block-start: -14px; }
+
 @media (min-width: 980px) {
   .postcardBody {
     padding: 8px 10px;
@@ -1514,8 +1523,6 @@ button.globeMarker:is(:hover, :active, :focus) {
   .postcardFooter > .contextLinks {
     flex: 1 1 8rem;
   }
-
-  .contextLinks > * { justify-content: flex-end; text-align: right; }
 
   .emptyPostcard {
     gap: 6px;

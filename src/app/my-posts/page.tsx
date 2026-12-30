@@ -229,7 +229,7 @@ export default async function MyPostsPage({ searchParams }: { searchParams: Prom
                     href={withMyPostsOrigin(`/requests/${r.id}`, from)} status={grace ?? label}
                     portrait={<ProfileSticker name={user.name?.trim() || "Your profile"} image={user.image} preferences={user.profileSticker} />}
                     attention={Boolean(grace || status === "paused")} price={budget} dates={formatRequestedPeriods(r, language)}
-                    details={[publicPlace(r.city, r.areas), homeTypeCopy[language].options[r.roomType], `${r.guests} ${r.guests === 1 ? "person" : "people"}`]}
+                    details={[publicPlace(r.city, r.areas), homeTypeCopy[language].options[r.roomType], `${r.guests}\u00a0${r.guests === 1 ? "person" : "people"}`]}
                     extra={<>
                       {live && <Link href={`/explore?${ownSearchQuery(r)}`} className="v6-link inline-flex min-h-11 items-center gap-1.5 !font-retro text-lg">
                         <Image src="/icons/navigation/explore.png" alt="" width={24} height={24} unoptimized className="size-6 object-contain [image-rendering:pixelated]" />Matching homes
@@ -318,7 +318,7 @@ function ManagedPost({ kind, title, href, cover, city, country, position, status
     </div>
     <div className="relative min-w-0">
       <p className={`inline-flex items-center gap-1 text-xs ${attention ? "text-flexible" : status.startsWith("Active") ? "text-petrol" : "text-ink-muted"}`}>
-        <Icon name={attention ? "calendar" : status.startsWith("Active") ? "verified" : "room"} className="size-3.5" />{status}
+        <Icon name={/paused/i.test(status) ? "pause" : attention ? "calendar" : status.startsWith("Active") ? "verified" : "room"} className="size-3.5" />{status}
       </p>
       <h3 className="v6-h3 listing-preview-title text-petrol">
         {href ? <Link href={href} className="underline-offset-2 after:absolute after:inset-0 hover:underline">{title}</Link> : title}

@@ -187,10 +187,10 @@ export function ManageSearchAlerts({ id, search, resting = false, options: initi
       <span><span className="sr-only">Search </span>Alerts: <span role="status">{state}</span></span>
     </button>
     {open && <RetroDialog title="Search alerts" busy={saving} onClose={() => setOpen(false)}
-      footer={options.membership ? <div className="flex flex-wrap items-center gap-2">
-        <button type="submit" form={`${fieldsId}-form`} className="btn btn-primary" disabled={saving}>Save alerts</button>
+      footer={options.membership ? <div className="flex flex-wrap justify-end gap-2">
         {turnOff}
-      </div> : turnOff || undefined}>
+        <button type="submit" form={`${fieldsId}-form`} className="btn btn-primary" disabled={saving}>Save alerts</button>
+      </div> : turnOff ? <div className="flex justify-end">{turnOff}</div> : undefined}>
       <form id={`${fieldsId}-form`} noValidate onSubmit={submit} className="space-y-3">
         <p className="v6-h3 text-petrol">{search}</p>
         {options.membership && resting && <p className="text-sm">Your search isn’t online right now, so no alerts are sent. They start once it’s back up.</p>}

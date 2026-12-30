@@ -58,6 +58,7 @@ import { SwapQuestion } from "./swap-question";
 import { PublishingSection as Section } from "./publishing-section";
 import { formatRate } from "@/lib/pricing";
 import { publishedSearchHomeTypes } from "@/lib/home-type-copy";
+import { ListingInfoIcon } from "@/components/listing-info-icon";
 import { PostLimitHelp } from "./post-limit-notice";
 import { PublicSharingOption } from "./public-sharing-option";
 import { PublishingReview, ReviewPrivacy, ReviewSticker, type ReviewMember } from "./publishing-review";
@@ -431,13 +432,13 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
               ? `${reviewMember.name.trim().split(/\s+/)[0]} is looking for a home in ${place?.name ?? "your chosen city"}.`
               : `Looking for a home in ${place?.name ?? "your chosen city"}.`}
             media={reviewMember && <ReviewSticker member={reviewMember} />}
-            price={budget && <p className="v6-h2 monetary-amount text-petrol">Up to {formatRate(Math.round(Number(budget) * 100), budgetPeriod, currency, de ? "de" : "en", budgetPeriod === "total")}</p>}
+            price={budget && <p className="v6-h2 flex items-start gap-1.5 monetary-amount text-petrol"><ListingInfoIcon name="money" className="mt-0.5" />Up to {formatRate(Math.round(Number(budget) * 100), budgetPeriod, currency, de ? "de" : "en", budgetPeriod === "total")}</p>}
             facts={[
               { label: "Preferred location", icon: "pin", value: [place?.name, ...areas].filter(Boolean).join(" · ") },
               { label: "Requested dates", icon: "calendar", value: openEnded ? formatOpenEnded(toDayNumber(checkIn), Number(openMinimum) || null, de ? "de" : "en") : (flexibleMode || !extraPeriods.length ? [{ start: checkIn, end: checkOut }]
                 : [{ start: checkIn, end: checkOut }, ...extraPeriods]).map(({ start, end }) => formatRange(toDayNumber(start), toDayNumber(end), de ? "de" : "en")).join(" · ") },
               { label: "Desired stay", icon: "calendar", value: flexibleMode ? formatFlexibleDuration(duration, de ? "de" : "en") : null },
-              { label: "Home type", icon: "house", value: publishedSearchHomeTypes[de ? "de" : "en"][roomType] },
+              { label: homeTypeCopy.en.label, icon: "house", value: publishedSearchHomeTypes[de ? "de" : "en"][roomType] },
               { label: "Number of people", icon: "people", value: `${guests} ${guests === "1" ? "person" : "people"}` },
               { label: "Preferences", icon: "preferences", value: [...preferredAmenities.map(amenity => amenityLabels[amenity]),
                 withPets && "Travelling with a pet", needsAnmeldung && place?.country === "DE" && "Needs address registration",

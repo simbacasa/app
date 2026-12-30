@@ -56,7 +56,7 @@ export function BottomNav({ signedIn = true }: { signedIn?: boolean }) {
   return (
     <nav aria-label="Quick" className="v6-bottom-nav relative bg-background">
       <span role="status" className="sr-only">{navigating ? "Loading page…" : ""}</span>
-      <ul className="mx-auto grid h-[var(--v6-nav-row)] max-w-[520px] grid-cols-[minmax(44px,0.8fr)_repeat(4,minmax(0,1fr))] px-2 lg:h-[calc(var(--v6-nav-row)+2px)] lg:grid-cols-4 lg:border lg:border-petrol-deep lg:shadow-[2px_2px_0_color-mix(in_srgb,var(--color-petrol)_28%,transparent)]">
+      <ul className="mx-auto grid h-[var(--v6-nav-row)] max-w-[520px] grid-cols-[minmax(44px,0.8fr)_repeat(4,minmax(0,1fr))] px-2 lg:px-0 lg:h-[calc(var(--v6-nav-row)+2px)] lg:grid-cols-4 lg:border lg:border-petrol-deep lg:shadow-[2px_2px_0_color-mix(in_srgb,var(--color-petrol)_28%,transparent)]">
         <li className="border-r border-line lg:absolute lg:inset-y-0 lg:left-0 lg:w-16">
           <Link href="/" prefetch={false} onNavigate={event => navigate("/", event)} data-nav-pending={navigating && destination === "/" || undefined} aria-label="Home" title="Home" aria-current={path === "/" ? "page" : undefined}
                 className="taskbar-shortcut flex h-full min-h-11 items-center justify-center">

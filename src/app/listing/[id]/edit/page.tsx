@@ -36,7 +36,7 @@ export default async function EditListingPage({ params, searchParams }: { params
     <SavedPostEditor title="Edit home offer" back={back} de={query.lang === "de"}>
       <EditAccessNote userId={user.id} kind="offer" id={id} active={listing.status === "published"}
         launchEntitled={await isLaunchEntitled("offer", id)} />
-      <div className="mt-8">
+      <div className="mt-2">
         <ListingForm fromMyPosts={from} returnHref={back} existing={editable} />
       </div>
       <div className="mt-6">

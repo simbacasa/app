@@ -34,7 +34,7 @@ export default async function EditRequestPage({ params, searchParams }: { params
     <SavedPostEditor title="Edit home search" back={back} de={query.lang === "de"}>
       <EditAccessNote userId={user.id} kind="search" id={id} active={request.status === "open"}
         launchEntitled={await isLaunchEntitled("search", id)} />
-      <div className="mt-8">
+      <div className="mt-2">
         <RequestForm searchAlerts={await searchAlertOptions(user)} fromMyPosts={from} returnHref={back} existing={request} ownPlaces={await ownPublishedPlaces(user.id)} />
       </div>
       <div className="mt-6">

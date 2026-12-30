@@ -1,6 +1,6 @@
 "use client";
 
-import { amenityFactIcons } from "@/components/listing-info-icon";
+import { amenityFactIcons, ListingInfoIcon } from "@/components/listing-info-icon";
 import { draftHref } from "@/lib/account-draft-types";
 
 import { returnFromPostEditor } from "./post-edit-link";
@@ -624,13 +624,13 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
             <PhotoCarousel variant="card" coverPosition={coverPosition(propertyDetails.coverFraming)}
               urls={photoKeys.map(key => photoUrl(key, 800))} listingTitle={title.trim()} />
           ) : null} price={<>
-            <p className="v6-h2 monetary-amount text-petrol">{previewPrice.text}</p>
+            <p className="v6-h2 flex items-start gap-1.5 monetary-amount text-petrol"><ListingInfoIcon name="money" className="mt-0.5" />{previewPrice.text}</p>
             {previewPrice.qualification && <p className="text-sm text-ink-muted">{previewPrice.qualification}</p>}
             {reviewMember && <ReviewSticker member={reviewMember} mini />}
           </>} facts={[
             { label: "Location", icon: "pin", value: selectedCity ? [publicLocation?.neighbourhood, selectedCity.name,
               !publicLocation?.neighbourhood && countryName(selectedCity.country, locale)].filter(Boolean).join(", ") : cityHint },
-            { label: "Home type", icon: "house", value: homeTypeCopy[locale].options[roomType] },
+            { label: homeTypeCopy.en.label, icon: "house", value: homeTypeCopy[locale].options[roomType] },
             { label: "Availability", icon: "calendar", value: openEnded ? formatOpenEnded(toDayNumber(openStart), showStayLimits ? Number(minNights) || null : null, locale) : availabilityPeriods.map(b => rentalDateRange(toDayNumber(b.start), toDayNumber(b.end), locale)).join(" · ") },
             { label: "Guests", icon: "capacity", value: maxGuests ? `Suitable for up to ${maxGuests} ${String(maxGuests) === "1" ? "person" : "people"}` : null },
             { label: "Length of stay", icon: "calendar", value: !openEnded && (minNights || maxNights) ? stayLengthLabel(Number(minNights) || null, Number(maxNights) || null) : null },

@@ -3,6 +3,7 @@
 import { useId, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useExploreNavigate } from "@/components/explore/updates";
+import { ListingInfoIcon } from "@/components/listing-info-icon";
 import { RetroDropdown } from "@/components/retro-dropdown";
 import { RetroDialog } from "@/components/v6/retro-dialog";
 import { budgetCurrencies, currencyOptions, formatMoney } from "@/lib/currency";
@@ -69,7 +70,7 @@ export function ExploreBudgetFilter({ tab, locale, currency, nights, lengthNight
 
   return <>
     <button type="button" aria-haspopup="dialog"
-      className={`v3-retro-btn btn-everyday flex min-h-11 w-full min-w-0 items-center justify-center px-1 text-center text-sm monetary-amount text-petrol max-md:shadow-none md:px-3 ${active ? "explore-budget-active" : ""}`}
+      className={`v3-retro-btn btn-everyday flex min-h-11 w-full min-w-0 items-center justify-center gap-1 px-1 text-center text-sm monetary-amount text-petrol max-md:shadow-none md:px-3 ${active ? "explore-budget-active" : ""}`}
       aria-current={active ? "true" : undefined}
       onClick={() => {
         setChosenCurrency(effectiveCurrency ?? "EUR");
@@ -78,7 +79,8 @@ export function ExploreBudgetFilter({ tab, locale, currency, nights, lengthNight
         setUnit(active ? activeUnit : suggestedUnit);
         setOpen(true);
       }}>
-      {button}
+      <ListingInfoIcon name="money" className={`!size-4 ${active ? "max-md:hidden" : ""}`} />
+      <span className="min-w-0">{button}</span>
     </button>
     {open && <RetroDialog title={title} onClose={() => setOpen(false)} framed compactFrame centerCompact lockScroll
       footer={<div className="flex flex-wrap justify-end gap-2">

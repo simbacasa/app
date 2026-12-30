@@ -86,15 +86,15 @@ export function ExploreDateFilter({ tab, start, end, length, locale }: {
 
   return (
     <div className="flex min-w-0 items-center border border-petrol bg-background">
-      <button type="button" aria-haspopup="dialog" className="flex min-h-11 min-w-0 flex-1 items-center gap-2 px-3 text-left text-sm text-petrol" onClick={show}>
+      <button type="button" aria-haspopup="dialog" className="flex min-h-11 min-w-0 flex-1 items-center gap-2 px-3 text-left text-sm max-md:justify-center text-petrol" onClick={show}>
         <Icon name="calendar" className="size-4 shrink-0" />
         <span className="truncate">{length ? lengthLabel(length.amount, length.unit) : hasRange ? compactDateRange(toDayNumber(start), toDayNumber(end), locale) : title}</span>
       </button>
       {activeMode !== "flexible" && <button type="button" aria-label={de ? "Zeitraum löschen" : "Clear stay filter"} onClick={() => apply("flexible")}
         className="min-h-11 min-w-11 border-l border-petrol text-xl text-petrol hover:bg-petrol-tint">×</button>}
-      {open && <RetroDialog title={de ? "Wann und wie lange" : "When & how long"} onClose={() => setOpen(false)} writing={mode === "dates"} lockScroll footer={
+      {open && <RetroDialog title={de ? "Wann und wie lange" : "When & how long"} onClose={() => setOpen(false)} writing={mode === "dates"} lockScroll footer={<div className="flex justify-end">
         <button type="button" disabled={invalid} onClick={() => apply(mode)} className="btn btn-primary">{de ? "Ergebnisse ansehen" : "Show results"}</button>
-      }>
+      </div>}>
         <fieldset className="mb-4 grid gap-2">
           <legend className="label">{de ? "Zeitraum wählen" : "Choose when you’d like to stay"}</legend>
           {([

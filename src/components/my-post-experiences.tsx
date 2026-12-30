@@ -61,7 +61,7 @@ const listClass = "-mx-2 grid gap-x-6 gap-y-2 sm:grid-cols-2";
 export function CurrentStays({ stays, locale, today }: { stays: MemberArrangement[]; locale: keyof typeof copy; today: number }) {
   return <section aria-labelledby="my-experiences">
     <h2 id="my-experiences" className="v6-h2 mb-3 text-petrol lg:text-center">{copy[locale].heading}</h2>
-    <ul className="-mx-2 grid gap-x-8 gap-y-2 lg:flex lg:flex-wrap lg:justify-center lg:[&>li]:max-w-[calc(50%-1rem)]">{stays.map(stay => <StayRow key={stay.id} arrangement={stay} locale={locale} today={today} handover={!stay.review_due && !stay.dates_free} />)}</ul>
+    <ul className="-mx-2 grid gap-x-8 gap-y-2 lg:mx-auto lg:w-fit lg:grid-flow-row lg:[&:has(>li+li)]:grid-cols-[repeat(2,auto)]">{stays.map(stay => <StayRow key={stay.id} arrangement={stay} locale={locale} today={today} handover={!stay.review_due && !stay.dates_free} />)}</ul>
   </section>;
 }
 
