@@ -56,7 +56,7 @@ export function IllustratedCard({ place, category, de, example }: { place: Place
   const { title, art } = example && "title" in example ? example : scene;
   const text = !example ? scene.caption : "text" in example ? example.text : `${example.detail} ${scene.caption}`;
   const home = category === "home";
-  const alt = de ? "Fiktiver Innenraum als Bleistiftillustration" : "Graphite illustration of a fictional home";
+  const alt = de ? "Gezeichneter Innenraum einer erfundenen Wohnung" : "Line drawing of an imagined home";
   return <article data-discovery-card={home ? "offer" : "search"} data-illustrated-card
     className={`${home ? polaroidGridCard : profileStickerFrame} ${example && !home ? "pinned-listing" : ""} relative !pb-2 sm:!pb-2 ${styles.illustratedCard}`}>
     {example && <p data-example-kind data-post-accent={home ? "offer" : "search"} className="font-retro">{example.kind}</p>}
@@ -143,7 +143,7 @@ export function ExploreDaydreamCard({ place, category, de }: { place: Place; cat
     <figure data-listing-artwork className={cardPhotoFrame}>
       <div className={`relative ${cardPhotoAspect}`}>
         <Image fill unoptimized draggable={false} src={`/brand/noticeglobe/illustrations/home-${art}.webp`}
-          alt={de ? "Fiktiver Innenraum als Bleistiftillustration" : "Graphite illustration of a fictional home"}
+          alt={de ? "Gezeichneter Innenraum einer erfundenen Wohnung" : "Line drawing of an imagined home"}
           className={styles.editorialHomeImage} />
       </div>
       <figcaption className="flex h-11 items-center justify-center text-sm italic text-petrol">{lines.label}</figcaption>
