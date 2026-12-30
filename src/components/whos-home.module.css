@@ -9,7 +9,7 @@
 .strip { position: relative; block-size: 224px; overflow: hidden; }
 .strip canvas { display: block; max-inline-size: none; image-rendering: pixelated; }
 .lion, .door { position: absolute; touch-action: manipulation; }
-.lion { inline-size: 96px; block-size: 64px; }
+.lion { inset: 0; inline-size: 100%; }
 .door { inset-block-start: 20px; block-size: 146px; }
 .lion:focus-visible, .door:focus-visible, .view:focus-visible { outline: 3px solid var(--color-petrol); outline-offset: -3px; }
 
@@ -28,7 +28,8 @@
 }
 .window[hidden] { display: none; }
 @keyframes open { from { transform: scale(.08, .16); } }
-.bar { block-size: 38px; padding-block: 0; padding-inline-end: 0; }
+.bar { cursor: pointer; touch-action: manipulation; }
+.title { block-size: 38px; padding-block: 0; padding-inline-end: 0; }
 .close { align-self: stretch; inline-size: 46px; font-size: 24px; }
 .close:focus-visible { outline: 2px solid var(--color-background); outline-offset: -5px; }
 .view { display: block; inline-size: 100%; block-size: 180px; overflow: hidden; }

@@ -47,9 +47,13 @@ export function drawResident(c: Pixels, art: WhosHomeArt, x: number, ground: num
     // The sitting lion, lowered so it lies on its belly, breathing slowly. Only the eye is closed.
     const low = 3 + (Math.sin(t * 1.6) > .2 ? 1 : 0);
     c.beginPath(); c.rect(0, -10, 40, 33); c.clip();
-    c.drawImage(art.lion, 0, 130, 40, 26, 0, low, 40, 26);
-    c.fillStyle = "#ffbb49"; c.fillRect(7, 10 + low, 1, 1);
-    c.fillStyle = "#71391f"; c.fillRect(6, 11 + low, 3, 1);
+    // Every seven seconds the tail flicks twice, a pose from the sprite sheet, and one eye opens for a moment.
+    const dream = (t + 4) % 7, flick = dream > 5 && dream < 5.9 && Math.floor(dream * 5) % 2 === 0;
+    c.drawImage(art.lion, flick ? 80 : 0, flick ? 156 : 130, 40, 26, 0, low, 40, 26);
+    if (dream < 5.9) {
+      c.fillStyle = "#ffbb49"; c.fillRect(7, 10 + low, 1, 1);
+      c.fillStyle = "#71391f"; c.fillRect(6, 11 + low, 3, 1);
+    }
   } else c.drawImage(art.lion, frame * 40, row * 26, 40, 26, 0, 0, 40, 26);
   c.restore();
 }

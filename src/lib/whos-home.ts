@@ -1,6 +1,6 @@
 import { brush, DAYS, drawResident, drawZeds, ROOM_HEIGHT, ROOM_WIDTH, ROOMS, WHOS_HOME_SOURCES, type Room, type WhosHomeArt } from "./whos-home-rooms";
 
-/** The little street below the globe: the lion sleeps, wakes when tapped and knocks on the doors people choose. */
+/** The little street below the globe: the lion sleeps, wakes when the street is tapped and knocks on the doors people choose. */
 const ZOOM = 2, GROUND = 80, PATH = 104;
 export const STREET_HEIGHT = 112;
 const P = "#164b4b", GOLD = "#f3c269", GOLDEN_DOOR = "#fda52f";
@@ -24,7 +24,7 @@ export function streetLayout(screenWidth: number) {
 }
 
 type Parts = {
-  strip: HTMLElement; street: HTMLCanvasElement; lion: HTMLElement; doors: HTMLElement[];
+  strip: HTMLElement; street: HTMLCanvasElement; doors: HTMLElement[];
   view: HTMLElement; inside: HTMLCanvasElement;
 };
 type Changes = {
@@ -35,7 +35,7 @@ type Changes = {
   everyoneHome: (sunday: boolean) => void;
 };
 
-export function startWhosHome({ strip, street, lion, doors, view, inside }: Parts, changes: Changes) {
+export function startWhosHome({ strip, street, doors, view, inside }: Parts, changes: Changes) {
   const s = street.getContext("2d"), c = inside.getContext("2d");
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
   let art: WhosHomeArt | undefined, layout = streetLayout(strip.clientWidth), request = 0, last = 0, clock = 0, seen = false, stopped = false;
@@ -52,7 +52,6 @@ export function startWhosHome({ strip, street, lion, doors, view, inside }: Part
     // While the lion is at a door it stays at that door.
     if (!busy) cat.x = Math.floor(width / 2) - 20;
     else if (cat.through) cat.x = layout.door(cat.door) + (cat.through > 0 ? 12 : -40);
-    Object.assign(lion.style, { left: `${(cat.x - 4) * ZOOM}px`, top: `${(PATH - 26) * ZOOM}px` });
     measureRoom(); paint();
   }
   function measureRoom() {
@@ -134,7 +133,7 @@ export function startWhosHome({ strip, street, lion, doors, view, inside }: Part
         s.clip();
       }
       const since = clock - startled, hop = since < .35 ? Math.round(Math.sin(since / .35 * Math.PI) * 6) : 0;
-      drawResident(s, art, cat.x, cat.y, cat.pose, cat.right, clock, hop);
+      drawResident(s, art, cat.x, cat.y, cat.pose, cat.right, calm.matches ? 0 : clock, hop);
       s.restore();
       if (cat.pose === "sleep") drawZeds(s, cat.x - 4, cat.y - 23, calm.matches ? 1.2 : clock);
     }
