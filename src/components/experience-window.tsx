@@ -19,6 +19,7 @@ const answerChoices = Object.entries(experienceAnswerLabels) as [ExperienceAnswe
 const recommendationChoices = [["absolutely", "Absolutely"], ["maybe", "Maybe"], ["no", "No"]] as const;
 
 const topicChoices = Object.entries(concernTopics) as [ConcernTopic, (typeof concernTopics)[ConcernTopic]][];
+const profileStays = "/profile#home-sharing-experiences";
 const noConcern = { topics: [] as ConcernTopic[], details: "", contact: false };
 
 type PublishedReview = Pick<ExperienceReview, "body" | "recommendation"> & { id: number; reply: string | null };
@@ -42,7 +43,7 @@ function ReviewText({ title, shownOn, review, again, replyTitle, children }: {
 }
 
 export function ExperienceWindow({ id, viewerId, profileHref, name, image, profileSticker, home, line, dates, asHost, reviewOpen, reviewDeadline, reviewOpensOn, initial, published, ownHidden, question, reviews, reportHref,
-  denied, canDeny, askWhatsWrong, free, rented, available }: {
+  denied, canDeny, askWhatsWrong, free, rented, available, finished }: {
   id: string; viewerId: string; profileHref: string | null; name: string; image: string | null; profileSticker: StickerPreferences | null; 
   /** Where the stay was. `href` only while the post can be opened. */
   home: { title: string; city: string | null; photo: string | null; photoPosition?: string; href: string | null };
@@ -62,6 +63,8 @@ export function ExperienceWindow({ id, viewerId, profileHref, name, image, profi
   free: string[]; rented: boolean;
   /** The other person is an active member, so they can be told and reviewed. */
   available: boolean;
+  /** It has left My Posts and is on their own profile now. */
+  finished: boolean;
 }) {
   const router = useRouter();
   const key = `experience-draft:${viewerId}:${id}`;
@@ -158,7 +161,7 @@ export function ExperienceWindow({ id, viewerId, profileHref, name, image, profi
 
   const photo = home.photo && <ListingPhotograph src={home.photo} position={home.photoPosition} className={`mb-2 w-full object-cover ${showReview ? "h-28" : "h-40 sm:h-56"}`} />;
 
-  return <RetroDialog title={asHost ? "Your guest" : "Your stay"} onClose={() => router.push("/my-posts")} busy={busy} writing={!status} topAction page keepsText lockScroll wide
+  return <RetroDialog title={asHost ? "Your guest" : "Your stay"} onClose={() => router.push(status || finished ? profileStays : "/my-posts")} busy={busy} writing={!status} topAction page keepsText lockScroll wide
     footer={showReview && !status ? <button className="btn btn-primary w-full sm:w-auto" form="experience-review"
       disabled={busy || !draft.recommendation || (needsWords && !draft.body.trim())}>Share<span className="max-sm:sr-only"> your experience ›</span></button> : undefined}>
     {status ? <div className="space-y-3">
@@ -166,11 +169,11 @@ export function ExperienceWindow({ id, viewerId, profileHref, name, image, profi
       {draft.recommendation === "absolutely" && concernSent === null && <ThanksScene />}
       <h1 className="v6-h2">Thanks for sharing your experience.</h1>
       <p>Your experience helps us build a community where everyone can feel a little more at home.</p>
-      <p role="status">{status === "published" ? "Your experience has been published." : `Your review stays private until you’ve both submitted. If only you submit, it becomes visible to approved members on ${reviewDeadline}. You can edit it from My Posts until it’s published.`}</p>
+      <p role="status">{status === "published" ? "Your experience has been published." : `Your review stays private until you’ve both submitted. If only you submit, it becomes visible to approved members on ${reviewDeadline}. You can edit it from your profile until it’s published.`}</p>
       {concernSent && <p>Our team has your private message too.{concern.contact && " We’ll be in touch."}</p>}
       {concernSent === false && <RetroError>Your private message didn’t reach our team.{reportHref && <> <Link href={reportHref} className="v6-link">Please send it here</Link>.</>}</RetroError>}
       {writtenReviews}
-      <Link href="/my-posts" className="btn btn-primary">My Posts</Link>
+      <Link href={profileStays} className="btn btn-primary">Your profile</Link>
     </div> : <div className="space-y-4">
       <div className="space-y-1 [overflow-wrap:anywhere]">
         {photo && (home.href ? <Link href={home.href} tabIndex={-1} aria-hidden="true" className="block">{photo}</Link> : photo)}
@@ -256,7 +259,7 @@ export function ExperienceWindow({ id, viewerId, profileHref, name, image, profi
       {denied.mine && <div className="space-y-2">
         <p role="status">You told us this stay didn’t take place. There’s no review to write and it won’t count as a stay.</p>
         <div className="flex flex-wrap items-center gap-2">
-          <Link href="/my-posts" className="btn btn-primary">Back to My Posts</Link>
+          <Link href={finished ? profileStays : "/my-posts"} className="btn btn-primary">{finished ? "Back to your profile" : "Back to My Posts"}</Link>
           {canDeny && <button type="button" className="v6-link min-h-11" disabled={busy}
             onClick={() => save({ action: "undo-deny" }, () => confirmStay(true))}>It did take place</button>}
         </div>

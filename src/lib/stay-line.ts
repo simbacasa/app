@@ -7,6 +7,18 @@ export function stayMoment(dates: StayDates, today: number) {
   return dates.every(({ starts_on: start }) => start !== null && start > today) ? "ahead" : "now";
 }
 
+/**
+ * My Posts only shows stays that are ahead, going on or waiting for this member. All others are on their own profile.
+ * `reviewDue`: they can still write their review. `datesFree`: they can put dates back online.
+ */
+export function isCurrentStay({ dates, cancelled, denied, reviewDue, datesFree }: {
+  dates: StayDates; cancelled: boolean; denied: boolean; reviewDue: boolean; datesFree: boolean;
+}, today: number) {
+  if (reviewDue || datesFree) return true;
+  const moment = cancelled || denied ? null : stayMoment(dates, today);
+  return moment === "ahead" || moment === "now";
+}
+
 const lines = {
   en: {
     guest: { past: "You stayed with {name}", now: "You’re staying with {name}", ahead: "You’ll stay with {name}", unknown: "Your stay with {name}" },

@@ -15,7 +15,7 @@ import { formatAdvertisedPrice } from "@/lib/accommodation-cost";
 import { ProfileSticker } from "@/components/profile-sticker";
 import { coverPosition, propertyDetailsSchema } from "@/lib/property-details";
 import { Notification } from "@/components/v6/notification";
-import { ExperiencesToDo, MyPostExperiences } from "@/components/my-post-experiences";
+import { CurrentStays, ExperiencesToDo, splitStays } from "@/components/my-post-experiences";
 import { StayQuestions } from "@/components/stay-questions";
 import { openClaims } from "@/lib/stay-claims";
 import { openOutcomeQuestions } from "@/lib/post-outcomes";
@@ -39,7 +39,6 @@ import { homeTypeCopy } from "@/lib/home-type-copy";
 import { MyPostsSection, OtherKindTile } from "./my-posts-section";
 import { MyPostsAnimation } from "./my-posts-animation";
 import { NextStep, NextSteps, nextStepTile } from "@/components/next-step-tile";
-import { RecordOwnStay } from "@/components/record-own-stay";
 import { PageLink as Link } from "@/components/v6/page-navigation-loading";
 import { redirect } from "next/navigation";
 import { onboardingReady } from "@/lib/onboarding-progress";
@@ -113,14 +112,11 @@ export default async function MyPostsPage({ searchParams }: { searchParams: Prom
   };
   const kinds = (["offer", "search"] as const).filter(kind =>
     (kind === "offer" ? listings : requests).length > 0 || drafts.some(draft => draft.kind === kind));
-  const canAddStay = onboardingReady(user);
-  const hasStays = arrangements.some(arrangement => arrangement.cancelled !== arrangement.periods);
+  const { current: currentStays } = splitStays(arrangements, today);
   // One scene for the page. The ones that fit this member take turns, a new one each day.
   const scenes = [...(kinds.length ? kinds : ["offer", "search"] as const), ...(arrangements.length ? ["experience"] as const : [])];
-  // Each tile sits with what it belongs to. Without a stay to show there is no section for "Add your stay" yet.
   const otherKind = kinds.length === 1 && <OtherKindTile kind={kinds[0] === "offer" ? "search" : "offer"} />;
-  const addStay = canAddStay && <RecordOwnStay />;
-  const handover = hasStays && <Link href="/safe-home-sharing#safe-home-handover" className={nextStepTile}>
+  const handover = <Link href="/safe-home-sharing#safe-home-handover" className={nextStepTile}>
     <NextStep picture="handover" label="Handover guide" question="Moving in or out?" />
   </Link>;
   return (
@@ -257,11 +253,11 @@ export default async function MyPostsPage({ searchParams }: { searchParams: Prom
             <Drafts kind="search" drafts={drafts} below={requests.length > 0} />
           </MyPostsSection>}
         </div>
-        <NextSteps tiles={[otherKind, !arrangements.length && addStay]} beside={kinds.length === 1} className="mt-8" />
+        <NextSteps tiles={[otherKind]} beside={kinds.length === 1} className="mt-8" />
       </div>
-      {arrangements.length > 0 && <div className={`mt-10 lg:mt-14 ${withTiles}`}>
-        <MyPostExperiences arrangements={arrangements} locale={language} today={today} />
-        <NextSteps tiles={[addStay, handover]} beside className="mt-4" />
+      {currentStays.length > 0 && <div className={`mt-10 lg:mt-14 ${withTiles}`}>
+        <CurrentStays stays={currentStays} locale={language} today={today} />
+        <NextSteps tiles={[handover]} beside className="mt-4" />
       </div>}
     </div>
   );

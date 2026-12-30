@@ -7,7 +7,7 @@ import { listingPhotos, listings, users } from "@/db/schema";
 import { photoUrl } from "@/lib/photos";
 import { coverPosition, type CoverFraming } from "@/lib/property-details";
 import { liveOfferFilter } from "@/lib/post-discovery";
-import { stayLine, stayMoment } from "@/lib/stay-line";
+import { isCurrentStay, stayLine, stayMoment } from "@/lib/stay-line";
 import { currentUser, isMember } from "@/lib/session";
 import { canSeeNames, requireMarketplaceAdmission } from "@/lib/access";
 import { experienceForParticipant, publishedPair } from "@/lib/home-sharing-experiences";
@@ -59,11 +59,14 @@ export default async function ExperiencePage({ params, searchParams }: { params:
     } : null,
   }));
   const started = applicable.some(period => period.starts_on === null || period.starts_on <= today);
-  return <ExperienceWindow id={id.data} viewerId={viewer.id} profileHref={available && other.id ? `/members/${encodeURIComponent(other.id)}` : null} name={other.name} image={other.image} profileSticker={other.profileSticker}
+  const reviewOpen = Boolean(window?.open && !own?.published_at && available);
+  const finished = !isCurrentStay({ dates: applicable, cancelled: !applicable.length, denied: denied.mine || denied.other,
+    reviewDue: reviewOpen && !own && !denied.mine, datesFree: free.length > 0 }, today);
+  return <ExperienceWindow finished={finished} id={id.data} viewerId={viewer.id} profileHref={available && other.id ? `/members/${encodeURIComponent(other.id)}` : null} name={other.name} image={other.image} profileSticker={other.profileSticker}
     home={{ title: periods[0].listing_title, city, ...home }}
     line={stayLine({ name: !asHost && !available ? "a SimbaCasa member" : other.name, asHost,
       moment: denied.mine || denied.other ? null : stayMoment(applicable, today) })}
-    dates={dates} asHost={asHost} reviewOpen={Boolean(window?.open && !own?.published_at && available)}
+    dates={dates} asHost={asHost} reviewOpen={reviewOpen}
     denied={denied} canDeny={applicable.length > 0 && !own && !periods.some(period => period.hq_confirmed_at) && (!asHost || started) && !(window && today >= window.deadline)}
     available={available} askWhatsWrong={wrong === "1"} free={free.flatMap(period => period.nights.map(night => formatRange(night.startDay, night.endDay)))}
     rented={asHost && periods.some(period => period.open_ended)}

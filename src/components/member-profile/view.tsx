@@ -38,7 +38,10 @@ import { availabilityBlocks, housingRequests, listingPhotos, listings, users } f
 import { ProfileSticker } from "@/components/profile-sticker";
 import { ExperienceBreakdown, experienceCounts } from "@/components/experience-breakdown";
 import { ExperienceStories } from "@/components/experience-stories";
-import { completedExperienceCount, publishedExperiences } from "@/lib/home-sharing-experiences";
+import { FinishedStays, splitStays } from "@/components/my-post-experiences";
+import { NextStep, NextSteps, nextStepTile } from "@/components/next-step-tile";
+import { RecordOwnStay } from "@/components/record-own-stay";
+import { completedExperienceCount, listMemberArrangements, publishedExperiences } from "@/lib/home-sharing-experiences";
 import { PROFILE_QUESTIONS_HEADING, answeredProfilePrompts } from "@/lib/profile-prompts";
 import { ProfileQuestions } from "@/components/profile-questions";
 import { socialLabel } from "@/lib/social-link";
@@ -80,7 +83,7 @@ export async function MemberProfile({ id, lang, owner, next, editProfile }: {
   const today = todayInBerlin();
   const showExperiences = viewer.memberStatus === "member" && !viewer.isBanned
     && person.memberStatus === "member" && !person.isBanned;
-  const [reviews, experienceCount, places, searches, billingInformation, pendingEmail, draftKinds] = await Promise.all([
+  const [reviews, experienceCount, places, searches, billingInformation, pendingEmail, draftKinds, arrangements] = await Promise.all([
     showExperiences ? publishedExperiences(id) : [],
     showExperiences ? completedExperienceCount(id) : 0,
     db.select({
@@ -99,7 +102,9 @@ export async function MemberProfile({ id, lang, owner, next, editProfile }: {
     owner && !owner.isBanned ? loadPersonalMembership(id) : null,
     owner && !owner.isBanned ? pendingAccountEmail(id).catch(() => undefined) : undefined,
     owner && !owner.isBanned ? accountDraftKinds(id) : [],
+    owner && showExperiences ? listMemberArrangements(id, onboardingReady(owner)) : [],
   ]);
+  const { finished: finishedStays } = splitStays(arrangements, today);
   const ids = places.map((place) => place.id);
   const [photos, periods] = ids.length ? await Promise.all([
     db.select({ listingId: listingPhotos.listingId, key: listingPhotos.r2Key }).from(listingPhotos)
@@ -258,6 +263,15 @@ export async function MemberProfile({ id, lang, owner, next, editProfile }: {
         {experienceCount === 0 && reviews.length === 0 && <p className="mt-2 text-sm text-ink-muted">No shared stays yet.</p>}
         <ExperienceBreakdown counts={experienceCounts(reviews)} name={reviewName} as="both" />
         <ExperienceStories reviews={reviews} name={reviewName} ownProfile={isSelf} />
+        {owner && <>
+          <FinishedStays stays={finishedStays} today={today} />
+          <NextSteps className="mt-4" tiles={[
+            onboardingReady(owner) && <RecordOwnStay />,
+            finishedStays.length > 0 && <Link href="/safe-home-sharing#safe-home-handover" className={nextStepTile}>
+              <NextStep picture="handover" label="Handover guide" question="Moving in or out?" />
+            </Link>,
+          ]} />
+        </>}
       </section>}
       {owner && <section className="mt-6 sm:mt-8">
         <h2 className="v6-h2">{de ? "Dein Konto" : "Your account"}</h2>

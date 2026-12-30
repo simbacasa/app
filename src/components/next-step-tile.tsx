@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import Image from "next/image";
 
-/** The tiles on My Posts, drawn like the bottom menu: a pixel picture with its name below. */
+/** The tiles on My Posts and the own profile, drawn like the bottom menu: a pixel picture with its name below. */
 const pictures = {
   offer: "/landing/welcome-house.png",
   search: "/icons/navigation/explore.png",
