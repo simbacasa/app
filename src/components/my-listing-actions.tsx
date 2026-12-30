@@ -10,6 +10,7 @@ import { PublishingQuickStart } from "@/components/publishing-quick-start";
 import { PutBackRefusal, type PutBackFailure } from "./post-limit-notice";
 import { RetroError } from "@/components/v6/retro-error";
 import { RetroDialog } from "./v6/retro-dialog";
+import { PostMenu } from "./post-menu";
 import { PostEditLink } from "./post-edit-link";
 import { postEditorHref } from "@/lib/my-posts-navigation";
 import { useRouter } from "next/navigation";
@@ -22,9 +23,9 @@ import { mergeBlocks, removeBookedNights } from "@/lib/blocks";
 import type { Block } from "@/lib/matching";
 
 /**
- * A place's buttons on My Posts. Recording agreed dates is the action we
- * most want people to take, so what's on the board stays true. It asks who's
- * staying, so host and guest can review each other after the stay.
+ * A place's buttons on My Posts. Recording agreed dates keeps what's on the
+ * board true, so it comes first in the menu. It asks who's staying, so host
+ * and guest can review each other after the stay.
  */
 export function MyListingActions({ id, share, from, status, blocks, expired, openEnded = false, fixedPrice = false, language = "en", suggestedGuests = [] }: {
   share?: ReactNode;
@@ -79,12 +80,12 @@ export function MyListingActions({ id, share, from, status, blocks, expired, ope
         {(expired || !hasDates) && (
           <PublishingQuickStart kind="offer" className="btn btn-secondary">Post new dates</PublishingQuickStart>
         )}
-        {status === "published" && !expired && <button type="button" className="btn btn-secondary" disabled={busy}
-          onClick={() => void setStatus("paused")}>Pause post</button>}
         {status === "published" && !expired ? (
-          <button onClick={() => setAsking(true)} disabled={busy} className="btn btn-butter">
-            {openEnded ? "Mark as rented" : connectionCopy[language].providerTitle}
-          </button>
+          <PostMenu title="Your home" disabled={busy} actions={[
+            { label: openEnded ? "Mark as rented" : connectionCopy[language].providerTitle,
+              detail: openEnded ? "Someone is moving in. Your home goes offline." : "Someone is moving in. Tell us who and when.", onChoose: () => setAsking(true) },
+            { label: "Pause post", detail: "Hide it until you put it back up.", onChoose: () => void setStatus("paused") },
+          ]} />
         ) : status === "taken" && !expired && hasDates ? (
           <button onClick={() => setStatus("published")} disabled={busy} className="btn btn-primary">
             Available again
