@@ -80,6 +80,17 @@
 .choose { font-size: 15px; font-weight: 500; }
 .option:has(.switch:not([open])) { padding-bottom: 4px; }
 .option .switch { margin-top: -4px; }
+.optionTitle { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
+.recommended {
+  border: 1px solid #005253;
+  border-radius: 2px;
+  padding: 1px 8px;
+  background: #ffdea0;
+  color: #005253;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.5;
+}
 .option h2 { font-size: 17px; font-weight: 600; line-height: 1.3; }
 .option .description { font-size: 14px; line-height: 1.5; }
 

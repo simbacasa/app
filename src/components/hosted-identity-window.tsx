@@ -117,6 +117,8 @@ export function HostedIdentityWindow({ choices, waitingFor, german, unavailable,
   // Joining may not depend on agreeing to the automated comparison, so our own check is offered from the first screen.
   const showManual = screen === "consent" || screen === "start" || screen === "continue" || screen === "retry" || screen === "unavailable"
     || screen === "personLimit" || screen === "dayLimit";
+  // Facts only: someone who prefers our own check must not feel they picked the wrong one.
+  const recommended = screen === "start" || screen === "continue";
   const stillFailing = screen === "retry" && stripeAttempt && status === "inconclusive" && failure !== "cancelled";
   const manualPrimary = screen === "consent" || nothingElse;
   const backAction = screen === "review" || screen === "manual";
@@ -177,8 +179,11 @@ export function HostedIdentityWindow({ choices, waitingFor, german, unavailable,
         {showManual && !manualPrimary ? <>
           <p className={styles.choose}>{de ? "Wähle, wie wir deinen Ausweis prüfen:" : "Choose how we check your ID:"}</p>
           <section className={styles.option} aria-labelledby="automatic-check">
-            <h2 id="automatic-check">{de ? "Automatische Prüfung" : "Automatic check"}</h2>
-            <p className={styles.description}>{de ? "Du machst beide Fotos auf der Seite unseres Partners." : "You take both photos on our partner’s page."}</p>
+            <div className={styles.optionTitle}>
+              <h2 id="automatic-check">{de ? "Automatische Prüfung" : "Automatic check"}</h2>
+              {recommended && <span className={styles.recommended}>{de ? "Empfohlen" : "Recommended"}</span>}
+            </div>
+            <p className={styles.description}>{recommended && (de ? "Meist in wenigen Minuten erledigt. " : "Usually done in a few minutes. ")}{de ? "Du machst beide Fotos auf der Seite unseres Partners." : "You take both photos on our partner’s page."}</p>
             {automatic}
           </section>
           <section className={styles.option} aria-labelledby="team-check">
@@ -186,7 +191,7 @@ export function HostedIdentityWindow({ choices, waitingFor, german, unavailable,
             <p className={styles.description}>{stillFailing
               ? (de ? "Klappt es immer noch nicht?" : "Still not working?")
               : (de ? "Du möchtest keinen automatischen Abgleich?" : "Don’t want an automated comparison?")}{" "}
-              {de ? "Schick uns beide Fotos und unser Team vergleicht sie selbst." : "Send us both photos and our team will compare them by eye."}</p>
+              {de ? "Schick uns beide Fotos und unser Team vergleicht sie selbst. Das dauert länger." : "Send us both photos and our team will compare them by eye. This takes longer."}</p>
             {teamCheck}
           </section>
         </> : <>
