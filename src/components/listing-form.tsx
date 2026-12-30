@@ -205,8 +205,8 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
       registrationByArrangement: d.propertyDetails.registrationByArrangement ?? (d.anmeldung === null ? propertyDetails.registrationByArrangement : undefined),
       floor: d.propertyDetails.floor ?? propertyDetails.floor,
       sharedLiving: d.propertyDetails.sharedLiving ?? propertyDetails.sharedLiving,
-      amenities: [...new Set([...propertyDetails.amenities, ...d.propertyDetails.amenities])].filter(key =>
-        key === "accessibleEntrance" || propertyDetails.featureFlags?.[key] !== false),
+      amenities: [...new Set([...propertyDetails.amenities, ...d.propertyDetails.amenities])],
+      featureFlags: undefined,
     }, setPropertyDetails);
     const extractedUtilities = readUtilityStatus(d.utilityStatus, d.utilitiesIncluded);
     if (extractedUtilities) apply("utilityStatus", extractedUtilities, setUtilityStatus);
