@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useEffect, useState } from "react";
 import { AccordionSummary } from "@/components/v6/accordion-summary";
 import content from "./content.json";
+import { GuideTextBody } from "./guide-text";
 import styles from "./guide.module.css";
 
 type Language = keyof typeof content;
@@ -69,7 +70,7 @@ export function Checklist({ language }: { language: Language }) {
   if (count) downloadQuery.set("done", checked[role].toSorted().join(","));
 
   return <details id="safe-home-checklist" open className={`${styles.checklist} ${styles.accordion}`}>
-    <AccordionSummary>{guide.check}</AccordionSummary>
+    <AccordionSummary><h2>{guide.check}</h2></AccordionSummary>
     <div className={styles.checklistTool}>
       <div className={styles.roles}>
         {roles.map(option => <button key={option} type="button" className={styles.role}
@@ -87,11 +88,11 @@ export function Checklist({ language }: { language: Language }) {
       </button>
       <div className={styles.checkpanel}>
         <div className="flex items-center justify-between gap-3">
-          <h3 className="v6-h2">{role === "host" ? guide.readyhost : guide.readyguest}</h3>
+          <h3 className={styles.ready}>{role === "host" ? guide.readyhost : guide.readyguest}</h3>
           {interactive && <span className="shrink-0 font-retro text-lg" aria-live="polite">{count} / {items.length}</span>}
         </div>
         {interactive && <progress className={styles.progress} aria-label={guide.check} value={count} max={items.length} />}
-        {items.map(({ title, summary, detail }, index) => {
+        {items.map((item, index) => {
           const titleId = `safe-home-${role}-${index}-title`;
           const marked = checked[role].includes(index);
           return <div key={titleId} className={styles.checkrow}>
@@ -102,10 +103,12 @@ export function Checklist({ language }: { language: Language }) {
             </label>}
             <details id={role === "host" && index === 0 ? "safe-home-permission" : undefined}>
               <AccordionSummary>
-                <strong id={titleId}>{title}</strong>
-                <span className={styles.itemSummary}>{summary}</span>
+                <strong id={titleId}>{item.title}</strong>
+                <span className={styles.itemSummary}>{item.summary}</span>
               </AccordionSummary>
-              <p className={styles.checkdetail}>{detail}</p>
+              <div className={styles.checkdetail}>
+                {"points" in item ? <GuideTextBody points={item.points} /> : <GuideTextBody body={item.detail} />}
+              </div>
             </details>
           </div>;
         })}

@@ -7,6 +7,7 @@ import { generalInterfaceLanguage } from "@/lib/interface-language";
 import type { Metadata } from "next";
 import { homeSharingGuideName } from "@/lib/home-sharing-guide";
 import { Checklist, GuideDeepLinks, HandoverRecord } from "./guide-actions";
+import { GuideTextBody, Points, type GuideText } from "./guide-text";
 import content from "./content.json";
 import styles from "./guide.module.css";
 
@@ -68,45 +69,19 @@ export default function SafeHomeSharingPage() {
 
     <Checklist language={language} />
 
-    <section className={styles.safety} aria-labelledby="when-something-doesnt-feel-right">
-      <h2 id="when-something-doesnt-feel-right" className="v6-h2">{safe.concern}</h2>
-      <p>{safe.pause}</p>
-      <div className={styles.safetyColumns}>
-        <div>
-          <h3>{de ? "Woran du Warnsignale erkennst" : "What to look out for"}</h3>
-          <ul className={styles.warnings}>
-            {safe.warnings.map(warning => <li key={warning}>{warning}</li>)}
-          </ul>
-        </div>
-        <div>
-          <h3 id="safe-home-viewing">{de ? "Bei der Besichtigung" : "When arranging a viewing"}</h3>
-          <p>{safe.viewing}</p>
-        </div>
-      </div>
-      <div className={styles.reporting}>
-        <h3 id="report-a-concern" className="v6-h2">{safe.report}</h3>
-        <p>{safe.how}</p>
-        <p>{safe.fraud}</p>
-        <ContactUs topic="concern" label={de ? "Einen Verdacht melden" : "Contact us about a concern"} />
-      </div>
-    </section>
-
     <section className={styles.guidance} aria-labelledby="safe-home-practical">
-      <h2 id="safe-home-practical" className="v6-h1 mb-4">{guide.practical}</h2>
+      <h2 id="safe-home-practical" className="v6-h2">{guide.practical}</h2>
+      <p className="mb-4 mt-1">{guide.notice}</p>
       <details id="safe-home-arranging" className={styles.accordion} open>
         <AccordionSummary>{guide.steps}</AccordionSummary>
         <ol className={styles.procedure}>
-          {guide.procedure.map(step => <li key={step.title}>
-            <h3>{step.title}</h3>
-            {step.body && <p>{step.body}</p>}
-            {"beforeAgreement" in step && step.beforeAgreement && (
-              <div className="space-y-2" aria-labelledby="share-before-agree">
-                <h4 id="share-before-agree" className="font-medium text-petrol">{step.beforeAgreement.title}</h4>
-                {step.beforeAgreement.items.map(item => (
-                  <p key={item.label}><strong>{item.label}</strong> {item.body}</p>
-                ))}
-              </div>
-            )}
+          {(guide.procedure as GuideText[]).map(step => <li key={step.title}>
+            <h3 id={step.id}>{step.title}</h3>
+            <GuideTextBody {...step} />
+            {step.groups?.map(group => <div key={group.title} className={styles.group}>
+              <h4>{group.title}</h4>
+              <GuideTextBody {...group} />
+            </div>)}
           </li>)}
         </ol>
       </details>
@@ -119,9 +94,9 @@ export default function SafeHomeSharingPage() {
       <details id="safe-home-deposits" className={styles.accordion}>
         <AccordionSummary>{guide.deposit}</AccordionSummary>
         <div className={styles.content}>
-          {guide.deposits.map(item => <section key={item.title} className={styles.info}>
+          {(guide.deposits as GuideText[]).map(item => <section key={item.title} className={styles.info}>
             <h3>{item.title}</h3>
-            <p>{item.body}</p>
+            <GuideTextBody {...item} />
           </section>)}
         </div>
       </details>
@@ -130,27 +105,49 @@ export default function SafeHomeSharingPage() {
         <AccordionSummary>{guide.insurance}</AccordionSummary>
         <div className={styles.content}>
           <p>{guide.insuranceIntro}</p>
-          {guide.insuranceDetails.map(item => <section key={item.title} className={styles.info}>
+          {(guide.insuranceDetails as GuideText[]).map(item => <section key={item.title} className={styles.info}>
             <h3>{item.title}</h3>
-            <p>{item.body}</p>
+            <GuideTextBody {...item} />
           </section>)}
           <p className="mt-3">{guide.insuranceOutro}</p>
         </div>
       </details>
+    </section>
 
-      <details id="safe-home-sources" className={styles.accordion}>
-        <AccordionSummary>{guide.sources}</AccordionSummary>
-        <ul className={`${styles.content} list-disc pl-9`}>
-          {safetySources.map((href, i) => <li key={href} className="mb-2"><a className="v6-link" href={href}
+    <section className={styles.safety} aria-labelledby="when-something-doesnt-feel-right">
+      <h2 id="when-something-doesnt-feel-right" className="v6-h2">{safe.concern}</h2>
+      <p>{safe.pause}</p>
+      <div className={styles.safetyColumns}>
+        <div>
+          <h3>{de ? "Woran du Warnsignale erkennst" : "What to look out for"}</h3>
+          <Points items={safe.warnings} />
+        </div>
+        <div>
+          <h3>{safe.fraudTitle}</h3>
+          <Points items={safe.fraud} />
+        </div>
+      </div>
+      <div className={styles.reporting}>
+        <h3 id="report-a-concern">{safe.report}</h3>
+        <Points items={safe.how} />
+        <p>{safe.review}</p>
+        <ContactUs topic="concern" label={de ? "Einen Verdacht melden" : "Contact us about a concern"} />
+      </div>
+    </section>
+
+    <details id="safe-home-sources" className={styles.accordion}>
+      <AccordionSummary>{guide.sources}</AccordionSummary>
+      <div className={styles.content}>
+        <ul className={styles.points}>
+          {safetySources.map((href, i) => <li key={href}><a className="v6-link" href={href}
             target="_blank" rel="noopener noreferrer">{safe.sources[i]}</a></li>)}
-          {guide.legalSources.map((row, i) => <li key={i} className="mb-2 last:mb-0">
+          {guide.legalSources.map((row, i) => <li key={i}>
             {row.map((part, j) => "href" in part
               ? <a key={j} className="v6-link" href={part.href} target="_blank" rel="noopener noreferrer">{part.text}</a>
               : part.text)}
           </li>)}
         </ul>
-      </details>
-      <p className="mt-6 text-sm text-ink-muted">{guide.notice}</p>
-    </section>
+      </div>
+    </details>
   </article>;
 }

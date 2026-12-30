@@ -46,59 +46,106 @@
         {
           "title": "Make sure you can share your home",
           "summary": "Check permission and local rules before posting.",
-          "detail": "If you rent it yourself, get your landlord’s permission where required and check that it covers the people, dates and space you plan to offer. Some cities, such as Berlin, may require authorisation or a registration number for short stays. Check with the local authority before posting."
+          "points": [
+            "If you rent it yourself, get your landlord’s permission where required.",
+            "Check that it covers the people, dates and space you plan to offer.",
+            "Some cities, such as Berlin, may require authorisation or a registration number for short stays. Check with the local authority before posting."
+          ]
         },
         {
           "title": "Be clear about what you’re offering",
           "summary": "Be clear about dates, space, people and all costs.",
-          "detail": "Share the dates, rooms included, shared spaces, everyone who will be living there, rent, utilities, mandatory fees and any separate deposit. Share the exact address privately for the viewing and agreement."
+          "points": [
+            "Share the dates, rooms included and shared spaces.",
+            "Mention everyone who will be living there.",
+            "List the rent, utilities, mandatory fees and any separate deposit.",
+            "Share the exact address privately for the viewing and agreement."
+          ]
         },
         {
           "title": "Get to know each other",
           "summary": "Arrange a viewing or a live walkthrough before agreeing.",
-          "detail": "Arrange a viewing or a live walkthrough and talk through the arrangement. Exchange the details you need for the agreement. Keep identity documents out of private chats and shared folders."
+          "points": [
+            "Arrange a viewing or a live walkthrough and talk through the arrangement.",
+            "Exchange the details you need for the agreement.",
+            "Keep identity documents out of private chats and shared folders."
+          ]
         },
         {
           "title": "Put your agreement in writing",
           "summary": "Agree on payment, cancellation, keys, house rules and any deposit.",
-          "detail": "Include payment dates, key handover, house rules, cancellation arrangements, what happens if something breaks and how you’ll handle any deposit."
+          "points": [
+            "Include payment dates, key handover, house rules and cancellation arrangements.",
+            "Agree what happens if something breaks.",
+            "Agree how you’ll handle any deposit."
+          ]
         },
         {
           "title": "Get your home ready",
           "summary": "Check safety, access and emergency contacts.",
-          "detail": "Check smoke alarms, point out exits and leave a contact for urgent problems. Agree who has spare keys and how they may be used. Put away valuables, private papers and medicines."
+          "points": [
+            "Check smoke alarms and point out exits.",
+            "Leave a contact for urgent problems.",
+            "Agree who has spare keys and how they may be used.",
+            "Put away valuables, private papers and medicines."
+          ]
         },
         {
           "title": "Check your insurance",
           "summary": "Confirm that your specific rental, sublet or swap is covered.",
-          "detail": "Ask your insurer whether this rental, sublet or swap is covered. Check cover for your belongings, any damage during the stay and what isn’t covered."
+          "points": [
+            "Ask your insurer whether this rental, sublet or swap is covered.",
+            "Check cover for your belongings and any damage during the stay.",
+            "Check what isn’t covered."
+          ]
         }
       ],
       "guest": [
         {
           "title": "See the home before paying",
           "summary": "Verify the home and check that it can be offered.",
-          "detail": "Visit in person if possible. If you can’t, ask for a live walkthrough. Check independently that the home is real and ask for proof that the person can offer it. Pause if you can’t confirm both."
+          "points": [
+            "Visit in person if possible. If you can’t, ask for a live walkthrough.",
+            "Check independently that the home is real.",
+            "Ask for proof that the person can offer it.",
+            "Pause if you can’t confirm both."
+          ]
         },
         {
           "title": "Check costs and who you pay",
           "summary": "Confirm the full cost, written agreement and recipient.",
-          "detail": "Check the full cost and get the agreement before paying. Make sure the person you pay is the one named in it. If bank details change, confirm them through a contact channel you already trust."
+          "points": [
+            "Check the full cost and get the agreement before paying.",
+            "Make sure the person you pay is the one named in the agreement.",
+            "If bank details change, confirm them through a contact channel you already trust."
+          ]
         },
         {
           "title": "Don’t let anyone rush you",
           "summary": "Don’t pay before you’ve checked the home. Report suspicious posts.",
-          "detail": "Walk away from viewing fees, payments to unlock keys, gift cards, crypto or demands to transfer money before you can verify the home. Report a suspicious post to SimbaCasa."
+          "points": [
+            "Walk away from viewing fees, payments to unlock keys, gift cards or crypto.",
+            "Walk away from demands to transfer money before you can verify the home.",
+            "Report a suspicious post to SimbaCasa."
+          ]
         },
         {
           "title": "Check your insurance",
           "summary": "Confirm cover for this arrangement, including property damage and lost keys.",
-          "detail": "Ask your liability insurer whether this rental, sublet or swap is covered, including damage to the home or its furnishings and lost keys. Check the limits, the excess you pay yourself and what isn’t covered."
+          "points": [
+            "Ask your liability insurer whether this rental, sublet or swap is covered.",
+            "Check that this includes damage to the home or its furnishings and lost keys.",
+            "Check the limits, the excess you pay yourself and what isn’t covered."
+          ]
         },
         {
           "title": "Go through move-in and move-out together",
           "summary": "Document the condition, return the keys and keep your records.",
-          "detail": "Record existing damage and the keys received. Report problems promptly and keep the signed agreement, handover records and payment receipts."
+          "points": [
+            "Record existing damage and the keys received.",
+            "Report problems promptly.",
+            "Keep the signed agreement, handover records and payment receipts."
+          ]
         }
       ]
     },
@@ -137,53 +184,110 @@
     "procedure": [
       {
         "title": "Get to know each other",
-        "beforeAgreement": {
-          "title": "What to share before you agree",
-          "items": [
-            {
-              "label": "If you’re sharing a home:",
-              "body": "Confirm you have any permission you need to share the home. Explain what’s private or shared, who else lives there, the full cost and any deposit, and any house rules that affect the arrangement."
-            },
-            {
-              "label": "If you’re looking for a home:",
-              "body": "Confirm who will live there and for which dates. Mention anything you need to agree on in advance, such as bringing a pet, having visitors or arriving late."
-            },
-            {
-              "label": "Both:",
-              "body": "Share these details privately and put what you agree in writing. If you’re swapping homes, go through both lists for each home."
-            }
-          ]
-        }
+        "body": "Here’s what to share before you agree.",
+        "groups": [
+          {
+            "title": "If you’re sharing a home",
+            "points": [
+              "Confirm you have any permission you need to share the home.",
+              "Explain what’s private or shared and who else lives there.",
+              "Give the full cost and any deposit.",
+              "Mention any house rules that affect the arrangement."
+            ]
+          },
+          {
+            "title": "If you’re looking for a home",
+            "points": [
+              "Confirm who will live there and for which dates.",
+              "Mention anything you need to agree on in advance, such as bringing a pet, having visitors or arriving late."
+            ]
+          },
+          {
+            "title": "Both of you",
+            "points": [
+              "Share these details privately.",
+              "Put what you agree in writing.",
+              "If you’re swapping homes, go through both lists for each home."
+            ]
+          }
+        ]
+      },
+      {
+        "id": "safe-home-viewing",
+        "title": "Arrange a viewing",
+        "body": "This goes for both of you, whether you’re hosting or visiting.",
+        "points": [
+          "Agree a time in daylight if possible.",
+          "Tell someone you trust where you’ll be.",
+          "You can ask someone to come with you.",
+          "If you feel uncomfortable, end the viewing."
+        ]
       },
       {
         "title": "Agree in writing before paying",
-        "body": "Agree the terms and payment directly with each other. Sign the agreement before paying. You both keep a copy with names, the address, dates, each cost, payment dates, deposit terms, cancellation arrangements and a contact for urgent issues. For a swap, record both homes, dates, key arrangements and any money exchanged."
+        "points": [
+          "Agree the terms and payment directly with each other.",
+          "Sign the agreement before paying. You both keep a copy.",
+          "Include names, the address, dates and a contact for urgent issues.",
+          "Include each cost, payment dates, deposit terms and cancellation arrangements.",
+          "For a swap, record both homes, dates, key arrangements and any money exchanged."
+        ]
       },
       {
         "title": "Walk through the home together",
-        "body": "Note the condition, existing marks, missing items, any relevant meter readings and the keys handed over. If you both agree, take dated photos of the home and share them privately. Confirm any payment you’ve received."
+        "points": [
+          "Note the condition, existing marks and missing items.",
+          "Note any relevant meter readings and the keys handed over.",
+          "If you both agree, take dated photos of the home and share them privately.",
+          "Confirm any payment you’ve received."
+        ]
       },
       {
         "title": "If something goes wrong",
-        "body": "In an emergency, get to safety first and call the local emergency services. For anything else, tell the other person promptly and document what happened. Where practical, check with the insurer before agreeing to repairs or a settlement."
+        "points": [
+          "In an emergency, get to safety first and call the local emergency services.",
+          "For anything else, tell the other person promptly and document what happened.",
+          "Where practical, check with the insurer before agreeing to repairs or a settlement."
+        ]
       },
       {
         "title": "Before you part ways",
-        "body": "Compare the home with the move-in record, return the keys and note anything you disagree on. If you want to deduct something from the deposit, explain each item and show evidence. Return the undisputed rest once it can reasonably be released. Ordinary wear from agreed use is not damage."
+        "points": [
+          "Compare the home with the move-in record.",
+          "Return the keys and note anything you disagree on.",
+          "If you want to deduct something from the deposit, explain each item and show evidence.",
+          "Return the undisputed rest once it can reasonably be released.",
+          "Ordinary wear from agreed use is not damage."
+        ]
       }
     ],
     "deposits": [
       {
         "title": "Agree on the deposit",
-        "body": "Decide together whether you need a deposit. Write down the amount, what it covers, when it’s due, how it’s held and how you’ll handle its return and any deductions. For a swap, agree this separately for each home."
+        "points": [
+          "Decide together whether you need a deposit.",
+          "Write down the amount, what it covers and when it’s due.",
+          "Write down how it’s held and how you’ll handle its return and any deductions.",
+          "For a swap, agree this separately for each home."
+        ]
       },
       {
         "title": "If the home is in Germany",
-        "body": "A deposit is usually capped at three months’ rent without utilities, and tenants can pay it in three monthly instalments. The landlord must keep it separate from their own money."
+        "points": [
+          "A deposit is usually capped at three months’ rent without utilities.",
+          "Tenants can pay it in three monthly instalments.",
+          "The landlord must keep it separate from their own money."
+        ]
       },
       {
         "title": "Keep a record",
-        "body": "Check who you’re paying and use a traceable payment with a clear reference. Keep the receipt and the handover record. Agree when you’ll settle the deposit after move-out. Any deduction needs a reason and evidence. If you disagree, keep your records and get independent tenancy or consumer advice."
+        "points": [
+          "Check who you’re paying and use a traceable payment with a clear reference.",
+          "Keep the receipt and the handover record.",
+          "Agree when you’ll settle the deposit after move-out.",
+          "Any deduction needs a reason and evidence.",
+          "If you disagree, keep your records and get independent tenancy or consumer advice."
+        ]
       },
       {
         "title": "How deposits work on SimbaCasa",
@@ -195,15 +299,27 @@
     "insuranceDetails": [
       {
         "title": "Home, contents or landlord insurance",
-        "body": "Does this rental, sublet or swap affect your cover? Are you covered for accidental damage, theft and damage caused by the people staying? Do you need to tell the insurer in advance?"
+        "points": [
+          "Does this rental, sublet or swap affect your cover?",
+          "Are you covered for accidental damage, theft and damage caused by the people staying?",
+          "Do you need to tell the insurer in advance?"
+        ]
       },
       {
         "title": "Personal liability insurance",
-        "body": "Are you covered for damage to the home, damage to its furnishings and lost keys? Does that apply to your dates, the country and this type of rental or swap?"
+        "points": [
+          "Are you covered for damage to the home, damage to its furnishings and lost keys?",
+          "Does that apply to your dates, the country and this type of rental or swap?"
+        ]
       },
       {
         "title": "Questions for both insurers",
-        "body": "What isn’t covered? What are the limits and the excess you pay yourself? How quickly do you need to report a problem and what evidence do you need?"
+        "points": [
+          "What isn’t covered?",
+          "What are the limits and the excess you pay yourself?",
+          "How quickly do you need to report a problem?",
+          "What evidence do you need?"
+        ]
       }
     ],
     "legalSources": [
@@ -392,6 +508,11 @@
       {
         "title": "Lernt euch kennen",
         "body": "Klärt Berechtigung und notwendige Erlaubnis, Räume, Daten und Bewohner:innen. Beim Tausch geht ihr die Punkte für beide Wohnungen durch."
+      },
+      {
+        "id": "safe-home-viewing",
+        "title": "Bei der Besichtigung",
+        "body": "Ob du eine Besichtigung anbietest oder selbst zu einer gehst: Verabredet euch möglichst bei Tageslicht und sag einer vertrauten Person, wo du bist. Du kannst jemanden mitbringen. Wenn du dich unwohl fühlst, beende die Besichtigung."
       },
       {
         "title": "Haltet eure Vereinbarung vor der Zahlung schriftlich fest",

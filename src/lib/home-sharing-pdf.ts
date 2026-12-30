@@ -79,25 +79,32 @@ export function renderHomeSharingChecklist(language: GuideLanguage, role: Checkl
   const textX = margin + 13 + boxSize + 14;
   const textWidth = right - 13 - textX;
   let y = panelTop + 25;
-  for (const [index, { title, detail }] of guide.checklists[role].entries()) {
+  for (const [index, item] of guide.checklists[role].entries()) {
     if (index > 0) line(y, margin + 13, right - 13);
-    y += 13;
+    y += 8;
     const boxY = y + 2;
     doc.lineWidth(1.1).rect(margin + 13, boxY, boxSize, boxSize).fillAndStroke(done.includes(index) ? mint : cream, petrol);
     if (done.includes(index)) {
       doc.lineWidth(1.9).strokeColor(petrol)
         .moveTo(margin + 16.5, boxY + 7.8).lineTo(margin + 19.5, boxY + 11).lineTo(margin + 24.7, boxY + 4.3).stroke();
     }
-    font("display", 14.5, petrol).text(title, textX, y, { width: textWidth });
-    font("body", 10).text(detail, textX, doc.y + 3, { width: textWidth, lineGap: 2.2 });
-    y = doc.y + 11;
+    font("display", 14.5, petrol).text(item.title, textX, y, { width: textWidth });
+    if ("points" in item) {
+      doc.y += 2;
+      for (const point of item.points) {
+        const pointY = doc.y + 1.5;
+        doc.rect(textX, pointY + 4.5, 3.5, 3.5).fill(petrol);
+        font("body", 10).text(point, textX + 11, pointY, { width: textWidth - 11, lineGap: 1.2 });
+      }
+    } else font("body", 10).text(item.detail, textX, doc.y + 3, { width: textWidth, lineGap: 2.2 });
+    y = doc.y + 7;
   }
   outline(panelTop, y);
 
   font("body", 9.5, petrol);
   const noticeHeight = doc.heightOfString(guide.notice, { width: width - 26 }) + 20;
-  doc.rect(margin, y + 14, width, noticeHeight).fill(cream);
-  font("body", 9.5, petrol).text(guide.notice, margin + 13, y + 24, { width: width - 26 });
+  doc.rect(margin, y + 10, width, noticeHeight).fill(cream);
+  font("body", 9.5, petrol).text(guide.notice, margin + 13, y + 20, { width: width - 26 });
 
   return finish();
 }
