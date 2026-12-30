@@ -1642,3 +1642,35 @@ button.globeMarker:is(:hover, :active, :focus) {
 @keyframes down { from { translate: 0 -2px; } to { translate: 0 2px; } }
 /* Never shows below the globe before the page knows that it's on a phone. */
 @media (max-width: 979px) { .postcardWindow.besideGlobe { display: none; } }
+
+/* The whole card fits a phone's screen without scrolling. Each home is as tall as the
+   tallest one, and its photo takes whatever its own text leaves free. */
+@media (max-width: 979px) {
+  :global(dialog.member-window):has(.cityWindow) { max-height: none; }
+  :global(.member-window-interior):has(.cityWindow) { max-height: calc(var(--dialog-viewport-height, 100dvh) - 1.5rem); }
+  .cityWindow {
+    --photo: clamp(56px, calc(var(--dialog-viewport-height, 100dvh) - 575px - var(--narrow, 0px)), 170px);
+  }
+  .cityWindow > .postcardBody { padding-bottom: 8px; }
+
+  .cityWindow article[data-discovery-card="offer"]:not([data-illustrated-card]) { grid-template-rows: 1fr auto auto; }
+  .cityWindow [data-postcard-photo] { display: grid; align-self: stretch; }
+  .cityWindow [data-postcard-photo] > a { display: grid; }
+  .cityWindow article[data-discovery-card="offer"] [data-postcard-photo] :global(.aspect-\[4\/3\]) { position: relative; aspect-ratio: auto; min-height: var(--photo); }
+  .cityWindow [data-postcard-photo] div > :is(img, span) { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .cityWindow [data-illustrated-card] [data-postcard-media] > div { width: 100%; max-height: calc(var(--photo) + 40px); }
+
+  /* Costs are explained on the post itself, and further dates stand beside the first ones. */
+  .cityWindow [data-card-slot="price"] + p { display: none; }
+  .cityWindow article[data-discovery-card="offer"] [data-card-slot="dates"] span > span:last-child:not(:first-child) { display: inline; }
+  .cityWindow article[data-discovery-card="offer"] [data-card-slot="dates"] span > span:last-child:not(:first-child)::before { content: " · "; }
+
+  .cityWindow article:has([data-postcard-tools]) [data-postcard-host] [data-sticker-size="compact"] { width: 3.75rem; }
+  .cityWindow article[data-discovery-card="offer"] [data-postcard-tools] { min-height: 60px; }
+}
+@media (max-width: 359px) { .cityWindow { --narrow: 20px; } }
+/* On small phones the street makes room for the photo. */
+@media (max-width: 979px) and (max-height: 659px) {
+  .cityWindow { --photo: clamp(56px, calc(var(--dialog-viewport-height, 100dvh) - 488px - var(--narrow, 0px)), 170px); }
+  .cityWindow:has([data-discovery-card]) > .postcardBody > .cityArtworkFrame { display: none; }
+}
