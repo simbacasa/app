@@ -1,6 +1,6 @@
 "use client";
 
-import { lazy, Suspense, useCallback, useEffect, useMemo, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import Link from "next/link";
 import { AllPlacesLink } from "@/components/explore/all-places-link";
@@ -19,6 +19,7 @@ import { PlaceInput, placeToParams } from "@/components/place-input";
 import { DropdownOptions } from "@/components/retro-dropdown";
 import { WindowTitleBar } from "@/components/v6/window-title-bar";
 import { RetroDialog } from "@/components/v6/retro-dialog";
+import { followLink } from "@/lib/window-history";
 import { cities as fixtureCities, sampleActivity, type Activity } from "./fixtures";
 import { drawGlobe, globeSize, projectVisibleDestination, type View, type GlobePalette } from "./projection";
 import { IllustratedCard } from "./illustrated-card";
@@ -581,6 +582,7 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
       );
     }
     windowOrigin.current = point;
+    returned.current = null;
     if (inWindow) { setOpening(false); return Boolean(point); }
     pendingOpening.current = { point, stageLeft: stage.current?.getBoundingClientRect().left, switching: panelOpen, interrupted, scroll };
     setOpeningRequest(request => request + 1);
@@ -651,25 +653,34 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
     window.addEventListener(TURN_TO_BERLIN, visit);
     return () => window.removeEventListener(TURN_TO_BERLIN, visit);
   }, []);
-  /** On phones a visitor's city opens in a window over the globe, so the page and the walk below stay where they are. */
+  /** On phones a city opens in a window over the globe, so the page and the walk below stay where they are. */
   const [inWindow, setInWindow] = useState(false);
+  const returned = useRef<CityWindowPlace | null>(null);
   const reopened = useRef(Boolean(initialCity && !automatic));
   useEffect(() => {
     const phone = matchMedia("(max-width: 979px)");
-    const possible = () => phone.matches && Boolean(live?.restricted) && !de && Boolean(document.getElementById("principles"));
+    const possible = () => phone.matches && Boolean(live);
     const update = () => setInWindow(possible());
     update();
-    // The address still names the city after a reload. The page starts without a window then.
+    // The address still names the city after a reload. The window only opens by itself for someone who comes back from one of its links.
     if (reopened.current && possible()) {
-      setPlace(null);
-      setDestinationPaused(false);
-      updateListings(null);
+      if (leftOpen?.address === location.pathname + location.search) {
+        returned.current = leftOpen;
+        pageScrollRegion().scrollTop = leftOpen.page;
+        setTab(leftOpen.tab);
+        setSlide(leftOpen.slide);
+      } else {
+        setPlace(null);
+        setDestinationPaused(false);
+        updateListings(null);
+      }
     }
+    leftOpen = null;
     reopened.current = false;
     phone.addEventListener("change", update);
     return () => phone.removeEventListener("change", update);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [live?.restricted, de]);
+  }, []);
   function comeAlong() {
     dismissCityPicker();
     // The window gives the page its scroll position back first.
@@ -799,6 +810,70 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
         paused={paused || live.sceneryPaused} season={live.postcardSeason} name={panoramaPlace.name} country={panoramaPlace.country} lat={panoramaPlace.lat} lng={panoramaPlace.lng} compact={!live.activity} quiet={!live.restricted && Boolean(cards && !cards.home.length && !cards.search.length)} submittedAt={live.activity?.submittedAt} lighting={live.postcardLighting} quietArtwork={live.quietArtwork} />
     </Suspense>
   );
+
+  const cityContent = place && <>
+    {cityPanorama && (live?.restricted ? (
+      <div className={styles.cityArtworkFrame}>{cityPanorama}</div>
+    ) : (
+      <Link href={`/explore?${cityLink}`} prefetch={false}
+        className={`${styles.cityArtworkFrame} ${styles.cityArtworkLink}`}
+        aria-label={de ? `${place.name} entdecken` : `Explore ${place.name}`}>
+        {cityPanorama}
+      </Link>
+    ))}
+    {live?.restricted ? (
+      <CommunityAccess de={de} activity={live.activity} onComeAlong={inWindow && !de && document.getElementById("principles") ? comeAlong : undefined} />
+    ) : <>
+      <div role="group" aria-label={de ? "Beiträge entdecken" : "Discovery categories"} className={styles.postcardTabs}>
+        {(["home", "search"] as const).map(kind => <button key={kind} type="button"
+          className={`btn ${activeTab === kind ? "btn-primary" : "btn-secondary"}`} aria-pressed={activeTab === kind} data-post-accent={activeTab === kind ? kind === "home" ? "offer" : "search" : undefined}
+          onClick={() => { setTab(kind); setSlide(0); }}>{cityTabLabels[kind]}</button>)}
+      </div>
+      {surroundingScope && <div role="group" aria-label={de ? "Gebiet auswählen" : "Destination scope"} className={styles.destinationFilter}>
+        {([{ value: "", label: de ? "Alle" : "All" }, { value: "city", label: place.name }, { value: "surroundings", label: de ? "Umgebung" : "Surroundings" }]).map(scope =>
+          <button key={scope.value} type="button" aria-pressed={(live?.area ?? "") === scope.value}
+            className="font-retro" onClick={() => {
+              setSlide(0);
+              updateListings(place, scope.value || undefined);
+            }}>{scope.label}</button>)}
+      </div>}
+      <div className={styles.listingSlot}
+        data-postings={hasPostings || undefined} aria-busy={Boolean(live && !loaded)}>
+      {postcards.length ? (
+        <div className={styles.postcardCard} data-mobile-vertical={live?.mobileVerticalOffers || undefined} aria-live="polite">
+          {categories.flatMap(({ kind, postcards: categoryCards }) => categoryCards.map((card, index) => {
+            const activeCategory = kind === activeTab;
+            const visible = activeCategory && index === visibleSlide;
+            return <div key={`${kind}-${index}`} className={styles.postcardSlide}
+              data-inactive-category={!activeCategory || undefined} inert={!visible} aria-hidden={!visible || undefined}>
+              {card}
+            </div>;
+          }))}
+        </div>
+      ) : live && !loaded ? <span className="sr-only" role="status">{de ? "Beiträge werden geladen …" : "Loading listings…"}</span>
+      : !cards ? <p role="status">{de ? "Beiträge sind gerade nicht verfügbar." : "Listings are temporarily unavailable."}</p>
+      : null}
+      {cards && genuineCards.length === 0 && <EmptyListingCategory de={de} city={listingScopeTitle} tab={activeTab}
+        prefill={publishParams.toString()}
+        preview={live?.reviewOnly} />}
+
+      {genuineCards.length > 0 && (
+        <div className={styles.postcardFooter}>
+          {postcards.length > 1 && <div className={styles.postcardArrows}>
+            <button type="button" aria-label={de ? "Vorheriger Beitrag" : "Previous listing"}
+              disabled={slide === 0} onClick={() => setSlide(slide - 1)}><span aria-hidden="true">‹</span></button>
+            <button type="button" aria-label={de ? "Nächster Beitrag" : "Next listing"}
+              disabled={slide >= postcards.length - 1} onClick={() => setSlide(slide + 1)}><span aria-hidden="true">›</span></button>
+          </div>}
+          {!live?.restricted && <div className={styles.contextLinks}>
+            <span className={`v6-link font-retro ${styles.contextLink}`} aria-hidden="true">{marketplaceLabel(activeTab === "home" ? "search" : "home")}</span>
+            <Link className={`v6-link font-retro ${styles.contextLink}`} href={`/explore?${cityLink}`}>{marketplaceLabel(activeTab)}</Link>
+          </div>}
+        </div>
+      )}
+      </div>
+    </>}
+  </>;
 
   return <section className={`${styles.shell} ${live ? styles.integrated : ""} ${discovery ? styles.refined : ""}`} aria-labelledby="noticeglobe-heading" lang={de ? "de" : "en"}>
     {!discovery && <div className={styles.header}>
@@ -970,77 +1045,18 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
         {discovery && !live?.restricted && <NoticeGlobeMarketplace de={de} />}
       </section>
 
-      {panelOpen && place && inWindow && <CityWindow title={`${destinationTitle}, ${countryName(place.country)}`} from={windowOrigin.current} still={reduced} onClose={dismissCityPicker}>
-        {cityPanorama && <div className={styles.cityArtworkFrame}>{cityPanorama}</div>}
-        <CommunityAccess de={de} activity={live?.activity} onComeAlong={comeAlong} />
+      {panelOpen && place && inWindow && <CityWindow title={`${destinationTitle}, ${countryName(place.country)}`} from={windowOrigin.current}
+        still={reduced || Boolean(returned.current)} scroll={returned.current?.scroll} de={de} onClose={dismissCityPicker}
+        onLeave={scroll => { leftOpen = { address: location.pathname + location.search, tab, slide, scroll, page: pageScrollRegion().scrollTop }; }}>
+        <div className={styles.postcardBody} data-compact-scene={live && !live.activity ? "true" : undefined}>{cityContent}</div>
       </CityWindow>}
       {panelOpen && place && !inWindow && <section id="globe-discovery-panel" ref={cityPicker} tabIndex={-1}
-        className={`${styles.postcardWindow} ${live?.restricted && !de ? styles.besideGlobe : ""}`} data-transitioning={opening || closing || undefined} aria-labelledby="globe-postcard-title"
+        className={`${styles.postcardWindow} ${live ? styles.besideGlobe : ""}`} data-transitioning={opening || closing || undefined} aria-labelledby="globe-postcard-title"
         onKeyDown={e => { if (e.key === "Escape") { e.preventDefault(); dismissCityPicker(); } }}>
         <WindowTitleBar label={<h3 id="globe-postcard-title" className="font-retro">{place.label.split(",").length > 2 ? place.label : `${destinationTitle}, ${countryName(place.country)}`}</h3>}
           action={<button type="button" className="btn btn-secondary" aria-label={de ? "Fenster schließen" : "Close discovery"} onClick={dismissCityPicker}>×</button>} />
         <div className={styles.postcardBody} data-compact-scene={live && !live.activity ? "true" : undefined}>
-          {cityPanorama && (live?.restricted ? (
-            <div className={styles.cityArtworkFrame}>{cityPanorama}</div>
-          ) : (
-            <Link href={`/explore?${cityLink}`} prefetch={false}
-              className={`${styles.cityArtworkFrame} ${styles.cityArtworkLink}`}
-              aria-label={de ? `${place.name} entdecken` : `Explore ${place.name}`}>
-              {cityPanorama}
-            </Link>
-          ))}
-          {live?.restricted ? (
-            <CommunityAccess de={de} activity={live.activity} />
-          ) : <>
-            <div role="group" aria-label={de ? "Beiträge entdecken" : "Discovery categories"} className={styles.postcardTabs}>
-              {(["home", "search"] as const).map(kind => <button key={kind} type="button"
-                className={`btn ${activeTab === kind ? "btn-primary" : "btn-secondary"}`} aria-pressed={activeTab === kind} data-post-accent={activeTab === kind ? kind === "home" ? "offer" : "search" : undefined}
-                onClick={() => { setTab(kind); setSlide(0); }}>{cityTabLabels[kind]}</button>)}
-            </div>
-            {surroundingScope && <div role="group" aria-label={de ? "Gebiet auswählen" : "Destination scope"} className={styles.destinationFilter}>
-              {([{ value: "", label: de ? "Alle" : "All" }, { value: "city", label: place.name }, { value: "surroundings", label: de ? "Umgebung" : "Surroundings" }]).map(scope =>
-                <button key={scope.value} type="button" aria-pressed={(live?.area ?? "") === scope.value}
-                  className="font-retro" onClick={() => {
-                    setSlide(0);
-                    updateListings(place, scope.value || undefined);
-                  }}>{scope.label}</button>)}
-            </div>}
-            <div className={styles.listingSlot}
-              data-postings={hasPostings || undefined} aria-busy={Boolean(live && !loaded)}>
-            {postcards.length ? (
-              <div className={styles.postcardCard} data-mobile-vertical={live?.mobileVerticalOffers || undefined} aria-live="polite">
-                {categories.flatMap(({ kind, postcards: categoryCards }) => categoryCards.map((card, index) => {
-                  const activeCategory = kind === activeTab;
-                  const visible = activeCategory && index === visibleSlide;
-                  return <div key={`${kind}-${index}`} className={styles.postcardSlide}
-                    data-inactive-category={!activeCategory || undefined} inert={!visible} aria-hidden={!visible || undefined}>
-                    {card}
-                  </div>;
-                }))}
-              </div>
-            ) : live && !loaded ? <span className="sr-only" role="status">{de ? "Beiträge werden geladen …" : "Loading listings…"}</span>
-            : !cards ? <p role="status">{de ? "Beiträge sind gerade nicht verfügbar." : "Listings are temporarily unavailable."}</p>
-            : null}
-            {cards && genuineCards.length === 0 && <EmptyListingCategory de={de} city={listingScopeTitle} tab={activeTab}
-              prefill={publishParams.toString()}
-              preview={live?.reviewOnly} />}
-
-            {genuineCards.length > 0 && (
-              <div className={styles.postcardFooter}>
-                {postcards.length > 1 && <div className={styles.postcardArrows}>
-                  <button type="button" aria-label={de ? "Vorheriger Beitrag" : "Previous listing"}
-                    disabled={slide === 0} onClick={() => setSlide(slide - 1)}><span aria-hidden="true">‹</span></button>
-                  <button type="button" aria-label={de ? "Nächster Beitrag" : "Next listing"}
-                    disabled={slide >= postcards.length - 1} onClick={() => setSlide(slide + 1)}><span aria-hidden="true">›</span></button>
-                </div>}
-                {!live?.restricted && <div className={styles.contextLinks}>
-                  <span className={`v6-link font-retro ${styles.contextLink}`} aria-hidden="true">{marketplaceLabel(activeTab === "home" ? "search" : "home")}</span>
-                  <Link className={`v6-link font-retro ${styles.contextLink}`} href={`/explore?${cityLink}`}>{marketplaceLabel(activeTab)}</Link>
-                </div>}
-              </div>
-            )}
-            </div>
-          </>}
+          {cityContent}
         </div>
       </section>}
       </div>
@@ -1098,20 +1114,40 @@ function EmptyListingCategory({ de, city, tab, prefill, preview }: {
   </div>;
 }
 
-function CityWindow({ title, from, still, onClose, children }: {
-  title: string; from?: ScreenPoint; still: boolean; onClose: () => void; children: ReactNode;
+type CityWindowPlace = { address: string; tab: "home" | "search" | null; slide: number; scroll: number; page: number };
+/** The city window that someone left through one of its links. */
+let leftOpen: CityWindowPlace | null = null;
+
+function CityWindow({ title, from, still, scroll = 0, de, onClose, onLeave, children }: {
+  title: string; from?: ScreenPoint; still: boolean; scroll?: number; de: boolean; onClose: () => void; onLeave: (scroll: number) => void; children: ReactNode;
 }) {
   const content = useRef<HTMLDivElement>(null);
-  const start = useRef({ from, still });
+  const start = useRef({ from, still, scroll });
+  const following = useRef(false);
+  const body = () => content.current?.closest("[data-dialog-body]");
   useEffect(() => {
+    body()?.scrollTo({ top: start.current.scroll, behavior: "instant" });
     const dialog = content.current?.closest("dialog");
     if (!dialog || start.current.still) return;
     const animation = animatePostcard(dialog, { point: start.current.from });
     void animation.finished.then(() => animation.cancel()).catch(() => undefined);
     return () => animation.cancel();
   }, []);
-  return <RetroDialog title={title} lockScroll softBackdrop onClose={onClose} closeLabel="Close discovery" bodyClassName="p-0">
-    <div ref={content} data-city-window className={styles.cityWindow}>{children}</div>
+
+  function follow(event: ReactMouseEvent<HTMLElement>) {
+    const link = (event.target as Element).closest<HTMLAnchorElement>("a[href]");
+    if (!link || following.current || link.target || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    event.stopPropagation();
+    onLeave(body()?.scrollTop ?? 0);
+    followLink(() => {
+      following.current = true;
+      link.click();
+      following.current = false;
+    });
+  }
+  return <RetroDialog title={title} lockScroll softBackdrop onClose={onClose} closeLabel={de ? "Fenster schließen" : "Close discovery"} bodyClassName="p-0">
+    <div ref={content} data-city-window className={styles.cityWindow} onClickCapture={follow}>{children}</div>
   </RetroDialog>;
 }
 

@@ -7,14 +7,16 @@ import { IllustratedCard } from "./noticeglobe/illustrated-card";
 import { ApplicationScene } from "./v6/application-scene";
 
 /** Invented on purpose: only drawings, never a price, a date or a link. */
-const EXAMPLES = [
-  ["home", "Lisbon", "PT", "Home offer", "Two rooms, a balcony and plenty of plants."],
-  ["search", "Berlin", "DE", "Home seeker", "Looking for a room in Berlin."],
-] as const;
+const BERLIN = { name: "Berlin", country: "DE" };
 
 /** An imagined home and someone imagined who looks for one. */
-export const exampleCards = () => EXAMPLES.map(([category, name, country, kind, detail]) =>
-  <IllustratedCard key={name} place={{ name, country }} category={category} de={false} example={{ kind, detail }} />);
+export const exampleCards = () => [
+  <IllustratedCard key="home" place={BERLIN} category="home" de={false} example={{
+    kind: "Home offer", title: "Tall ceilings, big dreams", art: 19,
+    text: "An old Berlin flat with creaky floors and a balcony over the courtyard. Bring your slippers.",
+  }} />,
+  <IllustratedCard key="search" place={BERLIN} category="search" de={false} example={{ kind: "Home seeker", detail: "Looking for a room in Berlin." }} />,
+];
 
 /** What someone sees after opening an invite link: the invitation, the walk and the sign-in at the door. */
 export function InvitationLanding({ inviter, code = null, signIn, children }: { inviter: string | null; code?: string | null; signIn: ReactNode; children?: ReactNode }) {

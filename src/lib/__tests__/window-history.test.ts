@@ -121,6 +121,21 @@ it("skips the entry left behind by a link inside a window", async () => {
   expect(pageSteps).toEqual(["/profile"]);
 });
 
+it("keeps a window's address for someone who follows a link in it and comes back", async () => {
+  const { history, show, followLink, pageSteps, paths } = await start("/explore", "/");
+  const { opened } = show();
+  history.replaceState({ city: "Berlin" }, "", "/?globeCity=Berlin");
+  followLink(() => history.pushState({}, "", "/listing/1"));
+  await settle();
+  opened.remove();
+  await settle();
+  expect(paths()).toEqual(["/explore", "/", "/listing/1"]);
+  history.back();
+  await settle();
+  expect(pageSteps).toEqual(["/"]);
+  expect(history.state).toEqual({ city: "Berlin" });
+});
+
 it("lets a window that is a page close without its own entry, until there is something to lose", async () => {
   const { history, show, leaveWindow, pageSteps, paths } = await start("/my-posts", "/listing/1/edit");
   const { opened, close } = show({ page: true });

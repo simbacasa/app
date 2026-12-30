@@ -47,9 +47,14 @@ function characterSticker(art: string): StickerPreferences {
   return { colour: characterColours[(number - 1 + characterColours.length) % characterColours.length], pattern: "plain" };
 }
 
-/** `example` is the version on the invite page: pinned, with a tab on top and one more detail instead of the daydream line. */
-export function IllustratedCard({ place, category, de, example }: { place: Place; category: Category; de: boolean; example?: { kind: string; detail: string } }) {
-  const { title, caption, art, from, host } = illustratedScene(place, category, de);
+type Example = { kind: string } & ({ detail: string } | { title: string; text: string; art: number });
+
+/** `example` is the version in the walk: pinned, with a tab on top and its own words instead of the daydream line. */
+export function IllustratedCard({ place, category, de, example }: { place: Place; category: Category; de: boolean; example?: Example }) {
+  const scene = illustratedScene(place, category, de);
+  const { from, host } = scene;
+  const { title, art } = example && "title" in example ? example : scene;
+  const text = !example ? scene.caption : "text" in example ? example.text : `${example.detail} ${scene.caption}`;
   const home = category === "home";
   const alt = de ? "Fiktiver Innenraum als Bleistiftillustration" : "Graphite illustration of a fictional home";
   return <article data-discovery-card={home ? "offer" : "search"} data-illustrated-card
@@ -66,7 +71,7 @@ export function IllustratedCard({ place, category, de, example }: { place: Place
       <div className="pt-2">
         {home && <h4 className="public-card-title text-petrol-deep">{title}</h4>}
         {from && <h4 className="public-card-title text-petrol-deep">{de ? `Aus ${from}` : `From ${from}`}</h4>}
-        <p className="mt-1 text-sm text-ink-muted">{example ? `${example.detail} ${caption}` : caption}</p>
+        <p className="mt-1 text-sm text-ink-muted">{text}</p>
         {!example && <p className="mt-1 text-sm italic text-petrol">{de ? "Ein kleiner Tagtraum." : "A little daydream."}</p>}
       </div>
       {home && <div data-postcard-meta className="flex items-center">

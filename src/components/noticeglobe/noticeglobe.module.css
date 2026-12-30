@@ -1590,9 +1590,9 @@ button.globeMarker:is(:hover, :active, :focus) {
 /* For visitors, who may not know that they can play with it. */
 .hint { margin: 0.25rem 0 0.375rem; text-align: center; font-family: var(--font-retro); font-size: 1.125rem; color: var(--color-petrol); }
 
-/* A visitor's city in a window over the globe, on phones. */
-.cityWindow { display: grid; min-width: 0; padding: 8px 10px 16px; background: var(--member-cream, #f5ecdd); }
-.cityWindow > .cityArtworkFrame { width: 100%; margin: 0 0 8px; }
+/* A city in a window over the globe, on phones. */
+.cityWindow { min-width: 0; background: var(--member-cream, #f5ecdd); }
+.cityWindow > .postcardBody { padding-bottom: 16px; }
 .cityWindow :global(a.btn-primary) { text-decoration: none; }
 .windowActions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; }
 /* The same arrow as on the invitation's button. */
@@ -1601,4 +1601,4 @@ button.globeMarker:is(:hover, :active, :focus) {
 }
 @keyframes down { from { translate: 0 -2px; } to { translate: 0 2px; } }
 /* Never shows below the globe before the page knows that it's on a phone. */
-@media (max-width: 979px) { :global(.landing-page:has(#principles)) .besideGlobe { display: none; } }
+@media (max-width: 979px) { .postcardWindow.besideGlobe { display: none; } }

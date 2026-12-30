@@ -116,6 +116,21 @@ export function leaveWindow(navigate: () => void) {
   });
 }
 
+/** For a link inside a window that opens again when someone comes back: the page's own entry takes over the current address. */
+export function followLink(navigate: () => void) {
+  whenStill(() => {
+    if (entry !== "here") { navigate(); return; }
+    const { href } = location;
+    const state = unmark(window.history.state);
+    step("back");
+    entry = "none";
+    whenStill(() => {
+      window.history.replaceState(state, "", href);
+      navigate();
+    });
+  });
+}
+
 function onPop(event: PopStateEvent) {
   if (waiting) {
     event.stopImmediatePropagation();
