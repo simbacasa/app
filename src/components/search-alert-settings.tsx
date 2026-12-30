@@ -182,7 +182,7 @@ export function ManageSearchAlerts({ id, search, resting = false, options: initi
   const turnOff = on && <button type="button" className="btn btn-secondary" disabled={saving} onClick={() => void save(off)}>Turn off alerts</button>;
 
   return <div id={fieldsId} className="scroll-mt-6">
-    <button type="button" className="v6-link inline-flex min-h-11 items-center gap-1.5 text-left text-sm" aria-haspopup="dialog" onClick={start}>
+    <button type="button" className="v6-link inline-flex min-h-11 items-center gap-1.5 text-left !font-retro text-lg" aria-haspopup="dialog" onClick={start}>
       <PixelIcon name="bell" size={16} className="shrink-0" />
       <span><span className="sr-only">Search </span>Alerts: <span role="status">{state}</span></span>
     </button>

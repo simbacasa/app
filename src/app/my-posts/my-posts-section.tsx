@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { PublishingQuickStart } from "@/components/publishing-quick-start";
-import { QuietRow } from "@/components/quiet-row";
+import { NextStep, nextStepTile } from "@/components/next-step-tile";
 
 const sections = {
   offer: {
@@ -39,10 +39,10 @@ export function MyPostsSection({ kind, populated, children }: {
   );
 }
 
-/** For someone who only shares homes or only looks for one: the other kind takes one line. */
-export function OtherKindRow({ kind }: { kind: PostKind }) {
+/** For someone who only shares homes or only looks for one: the other kind is one tile. */
+export function OtherKindTile({ kind }: { kind: PostKind }) {
   const copy = sections[kind];
-  return <QuietRow question={copy.question}>
-    <PublishingQuickStart kind={kind} className="v6-link min-h-11 !font-sans !text-sm">{copy.action}</PublishingQuickStart>
-  </QuietRow>;
+  return <PublishingQuickStart kind={kind} className={nextStepTile}>
+    <NextStep picture={kind} label={copy.action} question={copy.question} />
+  </PublishingQuickStart>;
 }

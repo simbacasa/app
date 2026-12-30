@@ -36,9 +36,9 @@ import { formatRequestedPeriods } from "@/lib/request-periods";
 import { MyPostsBack } from "@/components/my-posts-back";
 import { myPostsOrigin, withMyPostsOrigin } from "@/lib/my-posts-navigation";
 import { homeTypeCopy } from "@/lib/home-type-copy";
-import { MyPostsSection, OtherKindRow } from "./my-posts-section";
+import { MyPostsSection, OtherKindTile } from "./my-posts-section";
 import { MyPostsAnimation } from "./my-posts-animation";
-import { QuietRow } from "@/components/quiet-row";
+import { NextStep, nextStepTile } from "@/components/next-step-tile";
 import { RecordOwnStay } from "@/components/record-own-stay";
 import { PageLink as Link } from "@/components/v6/page-navigation-loading";
 import { redirect } from "next/navigation";
@@ -117,6 +117,13 @@ export default async function MyPostsPage({ searchParams }: { searchParams: Prom
   const hasStays = arrangements.some(arrangement => arrangement.cancelled !== arrangement.periods);
   // One scene for the page. The ones that fit this member take turns, a new one each day.
   const scenes = [...(kinds.length ? kinds : ["offer", "search"] as const), ...(arrangements.length ? ["experience"] as const : [])];
+  const nextSteps = [
+    kinds.length === 1 && <OtherKindTile kind={kinds[0] === "offer" ? "search" : "offer"} />,
+    canAddStay && <RecordOwnStay />,
+    hasStays && <Link href="/safe-home-sharing#safe-home-handover" className={nextStepTile}>
+      <NextStep picture="handover" label="Handover guide" question="Moving in or out?" />
+    </Link>,
+  ].filter(Boolean);
   return (
     <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
       {from && <div className="mb-2"><MyPostsBack href={from} /></div>}
@@ -230,7 +237,9 @@ export default async function MyPostsPage({ searchParams }: { searchParams: Prom
                   attention={Boolean(grace || status === "paused")} price={budget} dates={formatRequestedPeriods(r, language)}
                   details={[publicPlace(r.city, r.areas), homeTypeCopy[language].options[r.roomType], `${r.guests} ${r.guests === 1 ? "person" : "people"}`]}
                   extra={<>
-                    {live && <Link href={`/explore?${ownSearchQuery(r)}`} className="v6-link inline-flex min-h-11 items-center text-sm">See matching homes</Link>}
+                    {live && <Link href={`/explore?${ownSearchQuery(r)}`} className="v6-link inline-flex min-h-11 items-center gap-1.5 !font-retro text-lg">
+                      <Image src="/icons/navigation/explore.png" alt="" width={24} height={24} unoptimized className="size-6 object-contain [image-rendering:pixelated]" />Matching homes
+                    </Link>}
                     {(live || status === "paused" || r.matchNotificationTransport) && <ManageSearchAlerts id={r.id} options={alerts}
                       search={[r.city, formatRequestedPeriods(r, language)].filter(Boolean).join(" · ")}
                       resting={status !== "open"} startOpen={openAlerts === r.id}
@@ -246,13 +255,12 @@ export default async function MyPostsPage({ searchParams }: { searchParams: Prom
         </MyPostsSection>}
       </div>
       <MyPostExperiences arrangements={arrangements} locale={language} today={today} />
-      {(kinds.length === 1 || canAddStay || hasStays) && <ul className="mt-10 divide-y divide-line-strong border-y border-line-strong">
-        {kinds.length === 1 && <OtherKindRow kind={kinds[0] === "offer" ? "search" : "offer"} />}
-        {canAddStay && <RecordOwnStay />}
-        {hasStays && <QuietRow question="Moving in or out?">
-          <Link href="/safe-home-sharing#safe-home-handover" className="v6-link inline-flex min-h-11 items-center text-sm">Handover guide</Link>
-        </QuietRow>}
-      </ul>}
+      {nextSteps.length > 0 && <section aria-labelledby="next-steps" className="mt-10">
+        <h2 id="next-steps" className="v6-h2 mb-3 text-petrol">What’s next?</h2>
+        <ul className="grid auto-cols-fr grid-flow-col gap-2 sm:max-w-xl">
+          {nextSteps.map((step, index) => <li key={index} className="min-w-0">{step}</li>)}
+        </ul>
+      </section>}
     </div>
   );
 }

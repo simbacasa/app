@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { QuietRow } from "@/components/quiet-row";
+import { NextStep, nextStepTile } from "./next-step-tile";
 import { claimNote } from "@/lib/stay-claim-copy";
 import { KeysScene } from "./keys-scene";
 import { HomePicker, type Choice } from "./member-picker";
@@ -42,8 +42,10 @@ export function RecordOwnStay() {
     } catch { setError("That didn’t go through. Try again."); } finally { setBusy(false); }
   }
 
-  return <QuietRow question="Staying with a member?">
-    <button type="button" className="v6-link min-h-11 text-sm" onClick={() => setOpen(true)}>Add your stay</button>
+  return <>
+    <button type="button" className={nextStepTile} onClick={() => setOpen(true)}>
+      <NextStep picture="stay" label="Add your stay" question="Staying with a member?" />
+    </button>
     {open && <RetroDialog title="Your stay" onClose={leave} busy={busy} writing={!note} topAction lockScroll footer={<div className="btn-row">
       {note ? <button type="button" className="btn btn-primary" onClick={close}>Done</button> : <>
         <button type="button" className="btn btn-secondary" disabled={busy} onClick={leave}>Cancel</button>
@@ -65,5 +67,5 @@ export function RecordOwnStay() {
       </div>}>
       <p>What you’ve filled in hasn’t been sent to your host yet.</p>
     </RetroDialog>}
-  </QuietRow>;
+  </>;
 }
