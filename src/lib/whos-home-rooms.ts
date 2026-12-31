@@ -272,25 +272,34 @@ export const DAYS: (Room & { day: string })[] = [
     else { r(149, 17, 34, 7, "#a8ccc2"); r(150, 18, 32, 5, "#1e5553"); for (let i = 0; i < Math.floor(q * 8); i++) r(151 + i * 4, 19, 3, 3, GOLD); for (let i = 0; i < 1 + Math.floor(t * 2) % 4; i++) r(158 + i * 5, 28, 2, 2, "#a8ccc2"); }
     guest(c, art, t, 78);
   } },
-  { day: "Wednesday", title: "Something smells good.", draw(c, art, t, p) {
-    const r = brush(c);
+  { day: "Wednesday", title: "Too many cooks? Never.", draw(c, art, t, p) {
+    const r = brush(c), busy = p < 2 ? 1.6 : 1, chop = Math.floor(t * 5 * busy) % 2, stir = Math.sin(t * 3 * busy);
     c.drawImage(art.room, 0, 0);
-    // Shelf with cups and a row of pans.
-    r(112, 25, 52, 2, "#a5764f"); r(112, 27, 52, 1, "#83593b");
-    for (const [x, f] of [[116, "#c98a72"], [126, "#f3d996"], [136, "#7fa79a"]] as const) { r(x, 18, 6, 7, f); r(x + 6, 20, 2, 3, f); }
-    r(148, 14, 5, 11, "#e8d3b0"); r(149, 12, 3, 2, "#a5764f"); r(156, 17, 5, 8, "#8fae84");
-    // Stove.
-    r(116, 48, 40, 33, P); r(118, 50, 36, 29, "#e9dcc2"); r(118, 50, 36, 5, "#c9b591");
-    for (let i = 0; i < 4; i++) r(122 + i * 8, 52, 3, 2, P);
-    r(123, 60, 26, 15, P); r(125, 62, 22, 11, "#7a5338"); r(125, 69, 22, 4, "#c9803f"); r(127, 71, 18, 2, GOLD);
-    // Pot. The lid rattles, and jumps when tapped.
-    const lid = p < .9 ? Math.sin(Math.PI * p / .9) * 13 : Math.sin(t * 9) > .55 ? 1 : 0;
-    r(124, 36, 24, 12, P); r(126, 37, 20, 10, "#b8604a"); r(127, 38, 3, 8, "#d3826a"); r(121, 39, 3, 3, P); r(148, 39, 3, 3, P);
-    r(123, 34 - lid, 26, 3, P); r(125, 34 - lid, 22, 1, "#d3826a"); r(134, 31 - lid, 4, 3, P);
-    for (let i = 0; i < (p < 1.4 ? 7 : 4); i++) { const q = (t * .45 + i * .27) % 1; c.globalAlpha = .75 * (1 - q); r(127 + (i * 7) % 18 + Math.round(Math.sin(q * 7 + i) * 2), 31 - q * 27, 4 - (q > .6 ? 2 : 0), 3, CREAM); } c.globalAlpha = 1;
-    // The cook, a lion like everyone else.
-    drawResident(c, art, 160, FLOOR, "stand", false, t);
-    guest(c, art, t, 68);
+    // Shelf with cups and jars, and a row of ladles on hooks.
+    r(100, 22, 52, 2, "#a5764f"); r(100, 24, 52, 1, "#83593b");
+    for (const [x, f] of [[104, "#c98a72"], [114, "#f3d996"], [124, "#7fa79a"]] as const) { r(x, 15, 6, 7, f); r(x + 6, 17, 2, 3, f); }
+    r(136, 11, 5, 11, "#e8d3b0"); r(137, 9, 3, 2, "#a5764f"); r(144, 14, 5, 8, "#8fae84");
+    r(164, 16, 34, 2, P); for (const [x, h] of [[168, 9], [178, 7], [188, 10]] as const) { r(x, 18, 1, h, P); r(x - 2, 18 + h, 5, 4, "#c98a72"); }
+    // Three cooks behind the counter: one chops, one stirs, one flips pancakes.
+    const apron = (colour: string, band: string): Garment[] => [[8, 13, 7, 8, colour], [8, 13, 7, 1, band], [11, 10, 1, 3, colour]];
+    dancer(c, art, 72, 76, true, 0, false, false, false, apron("#c9705f", CREAM));
+    dancer(c, art, 151, 76, false, stir > 0 ? 1 : 0, true, false, false, apron("#5e8a86", GOLD));
+    const flight = (t * .55 * busy) % 1, high = flight < .6 ? Math.sin(flight / .6 * Math.PI) * (p < 2 ? 34 : 22) : 0;
+    dancer(c, art, 186, 76, false, flight > .92 ? 1 : 0, false, false, false, [[6, -4, 9, 4, CREAM], [5, -3, 11, 2, CREAM], [7, 0, 7, 3, CREAM], [7, 2, 7, 1, "#d9c9a5"], [9, -3, 1, 4, "#e5d9bd"], [12, -3, 1, 4, "#e5d9bd"]]);
+    // Pan and pancake.
+    r(176, 63, 14, 2, "#22292e"); r(178, 65, 10, 1, "#22292e");
+    r(178, 61 - high, 10, 2, "#e8b45a"); r(179, 60 - high, 8, 1, "#f7dc94");
+    // The counter.
+    r(82, 67, 130, 19, P); r(80, 66, 134, 3, "#a5764f"); r(80, 69, 134, 1, "#83593b"); r(84, 70, 126, 14, "#e9dcc2");
+    for (const x of [114, 145, 176]) r(x, 70, 1, 14, "#c9b591"); for (const x of [98, 129, 160, 190]) r(x - 3, 73, 7, 2, P);
+    // Chopping board, carrots and a knife.
+    r(104, 64, 19, 2, "#d8b077"); r(117, 62, 5, 2, "#e8893c"); r(122, 61, 2, 2, "#6e9668"); r(106, 63, 2, 1, "#e8893c"); r(109, 63, 2, 1, "#e8893c");
+    r(109, 60 + chop, 3, 2, "#5f3f2c"); r(112, 60 + chop, 5, 3, "#c4cfd6");
+    // The big pot, with a spoon that goes round.
+    r(130, 54, 20, 12, P); r(132, 56, 16, 8, "#b8604a"); r(133, 57, 2, 6, "#d3826a"); r(127, 57, 3, 3, P); r(150, 57, 3, 3, P); r(129, 53, 22, 2, P); r(131, 53, 18, 1, "#f0c078");
+    for (let i = 0; i < 8; i++) r(141 + stir * 4 + i * .9, 52 - i, 2, 1, "#a5764f");
+    for (let i = 0; i < (p < 2 ? 7 : 4); i++) { const q = (t * .45 + i * .27) % 1; c.globalAlpha = .75 * (1 - q); r(131 + (i * 7) % 15 + Math.round(Math.sin(q * 7 + i) * 2), 43 - q * 27, 4 - (q > .6 ? 2 : 0), 3, CREAM); } c.globalAlpha = 1;
+    guest(c, art, t, 44, 87);
   } },
   { day: "Thursday", title: "Just moved in.", draw(c, art, t, p) {
     const r = brush(c), up = p < 2.4 ? Math.min(7, p * 24) : Math.sin(t * .9) > .75 ? 3 : 0;
