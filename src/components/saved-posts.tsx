@@ -142,7 +142,7 @@ export function SavedCount() {
 
 /** The list itself. A post that comes off it goes at once, so nobody has to reload. */
 export function SavedList({ sections, empty }: {
-  sections: { id: string; title: string; posts: { post: string; card: ReactNode }[] }[]; empty: ReactNode;
+  sections: { id: string; title: string; none: string; posts: { post: string; card: ReactNode }[] }[]; empty: ReactNode;
 }) {
   const router = useRouter();
   const params = useSearchParams();
@@ -150,8 +150,7 @@ export function SavedList({ sections, empty }: {
   useChanges();
   const loaded = new Set(sections.flatMap(({ posts }) => posts.map(({ post }) => post)));
   const missing = [...changes].filter(([post, saved]) => saved && !loaded.has(post)).map(([post]) => post).join();
-  const shown = sections.map(({ posts, ...section }) => ({ ...section, posts: posts.filter(({ post }) => isSaved(post, true)) }))
-    .filter(({ posts }) => posts.length > 0);
+  const shown = sections.map(({ posts, ...section }) => ({ ...section, posts: posts.filter(({ post }) => isSaved(post, true)) }));
   const count = shown.reduce((sum, { posts }) => sum + posts.length, 0);
   const previous = useRef(count);
 
@@ -164,8 +163,8 @@ export function SavedList({ sections, empty }: {
   }, [count]);
 
   // Coming from Home Seekers, the saved home seekers are up first. The address keeps the choice for the way back from a post.
-  const wanted = params.get("list") ?? params.get("from");
-  const open = shown.find(({ id }) => id === wanted) ?? shown[0];
+  const filled = shown.filter(({ posts }) => posts.length > 0);
+  const open = shown.find(({ id }) => id === params.get("list")) ?? filled.find(({ id }) => id === params.get("from")) ?? filled[0];
   const choose = (id: string) => {
     const next = new URLSearchParams(params);
     next.set("list", id);
@@ -173,15 +172,16 @@ export function SavedList({ sections, empty }: {
   };
 
   return <div ref={list} tabIndex={-1} className="outline-none">
-    {!open ? empty : <>
+    {!open || count === 0 ? empty : <>
       <p className="mt-3 text-sm text-ink-muted">Only you can see this list.</p>
-      {shown.length > 1 && <div role="group" aria-label="What you saved" className={styles.kinds}>
+      <div role="group" aria-label="What you saved" className={styles.kinds}>
         {shown.map(({ id, title, posts }) => <button key={id} type="button" aria-pressed={id === open.id} onClick={() => choose(id)}>
           {title} {posts.length}
         </button>)}
-      </div>}
+      </div>
       <section key={open.id} className="mt-3">
-        <h2 className={shown.length > 1 ? "sr-only" : "v6-h2 text-petrol"}>{open.title}</h2>
+        <h2 className="sr-only">{open.title}</h2>
+        {open.posts.length === 0 && <p className="mt-4">{open.none}</p>}
         <div className="mt-2 grid gap-4 pt-1 md:grid-cols-3 md:gap-x-6 md:gap-y-6">
           {open.posts.map(({ post, card }) => <div key={post} className="flex min-w-0 flex-col">{card}</div>)}
         </div>

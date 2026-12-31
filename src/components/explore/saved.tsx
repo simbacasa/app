@@ -38,8 +38,8 @@ export async function SavedOnExplore({ viewer, raw }: { viewer: User; raw: Recor
       : <PersonRow request={post.search.request} member={post.search.member} viewer={viewer} locale={locale} previewOnly={away} match={away && awayNote(post.key)} />;
     return away ? <div className={styles.away}>{content}</div> : content;
   }
-  const section = (id: "homes" | "people", title: string, kind: "offer" | "search") =>
-    ({ id, title, posts: posts.filter(post => post.kind === kind).map(post => ({ post: post.key, card: card(post) })) });
+  const section = (id: "homes" | "people", title: string, kind: "offer" | "search", none: string) =>
+    ({ id, title, none, posts: posts.filter(post => post.kind === kind).map(post => ({ post: post.key, card: card(post) })) });
 
   const other = (tab: "homes" | "people") => {
     const { from, list: _list, ...kept } = raw;
@@ -58,7 +58,10 @@ export async function SavedOnExplore({ viewer, raw }: { viewer: User; raw: Recor
             <ExploreTabs current="saved" de={locale === "de"} hrefs={{ homes: other("homes"), people: other("people"), saved: savedPostsHref }} />
           </div>
           <ExploreResults locale={locale}>
-            <SavedList sections={[section("homes", "Homes", "offer"), section("people", "Home Seekers", "search")]} empty={<NothingSaved />} />
+            <SavedList sections={[
+              section("homes", "Homes", "offer", "No homes saved yet. Tap the floppy disk on one you like."),
+              section("people", "Home Seekers", "search", "No home seekers saved yet. Open a post you like and tap the floppy disk there."),
+            ]} empty={<NothingSaved />} />
           </ExploreResults>
         </div>
         <WhosHome />
