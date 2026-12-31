@@ -34,7 +34,14 @@ export type StoryMoment = {
   visitor?: boolean;
   /** Seconds since an invited guest's lion reached its first place. */
   hello?: number;
+  /** At the end of the About page: seconds since the lion with the key set off for the house, where another one waits. */
+  homecoming?: number;
 };
+
+/** The key is handed over, the windows are lit and both lions sit. */
+export const HOMECOMING_DONE = 5;
+/** From then on one lion or the other flicks its tail now and then. */
+const FLICK_EVERY = 5, FLICK = 1.5;
 
 const FEET = 80;
 type Sky = [number, string, string];
@@ -66,8 +73,8 @@ const light = [[51,27],[58,27],[58,24],[72,24],[72,21],[84,21],[84,19],[97,19],[
 
 /** Draws `view` drawn pixels, each `zoom` screen pixels wide. */
 export function drawStoryScene(c: CanvasRenderingContext2D, art: StoryArt, view: number, zoom: number, moment: StoryMoment) {
-  const { x: lionX, moving, right, stride, rest, there, time: t, invited = false, visitor = false, hello = 0 } = moment;
-  const short = invited || visitor, W = short ? INVITATION : HOMEPAGE, { skies, pride } = W;
+  const { x: lionX, moving, right, stride, rest, there, time: t, invited = false, visitor = false, hello = 0, homecoming } = moment;
+  const short = invited || visitor || homecoming !== undefined, W = short ? INVITATION : HOMEPAGE, { skies, pride } = W;
   // The world slides by whole screen pixels, not whole drawn pixels, so it glides while the art stays crisp.
   const snap = (v: number) => Math.round(v * zoom) / zoom;
   const camEnd = W.house + 105 - Math.round(view * .64);
@@ -120,7 +127,8 @@ export function drawStoryScene(c: CanvasRenderingContext2D, art: StoryArt, view:
   function houseAt() {
     const l = snap(W.house - cam), near = lionX > W.house - 170, open = there > .3;
     c.save(); c.translate(0, 2);
-    drawHouse(c, l, { door: near, leftWindow: lionX > W.house - 120, rightWindow: lionX > W.house - 70 });
+    if (homecoming !== undefined) drawHouse(c, l, { door: homecoming >= 3.9, leftWindow: homecoming >= 3.9, rightWindow: homecoming >= 4.2 });
+    else drawHouse(c, l, { door: near, leftWindow: lionX > W.house - 120, rightWindow: lionX > W.house - 70 });
     if (open) { box(l + 99, 51, 8, 21, "#f3c269"); box(l + 100, 53, 6, 19, "#f7e5b3"); }
     c.restore();
   }
@@ -145,7 +153,7 @@ export function drawStoryScene(c: CanvasRenderingContext2D, art: StoryArt, view:
   W.homes.forEach(x => { const near = lionX > x - 60; c.save(); c.translate(0, 1); drawHouse(c, snap(x - 73 - cam), { door: near, leftWindow: near, rightWindow: lionX > x - 35 }); c.restore(); });
   // People to people: a friend on the way.
   const met = lionX > W.friend - 72;
-  leo(W.friend, FEET - 1, "sit", lionX > W.friend + 6, t);
+  if (homecoming === undefined) leo(W.friend, FEET - 1, "sit", lionX > W.friend + 6, t);
   if (lionX > W.friend - 150 && lionX < W.friend + 40) bubble(W.friend - 20, 31, met);
   board(W.board, lionX + (short ? 60 : 40) > W.board);
   houseAt();
@@ -158,6 +166,21 @@ export function drawStoryScene(c: CanvasRenderingContext2D, art: StoryArt, view:
     if (away) { leo(x, 76, walks ? "walk" : "sit", !right && walks, walks ? stride + i * .13 : t + i * .3, she); return; }
     leo(x, x > home ? FEET - 1 : 76, walks ? "walk" : "sit", x > home ? (x < stay ? right : true) : lionX > home, walks ? stride + i * .13 : t + i * .3, she);
   });
+
+  if (homecoming !== undefined) {
+    // One lion waits at the house. The other comes along the street with the key, on wide screens from the noticeboard.
+    const now = homecoming, hostX = W.house + 53, from = Math.max(cam - 40, lionX - 210), walk = clamp((now - .3) / 2.5), give = clamp((now - 3) / .6);
+    const x = mix(from, lionX, walk), walks = walk > 0 && walk < 1;
+    const comer: LionPose = walks ? "walk" : now < 4.4 ? "stand" : "sit", host: LionPose = now > 2.6 && now < 4.4 ? "stand" : "sit";
+    // The sitting lions only move for a tail flick, first the one, then the other.
+    const turn = Math.floor((now - HOMECOMING_DONE) / FLICK_EVERY), since = (now - HOMECOMING_DONE) % FLICK_EVERY - (FLICK_EVERY - FLICK);
+    const flick = (which: number) => now > HOMECOMING_DONE && since > 0 && turn % 2 === which ? since : 0;
+    leo(hostX, FEET, host, false, flick(0));
+    leo(x, FEET, comer, true, walks ? now : flick(1));
+    const height = (p: LionPose) => p === "sit" ? 13 : 15;
+    drawKey(c, snap(mix(x + 35, hostX - 10, give) - cam), FEET - height(give < 1 ? comer : host) + (walks ? Math.floor(now * 5) % 2 : 0));
+    return;
+  }
 
   let pose: LionPose = moving ? "walk" : rest > .5 ? "sit" : "stand";
   if (there) {
