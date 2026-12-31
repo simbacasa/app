@@ -1,4 +1,4 @@
-import { brush, DAYS, drawResident, drawZeds, ROOM_HEIGHT, ROOM_WIDTH, ROOMS, WHOS_HOME_SOURCES, type Room, type WhosHomeArt } from "./whos-home-rooms";
+import { brush, DAYS, drawResident, drawZeds, OTHER_WEEKS, ROOM_HEIGHT, ROOM_WIDTH, ROOMS, WHOS_HOME_SOURCES, type Room, type WhosHomeArt } from "./whos-home-rooms";
 
 /** The little street below the globe: the lion sleeps, wakes when the street is tapped and knocks on the doors people choose. */
 const ZOOM = 2, GROUND = 80, PATH = 104;
@@ -13,7 +13,12 @@ export const HOUSES: House[] = [
   { room: null, wall: "#a9c6bd", shade: "#7fa79a", roof: "#5e7f7b", door: GOLDEN_DOOR, top: "step", tall: 51 },
   { room: ROOMS.record, wall: "#e3bd7c", shade: "#c0975a", roof: "#b56f4c", door: "#8c4a3c", top: "gable", tall: 42 },
 ];
-export const roomBehind = (house: number, weekday: number): Room => HOUSES[house].room ?? DAYS[weekday];
+export function roomBehind(house: number, date: Date): Room {
+  const usual = DAYS[date.getDay()];
+  // Weeks start on Monday. 1 January 1970 was a Thursday.
+  const week = Math.floor((Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 864e5 + 3) / 7);
+  return HOUSES[house].room ?? (week % 2 ? OTHER_WEEKS.find(({ day }) => day === usual.day) : undefined) ?? usual;
+}
 
 /** Four houses fit on every phone from 320 pixels. All numbers are drawn pixels. */
 export function streetLayout(screenWidth: number) {
@@ -40,7 +45,7 @@ export function startWhosHome({ strip, street, doors, view, inside }: Parts, cha
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
   let art: WhosHomeArt | undefined, layout = streetLayout(strip.clientWidth), request = 0, last = 0, clock = 0, seen = false, stopped = false;
   let awake = false, wanted = false, busy = false, turn = 0, open = -1, knock = -1, knockAt = 0, startled = -99;
-  let room: Room | null = null, roomAt = 0, tappedAt = -99, weekday = 0;
+  let room: Room | null = null, roomAt = 0, tappedAt = -99, sunday = false;
   const visited = new Set<number>();
   const cat = { x: 0, y: PATH, pose: "sleep" as Parameters<typeof drawResident>[4], right: false, door: 0, through: 0 };
 
@@ -183,15 +188,16 @@ export function startWhosHome({ strip, street, doors, view, inside }: Parts, cha
       () => { cat.door = i; cat.through = right ? 1 : -1; return walk(right ? door + 12 : door - 40, GROUND + 3, id, 90); },
     ];
     for (const step of steps) { await step(); if (id !== turn) return; }
-    weekday = new Date().getDay();
-    room = roomBehind(i, weekday); roomAt = clock; tappedAt = -99; visited.add(i);
+    const today = new Date();
+    sunday = today.getDay() === 0;
+    room = roomBehind(i, today); roomAt = clock; tappedAt = -99; visited.add(i);
     changes.enter(room, { x: (layout.door(i) + 6) * ZOOM, y: (GROUND - 12) * ZOOM });
   }
   async function leave() {
     if (!room) return;
     const id = ++turn, door = layout.door(cat.door);
     room = null;
-    if (visited.size === HOUSES.length) changes.everyoneHome(weekday === 0);
+    if (visited.size === HOUSES.length) changes.everyoneHome(sunday);
     await walk(cat.through > 0 ? door - 38 : door + 10, GROUND + 3, id, 90);
     if (id !== turn) return;
     cat.through = 0; open = -1; busy = false;

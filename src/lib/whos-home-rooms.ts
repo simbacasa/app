@@ -349,3 +349,94 @@ export const DAYS: (Room & { day: string })[] = [
     drawResident(c, art, 104, 78, "sit", true, t); guest(c, art, t, 60, 86);
   } },
 ];
+
+/** Every second week these scenes take the place of their weekday's usual one. The other days stay the same. */
+export const OTHER_WEEKS: (Room & { day: string })[] = [
+  { day: "Monday", title: "Has anyone seen my sock?", draw(c, art, t, p) {
+    const r = brush(c), wind = p < 2 ? 3 : 1, line = (x: number) => 40 + Math.round(5 * (1 - ((x - 135) / 78) ** 2));
+    c.drawImage(art.room, 0, 0);
+    // The washing line, from hook to hook.
+    r(74, 40, 3, 5, P); r(212, 38, 3, 5, P); for (let x = 76; x < 213; x++) r(x, line(x), 1, 1, P);
+    // Everything on it sways, more when the room is tapped.
+    const hang = (x: number, w: number, i: number, rows: [dx: number, w: number, h: number, colour: string][]) => {
+      let y = line(x + w / 2);
+      for (const [dx, width, h, colour] of rows) for (let k = 0; k < h; k++, y++) r(x + dx + Math.sin(t * 2 * wind + i) * (y - 44) * .06 * wind, y, width, 1, colour);
+      r(x + 1, line(x + 1) - 1, 1, 3, "#a5764f"); r(x + w - 2, line(x + w - 2) - 1, 1, 3, "#a5764f");
+    };
+    hang(84, 14, 0, [[0, 14, 3, "#7fa79a"], [0, 14, 2, CREAM], [0, 14, 9, "#7fa79a"], [0, 14, 2, CREAM], [0, 14, 2, "#7fa79a"]]);
+    hang(111, 18, 1, [[4, 10, 1, "#a94f43"], [0, 18, 5, "#c9705f"], [4, 10, 3, "#c9705f"], [4, 10, 2, CREAM], [4, 10, 7, "#c9705f"]]);
+    hang(134, 12, 2, [[0, 12, 2, "#42637f"], [0, 12, 4, "#5d83a6"]]); hang(134, 5, 2, [[0, 5, 6, "#5d83a6"], [0, 5, 13, "#5d83a6"], [0, 5, 1, "#8fb0c9"]]); hang(141, 5, 2, [[0, 5, 6, "#5d83a6"], [0, 5, 13, "#5d83a6"], [0, 5, 1, "#8fb0c9"]]);
+    hang(151, 5, 3, [[0, 5, 2, CREAM], [0, 5, 6, GOLD], [-2, 7, 3, GOLD]]);
+    // One on a stool with the pegs, one with the other sock and the basket.
+    r(166, 73, 18, 2, "#a5764f"); r(168, 75, 2, 10, "#83593b"); r(180, 75, 2, 10, "#83593b");
+    dancer(c, art, 161, 72, false, Math.sin(t * 3) > .6 ? 1 : 0, true, true, false, []);
+    r(98, 74, 24, 11, "#83593b"); r(99, 75, 22, 9, "#c99b67"); for (let i = 0; i < 5; i++) r(101 + i * 4, 76 + i % 2 * 3, 2, 4, "#a5764f"); r(102, 71, 9, 3, CREAM); r(109, 70, 9, 4, "#e2b08c");
+    if (t > 1.3) dancer(c, art, 50, 86, true, 0, false, false, false, [[-1, 15, 4, 7, GOLD], [-3, 20, 5, 3, GOLD], [-1, 15, 4, 1, CREAM]]); else guest(c, art, t, 50, 86);
+  } },
+  { day: "Tuesday", title: "Is this green or blue?", draw(c, art, t, p) {
+    const r = brush(c), colours = ["#7fa79a", "#7f9fb8"], roll = (o: number) => Math.round(Math.abs((t * .7 + o) % 2 - 1) * 24);
+    c.drawImage(art.warm, 0, 0);
+    // The new colour grows stripe by stripe. A tap tries the other one.
+    const first = Math.min(6, Math.floor(t * .7) + 2);
+    for (let i = 0; i < 8; i++) if (i < first || i > 7 - Math.min(2, first - 2)) r(94 + i * 11, 10 + (i * 5) % 4, 12, 43 - (i * 3) % 5, p < 3 ? colours[1] : colours[0]);
+    for (const [x, h] of [[101, 5], [126, 8], [170, 4]] as const) r(x, 49, 1, h, p < 3 ? colours[1] : colours[0]);
+    // Newspaper on the floor, a ladder, two pots of paint.
+    r(84, 82, 106, 5, "#efe6d2"); for (let x = 88; x < 186; x += 9) r(x, 84, 6, 1, "#c9b591");
+    r(130, 34, 2, 50, "#a5764f"); r(146, 34, 2, 50, "#a5764f"); r(129, 32, 20, 3, "#83593b"); for (let y = 42; y < 82; y += 8) r(132, y, 14, 2, "#c99b67");
+    for (const [x, colour] of [[133, colours[0]], [112, colours[1]]] as const) { const y = x === 133 ? 22 : 75; r(x, y, 12, 10, P); r(x + 1, y + 1, 10, 2, colour); r(x + 1, y + 4, 10, 5, "#d9d4b8"); r(x + 3, y + 3, 2, 4, colour); }
+    // Two painters with rollers on long poles.
+    const roller = (x: number, y: number, ground: number) => { r(x, y + 5, 1, ground - 22 - y, "#83593b"); r(x - 5, y, 11, 5, P); r(x - 4, y + 1, 9, 3, p < 3 ? colours[1] : colours[0]); };
+    const splash: Garment[] = [[10, 16, 2, 2, colours[0]], [13, 19, 1, 1, colours[1]], [9, 27, 2, 1, colours[0]]];
+    roller(174, 12 + roll(0), 84); dancer(c, art, 158, 84, false, 0, true, true, false, splash);
+    if (t > 1.3) { roller(94, 12 + roll(.8), 86); dancer(c, art, 70, 86, true, 0, false, true, false, splash); } else guest(c, art, t, 70, 86);
+  } },
+  { day: "Thursday", title: "It only needs a new bell.", draw(c, art, t, p) {
+    const r = brush(c), ring = p < 1.6, spin = t * (ring ? 9 : 2.5);
+    c.drawImage(art.room, 0, 0);
+    // Tools on the wall and coats by the door.
+    r(118, 12, 46, 22, "#83593b"); r(119, 13, 44, 20, "#c99b67"); r(123, 16, 2, 13, P); r(121, 15, 6, 3, P); r(132, 16, 3, 13, "#c9705f"); r(131, 24, 5, 6, "#a94f43"); r(141, 16, 6, 6, P); r(143, 18, 2, 2, "#c99b67"); r(143, 22, 2, 8, P); r(153, 16, 7, 7, P); r(155, 18, 3, 3, "#c99b67");
+    // The bicycle, up on a stand.
+    const wheel = (x: number, y: number, turn: number) => {
+      for (let i = 0; i < 48; i++) { const a = i * Math.PI / 24; r(x + Math.cos(a) * 11, y + Math.sin(a) * 11, 2, 2, "#22292e"); }
+      for (let i = 0; i < 3; i++) for (let k = -9; k < 10; k += 2) r(x + Math.cos(turn + i * Math.PI / 3) * k, y + Math.sin(turn + i * Math.PI / 3) * k, 1, 1, "#8796a0");
+      r(x - 1, y - 1, 3, 3, P);
+    };
+    const bar = (x: number, y: number, X: number, Y: number, colour: string) => { const n = Math.max(Math.abs(X - x), Math.abs(Y - y)); for (let i = 0; i <= n; i++) r(x + (X - x) * i / n, y + (Y - y) * i / n, 2, 2, colour); };
+    r(136, 71, 3, 13, "#6d7b83"); r(129, 84, 17, 2, "#6d7b83");
+    wheel(116, 70, spin); wheel(160, 70, 0);
+    bar(116, 70, 137, 71, "#c9705f"); bar(116, 70, 128, 54, "#c9705f"); bar(128, 54, 137, 71, "#c9705f"); bar(128, 55, 151, 53, "#c9705f"); bar(137, 71, 152, 55, "#c9705f"); bar(150, 47, 160, 70, "#c9705f");
+    r(127, 49, 2, 6, P); r(122, 47, 11, 3, "#5f3f2c"); r(146, 45, 9, 2, P); r(145, 45, 3, 3, "#5f3f2c"); r(135, 69, 6, 6, P); r(137, 71, 2, 2, GOLD);
+    // The bell, loud when tapped.
+    r(152, 41, 5, 4, GOLD); r(153, 40, 3, 1, "#fff6d8");
+    if (ring) for (const [dx, dy] of [[-4, -4], [2, -7], [8, -4]] as const) r(153 + dx, 40 + dy - Math.floor(p * 6) % 2, dx === 2 ? 1 : 2, dx === 2 ? 4 : 2, P);
+    // One holds a spanner, the other brings a hand.
+    const work = Math.floor(t * 2.5) % 2;
+    dancer(c, art, 168, 85, false, 0, true, false, false, [[-3, 13 + work, 5, 2, "#8796a0"], [-5, 11 + work, 3, 2, "#8796a0"], [-5, 15 + work, 3, 2, "#8796a0"], [9, 13, 6, 8, "#5d83a6"], [9, 13, 1, 8, "#8fb0c9"]]);
+    if (t > 1.3) dancer(c, art, 62, 85, true, ring && work ? 2 : 0, false, ring, false, []); else guest(c, art, t, 62, 85);
+    r(194, 78, 16, 8, P); r(195, 79, 14, 6, "#c9705f"); r(199, 75, 6, 3, P); r(200, 76, 4, 2, "#c9705f");
+  } },
+  { day: "Saturday", title: "Who ate all the popcorn?", draw(c, art, t, p) {
+    const r = brush(c), film = t % 12, near = Math.min(1, film / 5), kiss = film > 5.4;
+    c.drawImage(art.room, 0, 0);
+    c.globalCompositeOperation = "multiply"; r(0, 0, 270, 90, "#6c84ab"); c.globalCompositeOperation = "source-over";
+    // The film: two lions meet under a big moon, in old brown and cream.
+    r(90, 4, 90, 3, P); r(92, 7, 86, 45, P); r(94, 7, 82, 43, "#efe3c4");
+    c.save(); c.beginPath(); c.rect(96, 9, 78, 39); c.clip();
+    r(96, 9, 78, 39, "#a99a80"); r(127, 11, 16, 16, "#f4ebd2"); r(125, 13, 20, 12, "#f4ebd2"); for (const [x, y] of [[102, 14], [112, 20], [158, 13], [167, 22]] as const) r(x, y, 1, 1, "#f4ebd2");
+    r(96, 43, 78, 6, "#6e6150");
+    drawResident(c, art, 70 + near * 28, 43, kiss ? "stand" : "walk", true, t); drawResident(c, art, 160 - near * 28, 43, kiss ? "stand" : "walk", false, t, 0, true);
+    if (kiss) heart(c, 131, 16 + Math.round(Math.sin(t * 4)));
+    c.globalCompositeOperation = "multiply"; r(96, 9, 78, 39, "#d8c6a2"); c.globalCompositeOperation = "source-over";
+    c.globalAlpha = .25; r(96 + (Math.floor(t * 8) * 29) % 78, 9, 1, 39, CREAM); c.globalAlpha = 1;
+    c.restore();
+    // Light falls into the room from the screen.
+    c.globalAlpha = .12 + (Math.floor(t * 8) % 2) * .02; for (let i = 0; i < 8; i++) r(94 - i * 4, 52 + i * 5, 82 + i * 8, 5, "#fff1c4"); c.globalAlpha = 1;
+    // Cushions, a rug and a bowl in the middle.
+    r(80, 82, 110, 5, "#8c5a5a"); r(84, 83, 102, 1, "#c98a72");
+    r(152, 78, 34, 6, "#5e8a86"); r(154, 77, 30, 1, "#7fa79a");
+    drawResident(c, art, 148, 79, "sit", false, t); drawResident(c, art, 178, 87, "sit", false, t, 0, true);
+    guest(c, art, t, 62, 86);
+    r(118, 72, 20, 11, P); for (let i = 0; i < 4; i++) r(120 + i * 4, 73, 4, 9, i % 2 ? CREAM : "#c9705f"); r(119, 70, 18, 3, "#f7e5b3"); r(122, 68, 11, 2, "#f7e5b3"); r(126, 67, 4, 1, CREAM);
+    for (let i = 0; i < (p < 1.6 ? 9 : 1); i++) { const q = p < 1.6 ? p / 1.6 : (t * .5) % 1, x = (i * 7) % 9 - 4; if (q < .95) r(128 + x * q * 7, 68 - Math.sin(q * Math.PI) * (12 + (i * 5) % 14), 2, 2, i % 2 ? CREAM : "#f7e5b3"); }
+  } },
+];
