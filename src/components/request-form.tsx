@@ -618,8 +618,8 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
       <Section title="Budget" hint="Optional. The most you'd pay.">
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
           <input id="publishing-budget" suppressHydrationWarning type="number" min={0} step="0.01" className="field col-span-2 sm:col-span-1" value={budget}
-                 placeholder="Any" onChange={(e) => { setBudget(e.target.value); setReviewBudgetCurrency(false); }}
-                 aria-label={`Maximum budget in ${currency}`} />
+                 inputMode="decimal" onChange={(e) => { setBudget(e.target.value); setReviewBudgetCurrency(false); }}
+                 aria-label={`Maximum budget in ${currency}, optional`} />
           <RetroDropdown label="Budget currency" value={currency} options={availableCurrencies} onChange={value => {
             if (value === currency) return;
             if (budget.trim()) {
