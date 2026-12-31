@@ -14,7 +14,6 @@ it.each([320, 360, 390, 430, 768, 1440, 2560])("fits all four houses on a screen
 it("deals every room out over the days, never twice in a day or two days running", () => {
   const street = (day: number) => HOUSES.map((_, i) => roomBehind(i, new Date(2027, 0, day)));
   expect(new Set(ROOMS.map(({ title }) => title)).size).toBe(ROOMS.length);
-  expect(ROOMS.length % 2).toBe(0);
   for (let day = 1; day < 800; day++) expect(new Set([...street(day), ...street(day + 1)]).size).toBe(8);
   // Within a week everything has been behind some door, and sooner or later everything is behind every door.
   for (let day = 1; day < 100; day++) expect(new Set([0, 1, 2, 3, 4, 5, 6].flatMap(i => street(day + i))).size).toBe(ROOMS.length);

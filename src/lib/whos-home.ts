@@ -29,8 +29,8 @@ function shuffled(rooms: Room[], seed: number) {
  */
 export function roomBehind(house: number, date: Date): Room {
   const card = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 864e5 * HOUSES.length + house;
-  const half = ROOMS.length / 2, deal = Math.floor(card / half);
-  return shuffled(deal % 2 ? ROOMS.slice(half) : ROOMS.slice(0, half), deal)[card % half];
+  const half = Math.floor(ROOMS.length / 2), deal = Math.floor(card / ROOMS.length), place = card % ROOMS.length;
+  return place < half ? shuffled(ROOMS.slice(0, half), deal * 2)[place] : shuffled(ROOMS.slice(half), deal * 2 + 1)[place - half];
 }
 
 /** Four houses fit on every phone from 320 pixels. All numbers are drawn pixels. */
@@ -46,19 +46,22 @@ type Parts = {
   view: HTMLElement; inside: HTMLCanvasElement;
 };
 type Changes = {
+  /** The sleeping lion opens an eye and asks to be woken, then dozes off again. */
+  ask: (asking: boolean) => void;
   /** The lion stands up and the doors can be chosen. */
   awake: () => void;
   /** A room opens. `from` is the place it grows out of, in screen pixels on the strip. */
   enter: (room: Room, from: { x: number; y: number }) => void;
-  everyoneHome: (nearly: boolean) => void;
+  everyoneHome: () => void;
 };
 
-export function startWhosHome({ strip, street, doors, view, inside }: Parts, changes: Changes) {
+/** With `shy` the lion never asks, because this member has woken it before. */
+export function startWhosHome({ strip, street, doors, view, inside }: Parts, changes: Changes, shy: boolean) {
   const s = street.getContext("2d"), c = inside.getContext("2d");
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
   let art: WhosHomeArt | undefined, layout = streetLayout(strip.clientWidth), request = 0, last = 0, clock = 0, seen = false, stopped = false;
-  let awake = false, wanted = false, busy = false, turn = 0, open = -1, knock = -1, knockAt = 0, startled = -99;
-  let room: Room | null = null, roomAt = 0, tappedAt = -99, someoneAway = false;
+  let awake = false, wanted = false, busy = false, turn = 0, open = -1, knock = -1, knockAt = 0, startled = -99, inView = -1, asking = false;
+  let room: Room | null = null, roomAt = 0, tappedAt = -99;
   const visited = new Set<number>();
   const cat = { x: 0, y: PATH, pose: "sleep" as Parameters<typeof drawResident>[4], right: false, door: 0, through: 0 };
 
@@ -151,9 +154,9 @@ export function startWhosHome({ strip, street, doors, view, inside }: Parts, cha
         s.clip();
       }
       const since = clock - startled, hop = since < .35 ? Math.round(Math.sin(since / .35 * Math.PI) * 6) : 0;
-      drawResident(s, art, cat.x, cat.y, cat.pose, cat.right, calm.matches ? 0 : clock, hop);
+      drawResident(s, art, cat.x, cat.y, cat.pose, cat.right, asking ? 2.2 : calm.matches ? 0 : clock, hop);
       s.restore();
-      if (cat.pose === "sleep") drawZeds(s, cat.x - 4, cat.y - 23, calm.matches ? 1.2 : clock);
+      if (cat.pose === "sleep" && !asking) drawZeds(s, cat.x - 4, cat.y - 23, calm.matches ? 1.2 : clock);
     }
     if (room && c) {
       c.setTransform(1, 0, 0, 1, -Math.floor((ROOM_WIDTH - inside.width) / 2), 0);
@@ -183,7 +186,7 @@ export function startWhosHome({ strip, street, doors, view, inside }: Parts, cha
     // Tapped before the pictures arrived: it wakes up as soon as they do.
     if (!art) { wanted = true; return; }
     if (awake) return;
-    awake = true; startled = clock; cat.pose = "stand";
+    awake = true; asking = false; startled = clock; cat.pose = "stand";
     const id = ++turn;
     changes.awake();
     await wait(.7);
@@ -202,14 +205,14 @@ export function startWhosHome({ strip, street, doors, view, inside }: Parts, cha
     ];
     for (const step of steps) { await step(); if (id !== turn) return; }
     room = roomBehind(i, new Date());
-    someoneAway ||= !!room.away; roomAt = clock; tappedAt = -99; visited.add(i);
+    roomAt = clock; tappedAt = -99; visited.add(i);
     changes.enter(room, { x: (layout.door(i) + 6) * ZOOM, y: (GROUND - 12) * ZOOM });
   }
   async function leave() {
     if (!room) return;
     const id = ++turn, door = layout.door(cat.door);
     room = null;
-    if (visited.size === HOUSES.length) changes.everyoneHome(someoneAway);
+    if (visited.size === HOUSES.length) changes.everyoneHome();
     await walk(cat.through > 0 ? door - 38 : door + 10, GROUND + 3, id, 90);
     if (id !== turn) return;
     cat.through = 0; open = -1; busy = false;
@@ -225,6 +228,9 @@ export function startWhosHome({ strip, street, doors, view, inside }: Parts, cha
     request = 0;
     if (!seen) return;
     clock += Math.min(.05, (now - last) / 1000); last = now;
+    // Three seconds after the whole street is in view, for four seconds, and again a while later.
+    const asks = !!art && !shy && !awake && inView >= 0 && clock - inView > 3 && (clock - inView - 3) % 16 < 4;
+    if (asks !== asking) { asking = asks; changes.ask(asks); }
     paint();
     request = requestAnimationFrame(frame);
   }
@@ -234,6 +240,7 @@ export function startWhosHome({ strip, street, doors, view, inside }: Parts, cha
     if (seen) load();
     if (seen && !request) { last = performance.now(); request = requestAnimationFrame(frame); }
   }, { rootMargin: "200px" });
+  const whole = new IntersectionObserver(entries => { inView = entries[entries.length - 1].isIntersecting ? clock : -1; }, { threshold: .95 });
   let loading = false;
   async function load() {
     if (loading) return;
@@ -251,11 +258,11 @@ export function startWhosHome({ strip, street, doors, view, inside }: Parts, cha
     measure();
     if (wanted) wake();
   }
-  size.observe(strip); sight.observe(strip);
+  size.observe(strip); sight.observe(strip); whole.observe(strip);
 
   return {
     wake, visit, leave, measureRoom,
     tap: () => { tappedAt = clock; },
-    stop() { stopped = true; turn++; cancelAnimationFrame(request); seen = false; size.disconnect(); sight.disconnect(); },
+    stop() { stopped = true; turn++; cancelAnimationFrame(request); seen = false; size.disconnect(); sight.disconnect(); whole.disconnect(); },
   };
 }

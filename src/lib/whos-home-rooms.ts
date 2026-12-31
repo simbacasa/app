@@ -18,8 +18,6 @@ export const WHOS_HOME_SOURCES = {
 export type WhosHomeArt = Record<keyof typeof WHOS_HOME_SOURCES, HTMLImageElement>;
 export type Room = {
   title: string;
-  /** Nobody is in. */
-  away?: boolean;
   /** `t` counts the seconds in the room, `p` the seconds since it was last tapped (large when it wasn't). */
   draw: (c: Pixels, art: WhosHomeArt, t: number, p: number) => void;
 };
@@ -122,7 +120,7 @@ const TORSO = [
 const ARM_OUT = ["..oooooo.", "keeeeeeea", "kgeeeeega", ".kaaaaaa."], ARM_UP = [".kkk.", "keega", "oeeea", "oeeea", "oeeea", "oeeea", "oeeea", ".oeeea", "..oeea"], ARM_DOWN = [".oooo", "oeeea", "oeeea", "keega", ".kaa."];
 /** A dancer up on its hind legs: one paw in the air, then the other out in front. */
 function dancer(c: Pixels, art: WhosHomeArt, x: number, ground: number, right: boolean, lift: number, she: boolean, up: boolean, waistcoat: boolean, clothes: Garment[]) {
-  x = Math.round(x);
+  x = Math.round(x); ground = Math.round(ground);
   c.fillStyle = "rgba(90,60,35,.32)"; c.fillRect(x + (right ? 18 : 6), ground, 16, 2);
   c.save();
   c.translate(right ? x + 40 : x, ground - lift - 30);
@@ -200,7 +198,7 @@ function home(c: Pixels, art: WhosHomeArt, { wall, paper, ink = CREAM, trim = P,
   if (plant) drawPlant(c, art, plant, 39);
 }
 
-/** Everything that can happen behind a door. Keep the number even: whos-home.ts deals the two halves in turn. */
+/** Everything that can happen behind a door. There is always another lion at home already. */
 export const ROOMS: Room[] = [
   { title: "And stretch! And jump!", draw(c, art, t, p) {
     const r = brush(c), fast = p < 3 ? 2 : 1, beat = t * 2.4 * fast, step = Math.floor(beat) % 8, jump = step % 2 ? 1 : 0;
@@ -233,6 +231,8 @@ export const ROOMS: Room[] = [
     brush(c)(14, 8, 62, 46, "#dfd0bc"); paintWindow(c, { x: 40, y: 12, w: 30, h: 36, across: 1, down: 2, view: "evening", curtains: "#8f9f8c" });
     cat(c, 112, 38, awake);
     if (awake) heart(c, 132, 30 - Math.min(14, p * 9)); else drawZeds(c, 121, 30, t);
+    // Somebody has to keep the cat company. She only gets up for a purr.
+    drawResident(c, art, 160, 86, awake ? "stand" : "sit", false, t, 0, true);
     guest(c, art, t, 58, 85);
   } },
   { title: "Oh, I love this song.", draw(c, art, t, p) {
@@ -284,19 +284,22 @@ export const ROOMS: Room[] = [
     reveller(c, art, 180, 88, "sit", false, hop(0, 1, 2), true, [...HOOP, ...SCRUNCHIE]);
     if (t > 1.2) reveller(c, art, 48, 88, pose, true, hop(.5, 4), false, []); else guest(c, art, t, 48, 88);
   } },
-  { title: "Gone to the lake!", away: true, draw(c, art, t, p) {
+  { title: "Coming to the lake?", draw(c, art, t, p) {
     const r = brush(c), s = p < 1.5 ? 3 : 1;
     home(c, art, { wall: "#c9d9de", paper: "dots", ink: "#dbe6e8", floor: "#d8c7a4", laid: "planks", line: "#c4b08a", windows: [{ x: 196, y: 12, w: 24, h: 34, across: 1, view: "trees", frame: "#faf5e8", curtains: "#f3d996" }, { x: 44, y: 12, w: 24, h: 34, across: 1, view: "trees", frame: "#faf5e8", curtains: "#f3d996" }] });
-    // A note on the wall and a goldfish minding the house.
-    const flap = p < .8 ? 1 : 0;
-    r(98, 16, 34, 26, "#c9b591"); r(97, 15, 34, 26, CREAM); r(112, 13, 4, 4, "#c9705f");
-    r(102, 22, 22, 1, P); r(102, 26, 17, 1, P); r(102, 30, 20, 1, P); r(112, 34 + flap, 12, 1, "#5e8a86"); r(110, 36 + flap, 16, 1, "#5e8a86");
+    // A picture of the lake and a goldfish that stays at home.
+    r(96, 14, 38, 26, "#a5764f"); r(98, 16, 34, 22, "#c3dbe0"); r(98, 24, 34, 5, "#8bab82"); r(104, 21, 10, 3, "#8bab82"); r(98, 28, 34, 10, "#6fa9b8"); r(122, 18, 4, 4, GOLD); r(103 + (p < 1.5 ? 1 : 0), 31, 8, 1, CREAM); r(116, 34, 9, 1, CREAM); r(118, 27, 1, 5, P); r(114, 32, 10, 2, "#83593b");
     r(140, 57, 42, 3, "#a5764f"); r(140, 60, 42, 1, "#83593b"); r(144, 60, 3, 22, "#a5764f"); r(175, 60, 3, 22, "#a5764f");
     r(149, 34, 24, 23, "#7fa8ab"); r(147, 38, 28, 15, "#7fa8ab"); r(150, 36, 22, 20, "#d5e8e6"); r(148, 39, 26, 13, "#d5e8e6"); r(149, 41, 24, 11, "#9cc9cd"); r(151, 52, 20, 3, "#9cc9cd"); r(152, 54, 18, 2, "#d8b77c");
     r(166, 46, 1, 8, "#6e9668"); r(168, 48, 1, 6, "#85a677");
     const w = (t * s * .16) % 2, x = 151 + (w < 1 ? w : 2 - w) * 13, y = 46 + Math.round(Math.sin(t * 2)), f = "#e8893c";
     r(x + 1, y, 5, 3, f); r(w < 1 ? x - 1 : x + 6, y - 1, 2, 5, "#f0a868"); r(w < 1 ? x + 5 : x + 1, y, 1, 1, P);
     for (let i = 0; i < 2; i++) { const q = (t * .5 * s + i * .5) % 1; r(160 + i * 4, 50 - q * 9, 1, 1, CREAM); }
+    // Ready to go, with a towel and a swimming ring.
+    dancer(c, art, 184, 84, false, p < 1.5 ? Math.round(Math.abs(Math.sin(p * 9)) * 4) : 0, true, p < 1.5, false, [
+      [13, 12, 5, 9, "#5d83a6"], [13, 14, 5, 1, CREAM], [13, 18, 5, 1, CREAM],
+      ...[0, 1, 2, 3, 4].map(i => [5 + i * 3, 20, 3, 4, i % 2 ? CREAM : "#c9705f"] as const), [6, 23, 13, 1, "#a94f43"],
+    ]);
     guest(c, art, t, 74);
   } },
   { title: "It's watering day.", draw(c, art, t, p) {
@@ -309,7 +312,7 @@ export const ROOMS: Room[] = [
     }
     drawPlant(c, art, 106, 50 - grow); drawPlant(c, art, 128, 54);
     // The can in the lion's mouth.
-    drawResident(c, art, 172, FLOOR, "stand", false, t);
+    drawResident(c, art, 172, FLOOR, "stand", false, t, 0, true);
     r(159, 64, 14, 10, P); r(160, 65, 12, 8, "#7fa79a"); r(161, 66, 3, 6, "#a8ccc2"); r(154, 63, 5, 2, P); r(152, 61, 3, 4, P); r(171, 61, 2, 4, P); r(166, 60, 6, 2, P);
     if (pour) for (let i = 0; i < 6; i++) { const q = (t * 1.7 + i / 6) % 1; r(151 - q * 6 - i % 2, 65 + q * q * 12, 1, 2, "#6fa9b8"); }
     guest(c, art, t, 62);
@@ -322,6 +325,8 @@ export const ROOMS: Room[] = [
     r(140, 8, 52, 34, P); r(142, 10, 48, 30, "#d9d4b8"); r(145, 13, 42, 22, "#1e5553"); r(182, 37, 4, 1, on ? "#e8893c" : "#7fa79a"); r(158, 42, 16, 4, P);
     if (on) { r(160, 17, 3, 3, GOLD); r(170, 17, 3, 3, GOLD); r(158, 25, 2, 2, GOLD); r(160, 27, 13, 2, GOLD); r(173, 25, 2, 2, GOLD); }
     else { r(149, 17, 34, 7, "#a8ccc2"); r(150, 18, 32, 5, "#1e5553"); for (let i = 0; i < Math.floor(q * 8); i++) r(151 + i * 4, 19, 3, 3, GOLD); for (let i = 0; i < 1 + Math.floor(t * 2) % 4; i++) r(158 + i * 5, 28, 2, 2, "#a8ccc2"); }
+    // She has been waiting on that chair for a while.
+    drawResident(c, art, 88, 45, "sit", true, t, on ? Math.round(Math.abs(Math.sin(t * 7)) * 3) : 0, true);
     guest(c, art, t, 78);
   } },
   { title: "Too many cooks? Never.", draw(c, art, t, p) {
@@ -362,7 +367,7 @@ export const ROOMS: Room[] = [
     c.save(); c.beginPath(); c.rect(100, 0, 60, 38); c.clip(); sprite(c, 130, 39 - up, CAT.slice(0, 6).map(row => row.slice(0, 11)), catColours); if (up > 2) { r(134, 43 - up, 2, 1, GOLD); r(137, 43 - up, 2, 1, GOLD); } c.restore();
     carton(110, 55, 26, 25); carton(137, 55, 24, 25);
     r(116, 66, 6, 5, "#8a623f"); r(118, 63, 2, 3, "#8a623f");
-    drawResident(c, art, 166, FLOOR, "sit", false, t); drawKey(c, 156, FLOOR - 13);
+    drawResident(c, art, 166, FLOOR, "sit", false, t, 0, true); drawKey(c, 156, FLOOR - 13);
     guest(c, art, t, 66);
   } },
   { title: "Always room for one more.", draw(c, art, t, p) {
@@ -396,7 +401,7 @@ export const ROOMS: Room[] = [
     for (let i = 0; i < 6; i++) r(173, 32 + i * 4, 1, 2, "#7fa79a");
     const s = p < 2 ? 2.6 : 1.1, tri = (v: number) => Math.abs((v % 2) - 1), bx = 160 + tri(t * s) * 25, by = 33 + tri(t * s * .73 + .3) * 18;
     r(bx, by, 2, 2, GOLD); r(158, Math.max(32, Math.min(47, by - 3)), 1, 7, CREAM); r(188, Math.max(32, Math.min(47, by - 3)), 1, 7, CREAM);
-    drawResident(c, art, 104, 78, "sit", true, t); guest(c, art, t, 60, 86);
+    drawResident(c, art, 104, 78, "sit", true, t, 0, true); guest(c, art, t, 60, 86);
   } },
   { title: "Has anyone seen my sock?", draw(c, art, t, p) {
     const r = brush(c), wind = p < 2 ? 3 : 1, line = (x: number) => 40 + Math.round(5 * (1 - ((x - 135) / 78) ** 2));
@@ -484,5 +489,32 @@ export const ROOMS: Room[] = [
     guest(c, art, t, 62, 86);
     r(118, 72, 20, 11, P); for (let i = 0; i < 4; i++) r(120 + i * 4, 73, 4, 9, i % 2 ? CREAM : "#c9705f"); r(119, 70, 18, 3, "#f7e5b3"); r(122, 68, 11, 2, "#f7e5b3"); r(126, 67, 4, 1, CREAM);
     for (let i = 0; i < (p < 1.6 ? 9 : 1); i++) { const q = p < 1.6 ? p / 1.6 : (t * .5) % 1, x = (i * 7) % 9 - 4; if (q < .95) r(128 + x * q * 7, 68 - Math.sin(q * Math.PI) * (12 + (i * 5) % 14), 2, 2, i % 2 ? CREAM : "#f7e5b3"); }
+  } },
+  { title: "Is this the good bit?", draw(c, art, t, p) {
+    // A tap sends one of them over to give the television a slap. The picture comes back, but never for long.
+    const r = brush(c), up = p < 3.4, slap = p > .55 && p < 1.15, snow = p > .7 && p < 1.3, picture = p >= 1.3 && p < 2.6, shake = slap ? Math.floor(p * 16) % 2 : 0;
+    home(c, art, { wall: "#b7c8ae", paper: "stripes", ink: "#c6d4bc", floor: "#d2bd9b", laid: "planks", line: "#b99f7b", plant: 226, windows: [{ x: 62, y: 9, w: 40, h: 22, across: 4, down: 1, view: "evening", frame: "#a94f43" }] });
+    r(122, 10, 20, 24, "#83593b"); r(123, 11, 18, 22, CREAM); r(127, 15, 10, 10, "#e8893c"); r(125, 27, 14, 2, "#5e8a86");
+    // The sofa, with room for three.
+    r(54, 43, 100, 34, P); r(56, 45, 96, 30, "#5d83a6"); for (const x of [87, 119]) r(x, 46, 1, 22, "#42637f"); r(56, 45, 96, 2, "#8fb0c9");
+    r(52, 68, 104, 14, P); r(54, 70, 100, 10, "#42637f"); r(54, 70, 100, 2, "#5d83a6"); r(58, 82, 4, 4, "#83593b"); r(146, 82, 4, 4, "#83593b");
+    // The television, on a crate.
+    r(170, 70, 44, 15, "#83593b"); r(171, 71, 42, 13, "#c99b67"); r(171, 77, 42, 1, "#83593b");
+    const x = 170 + shake;
+    for (let i = 0; i < 9; i++) { r(x + 21 - i, 34 - i, 1, 1, P); r(x + 22 + i, 34 - i, 1, 1, P); } r(x + 11, 24, 2, 2, P); r(x + 31, 24, 2, 2, P);
+    r(x, 35, 44, 35, P); r(x + 2, 37, 40, 31, "#c98a72"); r(x + 4, 39, 30, 27, P); r(x + 37, 42, 3, 3, CREAM); r(x + 37, 48, 3, 3, CREAM); for (let i = 0; i < 4; i++) r(x + 36, 55 + i * 3, 5, 1, P);
+    if (snow) for (let i = 0; i < 70; i++) r(x + 5 + (i * 11 + Math.floor(t * 20) * 7) % 28, 40 + (i * 7 + Math.floor(t * 20) * 5) % 25, 2, 1, ["#e6e2d6", "#8796a0", "#5e6c74"][i % 3]);
+    else if (picture) { r(x + 5, 40, 28, 25, "#9cc9cd"); r(x + 5, 56, 28, 9, "#5e8a86"); r(x + 23, 43, 6, 6, GOLD); r(x + 12, 47, 2, 11, "#83593b"); r(x + 7, 45, 12, 2, "#6e9668"); r(x + 9, 43, 8, 2, "#85a677"); r(x + 7, 57, 14, 3, "#efe0b4"); }
+    else {
+      // The picture they've been watching all evening.
+      ["#ece7da", "#e3c34a", "#5fb9c4", "#6aa85a", "#b86aa8", "#c9503f", "#3f5fa8"].forEach((colour, i) => { r(x + 5 + i * 4, 40, 4, 18, colour); });
+      ["#3f5fa8", "#22292e", "#b86aa8", "#22292e", "#5fb9c4", "#22292e", "#ece7da"].forEach((colour, i) => { r(x + 5 + i * 4, 58, 4, 3, colour); }); r(x + 5, 61, 28, 4, "#22292e"); r(x + 9, 61, 6, 4, "#ece7da");
+      const line = Math.floor(t * 7) % 34; if (line < 24) { c.globalAlpha = .25; r(x + 5, 40 + line, 28, 2, CREAM); c.globalAlpha = 1; }
+    }
+    // They can't look away, and cheer when something happens.
+    const joy = (o: number) => picture ? Math.round(Math.abs(Math.sin((p * 2.6 + o) * Math.PI)) * 4) : 0;
+    drawResident(c, art, 50, 70, "sit", true, t, joy(0)); drawResident(c, art, 80, 70, "sit", true, t, joy(.5), true);
+    if (up) { const go = p < .5 ? p / .5 : p > 2.9 ? Math.max(0, (3.4 - p) / .5) : 1; dancer(c, art, 104 + go * 24, 78 + go * 8, true, shake, false, picture, false, []); } else drawResident(c, art, 110, 70, "sit", true, t);
+    guest(c, art, t, 46, 87);
   } },
 ];
