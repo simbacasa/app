@@ -2,12 +2,18 @@
 
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore, type ComponentProps, type ReactNode } from "react";
 import { RetroDialog } from "@/components/v6/retro-dialog";
+import { onlyClose } from "@/lib/outside-tap";
 
 const computer = "(min-width: 1024px)";
 function subscribe(changed: () => void) {
   const query = matchMedia(computer);
   query.addEventListener("change", changed);
   return () => query.removeEventListener("change", changed);
+}
+
+/** Whether filters open below their field, as on computers, or in a window. */
+export function useOpensBelow() {
+  return useSyncExternalStore(subscribe, () => matchMedia(computer).matches, () => false);
 }
 
 /**
@@ -18,9 +24,8 @@ export function FilterWindow({ wide = false, ...dialog }: {
   title: string; onClose: () => void; footer: ReactNode; children: ReactNode;
   /** Room for something beside the choices, below the field only. */
   wide?: boolean;
-} & Pick<ComponentProps<typeof RetroDialog>, "framed" | "compactFrame" | "centerCompact" | "writing">) {
-  const below = useSyncExternalStore(subscribe, () => matchMedia(computer).matches, () => false);
-  return below
+} & Pick<ComponentProps<typeof RetroDialog>, "framed" | "compactFrame" | "centerCompact">) {
+  return useOpensBelow()
     ? <Panel wide={wide} title={dialog.title} onClose={dialog.onClose} footer={dialog.footer}>{dialog.children}</Panel>
     : <RetroDialog {...dialog} lockScroll />;
 }
@@ -41,7 +46,9 @@ function Panel({ title, onClose, footer, children, wide }: {
       .focus({ preventScroll: true });
 
     function outside(event: PointerEvent) {
-      if (event.target instanceof Node && !box?.contains(event.target)) close.current();
+      if (!(event.target instanceof Node) || box?.contains(event.target)) return;
+      onlyClose(event, box);
+      close.current();
     }
     function left(event: FocusEvent) {
       if (event.relatedTarget instanceof Node && !box?.contains(event.relatedTarget)) close.current();

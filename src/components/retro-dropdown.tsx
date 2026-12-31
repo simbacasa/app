@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type Ref } from "react";
+import { onlyClose } from "@/lib/outside-tap";
 import styles from "./retro-dropdown.module.css";
 
 export type DropdownOption = { value: string; label: string };
@@ -81,7 +82,9 @@ export function RetroDropdown({ label, value, options, onChange, id, className =
       menu.style.top = `${upwards ? box.top - menu.offsetHeight - 4 : box.bottom + 4}px`;
     }
     function outside(event: PointerEvent) {
-      if (event.target instanceof Node && !button?.contains(event.target) && !menu?.contains(event.target)) setOpen(false);
+      if (!(event.target instanceof Node) || button?.contains(event.target) || menu?.contains(event.target)) return;
+      onlyClose(event, button);
+      setOpen(false);
     }
     position();
     menu.querySelectorAll("button")[initialOption.current]?.focus({ preventScroll: true });

@@ -1,13 +1,13 @@
 "use client";
 
 import { RetroDropdown } from "@/components/retro-dropdown";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useExploreNavigate } from "@/components/explore/updates";
-import { FilterArrow, FilterWindow } from "@/components/explore/filter-window";
+import { FilterArrow, FilterWindow, useOpensBelow } from "@/components/explore/filter-window";
 import { Icon } from "@/components/v3/kit";
-import { StayDateCalendar } from "@/components/date-range-calendar";
-import { compactDateRange, fromDayNumber, orderDateInputs, toDayNumber, todayInBerlin } from "@/lib/dates";
+import { DateRangeCalendar } from "@/components/date-range-calendar";
+import { compactDateRange, formatDay, fromDayNumber, toDayNumber, todayInBerlin } from "@/lib/dates";
 import { exploreHref } from "@/lib/explore-href";
 import { stayLengthEnd, stayLengthLabel, stayNote, type StayLength } from "@/lib/explore-stay";
 
@@ -36,8 +36,10 @@ export function ExploreDateFilter({ tab, start, end, length, openStart, locale }
   const [open, setOpen] = useState(false);
   const [first, setFirst] = useState("");
   const [last, setLast] = useState("");
-  // A typed start moves the calendar to its month.
-  const [typedMonth, setTypedMonth] = useState("");
+  // Computers: the date our own calendar is open for. Phones bring their own.
+  const [picking, setPicking] = useState<"first" | "last" | null>(null);
+  const untilField = useRef<HTMLButtonElement>(null);
+  const below = useOpensBelow();
   const [stay, setStay] = useState(whole);
   const [nights, setNights] = useState("");
   const today = fromDayNumber(todayInBerlin());
@@ -51,21 +53,43 @@ export function ExploreDateFilter({ tab, start, end, length, openStart, locale }
     const chosen = length ? `${length.amount}:${length.unit}` : whole;
     setStay(!length || presets.includes(chosen) ? chosen : "custom");
     setNights(length ? String(length.unit === "night" ? length.amount : stayLengthEnd(toDayNumber(today), length) - toDayNumber(today)) : "");
+    setPicking(null);
     setOpen(true);
+  }
+
+  function chooseFirst(value: string) {
+    setFirst(value);
+    // An end date that no longer fits is chosen again.
+    if (last && value >= last) setLast("");
+  }
+
+  function pick(day: number) {
+    const value = fromDayNumber(day);
+    if (picking === "first") {
+      chooseFirst(value);
+      setPicking("last");
+    } else {
+      setLast(value);
+      setPicking(null);
+    }
+    untilField.current?.focus({ preventScroll: true });
   }
 
   const [amount, unit] = stay === "custom" ? [Number(nights), "night" as const]
     : [Number(stay.split(":")[0]), stay.endsWith("week") ? "week" as const : "month" as const];
   const partial = homes && stay !== whole;
   // Only an end date means from today.
-  const [from, until] = last ? orderDateInputs(first || today, last) : [first, ""];
+  const [from, until] = last ? [first || today, last] : [first, ""];
   const fromDay = dayOrNull(from);
   const untilDay = dayOrNull(until);
-  const past = Boolean((from && from < today) || (until && until <= today) || (from && from === until));
+  const earliestEnd = Math.max(toDayNumber(today), fromDay ?? 0) + 1;
+  const past = Boolean((from && from < today) || (until && until <= today));
+  const backwards = Boolean(until && until <= from);
   const lengthMissing = partial && (!Number.isInteger(amount) || amount < 1 || amount > 366);
   const tooShort = partial && !lengthMissing && fromDay !== null && untilDay !== null && stayLengthEnd(fromDay, { amount, unit }) > untilDay;
-  const invalid = past || lengthMissing || tooShort;
-  const hint = past ? (de ? "Prüfe deine Daten." : "Please check your dates.")
+  const invalid = past || backwards || lengthMissing || tooShort;
+  const hint = past ? (de ? "Bitte wähle Daten in der Zukunft." : "Please choose dates from today on.")
+    : backwards ? (de ? "Das Enddatum muss nach dem Startdatum liegen." : "Until needs to be after From.")
     : tooShort ? (de ? "Dein Zeitraum ist kürzer als dieser Aufenthalt." : "Your dates are shorter than this stay.")
     : lengthMissing ? null
     : homes ? stayNote({ start: fromDay, end: untilDay, length: partial ? stayLengthLabel(amount, unit, de) : null }, de) : null;
@@ -116,7 +140,7 @@ export function ExploreDateFilter({ tab, start, end, length, openStart, locale }
       </button>
       {active && <button type="button" aria-label={de ? "Zeitraum löschen" : "Clear stay filter"} onClick={() => apply(true)}
         className="min-h-11 min-w-11 border-l border-petrol text-xl text-petrol hover:bg-petrol-tint">×</button>}
-      {open && <FilterWindow title={homes ? (de ? "Wann und wie lange" : "When & how long") : (de ? "Wann?" : "When?")} onClose={() => setOpen(false)} writing wide
+      {open && <FilterWindow title={homes ? (de ? "Wann und wie lange" : "When & how long") : (de ? "Wann?" : "When?")} onClose={() => setOpen(false)} framed compactFrame centerCompact wide={picking !== null}
         footer={<div className="flex flex-wrap justify-end gap-2">
           <button type="button" className="btn btn-secondary" onClick={() => apply(true)}>{de ? "Zurücksetzen" : "Reset"}</button>
           <button type="button" disabled={invalid} onClick={() => apply()} className="btn btn-primary">{de ? "Ergebnisse ansehen" : "Show results"}</button>
@@ -124,24 +148,40 @@ export function ExploreDateFilter({ tab, start, end, length, openStart, locale }
         <fieldset className="mb-3">
           <legend className="label">{homes ? (de ? "Wann möchtest du dort wohnen?" : "When would you like to stay?") : (de ? "Wann ist dein Zuhause frei?" : "When is your home free?")}</legend>
           <div className="grid grid-cols-2 gap-2">
-            <label className="min-w-0 text-sm">{de ? "Von" : "From"}
-              <input className="field min-w-0" type="date" min={today} max="9999-12-31" value={first} onChange={event => {
-                const value = event.currentTarget.value;
-                setFirst(value);
-                if (value >= today) setTypedMonth(value.slice(0, 7));
-              }} />
-            </label>
-            <label className="min-w-0 text-sm">{de ? "Bis (optional)" : "Until (optional)"}
-              <input className="field min-w-0" type="date" min={today} max="9999-12-31" value={last} onChange={event => setLast(event.currentTarget.value)} />
-            </label>
+            {(["first", "last"] as const).map(field => {
+              const name = field === "first" ? (de ? "Von" : "From") : (de ? "Bis (optional)" : "Until (optional)");
+              const value = field === "first" ? first : last;
+              const day = dayOrNull(value);
+              return below ? <div key={field} className="min-w-0 text-sm">
+                <span id={`${id}-${field}`}>{name}</span>
+                <button ref={field === "last" ? untilField : undefined} type="button" id={`${id}-${field}-day`} aria-labelledby={`${id}-${field} ${id}-${field}-day`}
+                  aria-expanded={picking === field} onClick={() => setPicking(picking === field ? null : field)}
+                  className="field flex min-w-0 items-center justify-between gap-2 text-left aria-expanded:border-petrol aria-expanded:!bg-petrol-tint">
+                  <span className={day === null ? "text-ink-muted" : ""}>{day === null ? (de ? "Datum" : "Date") : formatDay(day, locale)}</span>
+                  <Icon name="calendar" className="size-4 shrink-0 text-petrol" />
+                </button>
+              </div> : <label key={field} className="min-w-0 text-sm">{name}
+                <input className="field min-w-0" type="date" max="9999-12-31" value={value}
+                  min={field === "first" ? today : fromDayNumber(earliestEnd)}
+                  onChange={event => (field === "first" ? chooseFirst : setLast)(event.currentTarget.value)} />
+              </label>;
+            })}
           </div>
         </fieldset>
-        <div className="explore-filter-calendar">
-          <StayDateCalendar key={typedMonth} inline today={today} checkIn={first} checkOut={last} locale={locale}
-            onStart={day => { setFirst(day); setLast(""); }}
-            onSelect={(a, b) => { setFirst(a); setLast(b); }} />
-        </div>
-        <div className="grid content-start gap-3 max-lg:mt-4">
+        {below && picking && <div className="explore-filter-calendar" onKeyDown={event => {
+          if (event.key !== "Escape") return;
+          event.preventDefault();
+          setPicking(null);
+          untilField.current?.focus({ preventScroll: true });
+        }}>
+          <DateRangeCalendar key={picking} inline locale={locale} lastDay={toDayNumber("9999-12-31")}
+            firstDay={picking === "first" ? toDayNumber(today) : earliestEnd}
+            startDay={dayOrNull(first)} endDay={untilDay} openAt={dayOrNull(picking === "first" ? first : last)} onSelect={() => {}} onDay={pick} />
+          {picking === "last" && last && <button type="button" className="v6-link mt-2 min-h-11 text-sm" onClick={() => { setLast(""); setPicking(null); untilField.current?.focus({ preventScroll: true }); }}>
+            {de ? "Ohne Enddatum" : "No end date"}
+          </button>}
+        </div>}
+        <div className="grid content-start gap-3">
           {homes && <div className="text-sm">
             <label htmlFor={`${id}-stay`} className="label">{de ? "Wie lange?" : "How long?"}</label>
             <RetroDropdown id={`${id}-stay`} className="flex w-full" label={de ? "Wie lange?" : "How long?"} value={stay} onChange={setStay} options={[

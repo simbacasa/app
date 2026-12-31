@@ -9,7 +9,7 @@ const arrowOffsets: Partial<Record<string, number>> = {
 };
 
 export function DateRangeCalendar({
-  firstDay, lastDay, startDay, endDay, onSelect, locale = "en", openPeriods, inline = false, onStart,
+  firstDay, lastDay, startDay, endDay, onSelect, locale = "en", openPeriods, inline = false, onDay, openAt,
 }: {
   firstDay: number;
   lastDay: number;
@@ -19,8 +19,10 @@ export function DateRangeCalendar({
   openPeriods?: readonly Block[];
   inline?: boolean;
   onSelect: (start: number, end: number) => void;
-  /** The first day alone already counts, for a stay without an end date. */
-  onStart?: (day: number) => void;
+  /** Picks one day for a date field, instead of a whole range. */
+  onDay?: (day: number) => void;
+  /** The day whose month shows first. */
+  openAt?: number | null;
 }) {
   // The first day of a range in progress (from a click, or a drag's start).
   const [anchor, setAnchor] = useState<number | null>(null);
@@ -32,7 +34,7 @@ export function DateRangeCalendar({
     + date.getUTCMonth() - firstMonth.getUTCMonth();
   const lastMonthOffset = offsetOf(lastMonth);
   const [monthOffset, setMonthOffset] = useState(() =>
-    Math.min(lastMonthOffset, Math.max(0, offsetOf(new Date((startDay ?? firstDay) * 86_400_000)))),
+    Math.min(lastMonthOffset, Math.max(0, offsetOf(new Date((openAt ?? startDay ?? firstDay) * 86_400_000)))),
   );
   const drag = useRef<{ start: number; moved: boolean } | null>(null);
   // A drag released on a day also fires that day's click: swallow it.
@@ -84,7 +86,7 @@ export function DateRangeCalendar({
   }, []);
 
   function pointerDown(e: React.PointerEvent, day: number) {
-    if (day < firstDay || day > lastDay || e.pointerType === "touch" || e.button !== 0) return;
+    if (onDay || day < firstDay || day > lastDay || e.pointerType === "touch" || e.button !== 0) return;
     e.preventDefault(); // no text selection while dragging
     drag.current = { start: day, moved: false };
     setHover(day);
@@ -102,10 +104,10 @@ export function DateRangeCalendar({
 
   function click(day: number) {
     if (day < firstDay || day > lastDay) return;
+    if (onDay) return onDay(day);
     if (anchor === null) {
       setAnchor(day);
       setHover(day);
-      onStart?.(day);
       return;
     }
     commitRange(anchor, day);
@@ -117,17 +119,16 @@ export function DateRangeCalendar({
 
   const calendar = (
     <>
-      <p className="mb-3 text-xs text-ink-faint" aria-live="polite">
+      {!onDay && <p className="mb-3 text-xs text-ink-faint" aria-live="polite">
         {anchor === null
           ? de ? "Wähle zwei Tage oder ziehe über den Zeitraum." : "Select two dates or drag across the dates."
-          : onStart ? de ? "Wähle den letzten Tag oder lass ihn offen." : "Now select the last day, or leave it open."
           : de ? "Wähle das andere Ende des Zeitraums." : "Select the other end of the range."}
         {duration > 0 && (
           <span className="mt-1 block font-medium">
             {duration} {de ? duration === 1 ? "Nacht" : "Nächte" : duration === 1 ? "night" : "nights"}
           </span>
         )}
-      </p>
+      </p>}
       <div className="mb-3 grid grid-cols-[auto_1fr_auto] items-center gap-3">
         <button type="button" className="btn btn-secondary !px-3" aria-label={de ? "Vorheriger Monat" : "Previous month"}
                 disabled={monthOffset === 0} onClick={() => changeMonth(monthOffset - 1)}>
@@ -174,7 +175,7 @@ export function DateRangeCalendar({
               aria-label={`${formatDay(day, locale)}${open ? de ? ", verfügbar" : ", available" : ""}`}
               className={[
                 "min-h-11 text-xs transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px]",
-                past ? "text-ink-faint/40 cursor-not-allowed"
+                past && !(onDay && endpoint) ? "text-ink-faint/40 cursor-not-allowed"
                 : inPreview || endpoint ? "bg-accent text-white font-medium"
                 : isAvailable ? "bg-accent-soft text-accent-ink font-medium hover:brightness-95"
                 : open ? "border-b border-accent text-accent-ink hover:bg-accent-soft"
@@ -197,14 +198,13 @@ export function DateRangeCalendar({
   );
 }
 
-export function StayDateCalendar({ today, checkIn, checkOut, onSelect, onStart, locale, inline }: {
+export function StayDateCalendar({ today, checkIn, checkOut, onSelect, locale, inline }: {
   inline?: boolean;
   today: string;
   checkIn: string;
   checkOut: string;
   locale?: "en" | "de";
   onSelect: (checkIn: string, checkOut: string) => void;
-  onStart?: (checkIn: string) => void;
 }) {
   function dayOrNull(date: string) {
     try { return toDayNumber(date); } catch { return null; }
@@ -213,7 +213,6 @@ export function StayDateCalendar({ today, checkIn, checkOut, onSelect, onStart, 
   return (
     <DateRangeCalendar firstDay={toDayNumber(today)} lastDay={toDayNumber("9999-12-31")}
                        startDay={dayOrNull(checkIn)} endDay={dayOrNull(checkOut)} locale={locale} inline={inline}
-                       onStart={onStart && (day => onStart(fromDayNumber(day)))}
                        onSelect={(start, end) => onSelect(fromDayNumber(start), fromDayNumber(end))} />
   );
 }

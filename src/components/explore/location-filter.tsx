@@ -10,6 +10,7 @@ import { areaKeys, neighbourhoodSummary, placeChoices, type FilterDestination } 
 import { rememberExplorePlace } from "@/lib/explore-place";
 import { noticeGlobeCityKey } from "@/lib/noticeglobe-featured";
 import { noticeboardNeighbourhood, selectedDistricts } from "@/lib/noticeboard-search";
+import { onlyClose } from "@/lib/outside-tap";
 import type { PlaceSuggestion } from "@/lib/geo";
 
 export function LocationFilter({ city, country, cityLabel, destination, postsAround }: {
@@ -40,7 +41,10 @@ export function LocationFilter({ city, country, cityLabel, destination, postsAro
   useEffect(() => {
     if (!open) return;
     function outside(event: PointerEvent) {
-      if (event.target instanceof Node && !box.current?.contains(event.target)) toggle(false);
+      if (!(event.target instanceof Node) || box.current?.contains(event.target)) return;
+      // An empty field has nothing open below it, but on phones the keyboard is up.
+      if (event.pointerType === "touch" || box.current?.querySelector(".explore-location-panel, [data-place-menu]")) onlyClose(event, box.current);
+      toggle(false);
     }
     document.addEventListener("pointerdown", outside);
     return () => document.removeEventListener("pointerdown", outside);
