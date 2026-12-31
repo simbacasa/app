@@ -2,7 +2,12 @@
 .home { background-color: var(--noticeboard-paper, var(--color-page)); background-image: var(--v3-grain); }
 /* Explore has its own paper. */
 :global(.explore-paper) .home { background: none; }
-.line { display: grid; place-items: center; min-block-size: 44px; margin: 0; }
+/* On the homepage it moves up into the empty paper below the globe's buttons. */
+:global(.landing-noticeboard) + .home { margin-block-start: -32px; }
+/* The words stand in the sky above the roofs, so the street starts a little higher. */
+.line { display: grid; place-items: center; min-block-size: 40px; margin: 0 0 -26px; }
+/* An open room reaches into them. */
+.line:has(+ .strip [role="dialog"]:not([hidden])) { opacity: 0; }
 .line span { animation: arrive 500ms steps(5) both; }
 @keyframes arrive { from { opacity: 0; transform: translateY(6px); } }
 

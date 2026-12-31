@@ -6,7 +6,7 @@ import { startWhosHome, STREET_HEIGHT } from "@/lib/whos-home";
 import { ROOM_HEIGHT } from "@/lib/whos-home-rooms";
 import styles from "./whos-home.module.css";
 
-const doorNames = ["first", "second", "golden", "last"];
+const doorNames = ["first", "second", "third", "last"];
 
 /** A small surprise for members below the globe and at the end of Explore. Nothing explains it: whoever taps the street finds out. */
 export function WhosHome() {
@@ -31,7 +31,7 @@ export function WhosHome() {
         const wide = strip.current?.clientWidth ?? 0, edge = (wide - Math.min(wide - 12, 544)) / 2;
         setRoom({ title, from: { x: from.x - edge, y: from.y } });
       },
-      everyoneHome: sunday => setLine(sunday ? "Nearly everyone's home." : "Everyone's home."),
+      everyoneHome: nearly => setLine(nearly ? "Nearly everyone's home." : "Everyone's home."),
     });
     play.current = started;
     return () => started.stop();
