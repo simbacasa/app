@@ -26,7 +26,7 @@ export function AboutDoor({ reader, action, needsInvitation }: {
   const invitation = reader === "visitor" ? kept : null;
   const twoWays = needsInvitation && !invitation;
   const { title, lead } = member ? { title: HEADLINE, lead: "Know someone who’d fit right in?" }
-    : twoWays ? { title: HEADLINE, lead: "Come in and find your people. There are two ways in." }
+    : twoWays ? { title: HEADLINE, lead: "There are two ways in." }
     : doorWords({ invited: Boolean(invitation), twoWays, needsInvitation, message: action?.message });
 
   return (
