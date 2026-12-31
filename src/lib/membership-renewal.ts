@@ -272,13 +272,18 @@ export async function subscriptionState(db: Executor, row: Billing, subscription
 
 /** Checkout saves a card on the subscription, and Stripe charges that one first. Without this, a member who pays
  * a declined renewal with a new card is charged on the old one again next year. */
-async function keepWorkingCard(subscription: Stripe.Subscription) {
-  if (!["active", "past_due"].includes(subscription.status)
-    || subscription.payment_settings?.save_default_payment_method === "on_subscription") return;
+async function keepWorkingCard(subscription: Stripe.Subscription, invoiceId: string) {
   try {
-    await stripe().subscriptions.update(subscription.id, { payment_settings: { save_default_payment_method: "on_subscription" } });
+    const invoice = await stripe().invoices.retrieve(invoiceId, { expand: ["payments.data.payment.payment_intent"] });
+    const intent = invoice.payments?.data.find(link => link.status === "paid")?.payment.payment_intent;
+    const card = intent && typeof intent !== "string" ? stripeId(intent.payment_method) : undefined;
+    if (!card || card === stripeId(subscription.default_payment_method)) return;
+    await stripe().subscriptions.update(subscription.id, { default_payment_method: card });
+    // Stripe's payment page only saves a new card while the customer has no default of their own.
+    const customer = stripeId(subscription.customer);
+    if (customer) await stripe().customers.update(customer, { invoice_settings: { default_payment_method: "" } });
   } catch (error) {
-    // The payment itself is recorded. The next event or the daily check tries again.
+    // The payment is already recorded, so it must not fail with this.
     reportError(error, "Saving the card for the next renewal");
   }
 }
@@ -297,6 +302,7 @@ export async function processRenewalEvent(event: Pick<Stripe.Event, "id" | "type
   const { userId, membershipAttempt } = initial.metadata;
   if (!userId || !membershipAttempt) return;
 
+  let recoveredInvoice: string | undefined;
   await getServiceDb().transaction(async (tx) => {
     await billingLock(tx, userId);
     const row = await billingFor(userId, tx);
@@ -406,6 +412,7 @@ export async function processRenewalEvent(event: Pick<Stripe.Event, "id" | "type
             confirmed: Boolean(recordedConsent.terms && recordedConsent.version),
           });
         } else if (row.failedInvoiceId === invoiceId) {
+          recoveredInvoice = invoiceId;
           // That email is the receipt too, so there is no second one.
           await enqueueMembershipNotice(tx, userId, `recovered:${invoiceId}`, {
             notice: "recovered", receipt: { invoice: key, text: renewalReceiptEmail(paid).text },
@@ -448,7 +455,8 @@ export async function processRenewalEvent(event: Pick<Stripe.Event, "id" | "type
         .onConflictDoNothing();
     }
   });
-  await keepWorkingCard(initial);
+  // Only once, so a card the member chooses later stays.
+  if (recoveredInvoice) await keepWorkingCard(initial, recoveredInvoice);
   return userId;
 }
 

@@ -11,7 +11,7 @@ const api = vi.hoisted(() => ({
   checkout: { sessions: { retrieve: vi.fn(), create: vi.fn(), expire: vi.fn() } },
   prices: { list: vi.fn(), create: vi.fn() },
   products: { retrieve: vi.fn() },
-  customers: { retrieve: vi.fn() },
+  customers: { retrieve: vi.fn(), update: vi.fn() },
   subscriptionSchedules: { create: vi.fn(), update: vi.fn(), retrieve: vi.fn(), release: vi.fn() },
   subscriptions: { retrieve: vi.fn(), update: vi.fn(), cancel: vi.fn() },
   invoices: { retrieve: vi.fn(), voidInvoice: vi.fn() },
@@ -277,9 +277,18 @@ describe.skipIf(!hasTestDatabase)("recurring billing (database and Stripe fixtur
     expect(await hasActiveMembership(getDb(), userId, date("2028-01-15T12:00:00Z"))).toBe(false);
 
     subscription.status = "active";
-    const paid = { ...invoice("in_renewal", "paid", renewal, next), amount_paid: 2000 };
+    const paid = { ...invoice("in_renewal", "paid", renewal, next), amount_paid: 2000, payments: { data: [
+      { status: "canceled", payment: { payment_intent: { payment_method: "pm_declined" } } },
+      { status: "paid", payment: { payment_intent: { payment_method: "pm_new" } } },
+    ] } };
     api.invoices.retrieve.mockResolvedValue(paid);
+    api.subscriptions.update.mockClear();
+    api.customers.update.mockRejectedValueOnce(new Error("Stripe temporarily unavailable"));
     await processRenewalEvent(subscriptionEvent("evt_recovered", "invoice.paid", paid));
+    await processRenewalEvent(subscriptionEvent("evt_recovered_replay", "invoice.paid", paid));
+    // The card that worked is saved for next year, once. If that fails, the payment still counts.
+    expect(api.subscriptions.update.mock.calls).toEqual([["sub_demo", { default_payment_method: "pm_new" }]]);
+    expect(api.customers.update.mock.calls).toEqual([["cus_demo", { invoice_settings: { default_payment_method: "" } }]]);
     expect(await hasActiveMembership(getDb(), userId, date("2028-01-15T12:00:00Z"))).toBe(true);
     expect((await billingFor(userId))?.graceUntil).toBeNull();
     await dispatchMembershipNotices(userId);
@@ -288,21 +297,6 @@ describe.skipIf(!hasTestDatabase)("recurring billing (database and Stripe fixtur
     expect(await sql`select details->>'notice' as notice from membership_billing_events
       where user_id=${userId} and key in ('telegram:failed:in_renewal', 'telegram:recovered:in_renewal') order by key`)
       .toEqual([{ notice: "failed" }, { notice: "recovered" }]);
-  });
-  it("has Stripe keep the card that worked for the next renewal, without holding up the payment", async () => {
-    const setting = { payment_settings: { save_default_payment_method: "on_subscription" } };
-    const settings = () => api.subscriptions.update.mock.calls.filter(([, params]) => params.payment_settings);
-    const paid = { ...invoice("in_renewal", "paid", renewal, next), amount_paid: 2000 };
-    api.subscriptions.update.mockClear();
-    api.subscriptions.update.mockRejectedValueOnce(new Error("Stripe temporarily unavailable"));
-    expect(await processRenewalEvent(subscriptionEvent("evt_card_fails", "invoice.paid", paid))).toBe(userId);
-    await processRenewalEvent(subscriptionEvent("evt_card_again", "invoice.paid", paid));
-    expect(settings()).toEqual([["sub_demo", setting], ["sub_demo", setting]]);
-    const before = subscription;
-    subscription = { ...subscription, ...setting };
-    await processRenewalEvent(subscriptionEvent("evt_card_set", "invoice.paid", paid));
-    expect(settings()).toHaveLength(2);
-    subscription = before;
   });
   it("publishes a checkout draft only once when two requests resume it", async () => {
     const { publishOnce } = await import("@/lib/post-limits");
