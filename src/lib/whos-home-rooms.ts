@@ -42,16 +42,17 @@ export function drawResident(c: Pixels, art: WhosHomeArt, x: number, ground: num
   c.translate(right ? x + 40 : x, ground - lift - (row === 5 ? 22 : 24));
   if (right) c.scale(-1, 1);
   if (pose === "sleep") {
-    // The sitting lion, lowered so it lies on its belly, breathing slowly. Only the eye is closed.
-    const low = 3 + (Math.sin(t * 1.6) > .2 ? 1 : 0);
-    c.beginPath(); c.rect(0, -10, 40, 33); c.clip();
-    // Every seven seconds the tail flicks twice, a pose from the sprite sheet, and one eye opens for a moment.
+    // The sitting lion in pieces: the body lies flat, the tail on the ground, the head on the front paws. It breathes slowly.
+    const r = brush(c), breath = Math.sin(t * 1.6) > .2 ? 1 : 0;
+    // Every seven seconds the tail flicks twice, a pose from the sprite sheet.
     const dream = (t + 4) % 7, flick = dream > 5 && dream < 5.9 && Math.floor(dream * 5) % 2 === 0;
-    c.drawImage(art.lion, flick ? 80 : 0, flick ? 156 : 130, 40, 26, 0, low, 40, 26);
-    if (dream < 5.9) {
-      c.fillStyle = "#ffbb49"; c.fillRect(7, 10 + low, 1, 1);
-      c.fillStyle = "#71391f"; c.fillRect(6, 11 + low, 3, 1);
-    }
+    const part = (sx: number, sy: number, w: number, h: number, down: number) => c.drawImage(art.lion, (flick ? 80 : 0) + sx, (flick ? 156 : 130) + sy, w, h, sx, sy + down, w, h);
+    part(26, 9, 14, 9, 4);
+    part(15, 16, 11, 5, 1); part(15, 12, 11, 5, 1 - breath);
+    r(4, 20, 11, 2, "#ffbb49"); r(4, 21, 11, 1, "#cd6d2a"); r(3, 20, 2, 2, "#b75423");
+    part(3, 4, 16, 12, 5);
+    // The eye is closed.
+    r(7, 15, 1, 1, "#ffbb49"); r(6, 16, 3, 1, "#71391f");
   } else c.drawImage(sheet, frame * 40, row * 26, 40, 26, 0, 0, 40, 26);
   c.restore();
 }
@@ -81,6 +82,18 @@ function cat(c: Pixels, x: number, y: number, awake: boolean) {
 function heart(c: Pixels, x: number, y: number) { const r = brush(c); for (const [a, b, l] of [[1,0,2],[4,0,2],[0,1,7],[0,2,7],[1,3,5],[2,4,3],[3,5,1]] as const) r(x + a, y + b, l, 1, "#c9705f"); }
 function note(c: Pixels, x: number, y: number, two: boolean, f = "#285451") { const r = brush(c); r(x, y + 5, 3, 2, f); r(x + 2, y, 1, 6, f); if (two) { r(x + 5, y + 4, 3, 2, f); r(x + 7, y - 1, 1, 6, f); r(x + 2, y - 1, 6, 2, f); } else r(x + 3, y + 1, 2, 1, f); }
 const drawPlant = (c: Pixels, art: WhosHomeArt, x: number, y: number) => c.drawImage(art.plant, x, y);
+/** A dream: small dots rise from the head at `x`, `y` and become a cloud. `t` counts the seconds since it began. The words lie on top. */
+export function drawDream(c: Pixels, x: number, y: number, t: number) {
+  const r = brush(c), puff = (X: number, Y: number, w: number, h: number) => { r(X + 1, Y, w - 2, h, P); r(X, Y + 1, w, h - 2, P); r(X + 1, Y + 1, w - 2, h - 2, CREAM); };
+  if (t > 0) puff(x - 3, y - 4, 4, 4);
+  if (t > .35) puff(x - 8, y - 10, 6, 5);
+  if (t < .7) return;
+  // The cloud: one shape, first in petrol and then a pixel smaller in cream.
+  const X = x - DREAM.right - DREAM.width, Y = y - DREAM.up;
+  for (const [grow, colour] of [[1, P], [0, CREAM]] as const) for (const [dx, dy, w, h] of [[2, 4, 54, 10], [0, 6, 58, 6], [6, 2, 13, 14], [8, 1, 9, 16], [22, 0, 15, 16], [24, -1, 11, 18], [40, 2, 12, 14], [42, 1, 8, 16]]) r(X + dx - grow, Y + dy - grow, w + grow * 2, h + grow * 2, colour);
+}
+/** Where the cloud lies, seen from the head. */
+export const DREAM = { width: 58, right: 6, up: 29 };
 export function drawZeds(c: Pixels, x: number, y: number, t: number) {
   const r = brush(c);
   for (let i = 0; i < 3; i++) {

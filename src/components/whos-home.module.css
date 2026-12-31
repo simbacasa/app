@@ -18,30 +18,18 @@
 .door { inset-block-start: 20px; block-size: 146px; }
 .lion:focus-visible, .door:focus-visible, .view:focus-visible { outline: 3px solid var(--color-petrol); outline-offset: -3px; }
 
-/* The lion talks in its sleep. The bubble lies on the road in front of its nose, clear of the doors. */
-.bubble {
+/* The words of the lion's dream. The cloud around them is drawn with the street. */
+.dream {
   position: absolute;
-  inset-block-start: 170px;
-  inset-inline-end: calc(50% + 46px);
-  padding: 2px 8px 3px;
+  inset-block-start: 128px;
+  inset-inline-start: calc(50% - 156px);
+  inline-size: 116px;
   color: var(--color-petrol);
-  background: var(--color-background);
-  box-shadow: 0 -2px var(--color-petrol), 0 2px var(--color-petrol), -2px 0 var(--color-petrol), 2px 0 var(--color-petrol);
   font-size: 18px;
   line-height: 20px;
+  text-align: center;
   white-space: nowrap;
   pointer-events: none;
-  animation: arrive 300ms steps(3) both;
-}
-.bubble::after {
-  position: absolute;
-  inset-block-start: 9px;
-  inset-inline-start: 100%;
-  inline-size: 4px;
-  block-size: 6px;
-  background: var(--color-background);
-  box-shadow: 0 -2px var(--color-petrol), 0 2px var(--color-petrol), 2px 0 var(--color-petrol);
-  content: "";
 }
 
 .window {
@@ -66,4 +54,4 @@
 .view { display: block; inline-size: 100%; block-size: 180px; overflow: hidden; }
 .view canvas { margin-inline: auto; }
 
-@media (prefers-reduced-motion: reduce) { .line span, .bubble, .window { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .line span, .window { animation: none; } }

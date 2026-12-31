@@ -1,4 +1,4 @@
-import { brush, drawResident, drawZeds, ROOM_HEIGHT, ROOM_WIDTH, ROOMS, WHOS_HOME_SOURCES, type Room, type WhosHomeArt } from "./whos-home-rooms";
+import { brush, drawDream, drawResident, drawZeds, ROOM_HEIGHT, ROOM_WIDTH, ROOMS, WHOS_HOME_SOURCES, type Room, type WhosHomeArt } from "./whos-home-rooms";
 
 /** The little street below the globe: the lion sleeps, wakes when the street is tapped and knocks on the doors people choose. */
 const ZOOM = 2, GROUND = 80, PATH = 104;
@@ -46,8 +46,8 @@ type Parts = {
   view: HTMLElement; inside: HTMLCanvasElement;
 };
 type Changes = {
-  /** The sleeping lion opens an eye and asks to be woken, then dozes off again. */
-  ask: (asking: boolean) => void;
+  /** The sleeping lion dreams of being woken. The words belong in the cloud above its head. */
+  dream: (dreaming: boolean) => void;
   /** The lion stands up and the doors can be chosen. */
   awake: () => void;
   /** A room opens. `from` is the place it grows out of, in screen pixels on the strip. */
@@ -55,12 +55,11 @@ type Changes = {
   everyoneHome: () => void;
 };
 
-/** With `shy` the lion never asks, because this member has woken it before. */
-export function startWhosHome({ strip, street, doors, view, inside }: Parts, changes: Changes, shy: boolean) {
+export function startWhosHome({ strip, street, doors, view, inside }: Parts, changes: Changes) {
   const s = street.getContext("2d"), c = inside.getContext("2d");
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
   let art: WhosHomeArt | undefined, layout = streetLayout(strip.clientWidth), request = 0, last = 0, clock = 0, seen = false, stopped = false;
-  let awake = false, wanted = false, busy = false, turn = 0, open = -1, knock = -1, knockAt = 0, startled = -99, inView = -1, asking = false;
+  let awake = false, wanted = false, busy = false, turn = 0, open = -1, knock = -1, knockAt = 0, startled = -99, inView = -1, dreaming = false;
   let room: Room | null = null, roomAt = 0, tappedAt = -99;
   const visited = new Set<number>();
   const cat = { x: 0, y: PATH, pose: "sleep" as Parameters<typeof drawResident>[4], right: false, door: 0, through: 0 };
@@ -154,9 +153,13 @@ export function startWhosHome({ strip, street, doors, view, inside }: Parts, cha
         s.clip();
       }
       const since = clock - startled, hop = since < .35 ? Math.round(Math.sin(since / .35 * Math.PI) * 6) : 0;
-      drawResident(s, art, cat.x, cat.y, cat.pose, cat.right, asking ? 2.2 : calm.matches ? 0 : clock, hop);
+      drawResident(s, art, cat.x, cat.y, cat.pose, cat.right, calm.matches ? 0 : clock, hop);
       s.restore();
-      if (cat.pose === "sleep" && !asking) drawZeds(s, cat.x - 4, cat.y - 23, calm.matches ? 1.2 : clock);
+      if (cat.pose === "sleep") {
+        const dream = dreamt();
+        if (dream >= 0) drawDream(s, cat.x + 6, cat.y - 15, calm.matches ? 9 : dream);
+        else drawZeds(s, cat.x - 4, cat.y - 20, calm.matches ? 1.2 : clock);
+      }
     }
     if (room && c) {
       c.setTransform(1, 0, 0, 1, -Math.floor((ROOM_WIDTH - inside.width) / 2), 0);
@@ -186,7 +189,7 @@ export function startWhosHome({ strip, street, doors, view, inside }: Parts, cha
     // Tapped before the pictures arrived: it wakes up as soon as they do.
     if (!art) { wanted = true; return; }
     if (awake) return;
-    awake = true; asking = false; startled = clock; cat.pose = "stand";
+    awake = true; dreaming = false; startled = clock; cat.pose = "stand";
     const id = ++turn;
     changes.awake();
     await wait(.7);
@@ -223,14 +226,18 @@ export function startWhosHome({ strip, street, doors, view, inside }: Parts, cha
     if (id === turn) cat.pose = "sit";
   }
 
+  /** How long the lion has been dreaming, or -1. It starts two seconds after the whole street is in view, for six seconds, and comes back. */
+  function dreamt() {
+    const since = clock - inView - 2, now = since % 12;
+    return art && !awake && inView >= 0 && since >= 0 && now < 6 ? now : -1;
+  }
   // Only draws while the street is on the screen.
   function frame(now: number) {
     request = 0;
     if (!seen) return;
     clock += Math.min(.05, (now - last) / 1000); last = now;
-    // Three seconds after the whole street is in view, for four seconds, and again a while later.
-    const asks = !!art && !shy && !awake && inView >= 0 && clock - inView > 3 && (clock - inView - 3) % 16 < 4;
-    if (asks !== asking) { asking = asks; changes.ask(asks); }
+    const words = dreamt() >= (calm.matches ? 0 : .7);
+    if (words !== dreaming) { dreaming = words; changes.dream(words); }
     paint();
     request = requestAnimationFrame(frame);
   }

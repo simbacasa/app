@@ -6,7 +6,6 @@ import { startWhosHome, STREET_HEIGHT } from "@/lib/whos-home";
 import { ROOM_HEIGHT } from "@/lib/whos-home-rooms";
 import styles from "./whos-home.module.css";
 
-const wokenKey = "simbacasa-lion-woken";
 const doorNames = ["first", "second", "third", "last"];
 
 /** A small surprise for members below the globe and at the end of Explore. Nothing explains it: whoever taps the street finds out. */
@@ -17,30 +16,25 @@ export function WhosHome() {
   const view = useRef<HTMLButtonElement>(null), inside = useRef<HTMLCanvasElement>(null), close = useRef<HTMLButtonElement>(null);
   const play = useRef<ReturnType<typeof startWhosHome>>(null);
   const [awake, setAwake] = useState(false);
-  const [asking, setAsking] = useState(false);
+  const [dreaming, setDreaming] = useState(false);
   const [line, setLine] = useState("");
   const [room, setRoom] = useState<{ title: string; from: { x: number; y: number } } | null>(null);
 
   useEffect(() => {
     if (!strip.current || !street.current || !view.current || !inside.current) return;
-    let woken = false;
-    try { woken = localStorage.getItem(wokenKey) !== null; } catch { /* Storage is optional. */ }
     const started = startWhosHome({
       strip: strip.current, street: street.current, view: view.current, inside: inside.current,
       doors: doors.current.filter(button => button !== null),
     }, {
-      ask: setAsking,
-      awake: () => {
-        setAwake(true); setAsking(false); setLine("Who's home?");
-        try { localStorage.setItem(wokenKey, "yes"); } catch { /* Then it asks again next time. */ }
-      },
+      dream: setDreaming,
+      awake: () => { setAwake(true); setDreaming(false); setLine("Who's home?"); },
       enter: ({ title }, from) => {
         // The window is centred, so its left edge moves with the width of the strip.
         const wide = strip.current?.clientWidth ?? 0, edge = (wide - Math.min(wide - 12, 544)) / 2;
         setRoom({ title, from: { x: from.x - edge, y: from.y } });
       },
       everyoneHome: () => setLine("Everyone's home."),
-    }, woken);
+    });
     play.current = started;
     return () => started.stop();
   }, []);
@@ -93,7 +87,7 @@ export function WhosHome() {
       <canvas ref={street} width={195} height={STREET_HEIGHT} aria-hidden="true" />
       {/* A tap anywhere on the street wakes the lion. After that the doors can be chosen. */}
       <button type="button" className={styles.lion} hidden={awake} aria-label="Wake the lion" onClick={() => play.current?.wake()} />
-      {asking && <span className={`font-retro ${styles.bubble}`} aria-hidden="true">Wake me up?</span>}
+      {dreaming && <span className={`font-retro ${styles.dream}`} aria-hidden="true">Wake me up?</span>}
       {doorNames.map((name, i) => <button key={name} ref={button => { doors.current[i] = button; }} type="button" className={styles.door}
         hidden={!awake} tabIndex={room ? -1 : undefined} aria-label={`Knock on the ${name} door`}
         onClick={() => { door.current = i; play.current?.visit(i); }} />)}
