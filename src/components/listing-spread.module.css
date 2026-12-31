@@ -38,7 +38,8 @@
 .terms, .member { padding: clamp(.85rem, 1.8vw, 1.5rem); }
 .terms { background: #faf6eb; }
 .offerSidebar .terms > ul { grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); }
-.member { background: #dce9df; }
+/* Warm behind the person, so the teal button and the green "fits" box stand out. */
+.member { background: #f5ddc4; }
 .portrait { rotate: 2deg; }
 .offerSidebar { grid-area: sidebar; min-width: 0; display: grid; align-content: start; gap: .75rem; }
 .offerSidebar > aside:empty { display: none; }

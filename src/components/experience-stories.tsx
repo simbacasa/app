@@ -7,18 +7,18 @@ import { ReviewActions } from "@/components/review-actions";
 import { fromDayNumber } from "@/lib/dates";
 import type { publishedExperiences } from "@/lib/home-sharing-experiences";
 
-type Review = Awaited<ReturnType<typeof publishedExperiences>>[number];
+export type Review = Awaited<ReturnType<typeof publishedExperiences>>[number];
 
-export function ExperienceStories({ reviews, name, atThisHome = false, showAll = false, ownProfile = false }: {
+export function ExperienceStories({ reviews, name, ownProfile = false }: {
   /** Who the reviews are about, or "you". */
-  reviews: readonly Review[]; name: string; atThisHome?: boolean; showAll?: boolean; ownProfile?: boolean;
+  reviews: readonly Review[]; name: string; ownProfile?: boolean;
 }) {
   if (!reviews.length) return null;
   const stories = (entries: readonly Review[]) => entries.map(review =>
-    <ExperienceStory review={review} name={name} atThisHome={atThisHome} ownProfile={ownProfile} key={review.id} />);
+    <ExperienceStory review={review} name={name} ownProfile={ownProfile} key={review.id} />);
   return <>
-    <div className={`mt-2 space-y-2 ${showAll ? "" : "-mx-2"}`}>{stories(showAll ? reviews : reviews.slice(0, 3))}</div>
-    {!showAll && reviews.length > 3 && (
+    <div className="-mx-2 mt-2 space-y-2">{stories(reviews.slice(0, 3))}</div>
+    {reviews.length > 3 && (
       <ExperienceStoriesDialog count={reviews.length}>
         <div className="space-y-3">{stories(reviews)}</div>
       </ExperienceStoriesDialog>
@@ -26,7 +26,7 @@ export function ExperienceStories({ reviews, name, atThisHome = false, showAll =
   </>;
 }
 
-function ExperienceStory({ review, name, atThisHome, ownProfile }: { review: Review; name: string; atThisHome: boolean; ownProfile: boolean }) {
+export function ExperienceStory({ review, name, atThisHome = false, ownProfile = false }: { review: Review; name: string; atThisHome?: boolean; ownProfile?: boolean }) {
   const month = new Date(fromDayNumber(review.end_day)).toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" });
   const author = review.author_id ? review.author_name || "A member" : "Former member";
   const role = review.by_host
