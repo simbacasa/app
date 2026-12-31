@@ -22,6 +22,8 @@ export const WHOS_HOME_SOURCES = {
 export type WhosHomeArt = Record<keyof typeof WHOS_HOME_SOURCES, HTMLImageElement>;
 export type Room = {
   title: string;
+  /** Nobody is in. */
+  away?: boolean;
   /** `t` counts the seconds in the room, `p` the seconds since it was last tapped (large when it wasn't). */
   draw: (c: Pixels, art: WhosHomeArt, t: number, p: number) => void;
 };
@@ -147,8 +149,9 @@ function guest(c: Pixels, art: WhosHomeArt, t: number, to: number, ground = FLOO
 }
 
 /* draw(c, art, t, p): t counts the seconds in the room, p the seconds since it was last tapped (large when it wasn't). */
-export const ROOMS = {
-  aerobics: { title: "And stretch! And jump!", draw(c, art, t, p) {
+/** Everything that can happen behind a door. Keep the number even: whos-home.ts deals the two halves in turn. */
+export const ROOMS: Room[] = [
+  { title: "And stretch! And jump!", draw(c, art, t, p) {
     const r = brush(c), fast = p < 3 ? 2 : 1, beat = t * 2.4 * fast, step = Math.floor(beat) % 8, jump = step % 2 ? 1 : 0;
     c.drawImage(art.pink, 0, 0);
     // The television on its stand, with a video recorder below.
@@ -173,14 +176,14 @@ export const ROOMS = {
     if (there) { drawResident(c, art, 60, FLOOR + 1, "stand", !away, t, hop); headband(c, 60, FLOOR + 1 - hop, !away, "#2fb9b0"); }
     else guest(c, art, t, 60, FLOOR + 1);
   } },
-  cat: { title: "Shh, the cat's asleep.", draw(c, art, t, p) {
+  { title: "Shh, the cat's asleep.", draw(c, art, t, p) {
     const awake = p < 2.2;
     c.drawImage(art.sofa, 0, 0);
     cat(c, 112, 38, awake);
     if (awake) heart(c, 132, 30 - Math.min(14, p * 9)); else drawZeds(c, 121, 30, t);
     guest(c, art, t, 58, 85);
   } },
-  record: { title: "Oh, I love this song.", draw(c, art, t, p) {
+  { title: "Oh, I love this song.", draw(c, art, t, p) {
     // A tap lifts the needle: everyone sits down until the song goes on.
     const r = brush(c), stopped = p < 1.8, beat = t * 3.2, music = !stopped;
     c.drawImage(art.warm, 0, 0);
@@ -229,11 +232,7 @@ export const ROOMS = {
     reveller(c, art, 180, 88, "sit", false, hop(0, 1, 2), true, [...HOOP, ...SCRUNCHIE]);
     if (t > 1.2) reveller(c, art, 48, 88, pose, true, hop(.5, 4), false, []); else guest(c, art, t, 48, 88);
   } },
-} satisfies Record<string, Room>;
-
-/* The golden door, one scene for each day of the week, Sunday first. */
-export const DAYS: (Room & { day: string })[] = [
-  { day: "Sunday", title: "Gone to the lake!", draw(c, art, t, p) {
+  { title: "Gone to the lake!", away: true, draw(c, art, t, p) {
     const r = brush(c), s = p < 1.5 ? 3 : 1;
     c.drawImage(art.room, 0, 0);
     // A note on the wall and a goldfish minding the house.
@@ -248,7 +247,7 @@ export const DAYS: (Room & { day: string })[] = [
     for (let i = 0; i < 2; i++) { const q = (t * .5 * s + i * .5) % 1; r(160 + i * 4, 50 - q * 9, 1, 1, CREAM); }
     guest(c, art, t, 74);
   } },
-  { day: "Monday", title: "It's watering day.", draw(c, art, t, p) {
+  { title: "It's watering day.", draw(c, art, t, p) {
     const r = brush(c), pour = t > .8, grow = p < 2 ? 3 : 0;
     c.drawImage(art.room, 0, 0);
     r(108, 27, 70, 2, "#a5764f"); r(108, 29, 70, 1, "#83593b");
@@ -263,7 +262,7 @@ export const DAYS: (Room & { day: string })[] = [
     if (pour) for (let i = 0; i < 6; i++) { const q = (t * 1.7 + i / 6) % 1; r(151 - q * 6 - i % 2, 65 + q * q * 12, 1, 2, "#6fa9b8"); }
     guest(c, art, t, 62);
   } },
-  { day: "Tuesday", title: "Nearly online…", draw(c, art, t, p) {
+  { title: "Nearly online…", draw(c, art, t, p) {
     const r = brush(c), q = (t % 9) / 7, on = t % 9 > 7 || p < 2;
     c.drawImage(art.desk, 0, 0);
     // A bigger look at the screen, dialling in.
@@ -272,7 +271,7 @@ export const DAYS: (Room & { day: string })[] = [
     else { r(149, 17, 34, 7, "#a8ccc2"); r(150, 18, 32, 5, "#1e5553"); for (let i = 0; i < Math.floor(q * 8); i++) r(151 + i * 4, 19, 3, 3, GOLD); for (let i = 0; i < 1 + Math.floor(t * 2) % 4; i++) r(158 + i * 5, 28, 2, 2, "#a8ccc2"); }
     guest(c, art, t, 78);
   } },
-  { day: "Wednesday", title: "Too many cooks? Never.", draw(c, art, t, p) {
+  { title: "Too many cooks? Never.", draw(c, art, t, p) {
     const r = brush(c), busy = p < 2 ? 1.6 : 1, chop = Math.floor(t * 5 * busy) % 2, stir = Math.sin(t * 3 * busy);
     c.drawImage(art.room, 0, 0);
     // Shelf with cups and jars, and a row of ladles on hooks.
@@ -301,7 +300,7 @@ export const DAYS: (Room & { day: string })[] = [
     for (let i = 0; i < (p < 2 ? 7 : 4); i++) { const q = (t * .45 + i * .27) % 1; c.globalAlpha = .75 * (1 - q); r(131 + (i * 7) % 15 + Math.round(Math.sin(q * 7 + i) * 2), 43 - q * 27, 4 - (q > .6 ? 2 : 0), 3, CREAM); } c.globalAlpha = 1;
     guest(c, art, t, 44, 87);
   } },
-  { day: "Thursday", title: "Just moved in.", draw(c, art, t, p) {
+  { title: "Just moved in.", draw(c, art, t, p) {
     const r = brush(c), up = p < 2.4 ? Math.min(7, p * 24) : Math.sin(t * .9) > .75 ? 3 : 0;
     c.drawImage(art.room, 0, 0);
     const carton = (x: number, y: number, w: number, h: number) => { r(x, y, w, h, "#8a623f"); r(x + 1, y + 1, w - 2, h - 2, "#c99b67"); r(x + 1, y + 1, w - 2, 3, "#ddb583"); r(x + w / 2 - 2, y + 1, 4, h - 2, "#eed3a4"); };
@@ -313,7 +312,7 @@ export const DAYS: (Room & { day: string })[] = [
     drawResident(c, art, 166, FLOOR, "sit", false, t); drawKey(c, 156, FLOOR - 13);
     guest(c, art, t, 66);
   } },
-  { day: "Friday", title: "Always room for one more.", draw(c, art, t, p) {
+  { title: "Always room for one more.", draw(c, art, t, p) {
     const r = brush(c), here = t > 1.3, cheers = p < 1.8 || (t > 1.6 && t < 3.6), clink = cheers ? Math.floor(t * 4) % 2 : 0;
     c.drawImage(art.warm, 0, 0);
     // Dusk outside.
@@ -336,7 +335,7 @@ export const DAYS: (Room & { day: string })[] = [
     for (let i = 0; i < 3; i++) { const q = (t * .4 + i * .33) % 1; c.globalAlpha = .7 * (1 - q); r(141 + i * 5 + Math.round(Math.sin(q * 7 + i)), 53 - q * 18, 3, 2, CREAM); } c.globalAlpha = 1;
     if (here) dancer(c, art, 46, 87, true, 0, false, cheers, false, glass); else guest(c, art, t, 46, 87);
   } },
-  { day: "Saturday", title: "First to eleven wins.", draw(c, art, t, p) {
+  { title: "First to eleven wins.", draw(c, art, t, p) {
     const r = brush(c);
     c.drawImage(art.dusk, 0, 0);
     // An old television with a game everyone knows.
@@ -348,11 +347,7 @@ export const DAYS: (Room & { day: string })[] = [
     r(bx, by, 2, 2, GOLD); r(158, Math.max(32, Math.min(47, by - 3)), 1, 7, CREAM); r(188, Math.max(32, Math.min(47, by - 3)), 1, 7, CREAM);
     drawResident(c, art, 104, 78, "sit", true, t); guest(c, art, t, 60, 86);
   } },
-];
-
-/** Every second week these scenes take the place of their weekday's usual one. The other days stay the same. */
-export const OTHER_WEEKS: (Room & { day: string })[] = [
-  { day: "Monday", title: "Has anyone seen my sock?", draw(c, art, t, p) {
+  { title: "Has anyone seen my sock?", draw(c, art, t, p) {
     const r = brush(c), wind = p < 2 ? 3 : 1, line = (x: number) => 40 + Math.round(5 * (1 - ((x - 135) / 78) ** 2));
     c.drawImage(art.room, 0, 0);
     // The washing line, from hook to hook.
@@ -373,7 +368,7 @@ export const OTHER_WEEKS: (Room & { day: string })[] = [
     r(98, 74, 24, 11, "#83593b"); r(99, 75, 22, 9, "#c99b67"); for (let i = 0; i < 5; i++) r(101 + i * 4, 76 + i % 2 * 3, 2, 4, "#a5764f"); r(102, 71, 9, 3, CREAM); r(109, 70, 9, 4, "#e2b08c");
     if (t > 1.3) dancer(c, art, 50, 86, true, 0, false, false, false, [[-1, 15, 4, 7, GOLD], [-3, 20, 5, 3, GOLD], [-1, 15, 4, 1, CREAM]]); else guest(c, art, t, 50, 86);
   } },
-  { day: "Tuesday", title: "Is this green or blue?", draw(c, art, t, p) {
+  { title: "Is this green or blue?", draw(c, art, t, p) {
     const r = brush(c), colours = ["#7fa79a", "#7f9fb8"], roll = (o: number) => Math.round(Math.abs((t * .7 + o) % 2 - 1) * 24);
     c.drawImage(art.warm, 0, 0);
     // The new colour grows stripe by stripe. A tap tries the other one.
@@ -390,7 +385,7 @@ export const OTHER_WEEKS: (Room & { day: string })[] = [
     roller(174, 12 + roll(0), 84); dancer(c, art, 158, 84, false, 0, true, true, false, splash);
     if (t > 1.3) { roller(94, 12 + roll(.8), 86); dancer(c, art, 70, 86, true, 0, false, true, false, splash); } else guest(c, art, t, 70, 86);
   } },
-  { day: "Thursday", title: "It only needs a new bell.", draw(c, art, t, p) {
+  { title: "It only needs a new bell.", draw(c, art, t, p) {
     const r = brush(c), ring = p < 1.6, spin = t * (ring ? 9 : 2.5);
     c.drawImage(art.room, 0, 0);
     // Tools on the wall and coats by the door.
@@ -415,7 +410,7 @@ export const OTHER_WEEKS: (Room & { day: string })[] = [
     if (t > 1.3) dancer(c, art, 62, 85, true, ring && work ? 2 : 0, false, ring, false, []); else guest(c, art, t, 62, 85);
     r(194, 78, 16, 8, P); r(195, 79, 14, 6, "#c9705f"); r(199, 75, 6, 3, P); r(200, 76, 4, 2, "#c9705f");
   } },
-  { day: "Saturday", title: "Who ate all the popcorn?", draw(c, art, t, p) {
+  { title: "Who ate all the popcorn?", draw(c, art, t, p) {
     const r = brush(c), film = t % 12, near = Math.min(1, film / 5), kiss = film > 5.4;
     c.drawImage(art.room, 0, 0);
     c.globalCompositeOperation = "multiply"; r(0, 0, 270, 90, "#6c84ab"); c.globalCompositeOperation = "source-over";

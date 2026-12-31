@@ -1,23 +1,36 @@
-import { brush, DAYS, drawResident, drawZeds, OTHER_WEEKS, ROOM_HEIGHT, ROOM_WIDTH, ROOMS, WHOS_HOME_SOURCES, type Room, type WhosHomeArt } from "./whos-home-rooms";
+import { brush, drawResident, drawZeds, ROOM_HEIGHT, ROOM_WIDTH, ROOMS, WHOS_HOME_SOURCES, type Room, type WhosHomeArt } from "./whos-home-rooms";
 
 /** The little street below the globe: the lion sleeps, wakes when the street is tapped and knocks on the doors people choose. */
 const ZOOM = 2, GROUND = 80, PATH = 104;
 export const STREET_HEIGHT = 112;
-const P = "#164b4b", GOLD = "#f3c269", GOLDEN_DOOR = "#fda52f";
+const P = "#164b4b", GOLD = "#f3c269";
 
-type House = { room: Room | null; wall: string; shade: string; roof: string; door: string; top: "gable" | "flat" | "step"; tall: number };
-/** The house without a room of its own has the golden door, with a different scene each day of the week. */
+type House = { wall: string; shade: string; roof: string; door: string; top: "gable" | "flat" | "step"; tall: number };
 export const HOUSES: House[] = [
-  { room: ROOMS.aerobics, wall: "#f4e3ba", shade: "#d7b979", roof: "#d59b45", door: "#5e8a86", top: "gable", tall: 47 },
-  { room: ROOMS.cat, wall: "#cf9683", shade: "#ae7566", roof: "#8c6a5c", door: "#f0ddb8", top: "flat", tall: 58 },
-  { room: null, wall: "#a9c6bd", shade: "#7fa79a", roof: "#5e7f7b", door: GOLDEN_DOOR, top: "step", tall: 51 },
-  { room: ROOMS.record, wall: "#e3bd7c", shade: "#c0975a", roof: "#b56f4c", door: "#8c4a3c", top: "gable", tall: 42 },
+  { wall: "#f4e3ba", shade: "#d7b979", roof: "#d59b45", door: "#5e8a86", top: "gable", tall: 47 },
+  { wall: "#cf9683", shade: "#ae7566", roof: "#8c6a5c", door: "#f0ddb8", top: "flat", tall: 58 },
+  { wall: "#a9c6bd", shade: "#7fa79a", roof: "#5e7f7b", door: "#b8604a", top: "step", tall: 51 },
+  { wall: "#e3bd7c", shade: "#c0975a", roof: "#b56f4c", door: "#8c4a3c", top: "gable", tall: 42 },
 ];
+/** The same shuffle for everyone, decided by a number. */
+function shuffled(rooms: Room[], seed: number) {
+  const deck = [...rooms];
+  let n = Math.imul(seed + 1, 0x9e3779b1) >>> 0;
+  for (let i = deck.length - 1; i > 0; i--) {
+    n = Math.imul(n ^ (n >>> 15), 0x2c1b3c6d) >>> 0; n = Math.imul(n ^ (n >>> 12), 0x297a2d39) >>> 0; n = (n ^ (n >>> 15)) >>> 0;
+    const k = n % (i + 1);
+    [deck[i], deck[k]] = [deck[k], deck[i]];
+  }
+  return deck;
+}
+/**
+ * All rooms are dealt out like cards, four a day, and shuffled again once every one has been seen.
+ * The two halves of the pack are shuffled on their own, so no room comes twice in a day or two days running.
+ */
 export function roomBehind(house: number, date: Date): Room {
-  const usual = DAYS[date.getDay()];
-  // Weeks start on Monday. 1 January 1970 was a Thursday.
-  const week = Math.floor((Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 864e5 + 3) / 7);
-  return HOUSES[house].room ?? (week % 2 ? OTHER_WEEKS.find(({ day }) => day === usual.day) : undefined) ?? usual;
+  const card = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 864e5 * HOUSES.length + house;
+  const half = ROOMS.length / 2, deal = Math.floor(card / half);
+  return shuffled(deal % 2 ? ROOMS.slice(half) : ROOMS.slice(0, half), deal)[card % half];
 }
 
 /** Four houses fit on every phone from 320 pixels. All numbers are drawn pixels. */
@@ -37,7 +50,7 @@ type Changes = {
   awake: () => void;
   /** A room opens. `from` is the place it grows out of, in screen pixels on the strip. */
   enter: (room: Room, from: { x: number; y: number }) => void;
-  everyoneHome: (sunday: boolean) => void;
+  everyoneHome: (nearly: boolean) => void;
 };
 
 export function startWhosHome({ strip, street, doors, view, inside }: Parts, changes: Changes) {
@@ -45,7 +58,7 @@ export function startWhosHome({ strip, street, doors, view, inside }: Parts, cha
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
   let art: WhosHomeArt | undefined, layout = streetLayout(strip.clientWidth), request = 0, last = 0, clock = 0, seen = false, stopped = false;
   let awake = false, wanted = false, busy = false, turn = 0, open = -1, knock = -1, knockAt = 0, startled = -99;
-  let room: Room | null = null, roomAt = 0, tappedAt = -99, sunday = false;
+  let room: Room | null = null, roomAt = 0, tappedAt = -99, someoneAway = false;
   const visited = new Set<number>();
   const cat = { x: 0, y: PATH, pose: "sleep" as Parameters<typeof drawResident>[4], right: false, door: 0, through: 0 };
 
@@ -105,7 +118,7 @@ export function startWhosHome({ strip, street, doors, view, inside }: Parts, cha
       r(door - 3, GROUND + 1, 18, 2, "#f7e5b3"); r(door - 6, GROUND + 3, 24, 2, "#f1dfab");
     } else {
       r(door + 2 + shake, GROUND - 23, 8, 21, h.door); r(door + 3 + shake, GROUND - 21, 6, 6, lit ? GOLD : "#587a72");
-      r(door + 8 + shake, GROUND - 11, 1, 2, h.door === GOLDEN_DOOR ? P : "#f3d37c");
+      r(door + 8 + shake, GROUND - 11, 1, 2, "#f3d37c");
     }
     r(door - 2, GROUND - 2, 16, 2, "#b99c82");
     if (beat === 0 || beat === 1) { r(door + 4, GROUND - 32 - beat, 1, 4, P); r(door - 1, GROUND - 30 - beat, 1, 3, P); r(door + 9, GROUND - 30 - beat, 1, 3, P); }
@@ -188,16 +201,15 @@ export function startWhosHome({ strip, street, doors, view, inside }: Parts, cha
       () => { cat.door = i; cat.through = right ? 1 : -1; return walk(right ? door + 12 : door - 40, GROUND + 3, id, 90); },
     ];
     for (const step of steps) { await step(); if (id !== turn) return; }
-    const today = new Date();
-    sunday = today.getDay() === 0;
-    room = roomBehind(i, today); roomAt = clock; tappedAt = -99; visited.add(i);
+    room = roomBehind(i, new Date());
+    someoneAway ||= !!room.away; roomAt = clock; tappedAt = -99; visited.add(i);
     changes.enter(room, { x: (layout.door(i) + 6) * ZOOM, y: (GROUND - 12) * ZOOM });
   }
   async function leave() {
     if (!room) return;
     const id = ++turn, door = layout.door(cat.door);
     room = null;
-    if (visited.size === HOUSES.length) changes.everyoneHome(sunday);
+    if (visited.size === HOUSES.length) changes.everyoneHome(someoneAway);
     await walk(cat.through > 0 ? door - 38 : door + 10, GROUND + 3, id, 90);
     if (id !== turn) return;
     cat.through = 0; open = -1; busy = false;
