@@ -106,7 +106,8 @@
   gap: .25rem;
   text-align: center;
 }
-.seekerPortrait { width: min(100%, 6rem); rotate: -2deg; }
+.seekerPicture { width: min(100%, 15rem); }
+.seekerPortrait { rotate: -2deg; }
 .seekerBudget {
   margin-bottom: 1rem;
   color: var(--color-petrol);
@@ -123,8 +124,8 @@
 .layout[data-has-person="false"] { grid-template-areas: "heading" "content" "report"; }
 
 @media (min-width: 700px) {
-  .seekerIdentity { max-width: 13.125rem; gap: .7rem; }
-  .seekerPortrait { width: 100%; }
+  .seekerPicture { width: min(100%, 18rem); }
+  .seekerIdentity { gap: .7rem; }
   .layout {
     grid-template-columns: minmax(0, .87fr) minmax(0, 1.4fr);
     grid-template-areas: "person heading" "person content" ". report";

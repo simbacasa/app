@@ -33,7 +33,7 @@ const isSaved = (post: string, loaded: boolean) => changes.get(post) ?? loaded;
 
 type Toast = { text: string; error?: boolean; undo?: string; list?: boolean };
 type State = {
-  saved: ReadonlySet<string>; own: ReadonlySet<string>; away: ReadonlySet<string>;
+  saved: ReadonlySet<string>; own: ReadonlySet<string>; away: ReadonlySet<string>; list: boolean;
   set: (post: string, saved: boolean) => Promise<void>;
 };
 
@@ -42,10 +42,11 @@ const none: string[] = [];
 
 /**
  * Cards inside get a floppy disk to save them. `own` posts don't, and an `away` post can't be put back once it is off the list.
+ * On the saved `list` itself every card is saved, so it shows no disks.
  * Without `saved` the list couldn't be read, so nothing can be saved and the page works as usual.
  */
-export function SavedPosts({ saved, own = none, away = none, children }: {
-  saved: string[] | undefined; own?: string[]; away?: string[]; children: ReactNode;
+export function SavedPosts({ saved, own = none, away = none, list = false, children }: {
+  saved: string[] | undefined; own?: string[]; away?: string[]; list?: boolean; children: ReactNode;
 }) {
   const [toast, setToast] = useState<Toast | null>(null);
   const busy = useRef(new Set<string>());
@@ -80,7 +81,7 @@ export function SavedPosts({ saved, own = none, away = none, children }: {
     return () => clearTimeout(timer);
   }, [toast]);
 
-  const value = useMemo(() => saved ? { saved: new Set(saved), own: new Set(own), away: new Set(away), set } : null, [saved, own, away, set]);
+  const value = useMemo(() => saved ? { saved: new Set(saved), own: new Set(own), away: new Set(away), list, set } : null, [saved, own, away, list, set]);
   return <Saved value={value}>
     {children}
     {toast && createPortal(<div role={toast.error ? "alert" : "status"} className={styles.toast}>
@@ -91,17 +92,17 @@ export function SavedPosts({ saved, own = none, away = none, children }: {
   </Saved>;
 }
 
-/** Beside the title on a card, as a normal button on the post itself or small on its photo. Shows nothing where posts can't be saved. */
-export function SaveButton({ post, button = false, photo = false }: { post: string; button?: boolean; photo?: boolean }) {
+/** Small on a photo, or as a normal button on the post itself. Shows nothing where posts can't be saved. */
+export function SaveButton({ post, button = false }: { post: string; button?: boolean }) {
   const state = useContext(Saved);
   useChanges();
   const [pop, setPop] = useState(false);
-  if (!state || state.own.has(post)) return null;
+  if (!state || state.list || state.own.has(post)) return null;
   const saved = isSaved(post, state.saved.has(post));
   return <button type="button" aria-pressed={saved}
     aria-label={button ? undefined : `${saved ? "Saved" : "Save"}: this ${post.startsWith("offer") ? "home" : "search"}`}
     data-pop={pop && saved || undefined}
-    className={button ? `${styles.button} btn btn-secondary min-h-11` : photo ? styles.onPhoto : styles.onCard}
+    className={button ? `${styles.button} btn btn-secondary min-h-11` : styles.onPhoto}
     onClick={() => { setPop(!saved); void state.set(post, !saved); }}>
     <FloppyDisk saved={saved} /><span>{saved ? "Saved" : "Save"}</span>
   </button>;
@@ -181,6 +182,12 @@ export function SavedList({ sections, empty }: {
       </section>
     </>}
   </div>;
+}
+
+/** For a post that is offline, so it can't be opened to take it off there. */
+export function TakeOffList({ post }: { post: string }) {
+  const state = useContext(Saved);
+  return <button type="button" className="btn btn-secondary min-h-11" onClick={() => void state?.set(post, false)}>Take off list</button>;
 }
 
 /** What is left of a post that was deleted. */

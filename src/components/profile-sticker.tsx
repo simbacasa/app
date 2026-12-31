@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { lionPortraitSource } from "@/lib/lion-avatars";
 import { stickerColours, stickerPreferences, type StickerPreferences } from "@/lib/profile-sticker";
 import styles from "./profile-sticker.module.css";
@@ -19,4 +19,12 @@ export function ProfileSticker({ name, image, preferences, size = "full", classN
       </span>
     </span>
   </span>;
+}
+
+/** Puts a small button on the top right corner of the portrait. It lies beside the sticker's link, not inside it. */
+export function StickerCorner({ corner, className = "", children }: { corner: ReactNode; className?: string; children: ReactNode }) {
+  return <div className={`${styles.cornered} ${className}`}>
+    {children}
+    {corner && <div className={styles.corner}>{corner}</div>}
+  </div>;
 }

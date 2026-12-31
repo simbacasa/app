@@ -9,6 +9,10 @@
   box-shadow: 1px 2px 3px #57452b23;
 }
 
+.cornered { position: relative; min-width: 0; container-type: inline-size; }
+/* The sticker's frame is 10.5% wide on each side. */
+.corner { position: absolute; z-index: 10; top: calc(10.5cqi + 8px); right: calc(10.5cqi + 8px); }
+
 .compact {
   width: min(100%, 6rem);
   flex: none;

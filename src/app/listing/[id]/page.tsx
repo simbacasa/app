@@ -258,7 +258,7 @@ export default async function ListingPage({ params, searchParams }: {
   const place = neighbourhood && neighbourhood.toLowerCase() !== listing.city.toLowerCase()
     ? `${neighbourhood}, ${listing.city}` : `${listing.city}, ${countryName(listing.country, locale)}`;
   const saved = isOwner ? undefined : (await savedKeys(viewer.id).catch(() => null))?.saved;
-  const save = saved && <SavedPosts saved={saved}><SaveButton photo={!!live} button={!live} post={savedPostKey("offer", id)} /></SavedPosts>;
+  const save = saved && <SavedPosts saved={saved}><SaveButton button={!live} post={savedPostKey("offer", id)} /></SavedPosts>;
 
   return (
     <div className={styles.canvas} lang={locale}>

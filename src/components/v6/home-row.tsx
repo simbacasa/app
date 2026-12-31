@@ -59,7 +59,7 @@ export function HomeRow({ home, locale = "en", footer, href, match, homepageHost
   const shortNotes = [moreDates, tentative ? (de ? "teils nach Absprache" : "some on request") : null];
   const flatmates = home.roomType === "shared" ? home.flatmateCount : null;
 
-  const save = !previewOnly && <SaveButton photo post={savedPostKey("offer", home.id)} />;
+  const save = !previewOnly && <SaveButton post={savedPostKey("offer", home.id)} />;
   const media = photos.length > 0 && !homepage && !previewOnly ? (
     <PhotoCarousel variant="card" coverPosition={coverPosition(home.coverFraming)} urls={photos.map(key => photoUrl(key, 800))}
       href={destination} listingTitle={home.title} locale={locale} aspectClass={cardPhotoAspect} corner={save} />

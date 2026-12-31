@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { EmptyBoardScene } from "@/components/empty-board-scene";
 import { PreviewContactRow } from "@/components/member-contact-row";
-import { RemovedPost, SaveButton, SavedList, SavedPosts } from "@/components/saved-posts";
+import { RemovedPost, TakeOffList, SavedList, SavedPosts } from "@/components/saved-posts";
 import styles from "@/components/saved-posts.module.css";
 import { BackLink } from "@/components/v6/back-link";
 import { HomeRow } from "@/components/v6/home-row";
@@ -19,7 +19,7 @@ import { ExploreResults, ExploreUpdates } from "./updates";
 
 const awayNote = (post: string) => <div className="space-y-1">
   <p className={styles.note}><b>Not available right now</b>It comes back here by itself when it’s online again.</p>
-  <SaveButton post={post} />
+  <TakeOffList post={post} />
 </div>;
 
 /** The member's own list. The other tabs keep their filters: `from` is the one it was opened from. */
@@ -35,7 +35,7 @@ export async function SavedOnExplore({ viewer, raw }: { viewer: User; raw: Recor
     const content = "home" in post
       ? <HomeRow home={{ ...post.home, photoKeys: galleries.get(post.home.id) }} locale={locale} previewOnly={away} swap={swaps.has(post.home.id)}
         footer={away ? awayNote(post.key) : <PreviewContactRow compact kind="offer" listingId={post.home.id} member={hosts.get(post.home.id)} viewer={viewer} locale={locale} />} />
-      : <PersonRow onList request={post.search.request} member={post.search.member} viewer={viewer} locale={locale} previewOnly={away} match={away && awayNote(post.key)} />;
+      : <PersonRow request={post.search.request} member={post.search.member} viewer={viewer} locale={locale} previewOnly={away} match={away && awayNote(post.key)} />;
     return away ? <div className={styles.away}>{content}</div> : content;
   }
   const section = (id: "homes" | "people", title: string, kind: "offer" | "search") =>
@@ -49,7 +49,7 @@ export async function SavedOnExplore({ viewer, raw }: { viewer: User; raw: Recor
   };
 
   return <ExploreUpdates>
-    <SavedPosts saved={posts.map(post => post.key)} away={posts.flatMap(post => post.state === "away" ? post.key : [])}>
+    <SavedPosts list saved={posts.map(post => post.key)} away={posts.flatMap(post => post.state === "away" ? post.key : [])}>
       <div className="explore-paper min-h-full">
         <div className="mx-auto max-w-6xl px-4 pb-10 md:px-5 lg:px-6">
           <BackLink href="/">{locale === "de" ? "Zurück" : "Back"}</BackLink>

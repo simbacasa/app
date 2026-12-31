@@ -34,7 +34,7 @@ import { Moment } from "@/components/v6/moment";
 import { getPublicProfile } from "@/lib/members";
 import { answeredProfilePrompts } from "@/lib/profile-prompts";
 import { ProfileQuestions } from "@/components/profile-questions";
-import { ProfileSticker } from "@/components/profile-sticker";
+import { ProfileSticker, StickerCorner } from "@/components/profile-sticker";
 import styles from "@/components/listing-spread.module.css";
 import { ContactReveal } from "@/components/contact-reveal";
 import { hasAcceptedOnboarding } from "@/lib/onboarding-progress";
@@ -157,7 +157,8 @@ export default async function RequestPage({ params, searchParams }: {
     if (request.flintaOnly) facts.push({ icon: "text-only", text: "FLINTA*" });
   }
   const saved = isOwner ? undefined : (await savedKeys(viewer.id).catch(() => null))?.saved;
-  const save = saved && <SavedPosts saved={saved}><SaveButton button post={savedPostKey("search", id)} /></SavedPosts>;
+  const onPicture = Boolean(status === "open" && seeker && profileHref);
+  const save = saved && <SavedPosts saved={saved}><SaveButton button={!onPicture} post={savedPostKey("search", id)} /></SavedPosts>;
 
   return (
     <div className={styles.canvas} lang={locale}>
@@ -190,13 +191,15 @@ export default async function RequestPage({ params, searchParams }: {
 
         {((seeker && profileHref) || (!isOwner && status === "open")) && (
           <aside className={`${styles.person} ${styles.member}`} aria-label={seeker ? displayName : contactLabel}>
-            {seeker && profileHref && <Link href={profileHref} data-artwork-link className={styles.seekerIdentity}>
-              <ProfileSticker name={seeker.name?.trim() || displayName} image={seeker.image} preferences={seeker.profileSticker} className={styles.seekerPortrait} />
-              <span data-interaction-label className="mt-2 inline-flex min-h-10 items-center font-retro text-xl [overflow-wrap:anywhere]">{meet}</span>
-            </Link>}
+            {seeker && profileHref && <StickerCorner className={styles.seekerPicture} corner={onPicture && save}>
+              <Link href={profileHref} data-artwork-link className={styles.seekerIdentity}>
+                <ProfileSticker name={seeker.name?.trim() || displayName} image={seeker.image} preferences={seeker.profileSticker} className={styles.seekerPortrait} />
+                <span data-interaction-label className="mt-2 inline-flex min-h-10 items-center font-retro text-xl [overflow-wrap:anywhere]">{meet}</span>
+              </Link>
+            </StickerCorner>}
             {!isOwner && status === "open" && (
               <div id="home-search-contact" className={styles.contact}>
-                <ContactReveal {...contactProps} fullWidth welcomeStyle beside={save} />
+                <ContactReveal {...contactProps} fullWidth welcomeStyle beside={!onPicture && save} />
               </div>
             )}
           </aside>

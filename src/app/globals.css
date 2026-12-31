@@ -3095,8 +3095,6 @@ p.explore-show {
   }
   .explore-paper article[data-discovery-card="search"] > :first-child { padding: 0; }
   .explore-paper [data-seeker-copy] { min-width: 0; overflow-wrap: anywhere; }
-  /* Leaves room for "Save" beside it. */
-  .explore-paper [data-discovery-card="search"] [data-seeker-heading] { font-size: 1.125rem; }
 }
 
 /* The whole card opens its post. Photos to swipe, other links and buttons lie on top and keep their own job. */
@@ -3114,60 +3112,50 @@ p.explore-show {
 [data-discovery-card][data-listing-group] section > * { pointer-events: auto; }
 [data-discovery-card][data-listing-group] :is([data-offer-footer], [data-seeker-tools], [data-card-slot="match"]) :is(a, button, summary, label, input, details[open], dialog) { pointer-events: auto; }
 
+/*
+ * Opening a card: the photo lifts a little and the title takes on a lighter teal. Pointing,
+ * pressing and waiting for the post all look the same, so nothing jumps in between.
+ */
 [data-listing-artwork]:not([data-sticker-artwork]),
-[data-sticker-art] {
-  transition: translate 120ms ease-out, box-shadow 120ms ease-out;
-}
+[data-sticker-art] { transition: translate 260ms cubic-bezier(.22, .8, .36, 1), box-shadow 260ms ease-out; }
 
 [data-listing-group] [data-listing-label],
 [data-artwork-link] [data-interaction-label] {
   text-underline-offset: 3px;
+  transition: color 260ms ease-out;
 }
+[data-listing-group] [data-listing-trigger],
+[data-artwork-link] { -webkit-tap-highlight-color: transparent; }
 
-[data-listing-group]:has([data-listing-trigger]:focus-visible) [data-listing-label],
-[data-artwork-link]:focus-visible [data-interaction-label] { text-decoration: underline; }
-
-[data-listing-group]:has([data-listing-trigger]:focus-visible) :is(
+[data-listing-group]:is(:has([data-listing-trigger]:active), :has([data-opening])) [data-listing-label],
+[data-artwork-link]:active [data-interaction-label] { color: #2b7f7b; }
+[data-listing-group]:is(:has([data-listing-trigger]:active), :has([data-opening])) :is(
   [data-listing-artwork]:not([data-sticker-artwork]), [data-sticker-artwork] [data-sticker-art]
 ),
-[data-artwork-link]:focus-visible [data-sticker-art] {
-  translate: 0 -2px;
-  outline: 1px solid var(--color-petrol);
-  box-shadow: 1px 3px 4px #014e4c33;
+[data-artwork-link]:active [data-sticker-art] {
+  translate: 0 -3px;
+  box-shadow: 0 6px 14px #57452b2e;
 }
 
 @media (hover: hover) {
   [data-listing-group]:has([data-listing-trigger]:hover) [data-listing-label],
-  [data-artwork-link]:hover [data-interaction-label] { text-decoration: underline; }
-
+  [data-artwork-link]:hover [data-interaction-label] { color: #2b7f7b; }
   [data-listing-group]:has([data-listing-trigger]:hover) :is(
     [data-listing-artwork]:not([data-sticker-artwork]), [data-sticker-artwork] [data-sticker-art]
   ),
   [data-artwork-link]:hover [data-sticker-art] {
-    translate: 0 -2px;
-    outline: 1px solid var(--color-petrol);
-    box-shadow: 1px 3px 4px #014e4c33;
+    translate: 0 -3px;
+    box-shadow: 0 6px 14px #57452b2e;
   }
 }
 
-[data-listing-group]:has([data-listing-trigger]:active) :is(
+/* With the keyboard it has to be clear where you are. */
+[data-listing-group]:has([data-listing-trigger]:focus-visible) [data-listing-label],
+[data-artwork-link]:focus-visible [data-interaction-label] { text-decoration: underline; }
+[data-listing-group]:has([data-listing-trigger]:focus-visible) :is(
   [data-listing-artwork]:not([data-sticker-artwork]), [data-sticker-artwork] [data-sticker-art]
 ),
-[data-artwork-link]:active [data-sticker-art] {
-  translate: none;
-  outline: 1px solid var(--color-petrol);
-  box-shadow: 0 1px 1px #014e4c40;
-}
-
-/* Pressed, then opening: the title and the photo answer at once, also on phones. */
-[data-listing-group]:is(:has([data-listing-trigger]:active), :has([data-opening])) [data-listing-label] { text-decoration: underline; }
-[data-listing-group]:has([data-opening]) :is(
-  [data-listing-artwork]:not([data-sticker-artwork]), [data-sticker-artwork] [data-sticker-art]
-) {
-  translate: 0 -2px;
-  outline: 2px solid var(--color-petrol);
-  box-shadow: 1px 3px 4px #014e4c33;
-}
+[data-artwork-link]:focus-visible [data-sticker-art] { outline: 1px solid var(--color-petrol); }
 
 @media (prefers-reduced-motion: reduce) {
   [data-listing-artwork]:not([data-sticker-artwork]),
