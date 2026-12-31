@@ -101,7 +101,7 @@ export function HomeRow({ home, locale = "en", footer, href, match, homepageHost
               <ListingInfoIcon name="home-type" /><span className="min-w-0">{homepage || !flatmates ? homeTypeCopy[locale].options[home.roomType] : listingDetailCopy[locale].roomWith(flatmates)}</span>
             </span>
             {!homepage && <span className="flex min-w-0 items-center gap-1" data-card-slot="capacity">
-              {home.maxGuests != null && <><ListingInfoIcon name="capacity" />{listingDetailCopy[locale].sleeps(home.maxGuests)}</>}
+              {home.maxGuests != null && <><ListingInfoIcon name="capacity" /><span className="sr-only">{listingDetailCopy[locale].sleepsHint} </span>{listingDetailCopy[locale].sleeps(home.maxGuests)}</>}
             </span>}
           </div>
           {homepage ? <>

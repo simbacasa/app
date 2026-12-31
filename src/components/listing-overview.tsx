@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { WindowTitleBar } from "@/components/v6/window-title-bar";
 import { listingDetailCopy, type ListingLocale } from "@/lib/listing-detail-copy";
 
+/** One line each. `label` says what the text is about, for screen readers. */
 export type OverviewFact = { icon: ListingFactIconName; text: string; label?: string };
 
 export function ListingOverview({ kind, facts, locale, children }: {
@@ -26,14 +27,15 @@ export function ListingOverview({ kind, facts, locale, children }: {
   );
 }
 
+/** Two columns. A detail too long for its half takes the whole row instead of a second line. */
 export function ListingFacts({ facts }: { facts: OverviewFact[] }) {
   return (
-    <ul role="list" className="grid grid-cols-2 gap-x-3 gap-y-2.5 text-sm sm:gap-x-5">
+    <ul role="list" className="flex flex-wrap gap-x-3 gap-y-2.5 text-sm">
       {facts.map(({ icon, label, text }) => (
-        <li key={label ?? text} className="flex min-w-0 items-start gap-2">
-          <ListingFactIcon name={icon} />
+        <li key={label ?? text} className="flex min-w-[calc(50%-0.375rem)] max-w-full items-start gap-2">
+          {icon !== "text-only" && <span className="flex w-6 shrink-0 justify-center"><ListingFactIcon name={icon} /></span>}
           <span className="min-w-0 [overflow-wrap:anywhere]">
-            {label && <span className="block text-xs leading-tight text-ink-muted">{label}</span>}
+            {label && <span className="sr-only">{label} </span>}
             {text}
           </span>
         </li>

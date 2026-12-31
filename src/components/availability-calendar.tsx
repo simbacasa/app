@@ -88,8 +88,8 @@ export function AvailabilityCalendar({
       <div className="flex items-start gap-2">
         <ListingInfoIcon name="dates" />
         <div className="min-w-0">
-          <p className="text-xs text-ink-muted" id="listing-available-dates">{copy.available}{!open && ` · ${rentalDateHint[locale]}`}</p>
-          <ul className="mt-0.5 space-y-0.5" aria-labelledby="listing-available-dates">
+          <p className="sr-only" id="listing-available-dates">{copy.available}{!open && ` · ${rentalDateHint[locale]}`}</p>
+          <ul className="space-y-0.5" aria-labelledby="listing-available-dates">
             {open && <li className="text-[1.0625rem] font-semibold text-petrol">{formatOpenEnded(openEndedStartDay, minimumNights, locale)}</li>}
             {remaining.map(({ startDay, endDay }) => {
               const tentative = flexibleDays.some(day => day >= Math.max(startDay, today) && day < endDay);

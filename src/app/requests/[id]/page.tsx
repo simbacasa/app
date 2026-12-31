@@ -140,11 +140,11 @@ export default async function RequestPage({ params, searchParams }: {
     : request.city;
   const facts: OverviewFact[] = [
     { icon: "pin", label: copy.preferredLocation, text: preferredPlaces },
-    { icon: "calendar", label: copy.requestedDates, text: request.flexibleDuration
-      ? `${dates} · ${de ? "Gewünschter Aufenthalt" : "Desired stay"}: ${formatFlexibleDuration(request.flexibleDuration, locale)}`
-      : nights === null ? dates : `${dates} · ${copy.nights(nights)}` },
-    { icon: "pixel-house", label: copy.homeType, text: copy.roomTypes[request.roomType] },
+    { icon: "calendar", label: copy.requestedDates, text: request.flexibleDuration || nights === null ? dates : `${dates} · ${copy.nights(nights)}` },
+    ...(request.flexibleDuration ? [{ icon: "calendar" as const, label: copy.desiredStay,
+      text: copy.stayOf(formatFlexibleDuration(request.flexibleDuration, locale)) }] : []),
     { icon: "people", label: de ? "Anzahl der Personen" : "Number of people", text: copy.people(request.guests) },
+    { icon: "pixel-house", label: copy.homeType, text: copy.roomTypes[request.roomType] },
   ];
   if (showMemberDetails) {
     if (request.datesFlexible && !request.flexibleDuration) {
