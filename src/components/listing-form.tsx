@@ -743,7 +743,8 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
               const sameCity = city && city.name.localeCompare(previousName, undefined, { sensitivity: "base" }) === 0
                 && (!previousCountry || previousCountry === city.country);
               setAddressCity(city);
-              if (!sameCity) {
+              // Without a city before, the neighbourhood comes from the member's text and waits for this choice.
+              if (!sameCity && previousName) {
                 setNeighbourhood("");
                 setStreetArea(null);
               }
