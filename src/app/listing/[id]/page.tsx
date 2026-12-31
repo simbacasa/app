@@ -258,6 +258,7 @@ export default async function ListingPage({ params, searchParams }: {
   const place = neighbourhood && neighbourhood.toLowerCase() !== listing.city.toLowerCase()
     ? `${neighbourhood}, ${listing.city}` : `${listing.city}, ${countryName(listing.country, locale)}`;
   const saved = isOwner ? undefined : (await savedKeys(viewer.id).catch(() => null))?.saved;
+  const save = saved && <SavedPosts saved={saved}><SaveButton button post={savedPostKey("offer", id)} /></SavedPosts>;
 
   return (
     <div className={styles.canvas} lang={locale}>
@@ -268,7 +269,7 @@ export default async function ListingPage({ params, searchParams }: {
           href={searchUrl ?? (isOwner ? withMyPostsOrigin(de ? "/my-posts?lang=de" : "/my-posts", from) : de ? "/explore?lang=de" : "/explore")}>
           {searchUrl ? (de ? "Zurück zu den Ergebnissen" : "Back to results") : isOwner ? (de ? "Zurück zu meinen Beiträgen" : "Back to My Posts") : (de ? "Zurück zu Explore" : "Back to Explore")}
         </BackLink>
-        {saved && <SavedPosts saved={saved}><SaveButton button post={savedPostKey("offer", id)} /></SavedPosts>}
+        {!live && save}
       </div>
       {listing.status === "hidden" && <HiddenPostNotice locale={locale} />}
       {isOwner && listing.status === "published" && <MembershipEndedNotice userId={viewer.id} kind="offer" id={id} locale={locale} />}
@@ -344,7 +345,7 @@ export default async function ListingPage({ params, searchParams }: {
 
           <ListingContactSection locale={locale} member={member ? { ...listing.host, profileSticker: isOwner ? viewer.profileSticker : eligibleOwner?.profileSticker } : null}
             experienceCount={experienceCount}
-            contact={!isOwner && live && <ContactReveal {...contactProps} available={hasTelegram} fullWidth welcomeStyle />}>
+            contact={!isOwner && live && <ContactReveal {...contactProps} available={hasTelegram} fullWidth welcomeStyle beside={save} />}>
             {!isOwner && !live && <p className="text-sm text-ink-muted">{de ? "Dieses Zuhause ist nicht mehr verfügbar." : "This home is no longer available."}</p>}
             {shareable && <SharePost path={sharedPostPath("offer", id)} title={listing.title} detail={listing.city} />}
           </ListingContactSection>
