@@ -20,7 +20,7 @@
 /* On narrow cards the title needs the room, so the disk stands without its word. */
 @media (max-width: 359px), (min-width: 768px) and (max-width: 1023px) { .onCard span { display: none; } }
 
-.button { flex: none; gap: 8px; }
+.button { flex: none; gap: 8px; min-height: 48px; }
 
 .onCard svg, .button svg { flex: none; }
 .onCard[data-pop] svg, .button[data-pop] svg { animation: drop .32s steps(5) both; }

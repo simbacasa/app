@@ -8,7 +8,7 @@ const P = "#164b4b", GOLD = "#f3c269", GOLDEN_DOOR = "#fda52f";
 type House = { room: Room | null; wall: string; shade: string; roof: string; door: string; top: "gable" | "flat" | "step"; tall: number };
 /** The house without a room of its own has the golden door, with a different scene each day of the week. */
 export const HOUSES: House[] = [
-  { room: ROOMS.kitchen, wall: "#f4e3ba", shade: "#d7b979", roof: "#d59b45", door: "#5e8a86", top: "gable", tall: 47 },
+  { room: ROOMS.aerobics, wall: "#f4e3ba", shade: "#d7b979", roof: "#d59b45", door: "#5e8a86", top: "gable", tall: 47 },
   { room: ROOMS.cat, wall: "#cf9683", shade: "#ae7566", roof: "#8c6a5c", door: "#f0ddb8", top: "flat", tall: 58 },
   { room: null, wall: "#a9c6bd", shade: "#7fa79a", roof: "#5e7f7b", door: GOLDEN_DOOR, top: "step", tall: 51 },
   { room: ROOMS.record, wall: "#e3bd7c", shade: "#c0975a", roof: "#b56f4c", door: "#8c4a3c", top: "gable", tall: 42 },
