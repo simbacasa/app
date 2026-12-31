@@ -258,7 +258,7 @@ export default async function ListingPage({ params, searchParams }: {
   const place = neighbourhood && neighbourhood.toLowerCase() !== listing.city.toLowerCase()
     ? `${neighbourhood}, ${listing.city}` : `${listing.city}, ${countryName(listing.country, locale)}`;
   const saved = isOwner ? undefined : (await savedKeys(viewer.id).catch(() => null))?.saved;
-  const save = saved && <SavedPosts saved={saved}><SaveButton button post={savedPostKey("offer", id)} /></SavedPosts>;
+  const save = saved && <SavedPosts saved={saved}><SaveButton photo={!!live} button={!live} post={savedPostKey("offer", id)} /></SavedPosts>;
 
   return (
     <div className={styles.canvas} lang={locale}>
@@ -304,9 +304,12 @@ export default async function ListingPage({ params, searchParams }: {
           {photos.length > 0 ? (
             <PhotoCarousel editorial aspectClass="aspect-[4/3]" coverPosition={coverPosition(listing.propertyDetails?.coverFraming)}
               urls={photos.map(key => photoUrl(key, 800))} fullUrls={photos.map(key => photoUrl(key, 1600))} locale={locale}
-              corner={live && saved && <SavedPosts saved={saved}><SaveButton photo post={savedPostKey("offer", id)} /></SavedPosts>} />
+              corner={live && save} />
           ) : (
-            <IllustratedHomeOffer city={listing.city} country={listing.country} />
+            <div className="relative">
+              <IllustratedHomeOffer city={listing.city} country={listing.country} />
+              {live && save && <div className="absolute top-2 right-2 z-10">{save}</div>}
+            </div>
           )}
           {isOwner && listing.status !== "hidden" && <OfferPhotoEditor id={id} photoKeys={photos} keepPhoto={listing.status === "published"}
             framing={listing.propertyDetails?.coverFraming} framings={listing.propertyDetails?.photoFramings} city={listing.city} country={listing.country} />}
@@ -346,7 +349,7 @@ export default async function ListingPage({ params, searchParams }: {
 
           <ListingContactSection locale={locale} member={member ? { ...listing.host, profileSticker: isOwner ? viewer.profileSticker : eligibleOwner?.profileSticker } : null}
             experienceCount={experienceCount}
-            contact={!isOwner && live && <ContactReveal {...contactProps} available={hasTelegram} fullWidth welcomeStyle beside={photos.length ? undefined : save} />}>
+            contact={!isOwner && live && <ContactReveal {...contactProps} available={hasTelegram} fullWidth welcomeStyle />}>
             {!isOwner && !live && <p className="text-sm text-ink-muted">{de ? "Dieses Zuhause ist nicht mehr verfügbar." : "This home is no longer available."}</p>}
             {shareable && <SharePost path={sharedPostPath("offer", id)} title={listing.title} detail={listing.city} />}
           </ListingContactSection>

@@ -169,7 +169,7 @@ export function PhotoCarousel({
         {editorial && <span aria-hidden="true" className="pointer-events-none absolute right-2 bottom-2 grid size-8 place-items-center border border-petrol bg-paper text-petrol">
           <PixelIcon name="zoom-in" size={20} />
         </span>}
-        {corner && <div className="absolute top-2 right-2">{corner}</div>}
+        {corner && <div className="absolute top-2 right-2 z-10">{corner}</div>}
         {sharedAt != null && <DateStamp date={sharedAt} className="absolute right-3 bottom-3" />}
       </div>
 
