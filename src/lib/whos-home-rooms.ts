@@ -131,7 +131,7 @@ function dancer(c: Pixels, art: WhosHomeArt, x: number, ground: number, right: b
   if (right) c.scale(-1, 1);
   const r = brush(c), sheet = she ? art.lioness : art.lion;
   c.drawImage(sheet, 25, 7, 12, 7, 18, 16, 12, 7);
-  if (up) sprite(c, 16, 3, ARM_UP, upright);
+  if (up) sprite(c, 14, 4, ARM_UP, upright);
   sprite(c, 8, 12, TORSO, upright);
   if (waistcoat) { r(12, 12, 6, 9, upright.j); r(17, 13, 1, 8, upright.v); r(12, 20, 6, 1, upright.v); r(12, 12, 1, 8, upright.l); r(14, 16, 2, 1, upright.l); r(8, 13, 1, 7, upright.j); }
   // The original head, without the shoulders below it.
@@ -157,18 +157,14 @@ export const ROOMS = {
     r(106, 17, 58, 46, P); r(108, 19, 54, 42, "#e6dcc6"); r(110, 21, 42, 38, P); r(155, 24, 4, 4, "#c9705f"); r(155, 32, 4, 4, P); for (let i = 0; i < 5; i++) r(154, 42 + i * 3, 6, 1, P);
     // The show: a studio in loud colours and a teacher who never gets tired.
     r(112, 23, 38, 34, "#7d6bb5"); r(112, 48, 38, 9, "#58c2bd"); r(115, 27, 6, 6, GOLD); r(141, 25, 7, 3, "#f08fb0"); r(139, 30, 7, 3, "#f08fb0"); r(114, 42, 4, 4, "#58c2bd");
-    const y = 28 - jump * 2, skin = "#c98a62", hair = "#5a3524", suit = "#f45f9c", warm = "#ffd84a";
-    r(128, y, 7, 6, hair); r(127, y + 1, 1, 4, hair); r(135, y + 1, 1, 4, hair); r(129, y + 2, 5, 4, skin); r(128, y + 1, 7, 1, "#5ff0e0");
-    r(129, y + 7, 5, 8, suit); r(130, y + 6, 3, 1, skin); r(128, y + 14, 7, 2, suit);
-    if (step < 4) { // Star jumps.
-      if (jump) { for (let i = 0; i < 5; i++) { r(127 - i, y + 7 - i, 2, 2, skin); r(134 + i, y + 7 - i, 2, 2, skin); r(128 - i, y + 16 + i * 2, 2, 2, i > 2 ? warm : skin); r(133 + i, y + 16 + i * 2, 2, 2, i > 2 ? warm : skin); } }
-      else { r(126, y + 8, 2, 8, skin); r(135, y + 8, 2, 8, skin); r(129, y + 16, 2, 10, skin); r(132, y + 16, 2, 10, skin); r(129, y + 21, 2, 4, warm); r(132, y + 21, 2, 4, warm); }
-    } else { // Reach to one side, then the other.
-      const d = jump ? 1 : -1, a = d > 0 ? 134 : 127;
-      for (let i = 0; i < 6; i++) r(a + i * d, y + 8 - i, 2, 2, skin);
-      r(d > 0 ? 126 : 135, y + 8, 2, 5, skin); r(d > 0 ? 125 : 136, y + 12, 3, 2, skin);
-      r(127, y + 16, 2, 10 + jump * 2, skin); r(134, y + 16, 2, 10 + jump * 2, skin); r(127, y + 21, 2, 4, warm); r(134, y + 21, 2, 4, warm);
-    }
+    const side = step > 5, suit = "#f45f9c", dark = "#c93f7b", warm = "#ffd84a", mint = "#5ff0e0";
+    c.save(); c.beginPath(); c.rect(112, 23, 38, 34); c.clip();
+    dancer(c, art, side ? 104 : 117, 55, side, jump * 2, true, step < 4 ? jump === 1 : jump === 0, false, [
+      [5, 5, 5, 1, mint], [6, 6, 8, 1, mint], [11, 7, 4, 1, mint],
+      [9, 14, 8, 6, suit], [16, 14, 1, 6, dark], [9, 20, 8, 1, dark], [9, 13, 2, 1, suit], [14, 13, 2, 1, suit],
+      [9, 25, 3, 3, warm], [15, 25, 3, 3, warm],
+    ]);
+    c.restore();
     const line = Math.floor(t * 9) % 34; c.globalAlpha = .18; r(112, 23 + line, 38, 2, CREAM); c.globalAlpha = 1;
     // Two mats, and everybody joins in, in headbands.
     r(56, 80, 48, 6, "#58a9a4"); r(56, 85, 48, 1, "#3f8783"); r(166, 80, 48, 6, "#8c7aa0"); r(166, 85, 48, 1, "#6d5c82");
