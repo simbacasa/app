@@ -3085,6 +3085,8 @@ p.explore-show {
 .explore-paper [data-listing-artwork]:not([data-sticker-artwork]) { padding-bottom: 0 !important; }
 .explore-paper [data-discovery-card="search"] [data-seeker-copy] { padding-block-start: 4px; }
 .explore-paper [data-seeker-tools] { margin-block-start: 2px; }
+[data-seeker-save] { position: relative; z-index: 10; }
+[data-seeker-save]:empty { display: none; }
 
 @media (min-width: 768px) {
   .explore-paper [data-offer-footer] { margin-top: auto; }
@@ -3112,6 +3114,9 @@ p.explore-show {
   .explore-paper [data-seeker-contact] { margin-block-start: auto; }
   .explore-paper:has([data-seeker-contact]:not(:empty)) [data-seeker-contact] { display: block; min-height: 44px; }
   .explore-paper article[data-discovery-card="search"] > :first-child > span { max-width: 11.25rem; }
+  /* Beside the first line of the title, where it is on a home's card. It takes up no height of its own. */
+  .explore-paper [data-seeker-save] { align-self: flex-end; height: 0; margin: 0 19px -4px 0; translate: 0 4px; }
+  .explore-paper [data-seeker-save]:not(:empty) + [data-seeker-copy] > [data-seeker-heading] { padding-inline-end: 53px; }
 }
 
 /* Three narrow columns on a tablet: these lines often need a second row. */
@@ -3132,6 +3137,11 @@ p.explore-show {
   }
   .explore-paper article[data-discovery-card="search"] > :first-child { padding: 0; }
   .explore-paper [data-seeker-copy] { min-width: 0; overflow-wrap: anywhere; }
+  .explore-paper [data-seeker-save]:not(:empty) + [data-seeker-copy] { grid-column: 2; grid-row: 1 / span 2; align-self: stretch; display: flex; flex-direction: column; }
+  .explore-paper [data-seeker-save]:not(:empty) + [data-seeker-copy] > [data-seeker-contact] { margin-block-start: auto; padding-block-start: 2px; }
+  /* Centred below the sticker and level with "Say hello". */
+  .explore-paper [data-seeker-save] { grid-row: 2; align-self: end; justify-self: center; display: flex; align-items: center; height: 44px; }
+  .explore-paper article[data-discovery-card="search"]:has(> [data-seeker-save]:not(:empty)) { grid-template-rows: auto 1fr; row-gap: 0; }
 }
 
 /* The whole card opens its post. Photos to swipe, other links and buttons lie on top and keep their own job. */
@@ -3145,10 +3155,10 @@ p.explore-show {
   position: relative;
   z-index: 2;
 }
-[data-discovery-card][data-listing-group] :is(section, [data-offer-footer], [data-seeker-tools], [data-postcard-tools], [data-card-slot="match"]) { pointer-events: none; }
+[data-discovery-card][data-listing-group] :is(section, [data-offer-footer], [data-seeker-tools], [data-seeker-save], [data-postcard-tools], [data-card-slot="match"]) { pointer-events: none; }
 /* In the white strip below the photos only the arrows, so the rest of it opens the post too. */
 [data-discovery-card][data-listing-group] section :is(a, button) { pointer-events: auto; }
-[data-discovery-card][data-listing-group] :is([data-offer-footer], [data-seeker-tools], [data-postcard-tools], [data-card-slot="match"]) :is(a, button, summary, label, input, details[open], dialog) { pointer-events: auto; }
+[data-discovery-card][data-listing-group] :is([data-offer-footer], [data-seeker-tools], [data-seeker-save], [data-postcard-tools], [data-card-slot="match"]) :is(a, button, summary, label, input, details[open], dialog) { pointer-events: auto; }
 
 /*
  * Opening a card. With a mouse the photo lifts a little and the title takes on a lighter teal, the

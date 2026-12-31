@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { SaveButton } from "@/components/saved-posts";
+import { savedPostKey } from "@/lib/saved-post-key";
 import { ListingInfoIcon } from "@/components/listing-info-icon";
 import { CardDates } from "./card-dates";
 import { listingDetailCopy } from "@/lib/listing-detail-copy";
@@ -75,6 +77,7 @@ export function PersonRow({ request, member, viewer, href, locale = "en", match,
         : <PageLink href={destination} prefetch={false} tabIndex={-1} data-listing-trigger data-listing-artwork data-sticker-artwork
           data-postcard-sticker={discovery || undefined} aria-label={`${description} · ${where}`}
           className={`block ${discovery ? "" : "px-2 pt-2"}`}>{portrait}</PageLink>}
+      {!homepage && !previewOnly && <span data-seeker-save><SaveButton post={savedPostKey("search", request.id)} /></span>}
       <div className="min-w-0" data-postcard-copy={discovery || undefined} data-seeker-copy>
         {previewOnly ? <p data-seeker-heading={!homepage || undefined} className={headingClass}><ListingInfoIcon name="home-type" /><span className="min-w-0">{description}</span></p> : (
           <PageLink prefetch={false} href={destination} data-listing-trigger data-listing-label
