@@ -148,25 +148,34 @@ function guest(c: Pixels, art: WhosHomeArt, t: number, to: number, ground = FLOO
 
 /* draw(c, art, t, p): t counts the seconds in the room, p the seconds since it was last tapped (large when it wasn't). */
 export const ROOMS = {
-  kitchen: { title: "Something smells good.", draw(c, art, t, p) {
-    const r = brush(c);
-    c.drawImage(art.room, 0, 0);
-    // Shelf with cups and a row of pans.
-    r(112, 25, 52, 2, "#a5764f"); r(112, 27, 52, 1, "#83593b");
-    for (const [x, f] of [[116, "#c98a72"], [126, "#f3d996"], [136, "#7fa79a"]] as const) { r(x, 18, 6, 7, f); r(x + 6, 20, 2, 3, f); }
-    r(148, 14, 5, 11, "#e8d3b0"); r(149, 12, 3, 2, "#a5764f"); r(156, 17, 5, 8, "#8fae84");
-    // Stove.
-    r(116, 48, 40, 33, P); r(118, 50, 36, 29, "#e9dcc2"); r(118, 50, 36, 5, "#c9b591");
-    for (let i = 0; i < 4; i++) r(122 + i * 8, 52, 3, 2, P);
-    r(123, 60, 26, 15, P); r(125, 62, 22, 11, "#7a5338"); r(125, 69, 22, 4, "#c9803f"); r(127, 71, 18, 2, GOLD);
-    // Pot. The lid rattles, and jumps when tapped.
-    const lid = p < .9 ? Math.sin(Math.PI * p / .9) * 13 : Math.sin(t * 9) > .55 ? 1 : 0;
-    r(124, 36, 24, 12, P); r(126, 37, 20, 10, "#b8604a"); r(127, 38, 3, 8, "#d3826a"); r(121, 39, 3, 3, P); r(148, 39, 3, 3, P);
-    r(123, 34 - lid, 26, 3, P); r(125, 34 - lid, 22, 1, "#d3826a"); r(134, 31 - lid, 4, 3, P);
-    for (let i = 0; i < (p < 1.4 ? 7 : 4); i++) { const q = (t * .45 + i * .27) % 1; c.globalAlpha = .75 * (1 - q); r(127 + (i * 7) % 18 + Math.round(Math.sin(q * 7 + i) * 2), 31 - q * 27, 4 - (q > .6 ? 2 : 0), 3, CREAM); } c.globalAlpha = 1;
-    // The cook, a lion like everyone else.
-    drawResident(c, art, 160, FLOOR, "stand", false, t);
-    guest(c, art, t, 68);
+  aerobics: { title: "And stretch! And jump!", draw(c, art, t, p) {
+    const r = brush(c), fast = p < 3 ? 2 : 1, beat = t * 2.4 * fast, step = Math.floor(beat) % 8, jump = step % 2 ? 1 : 0;
+    c.drawImage(art.pink, 0, 0);
+    // The television on its stand, with a video recorder below.
+    r(108, 63, 54, 16, P); r(110, 65, 50, 12, "#a5764f"); r(116, 67, 30, 7, "#2b3a40"); r(119, 69, 14, 2, "#6d7b83"); r(138, 69, 5, 2, "#8fe0a0"); r(112, 79, 4, 4, P); r(154, 79, 4, 4, P);
+    r(125, 10, 1, 8, P); r(121, 7, 4, 3, P); r(145, 9, 1, 9, P); r(146, 6, 4, 3, P);
+    r(106, 17, 58, 46, P); r(108, 19, 54, 42, "#e6dcc6"); r(110, 21, 42, 38, P); r(155, 24, 4, 4, "#c9705f"); r(155, 32, 4, 4, P); for (let i = 0; i < 5; i++) r(154, 42 + i * 3, 6, 1, P);
+    // The show: a studio in loud colours and a teacher who never gets tired.
+    r(112, 23, 38, 34, "#7d6bb5"); r(112, 48, 38, 9, "#58c2bd"); r(115, 27, 6, 6, GOLD); r(141, 25, 7, 3, "#f08fb0"); r(139, 30, 7, 3, "#f08fb0"); r(114, 42, 4, 4, "#58c2bd");
+    const y = 28 - jump * 2, skin = "#c98a62", hair = "#5a3524", suit = "#f45f9c", warm = "#ffd84a";
+    r(128, y, 7, 6, hair); r(127, y + 1, 1, 4, hair); r(135, y + 1, 1, 4, hair); r(129, y + 2, 5, 4, skin); r(128, y + 1, 7, 1, "#5ff0e0");
+    r(129, y + 7, 5, 8, suit); r(130, y + 6, 3, 1, skin); r(128, y + 14, 7, 2, suit);
+    if (step < 4) { // Star jumps.
+      if (jump) { for (let i = 0; i < 5; i++) { r(127 - i, y + 7 - i, 2, 2, skin); r(134 + i, y + 7 - i, 2, 2, skin); r(128 - i, y + 16 + i * 2, 2, 2, i > 2 ? warm : skin); r(133 + i, y + 16 + i * 2, 2, 2, i > 2 ? warm : skin); } }
+      else { r(126, y + 8, 2, 8, skin); r(135, y + 8, 2, 8, skin); r(129, y + 16, 2, 10, skin); r(132, y + 16, 2, 10, skin); r(129, y + 21, 2, 4, warm); r(132, y + 21, 2, 4, warm); }
+    } else { // Reach to one side, then the other.
+      const d = jump ? 1 : -1, a = d > 0 ? 134 : 127;
+      for (let i = 0; i < 6; i++) r(a + i * d, y + 8 - i, 2, 2, skin);
+      r(d > 0 ? 126 : 135, y + 8, 2, 5, skin); r(d > 0 ? 125 : 136, y + 12, 3, 2, skin);
+      r(127, y + 16, 2, 10 + jump * 2, skin); r(134, y + 16, 2, 10 + jump * 2, skin); r(127, y + 21, 2, 4, warm); r(134, y + 21, 2, 4, warm);
+    }
+    const line = Math.floor(t * 9) % 34; c.globalAlpha = .18; r(112, 23 + line, 38, 2, CREAM); c.globalAlpha = 1;
+    // Two mats, and everybody joins in, in headbands.
+    r(56, 80, 48, 6, "#58a9a4"); r(56, 85, 48, 1, "#3f8783"); r(166, 80, 48, 6, "#8c7aa0"); r(166, 85, 48, 1, "#6d5c82");
+    const there = t > 1.35, hop = Math.round(Math.abs(Math.sin(beat * Math.PI / 2)) * 7), away = step > 5;
+    drawResident(c, art, 170, FLOOR + 1, "stand", away, t, hop); headband(c, 170, FLOOR + 1 - hop, away, "#f45f9c");
+    if (there) { drawResident(c, art, 60, FLOOR + 1, "stand", !away, t, hop); headband(c, 60, FLOOR + 1 - hop, !away, "#2fb9b0"); }
+    else guest(c, art, t, 60, FLOOR + 1);
   } },
   cat: { title: "Shh, the cat's asleep.", draw(c, art, t, p) {
     const awake = p < 2.2;
@@ -267,34 +276,25 @@ export const DAYS: (Room & { day: string })[] = [
     else { r(149, 17, 34, 7, "#a8ccc2"); r(150, 18, 32, 5, "#1e5553"); for (let i = 0; i < Math.floor(q * 8); i++) r(151 + i * 4, 19, 3, 3, GOLD); for (let i = 0; i < 1 + Math.floor(t * 2) % 4; i++) r(158 + i * 5, 28, 2, 2, "#a8ccc2"); }
     guest(c, art, t, 78);
   } },
-  { day: "Wednesday", title: "And stretch! And jump!", draw(c, art, t, p) {
-    const r = brush(c), fast = p < 3 ? 2 : 1, beat = t * 2.4 * fast, step = Math.floor(beat) % 8, jump = step % 2 ? 1 : 0;
-    c.drawImage(art.pink, 0, 0);
-    // The television on its stand, with a video recorder below.
-    r(108, 63, 54, 16, P); r(110, 65, 50, 12, "#a5764f"); r(116, 67, 30, 7, "#2b3a40"); r(119, 69, 14, 2, "#6d7b83"); r(138, 69, 5, 2, "#8fe0a0"); r(112, 79, 4, 4, P); r(154, 79, 4, 4, P);
-    r(125, 10, 1, 8, P); r(121, 7, 4, 3, P); r(145, 9, 1, 9, P); r(146, 6, 4, 3, P);
-    r(106, 17, 58, 46, P); r(108, 19, 54, 42, "#e6dcc6"); r(110, 21, 42, 38, P); r(155, 24, 4, 4, "#c9705f"); r(155, 32, 4, 4, P); for (let i = 0; i < 5; i++) r(154, 42 + i * 3, 6, 1, P);
-    // The show: a studio in loud colours and a teacher who never gets tired.
-    r(112, 23, 38, 34, "#7d6bb5"); r(112, 48, 38, 9, "#58c2bd"); r(115, 27, 6, 6, GOLD); r(141, 25, 7, 3, "#f08fb0"); r(139, 30, 7, 3, "#f08fb0"); r(114, 42, 4, 4, "#58c2bd");
-    const y = 28 - jump * 2, skin = "#c98a62", hair = "#5a3524", suit = "#f45f9c", warm = "#ffd84a";
-    r(128, y, 7, 6, hair); r(127, y + 1, 1, 4, hair); r(135, y + 1, 1, 4, hair); r(129, y + 2, 5, 4, skin); r(128, y + 1, 7, 1, "#5ff0e0");
-    r(129, y + 7, 5, 8, suit); r(130, y + 6, 3, 1, skin); r(128, y + 14, 7, 2, suit);
-    if (step < 4) { // Star jumps.
-      if (jump) { for (let i = 0; i < 5; i++) { r(127 - i, y + 7 - i, 2, 2, skin); r(134 + i, y + 7 - i, 2, 2, skin); r(128 - i, y + 16 + i * 2, 2, 2, i > 2 ? warm : skin); r(133 + i, y + 16 + i * 2, 2, 2, i > 2 ? warm : skin); } }
-      else { r(126, y + 8, 2, 8, skin); r(135, y + 8, 2, 8, skin); r(129, y + 16, 2, 10, skin); r(132, y + 16, 2, 10, skin); r(129, y + 21, 2, 4, warm); r(132, y + 21, 2, 4, warm); }
-    } else { // Reach to one side, then the other.
-      const d = jump ? 1 : -1, a = d > 0 ? 134 : 127;
-      for (let i = 0; i < 6; i++) r(a + i * d, y + 8 - i, 2, 2, skin);
-      r(d > 0 ? 126 : 135, y + 8, 2, 5, skin); r(d > 0 ? 125 : 136, y + 12, 3, 2, skin);
-      r(127, y + 16, 2, 10 + jump * 2, skin); r(134, y + 16, 2, 10 + jump * 2, skin); r(127, y + 21, 2, 4, warm); r(134, y + 21, 2, 4, warm);
-    }
-    const line = Math.floor(t * 9) % 34; c.globalAlpha = .18; r(112, 23 + line, 38, 2, CREAM); c.globalAlpha = 1;
-    // Two mats, and everybody joins in, in headbands.
-    r(56, 80, 48, 6, "#58a9a4"); r(56, 85, 48, 1, "#3f8783"); r(166, 80, 48, 6, "#8c7aa0"); r(166, 85, 48, 1, "#6d5c82");
-    const there = t > 1.35, hop = Math.round(Math.abs(Math.sin(beat * Math.PI / 2)) * 7), away = step > 5;
-    drawResident(c, art, 170, FLOOR + 1, "stand", away, t, hop); headband(c, 170, FLOOR + 1 - hop, away, "#f45f9c");
-    if (there) { drawResident(c, art, 60, FLOOR + 1, "stand", !away, t, hop); headband(c, 60, FLOOR + 1 - hop, !away, "#2fb9b0"); }
-    else guest(c, art, t, 60, FLOOR + 1);
+  { day: "Wednesday", title: "Something smells good.", draw(c, art, t, p) {
+    const r = brush(c);
+    c.drawImage(art.room, 0, 0);
+    // Shelf with cups and a row of pans.
+    r(112, 25, 52, 2, "#a5764f"); r(112, 27, 52, 1, "#83593b");
+    for (const [x, f] of [[116, "#c98a72"], [126, "#f3d996"], [136, "#7fa79a"]] as const) { r(x, 18, 6, 7, f); r(x + 6, 20, 2, 3, f); }
+    r(148, 14, 5, 11, "#e8d3b0"); r(149, 12, 3, 2, "#a5764f"); r(156, 17, 5, 8, "#8fae84");
+    // Stove.
+    r(116, 48, 40, 33, P); r(118, 50, 36, 29, "#e9dcc2"); r(118, 50, 36, 5, "#c9b591");
+    for (let i = 0; i < 4; i++) r(122 + i * 8, 52, 3, 2, P);
+    r(123, 60, 26, 15, P); r(125, 62, 22, 11, "#7a5338"); r(125, 69, 22, 4, "#c9803f"); r(127, 71, 18, 2, GOLD);
+    // Pot. The lid rattles, and jumps when tapped.
+    const lid = p < .9 ? Math.sin(Math.PI * p / .9) * 13 : Math.sin(t * 9) > .55 ? 1 : 0;
+    r(124, 36, 24, 12, P); r(126, 37, 20, 10, "#b8604a"); r(127, 38, 3, 8, "#d3826a"); r(121, 39, 3, 3, P); r(148, 39, 3, 3, P);
+    r(123, 34 - lid, 26, 3, P); r(125, 34 - lid, 22, 1, "#d3826a"); r(134, 31 - lid, 4, 3, P);
+    for (let i = 0; i < (p < 1.4 ? 7 : 4); i++) { const q = (t * .45 + i * .27) % 1; c.globalAlpha = .75 * (1 - q); r(127 + (i * 7) % 18 + Math.round(Math.sin(q * 7 + i) * 2), 31 - q * 27, 4 - (q > .6 ? 2 : 0), 3, CREAM); } c.globalAlpha = 1;
+    // The cook, a lion like everyone else.
+    drawResident(c, art, 160, FLOOR, "stand", false, t);
+    guest(c, art, t, 68);
   } },
   { day: "Thursday", title: "Just moved in.", draw(c, art, t, p) {
     const r = brush(c), up = p < 2.4 ? Math.min(7, p * 24) : Math.sin(t * .9) > .75 ? 3 : 0;
