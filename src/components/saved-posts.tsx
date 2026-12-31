@@ -92,7 +92,7 @@ export function SavedPosts({ saved, own = none, away = none, list = false, child
   </Saved>;
 }
 
-/** Small on a photo, as a normal button on the post itself or only the disk beside a name. Shows nothing where posts can't be saved. */
+/** Only the disk, on a small tile on photos or bare beside a name. As a normal button with the word where it stands alone. Shows nothing where posts can't be saved. */
 export function SaveButton({ post, button = false, disk = false }: { post: string; button?: boolean; disk?: boolean }) {
   const state = useContext(Saved);
   useChanges();
@@ -101,23 +101,27 @@ export function SaveButton({ post, button = false, disk = false }: { post: strin
   const saved = isSaved(post, state.saved.has(post));
   return <button type="button" aria-pressed={saved}
     aria-label={button ? undefined : `${saved ? "Saved" : "Save"}: this ${post.startsWith("offer") ? "home" : "search"}`}
+    title={button ? undefined : saved ? "Saved" : "Save"}
     data-pop={pop && saved || undefined}
     className={button ? `${styles.button} btn btn-secondary min-h-11` : disk ? styles.disk : styles.onPhoto}
     onClick={() => { setPop(!saved); void state.set(post, !saved); }}>
-    <FloppyDisk saved={saved} />{!disk && <span>{saved ? "Saved" : "Save"}</span>}
+    <FloppyDisk saved={saved} kind={post.startsWith("offer") ? "offer" : "search"} />{button && <span>{saved ? "Saved" : "Save"}</span>}
   </button>;
 }
 
 const body = ["##########.", "#hmmm#mhb##", "#bmmm#mbbb#", "#bmmmmmbbb#", "#bbbbbbbbb#", "#bbbbbbbbb#"];
 const disks = {
   empty: { rows: [...body, "#bpppppppb#", "#bp#####pb#", "#bpppppppb#", "#bp###pppb#", "###########"], b: "#7fb3ae", h: "#b9dcd5" },
-  // Golden, with a tick on its label.
-  saved: { rows: [...body, "#bpppppp#b#", "#bppppp#pb#", "#bp#pp#ppb#", "#bpp##pppb#", "###########"], b: "#ffb528", h: "#f4dfa1" },
+  // All golden with a bold tick, because there is no word beside it.
+  saved: { rows: [...body.slice(0, 4), "#bbbbbbb#b#", "#bbbbbb##b#", "#b#bb##bbb#", "#b####bbbb#", "#bb##bbbbb#", "#bbbbbbbbb#", "###########"], b: "#ffb528", h: "#f4dfa1" },
 };
 
-/** 22 pixels, no bigger than the icons beside it. */
-export function FloppyDisk({ saved, className }: { saved: boolean; className?: string }) {
-  const { rows, b, h } = disks[saved ? "saved" : "empty"];
+// Deeper shades of the two post colours, so the small disk stands out: blue for homes, brick red for home seekers.
+const kinds = { offer: { b: "#3f7fa0", h: "#8fbdd2" }, search: { b: "#b5573c", h: "#dc9a80" } };
+
+/** 22 pixels, no bigger than the icons beside it. Teal where it stands for both kinds of post. */
+export function FloppyDisk({ saved, kind, className }: { saved: boolean; kind?: keyof typeof kinds; className?: string }) {
+  const { rows, b, h } = { ...disks[saved ? "saved" : "empty"], ...(!saved && kind && kinds[kind]) };
   return <svg aria-hidden="true" className={className} width="22" height="22" viewBox="0 0 11 11" shapeRendering="crispEdges">
     {Object.entries({ "#": "#005253", b, h, m: "#f2ead9", p: "#fffcf6" }).map(([pixel, fill]) => <path key={pixel} fill={fill}
       d={rows.flatMap((row, y) => [...row].map((at, x) => at === pixel ? `M${x} ${y}h1v1h-1z` : "")).join("")} />)}

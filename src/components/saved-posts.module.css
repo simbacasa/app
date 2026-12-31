@@ -1,17 +1,14 @@
 .button { flex: none; gap: 8px; min-height: 48px; }
 
-/* As tall as the magnifying glass in the corner below, but a full 48 pixels to tap. */
+/* The same tile as the magnifying glass in the corner below, but a full 48 pixels to tap. */
 .onPhoto {
   position: relative;
-  display: flex;
-  align-items: center;
-  gap: 6px;
+  display: grid;
+  place-items: center;
+  width: 32px;
   height: 32px;
-  padding: 0 8px 0 5px;
   border: 1px solid var(--color-petrol);
   background: #fffcf6;
-  color: var(--color-petrol);
-  font: 18px/1 var(--font-retro), monospace;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
