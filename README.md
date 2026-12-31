@@ -124,7 +124,8 @@ Production only ever uses Telegram.
 For code-protected testing, set a randomly generated `TEST_SIGN_IN_CODE`
 (16–200 characters) in local development or the Vercel **Preview** environment.
 Use a separate seeded test database for preview deployments. Production rejects
-demo sign-in even if either setting is present. Remove the applicable setting
+demo sign-in even if either setting is present. With Telegram set up, the test
+accounts only show at `/sign-in?test=1`, so testers don't see them. Remove the applicable setting
 and restart or redeploy to stop new test sign-ins.
 
 ### Deploying
