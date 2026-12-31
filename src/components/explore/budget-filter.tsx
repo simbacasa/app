@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useExploreNavigate } from "@/components/explore/updates";
 import { ListingInfoIcon } from "@/components/listing-info-icon";
 import { RetroDropdown } from "@/components/retro-dropdown";
-import { RetroDialog } from "@/components/v6/retro-dialog";
+import { FilterArrow, FilterWindow } from "@/components/explore/filter-window";
 import { budgetCurrencies, currencyOptions, formatMoney } from "@/lib/currency";
 import { isPricePeriod, suggestBudgetPeriod, type BudgetPeriod } from "@/lib/pricing";
 import { exploreHref } from "@/lib/explore-href";
@@ -68,11 +68,12 @@ export function ExploreBudgetFilter({ tab, locale, currency, nights, lengthNight
     setOpen(false);
   }
 
-  return <>
-    <button type="button" aria-haspopup="dialog"
+  return <div className="relative">
+    <button type="button" aria-haspopup="dialog" aria-expanded={open}
       className={`v3-retro-btn btn-everyday flex min-h-11 w-full min-w-0 items-center justify-center gap-1 px-1 text-center text-sm monetary-amount md:justify-start md:text-left text-petrol max-md:shadow-none md:px-3 ${active ? "explore-budget-active" : ""}`}
       aria-current={active ? "true" : undefined}
       onClick={() => {
+        if (open) return setOpen(false);
         setChosenCurrency(effectiveCurrency ?? "EUR");
         setReviewAmount(false);
         setAmount(active ? rawAmount ?? "" : "");
@@ -81,8 +82,9 @@ export function ExploreBudgetFilter({ tab, locale, currency, nights, lengthNight
       }}>
       <ListingInfoIcon name="money" className={`!size-[1.125rem] ${active ? "max-md:hidden" : ""}`} />
       <span className="min-w-0">{button}</span>
+      {!active && <FilterArrow />}
     </button>
-    {open && <RetroDialog title={title} onClose={() => setOpen(false)} framed compactFrame centerCompact lockScroll
+    {open && <FilterWindow title={title} onClose={() => setOpen(false)} framed compactFrame centerCompact
       footer={<div className="flex flex-wrap justify-end gap-2">
         <button type="button" className="btn btn-secondary" onClick={() => apply("")}>{de ? "Zurücksetzen" : "Reset"}</button>
         <button type="submit" form={formId} disabled={!effectiveCurrency} className="btn btn-primary">{de ? "Ergebnisse ansehen" : "Show results"}</button>
@@ -112,6 +114,6 @@ export function ExploreBudgetFilter({ tab, locale, currency, nights, lengthNight
               onClick={() => setUnit(value)}>{labels[locale][value]}</button>)}
         </div>
       </form>
-    </RetroDialog>}
-  </>;
+    </FilterWindow>}
+  </div>;
 }

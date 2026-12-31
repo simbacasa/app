@@ -2807,7 +2807,7 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
 .explore-sort { grid-area: sort; }
 
 .explore-toolbar .explore-control,
-.explore-toolbar .explore-budget > button,
+.explore-toolbar .explore-budget > div > button,
 .explore-toolbar .explore-sort > button,
 .explore-toolbar .explore-when > div {
   display: flex;
@@ -2825,7 +2825,7 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
 }
 
 @media (max-width: 359px) {
-  .explore-toolbar .explore-budget > .explore-budget-active { padding-inline: 2px; }
+  .explore-toolbar .explore-budget > div > .explore-budget-active { padding-inline: 2px; }
 }
 .explore-toolbar .explore-when > div { padding-inline: 0; }
 .explore-toolbar .explore-when > div > button { min-height: 42px; }
@@ -2833,7 +2833,9 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
 .explore-toolbar .explore-when > div > button + button { width: 44px; flex: none; }
 .explore-toolbar .explore-control:hover,
 .explore-toolbar .explore-control[aria-expanded="true"],
-.explore-toolbar .explore-budget > .explore-budget-active { background: var(--color-petrol-tint); }
+.explore-toolbar .explore-when > div:has(> [aria-expanded="true"]),
+.explore-toolbar .explore-budget > div > [aria-expanded="true"],
+.explore-toolbar .explore-budget > div > .explore-budget-active { background: var(--color-petrol-tint); }
 
 .explore-publish {
   grid-area: publish;
@@ -2861,6 +2863,36 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
   background: #faf6ef;
   box-shadow: 2px 2px #014e4c26;
 }
+
+/* Dates and budget on computers, below their field like the place. */
+.explore-filter-panel {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 4px);
+  left: 0;
+  width: 334px;
+  scroll-margin-block: 12px;
+  padding: 12px;
+  border: 1px solid var(--color-petrol);
+  background: #faf6ef;
+  box-shadow: 2px 2px #014e4c26;
+  color: var(--color-ink);
+  font: 400 1rem/1.5 var(--font-sans);
+  text-align: left;
+}
+.explore-filter-panel:focus { outline: none; }
+/* This field draws its frame around the panel's starting point. */
+.explore-when .explore-filter-panel { top: calc(100% + 5px); left: -1px; }
+.explore-filter-panel-actions { margin-top: 12px; }
+.explore-filter-panel[data-wide] {
+  display: grid;
+  grid-template-columns: 308px minmax(0, 1fr);
+  grid-template-rows: auto auto 1fr;
+  column-gap: 16px;
+  width: 668px;
+}
+.explore-filter-panel[data-wide] > .explore-filter-calendar { grid-area: 1 / 2 / span 3; }
+.explore-filter-panel[data-wide] > .explore-filter-panel-actions { align-self: end; }
 
 @media (max-width: 767px) {
   /* Chosen dates need the whole row to stay readable. */
@@ -2928,7 +2960,7 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
 }
 .explore-toolbar .explore-when > div > button:first-child { font: inherit; }
 .explore-toolbar .explore-control svg:not(:last-child),
-.explore-toolbar .explore-when > div > button:first-child svg {
+.explore-toolbar .explore-when > div > button:first-child svg:first-child {
   width: 14px;
   height: 14px;
 }

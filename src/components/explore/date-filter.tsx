@@ -4,7 +4,7 @@ import { RetroDropdown } from "@/components/retro-dropdown";
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useExploreNavigate } from "@/components/explore/updates";
-import { RetroDialog } from "@/components/v6/retro-dialog";
+import { FilterArrow, FilterWindow } from "@/components/explore/filter-window";
 import { Icon } from "@/components/v3/kit";
 import { StayDateCalendar } from "@/components/date-range-calendar";
 import { compactDateRange, fromDayNumber, orderDateInputs, toDayNumber, todayInBerlin } from "@/lib/dates";
@@ -85,14 +85,15 @@ export function ExploreDateFilter({ tab, start, end, length, locale }: {
       || (preset === "custom" && (!/^\d+$/.test(nights) || Number(nights) < 1 || Number(nights) > 366)));
 
   return (
-    <div className="flex min-w-0 items-center border border-petrol bg-background">
-      <button type="button" aria-haspopup="dialog" className="flex min-h-11 min-w-0 flex-1 items-center gap-2 px-3 text-left text-sm max-md:justify-center text-petrol" onClick={show}>
+    <div className="relative flex min-w-0 items-center border border-petrol bg-background">
+      <button type="button" aria-haspopup="dialog" aria-expanded={open} className="flex min-h-11 min-w-0 flex-1 items-center gap-2 px-3 text-left text-sm max-md:justify-center text-petrol" onClick={() => open ? setOpen(false) : show()}>
         <Icon name="calendar" className="size-4 shrink-0" />
         <span className="truncate">{length ? lengthLabel(length.amount, length.unit) : hasRange ? compactDateRange(toDayNumber(start), toDayNumber(end), locale) : title}</span>
+        {activeMode === "flexible" && <FilterArrow />}
       </button>
       {activeMode !== "flexible" && <button type="button" aria-label={de ? "Zeitraum löschen" : "Clear stay filter"} onClick={() => apply("flexible")}
         className="min-h-11 min-w-11 border-l border-petrol text-xl text-petrol hover:bg-petrol-tint">×</button>}
-      {open && <RetroDialog title={de ? "Wann und wie lange" : "When & how long"} onClose={() => setOpen(false)} writing={mode === "dates"} lockScroll footer={<div className="flex justify-end">
+      {open && <FilterWindow title={de ? "Wann und wie lange" : "When & how long"} onClose={() => setOpen(false)} writing={mode === "dates"} wide={mode === "dates"} footer={<div className="flex justify-end">
         <button type="button" disabled={invalid} onClick={() => apply(mode)} className="btn btn-primary">{de ? "Ergebnisse ansehen" : "Show results"}</button>
       </div>}>
         <fieldset className="mb-4 grid gap-2">
@@ -114,8 +115,10 @@ export function ExploreDateFilter({ tab, start, end, length, locale }: {
               <input className="field min-w-0" type="date" min={today} max="9999-12-31" value={last} onChange={event => setLast(event.currentTarget.value)} />
             </label>
           </div>
-          <StayDateCalendar inline today={today} checkIn={first} checkOut={last} locale={locale}
-            onSelect={(from, to) => { setFirst(from); setLast(to); }} />
+          <div className="explore-filter-calendar">
+            <StayDateCalendar inline today={today} checkIn={first} checkOut={last} locale={locale}
+              onSelect={(from, to) => { setFirst(from); setLast(to); }} />
+          </div>
         </>}
         {mode === "length" && <div className="grid gap-3">
           <label className="text-sm">{de ? "Aufenthaltsdauer" : "Length of stay"}
@@ -136,7 +139,7 @@ export function ExploreDateFilter({ tab, start, end, length, locale }: {
           </label>
           {moveIn && <p className="text-sm text-ink-muted">{de ? "Die Ergebnisse beginnen an diesem Datum." : "Results will start on this date."}</p>}
         </div>}
-      </RetroDialog>}
+      </FilterWindow>}
     </div>
   );
 }
