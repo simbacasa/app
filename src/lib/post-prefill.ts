@@ -7,7 +7,8 @@ import { supportedCurrencies } from "./currency";
  * Only these keys survive, each checked, so nothing else rides along.
  */
 import { readAmenities, type Amenity } from "./explore-filters";
-import { toDayNumber } from "./dates";
+import { fromDayNumber, toDayNumber } from "./dates";
+import { readOpenStart, readStayLength, type StayLength } from "./explore-stay";
 import { isPricePeriod, type PricePeriod } from "./pricing";
 
 type Raw = URLSearchParams | Record<string, string | string[] | undefined>;
@@ -43,6 +44,10 @@ export interface PostPrefill {
   /** Free from (inclusive) and until (exclusive), as day numbers; both or neither. */
   from: number | null;
   until: number | null;
+  /** From Explore: a length of stay, anywhere in the period if there is one. */
+  stay?: StayLength;
+  /** From Explore: a start date without an end date. */
+  openStart?: number;
   guests: number | null;
   price: { amount: number; period: PricePeriod } | null;
   roomType: "whole_flat" | "shared" | null;
@@ -56,6 +61,12 @@ export function readPostPrefill(raw: Raw): PostPrefill {
   const from = isoDay(get(raw, "checkIn"));
   const until = isoDay(get(raw, "checkOut"));
   const dated = from !== null && until !== null && until > from && until - from <= 731;
+  const chosen = Object.fromEntries(["when", "length", "lengthUnit", "moveIn", "earliest", "latest"].flatMap(key => {
+    const value = get(raw, key);
+    return value ? [[key, value]] : [];
+  }));
+  const stay = dated ? null : readStayLength(chosen);
+  const openStart = dated ? null : readOpenStart(chosen);
   const lat = num(get(raw, "lat"), -90, 90);
   const lng = num(get(raw, "lng"), -180, 180);
   const country = get(raw, "country")?.toUpperCase() ?? null;
@@ -70,6 +81,8 @@ export function readPostPrefill(raw: Raw): PostPrefill {
     ? normaliseNeighbourhoods(selectedDistricts(get(raw, "districts")), areasFor(city, country))
     : [];
   return {
+    ...(stay ? { stay } : {}),
+    ...(openStart !== null ? { openStart } : {}),
     ...(budgetCurrency && supportedCurrencies.includes(budgetCurrency) ? { searchBudgetCurrency: budgetCurrency } : {}),
     ...(get(raw, "swap") === "1" ? { searchSwap: true } : {}),
     ...(searchAreas.length ? { searchAreas } : {}),
@@ -98,6 +111,17 @@ export function postPrefillQuery(raw: Raw): string {
   if (p.from !== null && p.until !== null) {
     q.set("checkIn", get(raw, "checkIn")!);
     q.set("checkOut", get(raw, "checkOut")!);
+  }
+  if (p.stay) {
+    q.set("when", "length");
+    q.set("length", String(p.stay.amount));
+    q.set("lengthUnit", p.stay.unit);
+    const earliest = p.stay.moveIn ?? p.stay.earliest;
+    if (earliest != null) q.set("earliest", fromDayNumber(earliest));
+    if (p.stay.latest != null) q.set("latest", fromDayNumber(p.stay.latest));
+  } else if (p.openStart !== undefined) {
+    q.set("when", "from");
+    q.set("earliest", fromDayNumber(p.openStart));
   }
   if (p.guests !== null) q.set("guests", String(p.guests));
   if (p.price) { q.set("maxPrice", String(p.price.amount)); q.set("budgetUnit", p.price.period); }

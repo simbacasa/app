@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import postgres from "postgres";
+import { addStagingSampleHomes } from "./staging-sample-homes.mjs";
 import { addStagingSamplePictures } from "./staging-sample-pictures.mjs";
 import { addStagingTestApplicants } from "./staging-test-applicants.mjs";
 
@@ -91,6 +92,10 @@ if (env.VERCEL_GIT_COMMIT_REF === "staging" || memberOrigin === stagingMember ||
     await addStagingTestApplicants(sql).then(
       added => console.log("Staging test applicants added:", added),
       error => console.error("Staging test applicants were not added.", error.code ?? error.message),
+    );
+    await addStagingSampleHomes(sql).then(
+      added => console.log("Staging sample homes:", added),
+      error => console.error("Staging sample homes were not added.", error.code ?? error.message),
     );
     await addStagingSamplePictures(sql).then(
       added => console.log("Staging sample pictures:", added),

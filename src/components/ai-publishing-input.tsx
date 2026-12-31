@@ -150,7 +150,7 @@ export function AIPublishingInput<Draft extends { description: string; reviewExc
 export function focusPublishingField(id: string) {
   const section = document.getElementById(id);
   const control = section?.matches("input, select, textarea, button") ? section
-    : section?.querySelector<HTMLElement>("input:not([type=hidden]):not([type=file]), select, textarea, button");
+    : section?.querySelector<HTMLElement>("input:not([type=hidden]):not([type=file]), select, textarea, button:not(:disabled)");
   if (control) control.focus();
   else section?.scrollIntoView({ block: "nearest" });
 }

@@ -29,7 +29,7 @@ it("requires a city and discards legacy address and coordinate fields before pub
     title: "Bright Berlin flat", description: "Address: Weserstraße 10\nBright flat in Neukölln",
     address: "Weserstraße 10", lat: 52.51234, lng: 13.41234,
     priceNightCents: 5000, priceWeekCents: null, priceMonthCents: null,
-    roomType: "whole_flat", flatmateCount: null, flintaOnly: false, depositCents: 0,
+    roomType: "whole_flat", flatmateCount: null, maxGuests: 2, flintaOnly: false, depositCents: 0,
     minNights: null, maxNights: null, blocks: [{ start: "2027-01-01", end: "2027-02-01" }],
     flexibleDays: [], photoKeys: [],
   };

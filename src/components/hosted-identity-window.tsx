@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ApplicationScene } from "@/components/v6/application-scene";
 import { RetroError } from "@/components/v6/retro-error";
 import { HostedIdentityFinished } from "@/components/hosted-identity-finished";
+import { PracticeIdNote } from "@/components/practice-id-note";
 import { IdentityStartForm } from "@/components/identity-start-form";
 import styles from "./hosted-identity-window.module.css";
 import { ContactUs } from "@/components/contact-us";
@@ -166,6 +167,7 @@ export function HostedIdentityWindow({ choices, waitingFor, german, unavailable,
         {screen === "unavailable"
           ? <RetroError>{description}</RetroError>
           : <p className={styles.description}>{description}</p>}
+        {(showActions || showManual) && <PracticeIdNote de={de} />}
         {screen === "start" && (didit || stripe) && <div className={styles.requirements}>
           <h2>{de ? "Das brauchst du:" : "You’ll need:"}</h2>
           <ul>

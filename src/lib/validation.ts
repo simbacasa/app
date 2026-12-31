@@ -10,6 +10,7 @@ import { redactAddressLabelsAndCoordinates } from "./property-address";
 import { periodsOverlap } from "./availability";
 import { lionAvatarIds, type ProfilePortraitChange } from "./lion-avatars";
 import { matchNotificationModes, matchNotificationSelections } from "./match-notification-preference";
+import { HOME_CAPACITY_REQUIRED } from "./listing-rules";
 import { MANDATORY_COST_AMOUNT_REQUIRED, mandatoryCostDetails, NO_MANDATORY_COSTS, readUtilityStatus, utilityStatuses } from "./utilities";
 import { mergeBlocks } from "./blocks";
 import { homeAmenitySchema, propertyDetailsSchema, retainedHomeFeatures } from "./property-details";
@@ -107,7 +108,7 @@ export function listingSchemaForEdit(previousTitle?: string) {
 
       roomType: z.enum(["whole_flat", "shared"]),
       flatmateCount: z.number().int().min(0).max(20).nullable(),
-      maxGuests: z.number().int().min(1, "At least one").max(20).nullable().default(null),
+      maxGuests: z.number({ error: HOME_CAPACITY_REQUIRED }).int().min(1, HOME_CAPACITY_REQUIRED).max(20),
 
       flintaOnly: z.boolean(),
       propertyDetails: propertyDetailsSchema.transform(details => ({

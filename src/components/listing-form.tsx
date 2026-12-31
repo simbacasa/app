@@ -22,7 +22,7 @@ import { homeTypeCopy } from "@/lib/home-type-copy";
 import { MANDATORY_COST_AMOUNT_REQUIRED, mandatoryCostDetails, NO_MANDATORY_COSTS, readUtilityStatus, utilityLabels, utilityStatuses, type UtilityStatus } from "@/lib/utilities";
 
 import { scrollPageToTop } from "@/lib/app-scroll";
-import { TOO_MANY_LISTINGS } from "@/lib/listing-rules";
+import { HOME_CAPACITY_REQUIRED, TOO_MANY_LISTINGS } from "@/lib/listing-rules";
 import { OFFER_TITLE_LIMIT, OFFER_TITLE_TOO_LONG, offerTitleExceedsLimit, offerTitleLength } from "@/lib/offer-title";
 import { publishingGateFailed, publishingStep, reportPublishingIssue, type PublishingGateResponse, type PublishingSteps } from "@/lib/publishing-steps";
 
@@ -155,8 +155,8 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
   const [draftStatus, setDraftStatus] = useState("");
   const [photoKeys, setPhotoKeys] = useState<string[]>(existing?.photoKeys ?? []);
 
-  const [openEnded, setOpenEnded] = useState(existing?.openEndedStartDay != null);
-  const [openStart, setOpenStart] = useState(existing?.openEndedStartDay != null ? fromDayNumber(existing.openEndedStartDay) : "");
+  const [openEnded, setOpenEnded] = useState(existing ? existing.openEndedStartDay != null : start?.openStart !== undefined);
+  const [openStart, setOpenStart] = useState(existing?.openEndedStartDay != null ? fromDayNumber(existing.openEndedStartDay) : start?.openStart !== undefined ? fromDayNumber(start.openStart) : "");
   const [availabilityPeriods, setAvailabilityPeriods] = useState<DatedPeriod[]>(
     existing ? existing.blocks.map(({ startDay, endDay }) => ({ start: fromDayNumber(startDay), end: fromDayNumber(endDay) }))
       : start?.from != null && start.until != null ? [{ start: fromDayNumber(start.from), end: fromDayNumber(start.until) }] : [],
@@ -396,6 +396,10 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
     if (photosBusy) { issue("publishing-photos", "Wait for your photos to finish uploading."); return; }
     if (!photoKeys.length) { issue("publishing-photo-requirement", OFFER_PHOTO_REQUIRED); return; }
 
+    if (!maxGuests) {
+      issue("publishing-capacity", HOME_CAPACITY_REQUIRED);
+      return;
+    }
     if (openEnded && !openStart) {
       issue("open-start", "Choose when the home becomes available.");
       return;
@@ -600,6 +604,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
   const clarifications = ([
           !title.trim() && { label: "Give your home a title.", target: "title", step: 0 },
           !validLocation && { label: "Confirm the city.", target: "offer-city", step: 0 },
+          !maxGuests && { label: HOME_CAPACITY_REQUIRED, target: "publishing-capacity", step: 0 },
           (openEnded ? !openStart : !availabilityPeriods.length) && { label: "Choose the dates your home is available.", target: "publishing-availability", step: 0 },
           confirmDates && { label: CONFIRM_DRAFT_DATES, target: "publishing-confirm-dates", step: 0 },
           ((!fixedStay && !priceNight && !priceWeek && !priceMonth) || Boolean(fixedStay && (priceNight || priceWeek || priceMonth || availabilityPeriods.length !== 1))) && { label: "Enter the rent and how often it applies.", target: "publishing-rates", step: 0 },
@@ -808,9 +813,10 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
             </div>
           )}
 
-          <div>
+          <div id="publishing-capacity">
+            {hint("publishing-capacity")}
             <PeopleCounter label={de ? "Geeignet für bis zu" : "Suitable for up to"}
-              value={maxGuests} onChange={setMaxGuests} optional de={de} />
+              value={maxGuests} onChange={setMaxGuests} de={de} />
           </div>
         </div>
 

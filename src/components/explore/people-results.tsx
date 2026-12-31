@@ -17,7 +17,7 @@ import { formatRange, toDayNumber, todayInBerlin } from "@/lib/dates";
 import { byFit, criteriaForListing, matchPeople, type PeopleCriteria, type PeopleMatch } from "@/lib/people-search";
 import type { OnCount } from "./homes-results";
 import { MatchSummary } from "./match-summary";
-import { readStayLength, searchRequestsStayLength } from "@/lib/explore-stay";
+import { readOpenStart, readStayLength, searchRequestsStayLength } from "@/lib/explore-stay";
 import { requestPeriods } from "@/lib/request-periods";
 import type { User } from "@/db/schema";
 import { getListingsByHost } from "@/lib/listings";
@@ -56,6 +56,7 @@ export function peopleCriteria(raw: Raw): PeopleCriteria {
   return {
     checkIn: dates ? checkIn : null,
     checkOut: dates ? checkOut : null,
+    openEndedStartDay: dates ? null : readOpenStart(raw),
     guests: Number.isInteger(guests) && guests >= 1 && guests <= 20 ? guests : null,
     near: city && Number.isFinite(lat) && Number.isFinite(lng) && raw.lat && raw.lng ? { lat, lng } : null,
     // A price is in the place's currency, so it needs a place, as on Places.
@@ -95,7 +96,7 @@ export async function PeopleResults({ raw, sortControl, viewer, searches, empty,
   const radius = exploreRadius(raw);
   const urlCriteria = peopleCriteria({ ...raw, city: raw.city ?? (scope.city || undefined), country: raw.country ?? scope.country });
   if (radius) urlCriteria.near = radius;
-  const filtered = Boolean(scope.districts.length || raw.swap === "1" || length || urlCriteria.checkIn != null || urlCriteria.near || urlCriteria.priceCents != null || urlCriteria.fixedStayPrice
+  const filtered = Boolean(scope.districts.length || raw.swap === "1" || length || urlCriteria.checkIn != null || urlCriteria.openEndedStartDay != null || urlCriteria.near || urlCriteria.priceCents != null || urlCriteria.fixedStayPrice
     || urlCriteria.roomTypes?.length || urlCriteria.guests != null);
 
   // Ranked by fit with the member's own home, unless they filter or ask for newest.

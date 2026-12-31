@@ -2,7 +2,6 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { Icon } from "@/components/v3/kit";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useExploreNavigate } from "@/components/explore/updates";
 import { PlaceInput } from "@/components/place-input";
@@ -21,11 +20,16 @@ export function LocationFilter({ city, country, cityLabel, destination, postsAro
   const params = useSearchParams();
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [showNeighbourhoods, setShowNeighbourhoods] = useState(false);
   // What was just tapped, so several quick taps count before the results arrive.
   const [tapped, setTapped] = useState<string[] | null>(null);
+  // The place just picked, or "" once cleared, so the field changes at once and not with the results.
+  const [picked, setPicked] = useState<string | null>(null);
+  const pickedHere = useRef(false);
+  // A place that changed elsewhere, such as with the back button, closes the field so it shows that place.
+  useEffect(() => { if (!pickedHere.current) setOpen(false); }, [cityLabel]);
+  useEffect(() => { pickedHere.current = false; setPicked(null); }, [params]);
 
   function toggle(next: boolean) {
     setOpen(next);
@@ -52,7 +56,8 @@ export function LocationFilter({ city, country, cityLabel, destination, postsAro
 
   const around = tapped === null && choices.reach === "around";
   const reachLabel = around && choices.around ? choices.around.label : choices.distances.find(option => option.value === choices.reach)?.label;
-  const scopeLabel = selected.length && city ? `${city} · ${neighbourhoodSummary(selected, german)}`
+  const scopeLabel = picked !== null ? picked
+    : selected.length && city ? `${city} · ${neighbourhoodSummary(selected, german)}`
     : Number(choices.reach) ? `${choices.centre} · ${choices.reach} km`
     : choices.reach && reachLabel ? reachLabel
     : choices.centre !== city ? choices.centre
@@ -86,6 +91,10 @@ export function LocationFilter({ city, country, cityLabel, destination, postsAro
     setTapped(null);
     setShowNeighbourhoods(false);
     navigate(next);
+    if (next.toString() !== params.toString()) {
+      pickedHere.current = true;
+      setPicked(place?.label ?? "");
+    }
   }
 
   /** The same place, before it is narrowed or widened. */
@@ -136,34 +145,35 @@ export function LocationFilter({ city, country, cityLabel, destination, postsAro
     navigate(next, { replace: tapped !== null });
   }
 
-  return <div ref={box} className="relative"
+  const input = () => box.current?.querySelector("input");
+  const hasChoices = picked === null && (neighbourhoods.length > 0 || choices.places.length > 0 || choices.distances.length > 0);
+
+  return <div ref={box} className="explore-where relative" data-open={open || undefined}
     onKeyDown={event => {
-      if (!open || event.key !== "Escape") return;
-      toggle(false);
-      trigger.current?.focus({ preventScroll: true });
+      if (event.key === "Escape") toggle(false);
+      else if (event.key === "ArrowDown" && event.target === input() && !open) toggle(true);
     }}
+    onInput={event => { if (event.target === input() && !open) toggle(true); }}
     onBlur={event => { if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) toggle(false); }}>
-    <button ref={trigger} type="button" className="explore-control flex items-center gap-2 text-left"
-      onClick={() => {
-        if (open || scopeLabel) return toggle(!open);
-        // Phones only show the keyboard for a focus inside the tap itself.
-        flushSync(() => toggle(true));
-        document.getElementById(id)?.focus({ preventScroll: true });
-      }}
-      aria-controls={open ? `${id}-location` : undefined} aria-expanded={open} aria-label={scopeLabel ? `${label}: ${scopeLabel}` : invitation}>
-      <Icon name="pin" className="size-4 shrink-0" />
-      <span className={`min-w-0 flex-1 truncate ${scopeLabel ? "text-petrol-deep" : "text-ink-muted"}`}>{scopeLabel || invitation}</span>
-      <Arrow />
-    </button>
-    {open && <div id={`${id}-location`} className="explore-location-panel" role="group" aria-label={label}>
-      <label htmlFor={id} className="sr-only">{label}</label>
-      <PlaceInput key={cityLabel} id={id} place={null} initialText={cityLabel}
-        placeholder={german ? "Stadt oder Region eingeben" : "Type a city or region"} destinationSearch inlineSuggestions
-        onChange={place => { if (place) searchCity(place); }}
-        onClear={city ? () => searchCity() : undefined} />
-      {!scopeLabel && <button type="button" aria-pressed="true" className="explore-anywhere" onClick={() => toggle(false)}>
-        {german ? "Überall" : "Anywhere"}
-      </button>}
+    <div onClick={event => {
+      if (open || event.target !== input()) return;
+      flushSync(() => toggle(true));
+      // Phones: with a place chosen, the questions below come first. Another tap brings the keyboard.
+      if (scopeLabel && matchMedia("(pointer: coarse)").matches) input()?.blur();
+      else input()?.select();
+    }}>
+      <PlaceInput id={id} place={null} initialText={cityLabel} restingText={open ? undefined : scopeLabel}
+        ariaLabel={scopeLabel ? `${label}: ${scopeLabel}` : label} inputClassName="explore-control"
+        placeholder={invitation} destinationSearch inlineSuggestions
+        onChange={place => {
+          if (!place) return;
+          searchCity(place);
+          // Phones: the keyboard makes room for the questions about this place.
+          if (matchMedia("(pointer: coarse)").matches) input()?.blur();
+        }}
+        onClear={scopeLabel ? () => { toggle(true); searchCity(); } : undefined} />
+    </div>
+    {open && hasChoices && <div id={`${id}-location`} className="explore-location-panel" role="group" aria-label={label}>
       {neighbourhoods.length > 0 && <div className="explore-neighbourhoods">
         <button type="button" aria-expanded={showNeighbourhoods} aria-controls={`${id}-neighbourhoods`}
           onClick={() => setShowNeighbourhoods(!showNeighbourhoods)}>

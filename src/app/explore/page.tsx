@@ -48,7 +48,7 @@ import { SavedPosts } from "@/components/saved-posts";
 import { savedPostsHref } from "@/lib/saved-post-key";
 import { savedKeys } from "@/lib/saved-posts";
 import { ExploreSort } from "@/components/explore/sort-selector";
-import { acceptsStayLength, stayLengthEnd, staysForLength, readStayLength, searchRequestsStayLength } from "@/lib/explore-stay";
+import { acceptsStayLength, freeOnDay, readOpenStart, stayLengthEnd, stayLengthLabel, stayNote, staysForLength, readStayLength, searchRequestsStayLength } from "@/lib/explore-stay";
 import { requestPeriods } from "@/lib/request-periods";
 import { LocationFilter } from "@/components/explore/location-filter";
 import { Moment } from "@/components/v6/moment";
@@ -122,6 +122,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
   const dateSelected = Boolean(dateStart && dateEnd && dateStart < dateEnd);
   const length = !dateSelected ? readStayLength(raw) : null;
   const today = todayInBerlin();
+  const openStart = dateSelected ? null : readOpenStart(raw);
   const de = locale === "de";
   let launchPost = false;
   let ownSharing: boolean | undefined;
@@ -243,6 +244,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
       && (raw.swap !== "1" || !swapIds || swapIds.has(h.id))
       && matchesHomePreferences(h, preferences)
       && (!length || acceptsStayLength(h, length, today))
+      && (openStart === null || freeOnDay(h, Math.max(openStart, today)))
       && (!filterByBudget || budgetMatch(h) !== false));
     cards = scopedHomes.map((h) => {
       // Your best-fitting search post here; no meter for another city or nowhere near.
@@ -283,7 +285,9 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
   };
 
   const tabHref = (t: "homes" | "people") =>
-    href({ tab: t, sort: null, mine: null, offer: null, ...(t !== tab ? { budgetUnit: null, maxPrice: null } : {}) });
+    href({ tab: t, sort: null, mine: null, offer: null, ...(t !== tab ? { budgetUnit: null, maxPrice: null } : {}),
+      // Hosts say when their home is free, not how long someone stays.
+      ...(t !== tab && length ? { when: null, length: null, lengthUnit: null, moveIn: null, earliest: null, latest: null } : {}) });
 
   const filterCount = [
     tab === "people" && Number.isInteger(guests) && guests >= 1 && guests <= 20, roomTypes.length > 0,
@@ -314,7 +318,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
   const hasRealPostsInLocation = tab === "homes"
     ? homes.some(matchesLocation)
     : people.some(({ request }) => matchesLocation(request));
-  const hasFilters = Boolean((canFilterSwaps && raw.swap === "1") || filterCount || length || raw.checkIn || raw.checkOut || raw.mine || raw.offer
+  const hasFilters = Boolean((canFilterSwaps && raw.swap === "1") || filterCount || length || openStart !== null || raw.checkIn || raw.checkOut || raw.mine || raw.offer
     || scope.districts.length || scope.area || radius || raw.bbox || (selectedCity && selectedCountry && Number.isFinite(price) && price >= 0));
   const reset = new URLSearchParams(tab === "people" ? { tab } : {});
   if (de) reset.set("lang", "de");
@@ -417,7 +421,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
           </Suspense>
         </div>
         <div className="explore-when min-w-0">
-          <ExploreDateFilter tab={tab} start={dateSelected ? dateStart : ""} end={dateSelected ? dateEnd : ""} length={length} locale={locale} />
+          <ExploreDateFilter tab={tab} start={dateSelected ? dateStart : ""} end={dateSelected ? dateEnd : ""} length={length} openStart={openStart} locale={locale} />
         </div>
         <div className="explore-budget min-w-0"><Suspense fallback={<div className="h-11" />}>
           <ExploreBudgetFilter tab={tab} locale={locale}
@@ -451,6 +455,9 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
 
       {cards.length > 0 ? (
         <>
+          {tab === "homes" && (length || openStart !== null) && <p className="mt-1 text-sm text-ink-muted">
+            {stayNote({ start: length ? length.moveIn ?? length.earliest ?? null : openStart, end: length?.latest ?? null, length: length && stayLengthLabel(length.amount, length.unit, de) }, de)}
+          </p>}
           <div className="mt-3 grid gap-4 pt-1 md:grid-cols-3 md:gap-x-6 md:gap-y-6">
             {visibleCards.map((c) => (
               <div key={c.key} className="flex min-w-0 flex-col">{c.node()}</div>

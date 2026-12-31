@@ -20,9 +20,10 @@ type EntryProps = {
   autoStart?: boolean;
   invitationDesign?: boolean;
   comingHome?: boolean;
+  testAccounts?: boolean;
 };
 
-export function TelegramEntry({ next, errorReturn, failed, children, de = false, invited = false, embedded = false, groupEntry = false, autoStart = false, comingHome = false, inviterName = null, inviteCode = null }: EntryProps & { inviteCode?: string | null; embedded?: boolean; invited?: boolean; inviterName?: string | null }) {
+export function TelegramEntry({ next, errorReturn, failed, children, de = false, invited = false, embedded = false, groupEntry = false, autoStart = false, comingHome = false, testAccounts = false, inviterName = null, inviteCode = null }: EntryProps & { inviteCode?: string | null; embedded?: boolean; invited?: boolean; inviterName?: string | null }) {
   if (invited && !embedded && !de) return <InvitationLanding inviter={inviterName} code={inviteCode} signIn={
     <Suspense fallback={<p role="status">Loading sign-in options…</p>}>
       <TelegramEntryForm next={next} errorReturn={errorReturn} failed={failed} explainMessages autoStart={autoStart} invitationDesign />
@@ -39,7 +40,7 @@ export function TelegramEntry({ next, errorReturn, failed, children, de = false,
       {children}
       <div className={comingHome ? "mx-auto mt-5 w-full max-w-[21rem]" : "mt-5"}>
         <Suspense fallback={<p role="status" className="text-sm text-ink-muted">{de ? "Anmeldung wird geladen…" : "Loading sign-in options…"}</p>}>
-          <TelegramEntryForm next={next} errorReturn={errorReturn} failed={failed} de={de} groupEntry={groupEntry} explainMessages={invited || groupEntry} autoStart={autoStart} />
+          <TelegramEntryForm next={next} errorReturn={errorReturn} failed={failed} de={de} groupEntry={groupEntry} explainMessages={invited || groupEntry} autoStart={autoStart} testAccounts={testAccounts} />
         </Suspense>
       </div>
     </>
@@ -61,13 +62,15 @@ export function TelegramEntry({ next, errorReturn, failed, children, de = false,
   );
 }
 
-async function TelegramEntryForm(props: Omit<EntryProps, "children">) {
+export async function TelegramEntryForm({ testAccounts = false, ...props }: Omit<EntryProps, "children">) {
   if (isLocalPreviewWithoutDatabase()) {
     return <p className="text-sm text-ink-muted">{props.de
       ? "Die Anmeldung ist in dieser lokalen Vorschau ohne Datenbank nicht verfügbar."
       : "Sign-in requires a database and is unavailable in this local preview."}</p>;
   }
-  const choices = getDevTestMembers();
+  // On staging, testers arrive with their own Telegram account. The test accounts wait at /sign-in?test=1.
+  const offerTestAccounts = testAccounts || isLocalDemoSignInEnabled() || !isTelegramConfigured();
+  const choices = offerTestAccounts ? getDevTestMembers() : [];
   let testMembers: typeof choices = [];
   if (choices.length) {
     try {

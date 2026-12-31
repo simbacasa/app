@@ -1,5 +1,5 @@
 /**
- * Pictures for the invented people and homes on staging. Runs with every
+ * Pictures for the invented people and homes on staging, and a number of people for homes without one. Runs with every
  * staging build (scripts/migrate-staging-hq.mjs) and only touches rows that
  * still have no picture, or the photos the seed gave them, so a tester's own change always stays.
  * It writes straight to the database: no alerts, messages or group posts.
@@ -36,8 +36,11 @@ const HOME_PHOTOS = [
 ];
 
 export async function addStagingSamplePictures(sql) {
-  let people = 0, homes = 0;
+  let people = 0, homes = 0, capacities = 0;
   await sql.begin(async tx => {
+    // Homes from before the number of people was required. Everything on staging is a test.
+    ({ count: capacities } = await tx`update listings set max_guests = case when room_type = 'shared' then 1 else 2 end
+      where max_guests is null`);
     const missing = await tx`select id from users where image is null
       and (id ~ ${INVENTED_PEOPLE} or id = any(${Object.keys(PEOPLE_PICTURES)})) order by id for update`;
     let next = 0;
@@ -58,5 +61,5 @@ export async function addStagingSamplePictures(sql) {
       homes++;
     }
   });
-  return { people, homes };
+  return { people, homes, capacities };
 }

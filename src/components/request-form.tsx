@@ -95,13 +95,15 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
   });
   const p = existing ? undefined : prefill;
 
+  const prefillStart = p?.from ?? p?.openStart ?? p?.stay?.earliest;
+  const prefillEnd = p?.until ?? p?.stay?.latest;
   const existingRanges = e?.flexibleDuration ? [{ startDay: e.checkIn, endDay: e.checkOut! }] : e ? requestPeriods(e) : [];
-  const [openEnded, setOpenEnded] = useState(e?.checkOut === null);
+  const [openEnded, setOpenEnded] = useState(e ? e.checkOut === null : p?.openStart !== undefined);
   const [openMinimum, setOpenMinimum] = useState(e?.openEndedMinimumNights?.toString() ?? "");
   const [alertStatus, setAlertStatus] = useState<SearchAlertOptions | null>(null);
   const searchAlerts = initialSearchAlerts && (alertStatus ?? initialSearchAlerts);
-  const [checkIn, setCheckIn] = useState(e?.checkOut === null ? fromDayNumber(e.checkIn) : existingRanges[0] ? fromDayNumber(existingRanges[0].startDay) : p?.from != null ? fromDayNumber(p.from) : "");
-  const [checkOut, setCheckOut] = useState(existingRanges[0] ? fromDayNumber(existingRanges[0].endDay) : p?.until != null ? fromDayNumber(p.until) : "");
+  const [checkIn, setCheckIn] = useState(e?.checkOut === null ? fromDayNumber(e.checkIn) : existingRanges[0] ? fromDayNumber(existingRanges[0].startDay) : prefillStart != null ? fromDayNumber(prefillStart) : "");
+  const [checkOut, setCheckOut] = useState(existingRanges[0] ? fromDayNumber(existingRanges[0].endDay) : prefillEnd != null ? fromDayNumber(prefillEnd) : "");
 
   function editDates(start: string, end: string) {
     const [first, last] = orderDateInputs(start, end);
@@ -109,9 +111,9 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
     setCheckOut(last);
   }
 
-  const [flexibleMode, setFlexibleMode] = useState(Boolean(e?.flexibleDuration));
+  const [flexibleMode, setFlexibleMode] = useState(Boolean(e?.flexibleDuration || p?.stay));
   const [duration, setDuration] = useState<FlexibleDuration>(e?.flexibleDuration ?? {
-    unit: "month", desired: 0, minimum: null, maximum: null,
+    unit: p?.stay?.unit ?? "month", desired: p?.stay?.amount ?? 0, minimum: null, maximum: null,
   });
   const [showStayLimits, setShowStayLimits] = useState(false);
   const stayLimitsShown = showStayLimits || duration.minimum !== null || duration.maximum !== null;
