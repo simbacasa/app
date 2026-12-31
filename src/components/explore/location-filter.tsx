@@ -24,6 +24,12 @@ export function LocationFilter({ city, country, cityLabel, destination, postsAro
   const [showNeighbourhoods, setShowNeighbourhoods] = useState(false);
   // What was just tapped, so several quick taps count before the results arrive.
   const [tapped, setTapped] = useState<string[] | null>(null);
+  // The place just picked, or "" once cleared, so the field changes at once and not with the results.
+  const [picked, setPicked] = useState<string | null>(null);
+  const pickedHere = useRef(false);
+  // A place that changed elsewhere, such as with the back button, closes the field so it shows that place.
+  useEffect(() => { if (!pickedHere.current) setOpen(false); }, [cityLabel]);
+  useEffect(() => { pickedHere.current = false; setPicked(null); }, [params]);
 
   function toggle(next: boolean) {
     setOpen(next);
@@ -50,7 +56,8 @@ export function LocationFilter({ city, country, cityLabel, destination, postsAro
 
   const around = tapped === null && choices.reach === "around";
   const reachLabel = around && choices.around ? choices.around.label : choices.distances.find(option => option.value === choices.reach)?.label;
-  const scopeLabel = selected.length && city ? `${city} · ${neighbourhoodSummary(selected, german)}`
+  const scopeLabel = picked !== null ? picked
+    : selected.length && city ? `${city} · ${neighbourhoodSummary(selected, german)}`
     : Number(choices.reach) ? `${choices.centre} · ${choices.reach} km`
     : choices.reach && reachLabel ? reachLabel
     : choices.centre !== city ? choices.centre
@@ -84,6 +91,10 @@ export function LocationFilter({ city, country, cityLabel, destination, postsAro
     setTapped(null);
     setShowNeighbourhoods(false);
     navigate(next);
+    if (next.toString() !== params.toString()) {
+      pickedHere.current = true;
+      setPicked(place?.label ?? "");
+    }
   }
 
   /** The same place, before it is narrowed or widened. */
@@ -135,7 +146,7 @@ export function LocationFilter({ city, country, cityLabel, destination, postsAro
   }
 
   const input = () => box.current?.querySelector("input");
-  const hasChoices = !scopeLabel || neighbourhoods.length > 0 || choices.places.length > 0 || choices.distances.length > 0;
+  const hasChoices = picked === null && (neighbourhoods.length > 0 || choices.places.length > 0 || choices.distances.length > 0);
 
   return <div ref={box} className="explore-where relative" data-open={open || undefined}
     onKeyDown={event => {
@@ -151,17 +162,18 @@ export function LocationFilter({ city, country, cityLabel, destination, postsAro
       if (scopeLabel && matchMedia("(pointer: coarse)").matches) input()?.blur();
       else input()?.select();
     }}>
-      <PlaceInput key={cityLabel} id={id} place={null} initialText={cityLabel} restingText={open ? undefined : scopeLabel}
+      <PlaceInput id={id} place={null} initialText={cityLabel} restingText={open ? undefined : scopeLabel}
         ariaLabel={scopeLabel ? `${label}: ${scopeLabel}` : label} inputClassName="explore-control"
         placeholder={invitation} destinationSearch inlineSuggestions
-        onChange={place => { if (place) searchCity(place); }}
-        onClear={city ? () => searchCity() : undefined} />
-      {!city && <Arrow />}
+        onChange={place => {
+          if (!place) return;
+          searchCity(place);
+          // Phones: the keyboard makes room for the questions about this place.
+          if (matchMedia("(pointer: coarse)").matches) input()?.blur();
+        }}
+        onClear={scopeLabel ? () => { toggle(true); searchCity(); } : undefined} />
     </div>
     {open && hasChoices && <div id={`${id}-location`} className="explore-location-panel" role="group" aria-label={label}>
-      {!scopeLabel && <button type="button" aria-pressed="true" className="explore-anywhere" onClick={() => toggle(false)}>
-        {german ? "Überall" : "Anywhere"}
-      </button>}
       {neighbourhoods.length > 0 && <div className="explore-neighbourhoods">
         <button type="button" aria-expanded={showNeighbourhoods} aria-controls={`${id}-neighbourhoods`}
           onClick={() => setShowNeighbourhoods(!showNeighbourhoods)}>

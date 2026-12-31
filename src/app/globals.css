@@ -2964,18 +2964,10 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
   width: 14px;
   height: 14px;
 }
-.explore-anywhere {
-  min-height: 44px;
-  padding-inline: 12px;
-  border: 1px solid var(--color-petrol);
-  text-align: left;
-  color: var(--color-petrol);
-}
-@media (hover: hover) { .explore-anywhere:hover { background: #d7e7dc; } }
-.explore-anywhere[aria-pressed="true"] { background: #a8cdc0; }
 /* People type straight into the field. What it finds opens below, on top of the page. */
+/* Inside the field, clear of the tabs above and the list below. */
+.explore-toolbar .explore-where input:focus-visible { outline: 2px solid var(--color-petrol); outline-offset: -2px; }
 .explore-where input::placeholder { color: var(--color-ink-muted); opacity: 1; }
-.explore-where > div > svg { position: absolute; right: 12px; top: 18px; pointer-events: none; }
 .explore-where [data-place-menu],
 .explore-where [data-validation-picker] > p {
   position: absolute;
