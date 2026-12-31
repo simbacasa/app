@@ -96,7 +96,8 @@ export function ExploreBudgetFilter({ tab, locale, currency, nights, lengthNight
         </label>
         <div className="flex items-center gap-2">
         <input id={`${formId}-amount`} type="number" min={0} step="0.01" inputMode="decimal" disabled={!effectiveCurrency}
-          className="field monetary-amount" placeholder={de ? "Beliebig" : "Any"} value={amount} onChange={event => { setAmount(event.target.value); setReviewAmount(false); }} />
+          className="field monetary-amount" aria-describedby={`${formId}-empty`} value={amount} onChange={event => { setAmount(event.target.value); setReviewAmount(false); }} />
+        <span id={`${formId}-empty`} className="sr-only">{de ? "Leer lassen für keine Grenze." : "Leave empty for no limit."}</span>
         {crossCurrency && <RetroDropdown label={de ? "Währung" : "Budget currency"} value={chosenCurrency}
           options={currencyOptions(options.map(option => option.value), [chosenCurrency])} onChange={value => {
             if (value === chosenCurrency) return;
