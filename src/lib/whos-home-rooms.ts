@@ -11,10 +11,6 @@ export const WHOS_HOME_SOURCES = {
   lion: "/brand/publishing/lion-sprites.png",
   lioness: "/brand/story/lioness-sprites.png",
   street: "/brand/story/street.png",
-  room: "/brand/whos-home/room.png",
-  warm: "/brand/whos-home/room-warm.png",
-  dusk: "/brand/whos-home/room-dusk.png",
-  pink: "/brand/whos-home/room-pink.png",
   sofa: "/brand/whos-home/sofa.png",
   desk: "/brand/whos-home/desk.png",
   plant: "/brand/whos-home/plant.png",
@@ -149,11 +145,66 @@ function guest(c: Pixels, art: WhosHomeArt, t: number, to: number, ground = FLOO
 }
 
 /* draw(c, art, t, p): t counts the seconds in the room, p the seconds since it was last tapped (large when it wasn't). */
+type Shape = "square" | "arch" | "round";
+type View = "hills" | "roofs" | "trees" | "evening" | "night";
+/** A window of its own for every home: its shape, the panes, what's outside and curtains if there are any. */
+type Window = { x: number; y: number; w: number; h: number; shape?: Shape; across?: number; down?: number; view: View; frame?: string; curtains?: string; sill?: boolean };
+type Home = { wall: string; paper?: "stripes" | "dots" | "tiles" | "bricks" | "panels"; ink?: string; trim?: string; floor: string; laid?: "boards" | "planks" | "check"; line: string; plant?: number; windows: Window[] };
+
+function paintWindow(c: Pixels, { x, y, w, h, shape = "square", across = 2, down = 2, view, frame = "#285451", curtains, sill = true }: Window) {
+  const r = brush(c);
+  // The rows of the shape, `grow` pixels wider on every side.
+  const rows = (grow: number, each: (x: number, y: number, w: number) => void) => {
+    const W = w + grow * 2, H = h + grow * 2, R = W / 2;
+    for (let j = 0; j < H; j++) {
+      const up = shape === "square" ? 0 : Math.max(0, R - j - .5), low = shape === "round" ? Math.max(0, R - (H - j) + .5) : 0;
+      const inset = Math.round(R - Math.sqrt(R * R - Math.max(up, low) ** 2));
+      each(x - grow + inset, y - grow + j, W - inset * 2);
+    }
+  };
+  rows(4, (X, Y, W) => r(X, Y, W, 1, "#bdad96")); rows(2, (X, Y, W) => r(X, Y, W, 1, frame));
+  c.save(); c.beginPath(); rows(0, (X, Y, W) => c.rect(X, Y, W, 1)); c.clip();
+  const low = y + h, sky = { hills: "#b0cbd0", roofs: "#c3d6d6", trees: "#bcd3cf", evening: "#e2b9a0", night: "#4c6480" }[view];
+  r(x, y, w, h, sky);
+  if (view === "hills") { r(x, low - 9, w, 9, "#c3cdb3"); r(x + w * .4, low - 12, w, 12, "#aebd9c"); }
+  if (view === "trees") { r(x, low - 5, w, 5, "#aebd9c"); for (let i = 0; i < w / 13; i++) { const X = x + 3 + i * 13; r(X + 3, low - 12, 2, 9, "#83593b"); r(X - 1, low - 22 + i % 2 * 4, 10, 12, "#8bab82"); r(X + 1, low - 25 + i % 2 * 4, 6, 4, "#8bab82"); } }
+  if (view === "evening") { r(x, low - 14, w, 8, "#edcfa6"); r(x + w / 2 - 5, low - 14, 10, 8, GOLD); r(x, low - 7, w, 7, "#8c8a94"); }
+  if (view === "night") { r(x + w - 10, y + 5, 5, 5, "#f4ebd2"); for (let i = 0; i < 6; i++) r(x + (i * 17 + 4) % w, y + (i * 11 + 3) % 18, 1, 1, "#f4ebd2"); }
+  if (view === "roofs" || view === "night") for (let i = 0; i < w / 9; i++) {
+    const X = x + i * 9, H = 10 + (i * 7) % 9;
+    r(X, low - H, 9, H, view === "night" ? ["#34475c", "#3c5168"][i % 2] : ["#c79a86", "#d9bf94", "#a8b8ac"][i % 3]); r(X + 1, low - H - 2, 7, 2, view === "night" ? "#2c3d50" : "#9b7466");
+    for (let k = 0; k < 2; k++) r(X + 2 + k * 4, low - H + 3, 2, 3, view === "night" ? (i + k) % 3 ? GOLD : "#2c3d50" : "#f1e6cf");
+  }
+  for (let i = 1; i < across; i++) r(x + w * i / across - 1, y, 2, h, frame); for (let i = 1; i < down; i++) r(x, y + h * i / down - 1, w, 2, frame);
+  c.restore();
+  if (sill) { r(x - 6, y + h + 2, w + 12, 3, "#e1ceb0"); r(x - 6, y + h + 5, w + 12, 1, "#c4ae8c"); }
+  if (curtains) {
+    r(x - 9, y - 6, w + 18, 2, "#83593b");
+    for (const X of [x - 7, x + w - 3]) { r(X, y - 4, 10, h + 9, curtains); for (const k of [2, 6]) { c.globalAlpha = .18; r(X + k, y - 4, 2, h + 9, P); c.globalAlpha = 1; } }
+  }
+}
+/** Walls, floor and windows. Every home has its own, so no two doors open to the same place. */
+function home(c: Pixels, art: WhosHomeArt, { wall, paper, ink = CREAM, trim = P, floor, laid = "boards", line, plant, windows }: Home) {
+  const r = brush(c);
+  r(0, 0, 270, 65, wall);
+  if (paper === "stripes") for (let x = 3; x < 270; x += 12) r(x, 0, 5, 65, ink);
+  if (paper === "dots") for (let y = 5, k = 0; y < 62; y += 8, k++) for (let x = 4 + k % 2 * 7; x < 270; x += 14) { r(x, y, 2, 2, ink); }
+  if (paper === "tiles") { r(0, 26, 270, 39, ink); for (let y = 26; y < 65; y += 8) r(0, y, 270, 1, wall); for (let x = 5; x < 270; x += 10) r(x, 26, 1, 39, wall); }
+  if (paper === "bricks") for (let y = 0, k = 0; y < 65; y += 6, k++) for (let x = k % 2 * 7 - 7; x < 270; x += 14) r(x, y, 13, 5, (x * 3 + k * 5) % 11 ? ink : wall);
+  if (paper === "panels") { r(0, 40, 270, 25, ink); r(0, 38, 270, 2, trim); for (let x = 6; x < 270; x += 22) { r(x, 44, 16, 17, trim); r(x + 1, 45, 14, 15, ink); } }
+  for (const window of windows) paintWindow(c, window);
+  r(0, 67, 270, 23, floor); r(0, 65, 270, 2, "#b3a78d");
+  if (laid === "boards") for (let x = 8; x < 270; x += 39) { r(x, 78, 17, 1, line); r(x + 20, 87, 9, 1, line); }
+  if (laid === "planks") for (let k = 0; k < 4; k++) { r(0, 72 + k * 5, 270, 1, line); for (let x = 12 + k * 17 % 40; x < 270; x += 46) r(x, 68 + k * 5, 1, 4, line); }
+  if (laid === "check") for (let k = 0; k < 3; k++) for (let x = (k % 2) * 12 - 4; x < 270; x += 24) r(x, 67 + k * 8, 12, 8, line);
+  if (plant) drawPlant(c, art, plant, 39);
+}
+
 /** Everything that can happen behind a door. Keep the number even: whos-home.ts deals the two halves in turn. */
 export const ROOMS: Room[] = [
   { title: "And stretch! And jump!", draw(c, art, t, p) {
     const r = brush(c), fast = p < 3 ? 2 : 1, beat = t * 2.4 * fast, step = Math.floor(beat) % 8, jump = step % 2 ? 1 : 0;
-    c.drawImage(art.pink, 0, 0);
+    home(c, art, { wall: "#e9c3bd", paper: "stripes", ink: "#f0d0c8", floor: "#ddd0b4", line: "#c9b591", windows: [{ x: 184, y: 14, w: 26, h: 26, shape: "round", view: "evening", sill: false }, { x: 60, y: 14, w: 26, h: 26, shape: "round", view: "evening", sill: false }] });
     // The television on its stand, with a video recorder below.
     r(108, 63, 54, 16, P); r(110, 65, 50, 12, "#a5764f"); r(116, 67, 30, 7, "#2b3a40"); r(119, 69, 14, 2, "#6d7b83"); r(138, 69, 5, 2, "#8fe0a0"); r(112, 79, 4, 4, P); r(154, 79, 4, 4, P);
     r(125, 10, 1, 8, P); r(121, 7, 4, 3, P); r(145, 9, 1, 9, P); r(146, 6, 4, 3, P);
@@ -179,6 +230,7 @@ export const ROOMS: Room[] = [
   { title: "Shh, the cat's asleep.", draw(c, art, t, p) {
     const awake = p < 2.2;
     c.drawImage(art.sofa, 0, 0);
+    brush(c)(14, 8, 62, 46, "#dfd0bc"); paintWindow(c, { x: 40, y: 12, w: 30, h: 36, across: 1, down: 2, view: "evening", curtains: "#8f9f8c" });
     cat(c, 112, 38, awake);
     if (awake) heart(c, 132, 30 - Math.min(14, p * 9)); else drawZeds(c, 121, 30, t);
     guest(c, art, t, 58, 85);
@@ -186,7 +238,7 @@ export const ROOMS: Room[] = [
   { title: "Oh, I love this song.", draw(c, art, t, p) {
     // A tap lifts the needle: everyone sits down until the song goes on.
     const r = brush(c), stopped = p < 1.8, beat = t * 3.2, music = !stopped;
-    c.drawImage(art.warm, 0, 0);
+    home(c, art, { wall: "#e2c9a9", floor: "#dad2b7", line: "#c5bba0", plant: 219, windows: [{ x: 60, y: 14, w: 24, h: 38, shape: "arch", down: 3, view: "night" }, { x: 184, y: 14, w: 24, h: 38, shape: "arch", down: 3, view: "night" }] });
     // Evening: the warm room in petrol, so the lions stand out.
     c.globalCompositeOperation = "multiply"; r(0, 0, 270, 90, "#4a8f96"); c.globalCompositeOperation = "source-over";
     // Two sleeves on the wall.
@@ -234,7 +286,7 @@ export const ROOMS: Room[] = [
   } },
   { title: "Gone to the lake!", away: true, draw(c, art, t, p) {
     const r = brush(c), s = p < 1.5 ? 3 : 1;
-    c.drawImage(art.room, 0, 0);
+    home(c, art, { wall: "#c9d9de", paper: "dots", ink: "#dbe6e8", floor: "#d8c7a4", laid: "planks", line: "#c4b08a", windows: [{ x: 196, y: 12, w: 24, h: 34, across: 1, view: "trees", frame: "#faf5e8", curtains: "#f3d996" }, { x: 44, y: 12, w: 24, h: 34, across: 1, view: "trees", frame: "#faf5e8", curtains: "#f3d996" }] });
     // A note on the wall and a goldfish minding the house.
     const flap = p < .8 ? 1 : 0;
     r(98, 16, 34, 26, "#c9b591"); r(97, 15, 34, 26, CREAM); r(112, 13, 4, 4, "#c9705f");
@@ -249,7 +301,7 @@ export const ROOMS: Room[] = [
   } },
   { title: "It's watering day.", draw(c, art, t, p) {
     const r = brush(c), pour = t > .8, grow = p < 2 ? 3 : 0;
-    c.drawImage(art.room, 0, 0);
+    home(c, art, { wall: "#d5dcc4", floor: "#d9bfa0", laid: "check", line: "#c9a988", windows: [{ x: 34, y: 6, w: 202, h: 44, across: 9, down: 2, view: "hills", frame: "#faf5e8" }] });
     r(108, 27, 70, 2, "#a5764f"); r(108, 29, 70, 1, "#83593b");
     // Hanging and standing plants everywhere.
     for (const [x, f] of [[114, "#6e9668"], [134, "#85a677"], [158, "#5f8a6a"]] as const) {
@@ -265,6 +317,7 @@ export const ROOMS: Room[] = [
   { title: "Nearly online…", draw(c, art, t, p) {
     const r = brush(c), q = (t % 9) / 7, on = t % 9 > 7 || p < 2;
     c.drawImage(art.desk, 0, 0);
+    r(14, 8, 62, 46, "#e4d7bc"); for (const x of [36, 58, 80, 102]) paintWindow(c, { x, y: 14, w: 14, h: 28, across: 1, down: 3, view: "roofs", frame: "#5d83a6" });
     // A bigger look at the screen, dialling in.
     r(140, 8, 52, 34, P); r(142, 10, 48, 30, "#d9d4b8"); r(145, 13, 42, 22, "#1e5553"); r(182, 37, 4, 1, on ? "#e8893c" : "#7fa79a"); r(158, 42, 16, 4, P);
     if (on) { r(160, 17, 3, 3, GOLD); r(170, 17, 3, 3, GOLD); r(158, 25, 2, 2, GOLD); r(160, 27, 13, 2, GOLD); r(173, 25, 2, 2, GOLD); }
@@ -273,7 +326,7 @@ export const ROOMS: Room[] = [
   } },
   { title: "Too many cooks? Never.", draw(c, art, t, p) {
     const r = brush(c), busy = p < 2 ? 1.6 : 1, chop = Math.floor(t * 5 * busy) % 2, stir = Math.sin(t * 3 * busy);
-    c.drawImage(art.room, 0, 0);
+    home(c, art, { wall: "#d9e2d2", paper: "tiles", ink: "#edeee2", floor: "#d6cdb4", laid: "check", line: "#b9c4b4", plant: 226, windows: [{ x: 62, y: 10, w: 26, h: 30, across: 1, down: 2, view: "roofs", frame: "#a94f43" }] });
     // Shelf with cups and jars, and a row of ladles on hooks.
     r(100, 22, 52, 2, "#a5764f"); r(100, 24, 52, 1, "#83593b");
     for (const [x, f] of [[104, "#c98a72"], [114, "#f3d996"], [124, "#7fa79a"]] as const) { r(x, 15, 6, 7, f); r(x + 6, 17, 2, 3, f); }
@@ -302,7 +355,7 @@ export const ROOMS: Room[] = [
   } },
   { title: "Just moved in.", draw(c, art, t, p) {
     const r = brush(c), up = p < 2.4 ? Math.min(7, p * 24) : Math.sin(t * .9) > .75 ? 3 : 0;
-    c.drawImage(art.room, 0, 0);
+    home(c, art, { wall: "#d3a896", paper: "bricks", ink: "#c99684", floor: "#d8c7a4", laid: "planks", line: "#c0a77f", windows: [{ x: 74, y: 8, w: 52, h: 36, across: 4, down: 3, view: "roofs", frame: "#22292e", sill: false }, { x: 144, y: 8, w: 52, h: 36, across: 4, down: 3, view: "roofs", frame: "#22292e", sill: false }] });
     const carton = (x: number, y: number, w: number, h: number) => { r(x, y, w, h, "#8a623f"); r(x + 1, y + 1, w - 2, h - 2, "#c99b67"); r(x + 1, y + 1, w - 2, 3, "#ddb583"); r(x + w / 2 - 2, y + 1, 4, h - 2, "#eed3a4"); };
     carton(126, 38, 22, 17);
     // Somebody has already found the best box.
@@ -314,9 +367,7 @@ export const ROOMS: Room[] = [
   } },
   { title: "Always room for one more.", draw(c, art, t, p) {
     const r = brush(c), here = t > 1.3, cheers = p < 1.8 || (t > 1.6 && t < 3.6), clink = cheers ? Math.floor(t * 4) % 2 : 0;
-    c.drawImage(art.warm, 0, 0);
-    // Dusk outside.
-    c.globalCompositeOperation = "multiply"; r(26, 14, 39, 34, "#8c93bd"); c.globalCompositeOperation = "source-over";
+    home(c, art, { wall: "#c5b7a0", paper: "panels", ink: "#8f9f8c", trim: "#7c8d7b", floor: "#cbb08a", laid: "planks", line: "#b0936c", windows: [{ x: 52, y: 8, w: 28, h: 24, across: 3, down: 1, view: "night", frame: "#83593b", curtains: "#a94f43", sill: false }, { x: 206, y: 8, w: 28, h: 24, across: 3, down: 1, view: "night", frame: "#83593b", curtains: "#a94f43", sill: false }] });
     // Two pictures and a lamp low over the table.
     r(98, 14, 17, 13, P); r(99, 15, 15, 11, "#7fa79a"); r(99, 22, 15, 4, "#5e8a86"); r(108, 17, 3, 3, GOLD); r(181, 12, 13, 16, P); r(182, 13, 11, 14, CREAM); r(185, 17, 5, 6, "#c9705f");
     c.globalAlpha = .22; for (let i = 0; i < 9; i++) r(138 - i * 5, 19 + i * 5, 22 + i * 10, 5, "#fff1c4"); c.globalAlpha = 1;
@@ -337,7 +388,7 @@ export const ROOMS: Room[] = [
   } },
   { title: "First to eleven wins.", draw(c, art, t, p) {
     const r = brush(c);
-    c.drawImage(art.dusk, 0, 0);
+    home(c, art, { wall: "#b9c3cf", paper: "stripes", ink: "#c3ccd7", floor: "#cfc3aa", line: "#b5a88c", windows: [{ x: 92, y: 10, w: 34, h: 34, shape: "round", view: "roofs", frame: "#83593b", sill: false }] });
     // An old television with a game everyone knows.
     r(150, 62, 54, 16, P); r(152, 64, 50, 10, "#a5764f"); r(154, 78, 4, 4, P); r(196, 78, 4, 4, P);
     r(166, 14, 1, 11, P); r(162, 11, 4, 3, P); r(178, 12, 1, 13, P); r(179, 10, 4, 2, P);
@@ -349,7 +400,7 @@ export const ROOMS: Room[] = [
   } },
   { title: "Has anyone seen my sock?", draw(c, art, t, p) {
     const r = brush(c), wind = p < 2 ? 3 : 1, line = (x: number) => 40 + Math.round(5 * (1 - ((x - 135) / 78) ** 2));
-    c.drawImage(art.room, 0, 0);
+    home(c, art, { wall: "#c7dbe0", paper: "tiles", ink: "#e3edec", floor: "#c8d3cf", laid: "check", line: "#a9bcb8", windows: [{ x: 74, y: 7, w: 120, h: 12, across: 5, down: 1, view: "hills", frame: "#faf5e8" }] });
     // The washing line, from hook to hook.
     r(74, 40, 3, 5, P); r(212, 38, 3, 5, P); for (let x = 76; x < 213; x++) r(x, line(x), 1, 1, P);
     // Everything on it sways, more when the room is tapped.
@@ -370,7 +421,7 @@ export const ROOMS: Room[] = [
   } },
   { title: "Is this green or blue?", draw(c, art, t, p) {
     const r = brush(c), colours = ["#7fa79a", "#7f9fb8"], roll = (o: number) => Math.round(Math.abs((t * .7 + o) % 2 - 1) * 24);
-    c.drawImage(art.warm, 0, 0);
+    home(c, art, { wall: "#ead6bd", floor: "#dad2b7", line: "#c5bba0", windows: [{ x: 28, y: 14, w: 38, h: 34, view: "hills" }, { x: 204, y: 14, w: 38, h: 34, view: "hills" }] });
     // The new colour grows stripe by stripe. A tap tries the other one.
     const first = Math.min(6, Math.floor(t * .7) + 2);
     for (let i = 0; i < 8; i++) if (i < first || i > 7 - Math.min(2, first - 2)) r(94 + i * 11, 10 + (i * 5) % 4, 12, 43 - (i * 3) % 5, p < 3 ? colours[1] : colours[0]);
@@ -387,7 +438,7 @@ export const ROOMS: Room[] = [
   } },
   { title: "It only needs a new bell.", draw(c, art, t, p) {
     const r = brush(c), ring = p < 1.6, spin = t * (ring ? 9 : 2.5);
-    c.drawImage(art.room, 0, 0);
+    home(c, art, { wall: "#e6d3a3", paper: "panels", ink: "#dcc794", trim: "#c6af78", floor: "#e6dcc4", laid: "check", line: "#cdbd98", windows: [{ x: 66, y: 9, w: 24, h: 24, shape: "arch", across: 2, down: 1, view: "trees", frame: "#a94f43", sill: false }, { x: 182, y: 9, w: 24, h: 24, shape: "arch", across: 2, down: 1, view: "trees", frame: "#a94f43", sill: false }] });
     // Tools on the wall and coats by the door.
     r(118, 12, 46, 22, "#83593b"); r(119, 13, 44, 20, "#c99b67"); r(123, 16, 2, 13, P); r(121, 15, 6, 3, P); r(132, 16, 3, 13, "#c9705f"); r(131, 24, 5, 6, "#a94f43"); r(141, 16, 6, 6, P); r(143, 18, 2, 2, "#c99b67"); r(143, 22, 2, 8, P); r(153, 16, 7, 7, P); r(155, 18, 3, 3, "#c99b67");
     // The bicycle, up on a stand.
@@ -412,7 +463,7 @@ export const ROOMS: Room[] = [
   } },
   { title: "Who ate all the popcorn?", draw(c, art, t, p) {
     const r = brush(c), film = t % 12, near = Math.min(1, film / 5), kiss = film > 5.4;
-    c.drawImage(art.room, 0, 0);
+    home(c, art, { wall: "#cfd8d2", paper: "dots", ink: "#e2e8e0", floor: "#d2c8b4", laid: "planks", line: "#b9ae98", windows: [{ x: 56, y: 12, w: 18, h: 40, across: 1, down: 3, view: "night", curtains: "#c98a72", sill: false }, { x: 196, y: 12, w: 18, h: 40, across: 1, down: 3, view: "night", curtains: "#c98a72", sill: false }] });
     c.globalCompositeOperation = "multiply"; r(0, 0, 270, 90, "#6c84ab"); c.globalCompositeOperation = "source-over";
     // The film: two lions meet under a big moon, in old brown and cream.
     r(90, 4, 90, 3, P); r(92, 7, 86, 45, P); r(94, 7, 82, 43, "#efe3c4");
