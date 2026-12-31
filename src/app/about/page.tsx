@@ -139,9 +139,9 @@ export default async function AboutPage() {
           </p>
         </section>
 
-        <Image src="/about/shared-home-shoes.webp" width={600} height={300}
-          sizes="(max-width: 767px) 168px, 200px" alt=""
-          className="mx-auto -mt-2.5 block h-auto w-[168px] md:w-[200px]" />
+        <Image src="/about/shared-home-shoes.webp" width={900} height={397}
+          sizes="(max-width: 767px) 198px, 236px" alt=""
+          className="mx-auto -mt-2.5 block h-auto w-[198px] md:w-[236px]" />
       </div>
     </div>
     {(member || action) && <AboutDoor reader={member ? "member" : viewer ? "applicant" : "visitor"} action={action} needsInvitation={!member && !application} />}
