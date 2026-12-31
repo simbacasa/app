@@ -1,4 +1,4 @@
-import { SaveButton } from "@/components/saved-posts";
+import { BesideTitle, SaveButton } from "@/components/saved-posts";
 import { savedPostKey } from "@/lib/saved-post-key";
 import { ListingInfoIcon } from "@/components/listing-info-icon";
 import { CardDates } from "./card-dates";
@@ -59,18 +59,14 @@ export function HomeRow({ home, locale = "en", footer, href, match, homepageHost
   const shortNotes = [moreDates, tentative ? (de ? "teils nach Absprache" : "some on request") : null];
   const flatmates = home.roomType === "shared" ? home.flatmateCount : null;
 
-  const save = !previewOnly && <SaveButton post={savedPostKey("offer", home.id)} />;
   const media = photos.length > 0 && !homepage && !previewOnly ? (
     <PhotoCarousel variant="card" coverPosition={coverPosition(home.coverFraming)} urls={photos.map(key => photoUrl(key, 800))}
-      href={destination} listingTitle={home.title} locale={locale} aspectClass={cardPhotoAspect} corner={save} />
+      href={destination} listingTitle={home.title} locale={locale} aspectClass={cardPhotoAspect} />
   ) : (
     <div className={cardPhotoFrame} data-listing-artwork={!previewOnly || undefined}
       data-postcard-photo={discovery || undefined} data-postcard-media={discovery || undefined}>
-      <div className="relative">
-        {previewOnly ? cover : <PageLink href={destination} prefetch={false} tabIndex={-1}
-          aria-label={home.title} data-listing-trigger className="block">{cover}</PageLink>}
-        {save && <div className="absolute top-2 right-2 z-10">{save}</div>}
-      </div>
+      {previewOnly ? cover : <PageLink href={destination} prefetch={false} tabIndex={-1}
+        aria-label={home.title} data-listing-trigger className="block">{cover}</PageLink>}
       {!homepage && <div aria-hidden className="explore-single-photo-strip" />}
     </div>
   );
@@ -92,9 +88,11 @@ export function HomeRow({ home, locale = "en", footer, href, match, homepageHost
       <div className={discovery ? "min-w-0 self-center" : "contents"} data-postcard-copy={discovery || undefined} data-offer-composition={discovery ? stickerPlacement : undefined}>
         <div className="min-w-0 pt-2" data-offer-details>
           {previewOnly ? <p className="public-card-title line-clamp-2 text-petrol-deep">{home.title}</p> :
-            <PageLink prefetch={false} href={destination} data-listing-trigger data-listing-label className="public-card-title line-clamp-2 text-petrol-deep no-underline underline-offset-2">
-              {home.title}
-            </PageLink>}
+            <BesideTitle className="public-card-title-size justify-between" button={<SaveButton post={savedPostKey("offer", home.id)} />}>
+              <PageLink prefetch={false} href={destination} data-listing-trigger data-listing-label className="public-card-title line-clamp-2 min-w-0 text-petrol-deep no-underline underline-offset-2">
+                {home.title}
+              </PageLink>
+            </BesideTitle>}
           <div className={`mt-1 flex min-w-0 gap-y-0.5 text-sm text-ink-muted ${homepage ? "flex-wrap items-center gap-x-3" : "flex-col"}`}>
             <span className="inline-flex min-w-0 max-w-full items-center gap-1" title={home.area}>
               <ListingInfoIcon name="location" /><span className="truncate">{home.area}</span>

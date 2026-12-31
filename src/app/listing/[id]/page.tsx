@@ -30,7 +30,7 @@ import { hasAcceptedOnboarding } from "@/lib/onboarding-progress";
 import { requireNotBlocked, requireVerifiedMarketplace, canSeeNames, withoutIdentity } from "@/lib/access";
 import { MembershipEndedNotice } from "@/components/membership-ended-notice";
 import { NavTab } from "@/components/v6/nav-tab";
-import { SaveButton, SavedPosts } from "@/components/saved-posts";
+import { BesideTitle, SaveButton, SavedPosts } from "@/components/saved-posts";
 import { savedPostKey } from "@/lib/saved-post-key";
 import { savedKeys } from "@/lib/saved-posts";
 import { BackLink } from "@/components/v6/back-link";
@@ -258,7 +258,7 @@ export default async function ListingPage({ params, searchParams }: {
   const place = neighbourhood && neighbourhood.toLowerCase() !== listing.city.toLowerCase()
     ? `${neighbourhood}, ${listing.city}` : `${listing.city}, ${countryName(listing.country, locale)}`;
   const saved = isOwner ? undefined : (await savedKeys(viewer.id).catch(() => null))?.saved;
-  const save = saved && <SavedPosts saved={saved}><SaveButton button={!live} post={savedPostKey("offer", id)} /></SavedPosts>;
+  const save = saved && <SavedPosts saved={saved}><SaveButton post={savedPostKey("offer", id)} /></SavedPosts>;
 
   return (
     <div className={styles.canvas} lang={locale}>
@@ -269,7 +269,6 @@ export default async function ListingPage({ params, searchParams }: {
           href={searchUrl ?? (isOwner ? withMyPostsOrigin(de ? "/my-posts?lang=de" : "/my-posts", from) : de ? "/explore?lang=de" : "/explore")}>
           {searchUrl ? (de ? "Zurück zu den Ergebnissen" : "Back to results") : isOwner ? (de ? "Zurück zu meinen Beiträgen" : "Back to My Posts") : (de ? "Zurück zu Explore" : "Back to Explore")}
         </BackLink>
-        {!live && save}
       </div>
       {listing.status === "hidden" && <HiddenPostNotice locale={locale} />}
       {isOwner && listing.status === "published" && <MembershipEndedNotice userId={viewer.id} kind="offer" id={id} locale={locale} />}
@@ -289,7 +288,9 @@ export default async function ListingPage({ params, searchParams }: {
 
       <div className={styles.spread}>
         <header className={styles.offerHeader}>
-          <h1 id="listing-title" className={styles.headline} data-long-title={listing.title.length > 105 ? "extra" : listing.title.length > 70 ? "long" : undefined}>{listing.title}</h1>
+          <BesideTitle className={styles.headline} data-long-title={listing.title.length > 105 ? "extra" : listing.title.length > 70 ? "long" : undefined} button={save}>
+            <h1 id="listing-title">{listing.title}</h1>
+          </BesideTitle>
           <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-muted">
             <span className="inline-flex min-w-0 items-center gap-1.5"><ListingInfoIcon name="location" />{place}</span>
             <span className="inline-flex min-w-0 items-center gap-1.5"><ListingInfoIcon name="home-type" />{homeType}</span>
@@ -303,13 +304,9 @@ export default async function ListingPage({ params, searchParams }: {
         <div className={`${styles.media} ${styles.frame}`}>
           {photos.length > 0 ? (
             <PhotoCarousel editorial aspectClass="aspect-[4/3]" coverPosition={coverPosition(listing.propertyDetails?.coverFraming)}
-              urls={photos.map(key => photoUrl(key, 800))} fullUrls={photos.map(key => photoUrl(key, 1600))} locale={locale}
-              corner={live && save} />
+              urls={photos.map(key => photoUrl(key, 800))} fullUrls={photos.map(key => photoUrl(key, 1600))} locale={locale} />
           ) : (
-            <div className="relative">
-              <IllustratedHomeOffer city={listing.city} country={listing.country} />
-              {live && save && <div className="absolute top-2 right-2 z-10">{save}</div>}
-            </div>
+            <IllustratedHomeOffer city={listing.city} country={listing.country} />
           )}
           {isOwner && listing.status !== "hidden" && <OfferPhotoEditor id={id} photoKeys={photos} keepPhoto={listing.status === "published"}
             framing={listing.propertyDetails?.coverFraming} framings={listing.propertyDetails?.photoFramings} city={listing.city} country={listing.country} />}

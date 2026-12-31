@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -92,8 +92,8 @@ export function SavedPosts({ saved, own = none, away = none, list = false, child
   </Saved>;
 }
 
-/** Only the disk, on a small tile on photos or bare beside a name. As a normal button with the word where it stands alone. Shows nothing where posts can't be saved. */
-export function SaveButton({ post, button = false, disk = false }: { post: string; button?: boolean; disk?: boolean }) {
+/** Only the disk, always beside a name. As a normal button with the word where it stands alone. Shows nothing where posts can't be saved. */
+export function SaveButton({ post, button = false }: { post: string; button?: boolean }) {
   const state = useContext(Saved);
   useChanges();
   const [pop, setPop] = useState(false);
@@ -103,10 +103,15 @@ export function SaveButton({ post, button = false, disk = false }: { post: strin
     aria-label={button ? undefined : `${saved ? "Saved" : "Save"}: this ${post.startsWith("offer") ? "home" : "search"}`}
     title={button ? undefined : saved ? "Saved" : "Save"}
     data-pop={pop && saved || undefined}
-    className={button ? `${styles.button} btn btn-secondary min-h-11` : disk ? styles.disk : styles.onPhoto}
+    className={button ? `${styles.button} btn btn-secondary min-h-11` : styles.disk}
     onClick={() => { setPop(!saved); void state.set(post, !saved); }}>
     <FloppyDisk saved={saved} kind={post.startsWith("offer") ? "offer" : "search"} />{button && <span>{saved ? "Saved" : "Save"}</span>}
   </button>;
+}
+
+/** Keeps the disk on the first line of a title, also when the title needs more lines. The text size belongs on this box. */
+export function BesideTitle({ button, className = "", children, ...props }: { button: ReactNode; children: ReactNode } & ComponentProps<"div">) {
+  return <div {...props} className={`${styles.besideTitle} ${className}`}>{children}{button && <span>{button}</span>}</div>;
 }
 
 const body = ["##########.", "#hmmm#mhb##", "#bmmm#mbbb#", "#bmmmmmbbb#", "#bbbbbbbbb#", "#bbbbbbbbb#"];

@@ -158,7 +158,7 @@ export default async function RequestPage({ params, searchParams }: {
   }
   const saved = isOwner ? undefined : (await savedKeys(viewer.id).catch(() => null))?.saved;
   const onSticker = Boolean(status === "open" && seeker && profileHref);
-  const save = saved && <SavedPosts saved={saved}><SaveButton disk={onSticker} button={!onSticker} post={savedPostKey("search", id)} /></SavedPosts>;
+  const save = saved && <SavedPosts saved={saved}><SaveButton button={!onSticker} post={savedPostKey("search", id)} /></SavedPosts>;
 
   return (
     <div className={styles.canvas} lang={locale}>
