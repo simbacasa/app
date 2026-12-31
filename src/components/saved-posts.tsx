@@ -105,7 +105,7 @@ export function SaveButton({ post }: { post: string }) {
     data-pop={pop && saved || undefined}
     className={styles.disk}
     onClick={() => { setPop(!saved); void state.set(post, !saved); }}>
-    <FloppyDisk saved={saved} kind={post.startsWith("offer") ? "offer" : "search"} />
+    <FloppyDisk saved={saved} />
   </button>;
 }
 
@@ -116,17 +116,14 @@ export function BesideTitle({ button, className = "", children, ...props }: { bu
 
 const body = ["##########.", "#hmmm#mhb##", "#bmmm#mbbb#", "#bmmmmmbbb#", "#bbbbbbbbb#", "#bbbbbbbbb#"];
 const disks = {
-  empty: { rows: [...body, "#bpppppppb#", "#bp#####pb#", "#bpppppppb#", "#bp###pppb#", "###########"], b: "#7fb3ae", h: "#b9dcd5" },
+  empty: { rows: [...body, "#bpppppppb#", "#bp#####pb#", "#bpppppppb#", "#bp###pppb#", "###########"], b: "#3f7fa0", h: "#8fbdd2" },
   // All golden with a bold tick, because there is no word beside it.
   saved: { rows: [...body.slice(0, 4), "#bbbbbbb#b#", "#bbbbbb##b#", "#b#bb##bbb#", "#b####bbbb#", "#bb##bbbbb#", "#bbbbbbbbb#", "###########"], b: "#ffb528", h: "#f4dfa1" },
 };
 
-// Deeper shades of the two post colours, so the small disk stands out: blue for homes, brick red for home seekers.
-const kinds = { offer: { b: "#3f7fa0", h: "#8fbdd2" }, search: { b: "#b5573c", h: "#dc9a80" } };
-
-/** 22 pixels, no bigger than the icons beside it. Teal where it stands for both kinds of post. */
-export function FloppyDisk({ saved, kind, className }: { saved: boolean; kind?: keyof typeof kinds; className?: string }) {
-  const { rows, b, h } = { ...disks[saved ? "saved" : "empty"], ...(!saved && kind && kinds[kind]) };
+/** 22 pixels, no bigger than the icons beside it. */
+export function FloppyDisk({ saved, className }: { saved: boolean; className?: string }) {
+  const { rows, b, h } = disks[saved ? "saved" : "empty"];
   return <svg aria-hidden="true" className={className} width="22" height="22" viewBox="0 0 11 11" shapeRendering="crispEdges">
     {Object.entries({ "#": "#005253", b, h, m: "#f2ead9", p: "#fffcf6" }).map(([pixel, fill]) => <path key={pixel} fill={fill}
       d={rows.flatMap((row, y) => [...row].map((at, x) => at === pixel ? `M${x} ${y}h1v1h-1z` : "")).join("")} />)}
