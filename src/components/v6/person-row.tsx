@@ -23,7 +23,7 @@ import { PreviewContactRow } from "@/components/member-contact-row";
 type SearchMemberRow = Awaited<ReturnType<typeof listMemberSearches>>[number]["member"];
 type SearchMember = Omit<SearchMemberRow, "profileSticker"> & Partial<Pick<SearchMemberRow, "profileSticker">>;
 
-export function PersonRow({ request, member, viewer, href, locale = "en", match, homepage, discovery = false, previewOnly = false, approximateBudget, footer }: {
+export function PersonRow({ request, member, viewer, href, locale = "en", match, homepage, discovery = false, previewOnly = false, approximateBudget, footer, onList = false }: {
   /** The budget in the currency the host asks for, such as "about £683". */
   approximateBudget?: string | null;
   request: Pick<HousingRequest, "id" | "city" | "areas" | "checkIn" | "checkOut" | "requestedPeriods" | "coveredPeriods" | "datesFlexible" | "roomType" | "maxBudgetCents" | "budgetPeriod" | "currency"> & Partial<Pick<HousingRequest, "swapListingId" | "flexibleDuration" | "openEndedMinimumNights">>;
@@ -33,6 +33,8 @@ export function PersonRow({ request, member, viewer, href, locale = "en", match,
   match?: React.ReactNode;
   discovery?: boolean;
   previewOnly?: boolean;
+  /** On the member's saved list, so it can be taken off. Elsewhere a search is saved on its own page. */
+  onList?: boolean;
   footer?: ReactNode;
 } & ({ homepage: true; viewer: Parameters<typeof canSeeNames>[0] } | { homepage?: false; viewer: User | null })) {
   const de = locale === "de";
@@ -85,7 +87,7 @@ export function PersonRow({ request, member, viewer, href, locale = "en", match,
               <ListingInfoIcon name="home-type" /><span className="min-w-0">{description}</span>
               {homepage && where && <span className="sr-only"> · {where}</span>}
             </PageLink>
-            <SaveButton post={savedPostKey("search", request.id)} />
+            {onList && <SaveButton post={savedPostKey("search", request.id)} />}
           </div>
         )}
         {where && <p className="mt-1 flex min-w-0 items-center gap-1 text-sm text-ink-muted" title={where}>

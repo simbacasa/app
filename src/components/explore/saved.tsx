@@ -35,7 +35,7 @@ export async function SavedOnExplore({ viewer, raw }: { viewer: User; raw: Recor
     const content = "home" in post
       ? <HomeRow home={{ ...post.home, photoKeys: galleries.get(post.home.id) }} locale={locale} previewOnly={away} swap={swaps.has(post.home.id)}
         footer={away ? awayNote(post.key) : <PreviewContactRow compact kind="offer" listingId={post.home.id} member={hosts.get(post.home.id)} viewer={viewer} locale={locale} />} />
-      : <PersonRow request={post.search.request} member={post.search.member} viewer={viewer} locale={locale} previewOnly={away} match={away && awayNote(post.key)} />;
+      : <PersonRow onList request={post.search.request} member={post.search.member} viewer={viewer} locale={locale} previewOnly={away} match={away && awayNote(post.key)} />;
     return away ? <div className={styles.away}>{content}</div> : content;
   }
   const section = (id: "homes" | "people", title: string, kind: "offer" | "search") =>
