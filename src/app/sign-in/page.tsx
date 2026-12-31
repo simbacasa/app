@@ -10,9 +10,9 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Sign in · SimbaCasa" };
 
 export default async function SignInPage({ searchParams }: {
-  searchParams: Promise<{ next?: string; error?: string; reconnect?: string; lang?: string; welcome?: string }>;
+  searchParams: Promise<{ next?: string; error?: string; reconnect?: string; lang?: string; welcome?: string; test?: string }>;
 }) {
-  const { next, error, reconnect, lang, welcome } = await searchParams;
+  const { next, error, reconnect, lang, welcome, test } = await searchParams;
   const fromWelcome = welcome === "1";
   const activation = fromWelcome ? null : joiningActivationReturnPath(next);
   const destination = fromWelcome ? (lang === "de" ? "/explore?lang=de" : "/explore") : onboardingReturnPath(next) ?? verificationReturnDestination(next);
@@ -28,5 +28,5 @@ export default async function SignInPage({ searchParams }: {
   const query = params.size ? `?${params}` : "";
   if (viewer) redirect(onboardingEntryPath(viewer, destination, lang === "de"));
   if (error) return <TelegramInterruption reason="sign-in" retry={`/sign-in${query}`} de={lang === "de"} />;
-  return <TelegramEntry next={reconnectPublisher || activation || `/join${query}`} errorReturn={`/sign-in${query}`} failed={false} de={lang === "de"} autoStart={fromWelcome} comingHome />;
+  return <TelegramEntry next={reconnectPublisher || activation || `/join${query}`} errorReturn={`/sign-in${query}`} failed={false} de={lang === "de"} autoStart={fromWelcome} comingHome testAccounts={test === "1"} />;
 }

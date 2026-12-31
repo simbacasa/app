@@ -16,6 +16,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/session";
 import { canSubmitIdentity } from "@/lib/onboarding-progress";
+import { PracticeIdNote } from "@/components/practice-id-note";
 import { IdCheckForm } from "@/components/id-check-form";
 import { onboardingReturnPath } from "@/lib/onboarding-return";
 import { ApplicationScene } from "@/components/v6/application-scene";
@@ -110,6 +111,7 @@ export default async function VerifyPage({ searchParams }: {
           )}
 
           <div className="mt-4">
+            {showUpload && <div className="mb-4"><PracticeIdNote de={de} /></div>}
             {user.idCheckStatus === "rejected" && (
               <RetroError title={de ? "Bitte versuche es noch einmal" : "Please try again"} className="mb-4">
                 {de ? "Wir konnten deine Identität anhand der letzten Fotos nicht bestätigen. Du kannst neue Fotos senden." : "We couldn’t confirm your identity from the last photos. You can send new ones."}
