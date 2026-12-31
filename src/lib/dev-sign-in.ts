@@ -19,9 +19,9 @@ import { timingSafeEqual } from "node:crypto";
 export const DEV_TEST_MEMBERS = [
   { id: "u_anna", label: "Anna", note: "Admin" },
   { id: "u_cleo", label: "Cleo", note: "Approved member" },
-  { id: "u_ben", label: "Ben", note: "Approved member · no Telegram handle" },
+  { id: "u_ben", label: "Ben", note: "Approved member" },
   { id: "u_dara", label: "Dara", note: "Identity verification" },
-  { id: "u_eli", label: "Eli", note: "Approved member · no Telegram handle" },
+  { id: "u_eli", label: "Eli", note: "Approved member" },
   { id: "u_finn", label: "Finn", note: "Waiting for review" },
   { id: "u_gil", label: "Gil", note: "Start onboarding" },
   { id: "u_hana", label: "Hana", note: "In the middle of an application" },
