@@ -242,7 +242,7 @@ async function botHandle() {
 
 export async function addStagingSampleHomes(sql) {
   const bot = await botHandle();
-  const result = { people: 0, renamed: 0, helloToBot: 0, extended: 0 };
+  const result = { people: 0, renamed: 0, helloToBot: 0, extended: 0, marked: 0 };
   await sql.begin(async tx => {
     const added = new Set();
     // Spread over the past weeks, so the newest posts aren't all from the same minute.
@@ -277,7 +277,8 @@ export async function addStagingSampleHomes(sql) {
     if (loft) await replacePhotos(tx, LOFT.id, [LOFT.now]);
     await tx`update listings set title = 'Loft in the centre of Berlin' where id = ${LOFT.id} and title = 'Loft'`;
 
-    await tx`update users set name = regexp_replace(name, ' \\(demo\\)$', '') where id like 'demo\\_%' and name like '% (demo)'`;
+    // Boris: testers should see, quietly, which people are invented. Sentences only use the first word of a name.
+    result.marked = (await tx`update users set name = trim(name) || ' (demo)' where id ~ '^(u|demo)_[a-z_]+$' and trim(name) <> '' and name not like '% (demo)' returning id`).length;
     for (const [seeker, note] of Object.entries(OLD_NOTES)) {
       await tx`update housing_requests set note = ${note} where seeker_id = ${seeker} and (note like 'Fictional staging demo%' or note like 'Fiktives Staging%')`;
     }
