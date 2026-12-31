@@ -11,7 +11,7 @@ const api = vi.hoisted(() => ({
   checkout: { sessions: { retrieve: vi.fn(), create: vi.fn(), expire: vi.fn() } },
   prices: { list: vi.fn(), create: vi.fn() },
   products: { retrieve: vi.fn() },
-  customers: { retrieve: vi.fn() },
+  customers: { retrieve: vi.fn(), update: vi.fn() },
   subscriptionSchedules: { create: vi.fn(), update: vi.fn(), retrieve: vi.fn(), release: vi.fn() },
   subscriptions: { retrieve: vi.fn(), update: vi.fn(), cancel: vi.fn() },
   invoices: { retrieve: vi.fn(), voidInvoice: vi.fn() },
@@ -277,9 +277,18 @@ describe.skipIf(!hasTestDatabase)("recurring billing (database and Stripe fixtur
     expect(await hasActiveMembership(getDb(), userId, date("2028-01-15T12:00:00Z"))).toBe(false);
 
     subscription.status = "active";
-    const paid = { ...invoice("in_renewal", "paid", renewal, next), amount_paid: 2000 };
+    const paid = { ...invoice("in_renewal", "paid", renewal, next), amount_paid: 2000, payments: { data: [
+      { status: "canceled", payment: { payment_intent: { payment_method: "pm_declined" } } },
+      { status: "paid", payment: { payment_intent: { payment_method: "pm_new" } } },
+    ] } };
     api.invoices.retrieve.mockResolvedValue(paid);
+    api.subscriptions.update.mockClear();
+    api.customers.update.mockRejectedValueOnce(new Error("Stripe temporarily unavailable"));
     await processRenewalEvent(subscriptionEvent("evt_recovered", "invoice.paid", paid));
+    await processRenewalEvent(subscriptionEvent("evt_recovered_replay", "invoice.paid", paid));
+    // The card that worked is saved for next year, once. If that fails, the payment still counts.
+    expect(api.subscriptions.update.mock.calls).toEqual([["sub_demo", { default_payment_method: "pm_new" }]]);
+    expect(api.customers.update.mock.calls).toEqual([["cus_demo", { invoice_settings: { default_payment_method: "" } }]]);
     expect(await hasActiveMembership(getDb(), userId, date("2028-01-15T12:00:00Z"))).toBe(true);
     expect((await billingFor(userId))?.graceUntil).toBeNull();
     await dispatchMembershipNotices(userId);
