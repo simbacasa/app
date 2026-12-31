@@ -157,6 +157,7 @@ export default async function RequestPage({ params, searchParams }: {
     if (request.flintaOnly) facts.push({ icon: "text-only", text: "FLINTA*" });
   }
   const saved = isOwner ? undefined : (await savedKeys(viewer.id).catch(() => null))?.saved;
+  const save = saved && <SavedPosts saved={saved}><SaveButton button post={savedPostKey("search", id)} /></SavedPosts>;
 
   return (
     <div className={styles.canvas} lang={locale}>
@@ -167,7 +168,7 @@ export default async function RequestPage({ params, searchParams }: {
           href={isOwner ? withMyPostsOrigin(de ? "/my-posts?lang=de" : "/my-posts", from) : `/explore?tab=people${de ? "&lang=de" : ""}`}>
           {isOwner ? (de ? "Zurück zu meinen Beiträgen" : "Back to My Posts") : de ? "Zurück zu Explore" : "Back to Explore"}
         </BackLink>
-        {saved && <SavedPosts saved={saved}><SaveButton button post={savedPostKey("search", id)} /></SavedPosts>}
+        {status !== "open" && save}
       </div>
       {status === "hidden" && <HiddenPostNotice locale={locale} />}
       {isOwner && status === "open" && <MembershipEndedNotice userId={viewer.id} kind="search" id={id} locale={locale} />}
@@ -195,7 +196,7 @@ export default async function RequestPage({ params, searchParams }: {
             </Link>}
             {!isOwner && status === "open" && (
               <div id="home-search-contact" className={styles.contact}>
-                <ContactReveal {...contactProps} fullWidth welcomeStyle />
+                <ContactReveal {...contactProps} fullWidth welcomeStyle beside={save} />
               </div>
             )}
           </aside>
