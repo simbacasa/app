@@ -9,9 +9,10 @@
   box-shadow: 1px 2px 3px #57452b23;
 }
 
-.cornered { position: relative; min-width: 0; container-type: inline-size; }
-/* The sticker's frame is 10.5% wide on each side. */
-.corner { position: absolute; z-index: 10; top: calc(10.5cqi + 8px); right: calc(10.5cqi + 8px); }
+.withButton { position: relative; min-width: 0; container-type: inline-size; }
+/* The middle of the name's line, a touch higher because the sticker leans to the left. */
+.besideName { position: absolute; z-index: 10; top: 98.6cqi; right: 11.5cqi; translate: 0 -50%; }
+.withButton:has(> .besideName) .name { padding-inline: 14cqi; }
 
 .compact {
   width: min(100%, 6rem);

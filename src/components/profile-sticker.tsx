@@ -21,10 +21,10 @@ export function ProfileSticker({ name, image, preferences, size = "full", classN
   </span>;
 }
 
-/** Puts a small button on the top right corner of the portrait. It lies beside the sticker's link, not inside it. */
-export function StickerCorner({ corner, className = "", children }: { corner: ReactNode; className?: string; children: ReactNode }) {
-  return <div className={`${styles.cornered} ${className}`}>
+/** Puts a small button beside the name on the frame. It lies over the sticker's link, not inside it. */
+export function StickerWithButton({ button, className = "", children }: { button: ReactNode; className?: string; children: ReactNode }) {
+  return <div className={`${styles.withButton} ${className}`}>
     {children}
-    {corner && <div className={styles.corner}>{corner}</div>}
+    {button && <div className={styles.besideName}>{button}</div>}
   </div>;
 }

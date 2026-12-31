@@ -18,15 +18,19 @@
 .onPhoto::after { position: absolute; inset: -9px; content: ""; }
 .onPhoto:focus-visible { outline: 2px solid var(--color-petrol); outline-offset: 2px; }
 
+.disk { position: relative; display: block; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.disk::after { position: absolute; inset: -13px; content: ""; }
+.disk:focus-visible { outline: 2px solid var(--color-petrol); outline-offset: 3px; }
+
 .button svg, .onPhoto svg { flex: none; }
-.button[data-pop] svg, .onPhoto[data-pop] svg { animation: drop .32s steps(5) both; }
+.button[data-pop] svg, .onPhoto[data-pop] svg, .disk[data-pop] svg { animation: drop .32s steps(5) both; }
 @keyframes drop {
   from { translate: 0 -8px; }
   60% { translate: 0 3px; }
   to { translate: 0 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .button[data-pop] svg, .onPhoto[data-pop] svg { animation: none; }
+  .button[data-pop] svg, .onPhoto[data-pop] svg, .disk[data-pop] svg { animation: none; }
 }
 
 .toast {

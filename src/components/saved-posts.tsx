@@ -92,8 +92,8 @@ export function SavedPosts({ saved, own = none, away = none, list = false, child
   </Saved>;
 }
 
-/** Small on a photo, or as a normal button on the post itself. Shows nothing where posts can't be saved. */
-export function SaveButton({ post, button = false }: { post: string; button?: boolean }) {
+/** Small on a photo, as a normal button on the post itself or only the disk beside a name. Shows nothing where posts can't be saved. */
+export function SaveButton({ post, button = false, disk = false }: { post: string; button?: boolean; disk?: boolean }) {
   const state = useContext(Saved);
   useChanges();
   const [pop, setPop] = useState(false);
@@ -102,9 +102,9 @@ export function SaveButton({ post, button = false }: { post: string; button?: bo
   return <button type="button" aria-pressed={saved}
     aria-label={button ? undefined : `${saved ? "Saved" : "Save"}: this ${post.startsWith("offer") ? "home" : "search"}`}
     data-pop={pop && saved || undefined}
-    className={button ? `${styles.button} btn btn-secondary min-h-11` : styles.onPhoto}
+    className={button ? `${styles.button} btn btn-secondary min-h-11` : disk ? styles.disk : styles.onPhoto}
     onClick={() => { setPop(!saved); void state.set(post, !saved); }}>
-    <FloppyDisk saved={saved} /><span>{saved ? "Saved" : "Save"}</span>
+    <FloppyDisk saved={saved} />{!disk && <span>{saved ? "Saved" : "Save"}</span>}
   </button>;
 }
 
