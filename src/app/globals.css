@@ -3140,7 +3140,7 @@ p.explore-show {
   .explore-paper [data-seeker-save]:not(:empty) + [data-seeker-copy] { grid-column: 2; grid-row: 1 / span 2; align-self: stretch; display: flex; flex-direction: column; }
   .explore-paper [data-seeker-save]:not(:empty) + [data-seeker-copy] > [data-seeker-contact] { margin-block-start: auto; padding-block-start: 2px; }
   /* Centred below the sticker and level with "Say hello". */
-  .explore-paper [data-seeker-save] { grid-row: 2; align-self: end; justify-self: center; display: flex; align-items: center; height: 44px; }
+  .explore-paper [data-seeker-save]:not(:empty) { grid-row: 2; align-self: end; justify-self: center; display: flex; align-items: center; height: 44px; }
   .explore-paper article[data-discovery-card="search"]:has(> [data-seeker-save]:not(:empty)) { grid-template-rows: auto 1fr; row-gap: 0; }
 }
 
