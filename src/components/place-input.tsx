@@ -11,10 +11,13 @@ import type { PlaceSuggestion } from "@/lib/geo";
  * picking clears the pick, so the name and its location never drift apart.
  */
 export function PlaceInput({
-  id, place, onChange, initialText, inlineSuggestions, destinationSearch, freeText, onTextChange, onEdit, onSubmitText, onClear, inputClassName = "field", required = false, localPlaces, placeholder = "Any city, e.g. Lisbon",
+  id, restingText, ariaLabel, place, onChange, initialText, inlineSuggestions, destinationSearch, freeText, onTextChange, onEdit, onSubmitText, onClear, inputClassName = "field", required = false, localPlaces, placeholder = "Any city, e.g. Lisbon",
 }: {
   id: string;
   initialText?: string;
+  /** Shown while nobody is choosing a place. Anything typed but not picked is dropped then. */
+  restingText?: string;
+  ariaLabel?: string;
   inlineSuggestions?: boolean;
   destinationSearch?: boolean;
   /** Suggestions only help here: any text counts, so nothing is picked or reported as missing by itself. */
@@ -122,6 +125,10 @@ export function PlaceInput({
     if (hidden > 0) body.scrollBy({ top: Math.min(hidden, room) });
   }, [open, suggestions, inlineSuggestions]);
 
+  useEffect(() => {
+    if (restingText !== undefined) setText(initialText ?? "");
+  }, [restingText, initialText]);
+
   function closeSuggestions() {
     request.current?.abort();
     setQuery("");
@@ -176,7 +183,8 @@ export function PlaceInput({
         required={required}
         maxLength={freeText ? 120 : 80}
         className={`${inputClassName} w-full !pl-9 ${clear ? "!pr-11" : ""}`}
-        value={text}
+        value={restingText ?? text}
+        aria-label={ariaLabel}
         autoComplete="off"
         placeholder={placeholder}
         onChange={(e) => {
@@ -223,7 +231,7 @@ export function PlaceInput({
       {lookupFailed && <p role="status" className="mt-1 text-sm text-ink-muted">City suggestions are temporarily unavailable. Please try again.</p>}
       {notFound && !place && <p role="status" className="mt-1 text-sm text-ink-muted">We couldn’t find that city. Check the spelling or try a bigger city nearby.</p>}
       {open && suggestions.length > 0 && (
-        <div ref={menuRef} className={`${dropdownStyles.menu} ${inlineSuggestions ? "" : "absolute z-40"} mt-1 w-full`}>
+        <div ref={menuRef} data-place-menu className={`${dropdownStyles.menu} ${inlineSuggestions ? "" : "absolute z-40"} mt-1 w-full`}>
         <ul id={`${id}-suggestions`} className="max-h-56 overflow-auto overscroll-contain" role="listbox">
           {suggestions.map((s, i) => (
             <li key={`${s.label},${i}`} role="presentation">

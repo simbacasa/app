@@ -2887,7 +2887,7 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
 .explore-filter-panel[data-wide] {
   display: grid;
   grid-template-columns: 308px minmax(0, 1fr);
-  grid-template-rows: auto auto 1fr;
+  grid-template-rows: auto 1fr auto;
   column-gap: 16px;
   width: 668px;
 }
@@ -2973,8 +2973,20 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
 }
 @media (hover: hover) { .explore-anywhere:hover { background: #d7e7dc; } }
 .explore-anywhere[aria-pressed="true"] { background: #a8cdc0; }
+/* People type straight into the field. What it finds opens below, on top of the page. */
+.explore-where input::placeholder { color: var(--color-ink-muted); opacity: 1; }
+.explore-where > div > svg { position: absolute; right: 12px; top: 18px; pointer-events: none; }
+.explore-where [data-place-menu],
+.explore-where [data-validation-picker] > p {
+  position: absolute;
+  z-index: 21;
+  top: 100%;
+  left: 0;
+  min-width: 290px;
+}
+.explore-where [data-validation-picker] > p { border: 1px solid var(--color-petrol); background: #faf6ef; padding: 10px; }
 /* Cities that fit what is being typed need the room, above all over a phone's keyboard. */
-.explore-location-panel:has([role="combobox"][aria-expanded="true"]) > :is(.explore-anywhere, .explore-neighbourhoods, [aria-haspopup="listbox"]) { display: none; }
+.explore-where:has([role="combobox"][aria-expanded="true"], [data-validation-picker] > p) > .explore-location-panel { display: none; }
 
 .explore-neighbourhoods { border: 1px solid var(--color-petrol); color: var(--color-petrol); }
 .explore-neighbourhoods > button {

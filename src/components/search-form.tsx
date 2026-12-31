@@ -135,7 +135,7 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch, 
 
     const q = new URLSearchParams();
     if (locationInToolbar) {
-      for (const key of ["boardCity", "boardCountry", "boardDestination", "boardDestinationArea", "boardLat", "boardLng", "radiusKm", "city", "country", "place", "lat", "lng", "bbox", "mine", "sort", "when", "length", "lengthUnit", "moveIn", "maxPrice", "budgetUnit", "budgetCurrency", "swap"]) {
+      for (const key of ["boardCity", "boardCountry", "boardDestination", "boardDestinationArea", "boardLat", "boardLng", "radiusKm", "city", "country", "place", "lat", "lng", "bbox", "mine", "sort", "when", "length", "lengthUnit", "moveIn", "earliest", "latest", "maxPrice", "budgetUnit", "budgetCurrency", "swap"]) {
         const value = params.get(key);
         if (value) q.set(key, value);
       }

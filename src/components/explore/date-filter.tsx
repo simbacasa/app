@@ -1,7 +1,7 @@
 "use client";
 
 import { RetroDropdown } from "@/components/retro-dropdown";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useExploreNavigate } from "@/components/explore/updates";
 import { FilterArrow, FilterWindow } from "@/components/explore/filter-window";
@@ -9,136 +9,152 @@ import { Icon } from "@/components/v3/kit";
 import { StayDateCalendar } from "@/components/date-range-calendar";
 import { compactDateRange, fromDayNumber, orderDateInputs, toDayNumber, todayInBerlin } from "@/lib/dates";
 import { exploreHref } from "@/lib/explore-href";
-import { readStayLength, type StayLength } from "@/lib/explore-stay";
+import { stayLengthEnd, stayLengthLabel, stayNote, type StayLength } from "@/lib/explore-stay";
 
-type Mode = "flexible" | "dates" | "length";
 const presets = ["1:week", "2:week", "1:month", "2:month", "3:month", "6:month"];
+const whole = "whole";
 
-export function ExploreDateFilter({ tab, start, end, length, locale }: {
+function dayOrNull(value: string) {
+  try { return toDayNumber(value); } catch { return null; }
+}
+
+/** Dates first, then how long: a period alone means all of it, with a length any part of it. */
+export function ExploreDateFilter({ tab, start, end, length, openStart, locale }: {
   tab: "homes" | "people";
   start: string;
   end: string;
   length: StayLength | null;
+  /** A start date without an end date. */
+  openStart: number | null;
   locale: "en" | "de";
 }) {
   const de = locale === "de";
-  const title = de ? "Wann?" : "When?";
+  const homes = tab === "homes";
+  const id = useId();
   const params = useSearchParams();
   const navigate = useExploreNavigate();
   const [open, setOpen] = useState(false);
-  const hasRange = Boolean(start && end);
-  const activeMode = length ? "length" : hasRange ? "dates" : "flexible";
-  const [mode, setMode] = useState<Mode>(activeMode);
-  const [first, setFirst] = useState(start);
-  const [last, setLast] = useState(end);
-  const [preset, setPreset] = useState("1:month");
+  const [first, setFirst] = useState("");
+  const [last, setLast] = useState("");
+  // A typed start moves the calendar to its month.
+  const [typedMonth, setTypedMonth] = useState("");
+  const [stay, setStay] = useState(whole);
   const [nights, setNights] = useState("");
-  const [moveIn, setMoveIn] = useState("");
   const today = fromDayNumber(todayInBerlin());
-  const lengthLabel = (n: number, unit: StayLength["unit"]) => {
-    const names = de ? { night: ["Nacht", "Nächte"], week: ["Woche", "Wochen"], month: ["Monat", "Monate"] }
-      : { night: ["night", "nights"], week: ["week", "weeks"], month: ["month", "months"] };
-    return `${n} ${names[unit][n === 1 ? 0 : 1]}`;
-  };
+  const active = Boolean(length || (start && end) || openStart !== null);
+  const lengthStart = length?.moveIn ?? length?.earliest ?? null;
 
   function show() {
-    setMode(activeMode);
-    setFirst(start);
-    setLast(end);
-    const selected = length ? `${length.amount}:${length.unit}` : "1:month";
-    setPreset(presets.includes(selected) ? selected : "custom");
-    setNights(length?.unit === "night" ? String(length.amount) : "");
-    setMoveIn(length?.moveIn != null ? fromDayNumber(length.moveIn) : "");
+    const from = length ? lengthStart : openStart;
+    setFirst(start || (from === null ? "" : fromDayNumber(from)));
+    setLast(end || (length?.latest != null ? fromDayNumber(length.latest) : ""));
+    const chosen = length ? `${length.amount}:${length.unit}` : whole;
+    setStay(!length || presets.includes(chosen) ? chosen : "custom");
+    setNights(length ? String(length.unit === "night" ? length.amount : stayLengthEnd(toDayNumber(today), length) - toDayNumber(today)) : "");
     setOpen(true);
   }
 
-  function apply(selected: Mode) {
+  const [amount, unit] = stay === "custom" ? [Number(nights), "night" as const]
+    : [Number(stay.split(":")[0]), stay.endsWith("week") ? "week" as const : "month" as const];
+  const partial = homes && stay !== whole;
+  // Only an end date means from today.
+  const [from, until] = last ? orderDateInputs(first || today, last) : [first, ""];
+  const fromDay = dayOrNull(from);
+  const untilDay = dayOrNull(until);
+  const past = Boolean((from && from < today) || (until && until <= today) || (from && from === until));
+  const lengthMissing = partial && (!Number.isInteger(amount) || amount < 1 || amount > 366);
+  const tooShort = partial && !lengthMissing && fromDay !== null && untilDay !== null && stayLengthEnd(fromDay, { amount, unit }) > untilDay;
+  const invalid = past || lengthMissing || tooShort;
+  const hint = past ? (de ? "Prüfe deine Daten." : "Please check your dates.")
+    : tooShort ? (de ? "Dein Zeitraum ist kürzer als dieser Aufenthalt." : "Your dates are shorter than this stay.")
+    : lengthMissing ? null
+    : homes ? stayNote({ start: fromDay, end: untilDay, length: partial ? stayLengthLabel(amount, unit, de) : null }, de) : null;
+
+  function apply(clear = false) {
     const next = new URLSearchParams(params.toString());
-    const retainsSavedDates = selected === "dates" && first === params.get("checkIn") && last === params.get("checkOut");
-    for (const key of ["checkIn", "checkOut", "when", "length", "lengthUnit", "moveIn", "n", "filters", "offer", "posted"]) next.delete(key);
-    if (!retainsSavedDates) next.delete("mine");
-    if (next.get("budgetUnit") === "total" && (selected !== "dates" || first !== params.get("checkIn") || last !== params.get("checkOut"))) {
-      next.delete("budgetCurrency");
-      next.delete("budgetUnit");
-      next.delete("maxPrice");
+    const exact = !clear && !partial && Boolean(from && until);
+    const unchanged = exact && from === params.get("checkIn") && until === params.get("checkOut");
+    for (const key of ["checkIn", "checkOut", "when", "length", "lengthUnit", "moveIn", "earliest", "latest", "n", "filters", "offer", "posted"]) next.delete(key);
+    if (!unchanged) {
+      next.delete("mine");
+      if (next.get("budgetUnit") === "total") for (const key of ["budgetCurrency", "budgetUnit", "maxPrice"]) next.delete(key);
     }
-    if (selected === "dates") {
-      const [from, to] = orderDateInputs(first, last);
+    if (exact) {
       next.set("checkIn", from);
-      next.set("checkOut", to);
-    } else {
-      if (selected === "length") {
-        const [amount, unit] = preset === "custom" ? [nights, "night"] : preset.split(":");
-        next.set("when", "length");
-        next.set("length", amount);
+      next.set("checkOut", until);
+    } else if (!clear && (partial || from)) {
+      next.set("when", partial ? "length" : "from");
+      if (from) next.set("earliest", from);
+      if (partial) {
+        next.set("length", String(amount));
         next.set("lengthUnit", unit);
-        if (moveIn) next.set("moveIn", moveIn);
-        if (!readStayLength(Object.fromEntries(next))) return;
+        if (until) next.set("latest", until);
       }
     }
     setOpen(false);
     navigate(exploreHref(tab, next));
   }
 
-  const invalid = mode === "dates" ? !first || !last || first === last || first < today || last < today
-    : mode === "length" && (Boolean(moveIn && moveIn < today)
-      || (preset === "custom" && (!/^\d+$/.test(nights) || Number(nights) < 1 || Number(nights) > 366)));
+  const month = (day: number) => new Intl.DateTimeFormat(de ? "de-DE" : "en-GB", { month: "short", timeZone: "UTC" }).format(day * 86_400_000);
+  function label() {
+    if (start && end) return compactDateRange(toDayNumber(start), toDayNumber(end), locale);
+    if (openStart !== null) return `${de ? "Ab" : "From"} ${compactDateRange(openStart, openStart, locale)}`;
+    if (!length) return de ? "Wann?" : "When?";
+    const name = stayLengthLabel(length.amount, length.unit, de);
+    if (lengthStart === null) return name;
+    if (length.latest == null) return `${name} ${de ? "ab" : "from"} ${month(lengthStart)}`;
+    const months = [...new Set([month(lengthStart), month(length.latest)])];
+    return `${name}, ${months.join(de ? " bis " : " to ")}`;
+  }
 
   return (
     <div className="relative flex min-w-0 items-center border border-petrol bg-background">
       <button type="button" aria-haspopup="dialog" aria-expanded={open} className="flex min-h-11 min-w-0 flex-1 items-center gap-2 px-3 text-left text-sm max-md:justify-center text-petrol" onClick={() => open ? setOpen(false) : show()}>
         <Icon name="calendar" className="size-4 shrink-0" />
-        <span className="truncate">{length ? lengthLabel(length.amount, length.unit) : hasRange ? compactDateRange(toDayNumber(start), toDayNumber(end), locale) : title}</span>
-        {activeMode === "flexible" && <FilterArrow />}
+        <span className="truncate">{label()}</span>
+        {!active && <FilterArrow />}
       </button>
-      {activeMode !== "flexible" && <button type="button" aria-label={de ? "Zeitraum löschen" : "Clear stay filter"} onClick={() => apply("flexible")}
+      {active && <button type="button" aria-label={de ? "Zeitraum löschen" : "Clear stay filter"} onClick={() => apply(true)}
         className="min-h-11 min-w-11 border-l border-petrol text-xl text-petrol hover:bg-petrol-tint">×</button>}
-      {open && <FilterWindow title={de ? "Wann und wie lange" : "When & how long"} onClose={() => setOpen(false)} writing={mode === "dates"} wide={mode === "dates"} footer={<div className="flex justify-end">
-        <button type="button" disabled={invalid} onClick={() => apply(mode)} className="btn btn-primary">{de ? "Ergebnisse ansehen" : "Show results"}</button>
-      </div>}>
-        <fieldset className="mb-4 grid gap-2">
-          <legend className="label">{de ? "Zeitraum wählen" : "Choose when you’d like to stay"}</legend>
-          {([
-            ["flexible", de ? "Flexibel" : "Flexible"],
-            ["dates", de ? "Feste Reisedaten" : "Specific dates"],
-            ["length", de ? "Bestimmte Aufenthaltsdauer" : "A certain length of stay"],
-          ] as const).map(([value, label]) => <label key={value} className="flex min-h-11 items-center gap-2 border border-line bg-paper px-3 text-sm has-checked:bg-petrol-tint">
-            <input type="radio" name="stay-filter-mode" checked={mode === value} onChange={() => setMode(value)} />{label}
-          </label>)}
-        </fieldset>
-        {mode === "dates" && <>
-          <div className="mb-3 grid grid-cols-2 gap-2">
-            <label className="min-w-0 text-sm">{de ? "Anreise" : "Start date"}
-              <input className="field min-w-0" type="date" min={today} max="9999-12-31" value={first} onChange={event => setFirst(event.currentTarget.value)} />
+      {open && <FilterWindow title={homes ? (de ? "Wann und wie lange" : "When & how long") : (de ? "Wann?" : "When?")} onClose={() => setOpen(false)} writing wide
+        footer={<div className="flex flex-wrap justify-end gap-2">
+          <button type="button" className="btn btn-secondary" onClick={() => apply(true)}>{de ? "Zurücksetzen" : "Reset"}</button>
+          <button type="button" disabled={invalid} onClick={() => apply()} className="btn btn-primary">{de ? "Ergebnisse ansehen" : "Show results"}</button>
+        </div>}>
+        <fieldset className="mb-3">
+          <legend className="label">{homes ? (de ? "Wann möchtest du dort wohnen?" : "When would you like to stay?") : (de ? "Wann ist dein Zuhause frei?" : "When is your home free?")}</legend>
+          <div className="grid grid-cols-2 gap-2">
+            <label className="min-w-0 text-sm">{de ? "Von" : "From"}
+              <input className="field min-w-0" type="date" min={today} max="9999-12-31" value={first} onChange={event => {
+                const value = event.currentTarget.value;
+                setFirst(value);
+                if (value >= today) setTypedMonth(value.slice(0, 7));
+              }} />
             </label>
-            <label className="min-w-0 text-sm">{de ? "Abreise" : "End date"}
+            <label className="min-w-0 text-sm">{de ? "Bis (optional)" : "Until (optional)"}
               <input className="field min-w-0" type="date" min={today} max="9999-12-31" value={last} onChange={event => setLast(event.currentTarget.value)} />
             </label>
           </div>
-          <div className="explore-filter-calendar">
-            <StayDateCalendar inline today={today} checkIn={first} checkOut={last} locale={locale}
-              onSelect={(from, to) => { setFirst(from); setLast(to); }} />
-          </div>
-        </>}
-        {mode === "length" && <div className="grid gap-3">
-          <label className="text-sm">{de ? "Aufenthaltsdauer" : "Length of stay"}
-            <RetroDropdown className="mt-1 flex w-full" label={de ? "Aufenthaltsdauer" : "Length of stay"}
-              value={preset} onChange={setPreset} options={[
-                ...presets.map(value => {
-                  const [n, unit] = value.split(":");
-                  return { value, label: lengthLabel(Number(n), unit === "week" ? "week" : "month") };
-                }),
-                { value: "custom", label: de ? "Eigene Dauer" : "Custom length" },
-              ]} />
-          </label>
-          {preset === "custom" && <label className="text-sm">{de ? "Anzahl der Nächte" : "Number of nights"}
+        </fieldset>
+        <div className="explore-filter-calendar">
+          <StayDateCalendar key={typedMonth} inline today={today} checkIn={first} checkOut={last} locale={locale}
+            onStart={day => { setFirst(day); setLast(""); }}
+            onSelect={(a, b) => { setFirst(a); setLast(b); }} />
+        </div>
+        <div className="grid content-start gap-3 max-lg:mt-4">
+          {homes && <div className="text-sm">
+            <label htmlFor={`${id}-stay`} className="label">{de ? "Wie lange?" : "How long?"}</label>
+            <RetroDropdown id={`${id}-stay`} className="flex w-full" label={de ? "Wie lange?" : "How long?"} value={stay} onChange={setStay} options={[
+              { value: whole, label: last ? (de ? "Die ganze Zeit" : "The whole time") : (de ? "Beliebig lang" : "Any length") },
+              ...presets.map(value => ({ value, label: stayLengthLabel(Number(value.split(":")[0]), value.endsWith("week") ? "week" : "month", de) })),
+              { value: "custom", label: de ? "Eigene Dauer" : "Custom length" },
+            ]} />
+          </div>}
+          {partial && stay === "custom" && <label className="text-sm">{de ? "Anzahl der Nächte" : "Number of nights"}
             <input className="field" type="number" min={1} max={366} step={1} value={nights} onChange={event => setNights(event.target.value)} />
           </label>}
-          <label className="text-sm">{de ? "Gewünschter Einzug (optional)" : "Preferred move-in date (optional)"}
-            <input type="date" className="field" min={today} max="9999-12-31" value={moveIn} onChange={event => setMoveIn(event.target.value)} />
-          </label>
-          {moveIn && <p className="text-sm text-ink-muted">{de ? "Die Ergebnisse beginnen an diesem Datum." : "Results will start on this date."}</p>}
-        </div>}
+          {hint && <p role="status" className="text-sm text-ink-muted">{hint}</p>}
+        </div>
       </FilterWindow>}
     </div>
   );

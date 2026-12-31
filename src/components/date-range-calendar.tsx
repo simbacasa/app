@@ -9,7 +9,7 @@ const arrowOffsets: Partial<Record<string, number>> = {
 };
 
 export function DateRangeCalendar({
-  firstDay, lastDay, startDay, endDay, onSelect, locale = "en", openPeriods, inline = false,
+  firstDay, lastDay, startDay, endDay, onSelect, locale = "en", openPeriods, inline = false, onStart,
 }: {
   firstDay: number;
   lastDay: number;
@@ -19,6 +19,8 @@ export function DateRangeCalendar({
   openPeriods?: readonly Block[];
   inline?: boolean;
   onSelect: (start: number, end: number) => void;
+  /** The first day alone already counts, for a stay without an end date. */
+  onStart?: (day: number) => void;
 }) {
   // The first day of a range in progress (from a click, or a drag's start).
   const [anchor, setAnchor] = useState<number | null>(null);
@@ -103,6 +105,7 @@ export function DateRangeCalendar({
     if (anchor === null) {
       setAnchor(day);
       setHover(day);
+      onStart?.(day);
       return;
     }
     commitRange(anchor, day);
@@ -117,6 +120,7 @@ export function DateRangeCalendar({
       <p className="mb-3 text-xs text-ink-faint" aria-live="polite">
         {anchor === null
           ? de ? "Wähle zwei Tage oder ziehe über den Zeitraum." : "Select two dates or drag across the dates."
+          : onStart ? de ? "Wähle den letzten Tag oder lass ihn offen." : "Now select the last day, or leave it open."
           : de ? "Wähle das andere Ende des Zeitraums." : "Select the other end of the range."}
         {duration > 0 && (
           <span className="mt-1 block font-medium">
@@ -193,13 +197,14 @@ export function DateRangeCalendar({
   );
 }
 
-export function StayDateCalendar({ today, checkIn, checkOut, onSelect, locale, inline }: {
+export function StayDateCalendar({ today, checkIn, checkOut, onSelect, onStart, locale, inline }: {
   inline?: boolean;
   today: string;
   checkIn: string;
   checkOut: string;
   locale?: "en" | "de";
   onSelect: (checkIn: string, checkOut: string) => void;
+  onStart?: (checkIn: string) => void;
 }) {
   function dayOrNull(date: string) {
     try { return toDayNumber(date); } catch { return null; }
@@ -208,6 +213,7 @@ export function StayDateCalendar({ today, checkIn, checkOut, onSelect, locale, i
   return (
     <DateRangeCalendar firstDay={toDayNumber(today)} lastDay={toDayNumber("9999-12-31")}
                        startDay={dayOrNull(checkIn)} endDay={dayOrNull(checkOut)} locale={locale} inline={inline}
+                       onStart={onStart && (day => onStart(fromDayNumber(day)))}
                        onSelect={(start, end) => onSelect(fromDayNumber(start), fromDayNumber(end))} />
   );
 }
