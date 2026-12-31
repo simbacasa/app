@@ -1,10 +1,11 @@
 .besideTitle { display: flex; align-items: flex-start; gap: 12px; }
 .besideTitle > :first-child { min-width: 0; }
-.besideTitle > span { position: relative; z-index: 10; display: flex; flex: none; align-items: center; height: 1lh; }
+.besideTitle > span { position: relative; z-index: 10; display: block; flex: none; height: 1lh; }
 .besideTitle > span:empty { display: none; }
 
-.disk { position: relative; display: block; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.disk::after { position: absolute; inset: -13px; content: ""; }
+/* Level with the middle of the small letters, at every title size. */
+.disk { position: relative; display: inline-block; vertical-align: middle; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.disk::after { position: absolute; inset: -9px -13px -13px; content: ""; }
 .disk:focus-visible { outline: 2px solid var(--color-petrol); outline-offset: 3px; }
 
 .disk[data-pop] svg { animation: drop .32s steps(5) both; }
