@@ -53,6 +53,7 @@ import { ReportButton } from "@/components/report-button";
 import { ListingMapPanel } from "@/components/listing-map-panel";
 import { ListingContactSection } from "@/components/listing-contact-section";
 import { contactAvailableSql } from "@/lib/contact";
+import { JumpLink } from "@/components/jump-link";
 import { offerPublicArea } from "@/lib/offer-public-area";
 import { withMyPostsOrigin } from "@/lib/my-posts-navigation";
 import { WhosLooking } from "@/components/whos-looking";
@@ -151,8 +152,7 @@ export default async function ListingPage({ params, searchParams }: {
   } : amenityLabels;
   const registration = addressRegistrationStatus(listing.anmeldung, details);
   const facts: OverviewFact[] = [
-    ...(listing.roomType === "shared" && listing.flatmateCount ? [{ icon: "people" as const, text: copy.flatmates(listing.flatmateCount) }] : []),
-    ...(listing.maxGuests !== null ? [{ icon: "capacity" as const, text: copy.sleeps(listing.maxGuests) }] : []),
+    ...(listing.maxGuests !== null ? [{ icon: "capacity" as const, label: copy.sleepsHint, text: copy.sleeps(listing.maxGuests) }] : []),
     ...(listing.country === "DE" && registration !== "unspecified"
       ? [{ icon: "document" as const, text: addressRegistrationLabel(registration, locale) }] : []),
   ];
@@ -171,15 +171,20 @@ export default async function ListingPage({ params, searchParams }: {
     if (details.furnishing) facts.push({ icon: "armchair", text: de ? {
       Furnished: "Möbliert", "Partly furnished": "Teilmöbliert", Unfurnished: "Unmöbliert",
     }[details.furnishing] : details.furnishing });
-    if (details.smoking) facts.push({ icon: details.smoking === "Not allowed" ? "smoke-free" : "smoking", label: de ? "Rauchen in Innenräumen" : "Smoking indoors", text: de ? {
-      Allowed: "Erlaubt", "Not allowed": "Nicht erlaubt", "Ask me": "Bitte nachfragen",
-    }[details.smoking] : details.smoking });
-    if (details.floor) facts.push({ icon: "floor-level", label: de ? "Etage" : "Floor", text: details.floor });
+    if (details.smoking) facts.push({ icon: details.smoking === "Not allowed" ? "smoke-free" : "smoking", text: copy.smoking[details.smoking] });
+    if (details.floor) facts.push({ icon: "floor-level", label: de ? "Etage" : "Floor", text: copy.floor(details.floor) });
     for (const key of retainedHomeFeatures) {
       if (details.amenities.includes(key)) facts.push({ icon: amenityFactIcons[key], text: amenityNames[key] });
     }
     if (details.amenities.includes("accessibleEntrance")) facts.push({ icon: amenityFactIcons.accessibleEntrance, text: de ? "Barrierefreier Eingang" : amenityLabels.accessibleEntrance });
   }
+
+  // Short details pair up in two columns. The long ones follow, each on its own row.
+  const isLong = (fact: OverviewFact) => fact.text.length > 17;
+  const orderedFacts: OverviewFact[] = [
+    ...(listing.roomType === "shared" && listing.flatmateCount ? [{ icon: "people" as const, text: copy.flatmates(listing.flatmateCount) }] : []),
+    ...facts.filter(fact => !isLong(fact)), ...facts.filter(isLong),
+  ];
 
   const hasSharedLiving = listing.roomType === "shared" && Boolean(details?.sharedLiving);
   const sameAvailability = (checkIn: number, checkOut: number) => listing.openEndedStartDay == null
@@ -257,6 +262,8 @@ export default async function ListingPage({ params, searchParams }: {
   const neighbourhood = listing.neighbourhood?.trim();
   const place = neighbourhood && neighbourhood.toLowerCase() !== listing.city.toLowerCase()
     ? `${neighbourhood}, ${listing.city}` : `${listing.city}, ${countryName(listing.country, locale)}`;
+  const publicArea = offerPublicArea({ city: listing.city, country: listing.country, cityId: listing.cityId, neighbourhood: neighbourhood || null,
+    lat: listing.lat, lng: listing.lng, aroundStreet: listing.propertyDetails?.aroundStreet });
   const saved = isOwner ? undefined : (await savedKeys(viewer.id).catch(() => null))?.saved;
   const save = saved && <SavedPosts saved={saved}><SaveButton post={savedPostKey("offer", id)} /></SavedPosts>;
 
@@ -292,7 +299,9 @@ export default async function ListingPage({ params, searchParams }: {
             <h1 id="listing-title">{listing.title}</h1>
           </BesideTitle>
           <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-muted">
-            <span className="inline-flex min-w-0 items-center gap-1.5"><ListingInfoIcon name="location" />{place}</span>
+            <span className="inline-flex min-w-0 items-center gap-1.5"><ListingInfoIcon name="location" />
+              <Suspense fallback={place}><PlaceOnMap publicArea={publicArea}>{place}</PlaceOnMap></Suspense>
+            </span>
             <span className="inline-flex min-w-0 items-center gap-1.5"><ListingInfoIcon name="home-type" />{homeType}</span>
           </div>
           {isOwner && <div className="mt-3 flex flex-wrap gap-2">
@@ -323,11 +332,11 @@ export default async function ListingPage({ params, searchParams }: {
             {(listing.minNights !== null || listing.maxNights !== null) && <p className="text-sm text-ink-soft">
               {listingStayLength(listing.minNights, listing.maxNights, locale)}
             </p>}
-            <div className="border-t border-line pt-3 sm:[&>div]:flex sm:[&>div]:flex-wrap sm:[&>div]:items-start sm:[&>div]:justify-between sm:[&>div]:gap-2">
+            <div className="border-t border-line pt-3 [&>div]:flex [&>div]:flex-wrap [&>div]:items-center [&>div]:justify-between [&>div]:gap-x-3">
               <AvailabilityCalendar blocks={listing.blocks} openEndedStartDay={listing.openEndedStartDay} minimumNights={listing.minNights} flexibleDays={listing.flexibleDays} locale={locale} popup />
             </div>
-            {(facts.length > 0 || hasSharedLiving) && <div className="border-t border-line pt-3">
-              {facts.length > 0 && <ListingFacts facts={facts} />}
+            {(orderedFacts.length > 0 || hasSharedLiving) && <div className="border-t border-line pt-3">
+              {orderedFacts.length > 0 && <ListingFacts facts={orderedFacts} />}
               {hasSharedLiving && <p className="mt-2 whitespace-pre-wrap break-words text-sm text-ink-soft">{details?.sharedLiving}</p>}
             </div>}
             {fit && <div className="bg-[#E3EEE7] p-3">
@@ -368,11 +377,10 @@ export default async function ListingPage({ params, searchParams }: {
             {experiences && <div className="mt-6">{experiences}</div>}
           </div>
           <section>
-            <h2 className="v6-h2">{de ? "Die Nachbarschaft." : "The neighbourhood."}</h2>
+            <h2 id="neighbourhood" tabIndex={-1} className="v6-h2 scroll-mt-4 outline-none">{de ? "Die Nachbarschaft." : "The neighbourhood."}</h2>
             <p className="mt-1 text-sm text-ink-soft">{de ? "Die Karte zeigt die ungefähre Lage." : "The map shows the approximate area."}</p>
             <Suspense fallback={<div className="mt-3 h-64 bg-paper" aria-label={de ? "Karte wird geladen" : "Loading neighbourhood map"} />}>
-              <OfferNeighbourhoodMap locale={locale} location={{ city: listing.city, country: listing.country, cityId: listing.cityId, neighbourhood: neighbourhood || null,
-                lat: listing.lat, lng: listing.lng, aroundStreet: listing.propertyDetails?.aroundStreet }} />
+              <OfferNeighbourhoodMap locale={locale} publicArea={publicArea} />
             </Suspense>
           </section>
           {!isOwner && <div><ReportButton listingId={listing.id} locale={locale} /></div>}
@@ -383,11 +391,15 @@ export default async function ListingPage({ params, searchParams }: {
   );
 }
 
-async function OfferNeighbourhoodMap({ location, locale }: {
-  locale: "en" | "de";
-  location: Parameters<typeof offerPublicArea>[0];
-}) {
-  const publicArea = await offerPublicArea(location);
-  return publicArea ? <div className="mt-3 h-64"><ListingMapPanel publicArea={publicArea} /></div>
+type PublicArea = ReturnType<typeof offerPublicArea>;
+
+/** The place under the title leads to the map below, when there is one. */
+async function PlaceOnMap({ publicArea, children }: { publicArea: PublicArea; children: string }) {
+  return await publicArea ? <JumpLink to="neighbourhood">{children}</JumpLink> : children;
+}
+
+async function OfferNeighbourhoodMap({ publicArea, locale }: { locale: "en" | "de"; publicArea: PublicArea }) {
+  const area = await publicArea;
+  return area ? <div className="mt-3 h-64"><ListingMapPanel publicArea={area} /></div>
     : <p className="mt-2 text-sm text-ink-muted">{locale === "de" ? "Für diesen Ort ist keine Karte verfügbar." : "A map is unavailable for this location."}</p>;
 }

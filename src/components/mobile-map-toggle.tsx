@@ -9,6 +9,7 @@ import { PixelIcon } from "@/components/brand/v2/analog";
 import { ListingInfoIcon } from "@/components/listing-info-icon";
 import { ListingPhotograph } from "@/components/listing-photograph";
 import { coverPosition } from "@/lib/property-details";
+import { listingDetailCopy } from "@/lib/listing-detail-copy";
 import { homeTypeCopy } from "@/lib/home-type-copy";
 
 import { pageScrollRegion } from "@/lib/app-scroll";
@@ -158,7 +159,7 @@ function SelectedCard({ listing, searchUrl, onClose }: { listing: ResultListing;
             </p>
             <p className="flex flex-wrap items-center gap-x-2 text-xs text-ink-faint">
               {listing.maxGuests !== null && <span className="inline-flex items-center gap-1">
-                <ListingInfoIcon name="capacity" />Suitable for up to {listing.maxGuests}
+                <ListingInfoIcon name="capacity" /><span className="sr-only">{listingDetailCopy.en.sleepsHint} </span>{listingDetailCopy.en.sleeps(listing.maxGuests)}
               </span>}
               <span className="inline-flex items-center gap-1">
                 <ListingInfoIcon name="home-type" />{homeTypeCopy.en.options[listing.roomType]}
