@@ -3,7 +3,7 @@
 import { PixelIcon } from "@/components/brand/v2/analog";
 
 import { PageLink } from "./v6/page-navigation-loading";
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { WindowTitleBar } from "./v6/window-title-bar";
 import { RetroDialog } from "./v6/retro-dialog";
 import { ListingPhotograph } from "./listing-photograph";
@@ -37,12 +37,14 @@ type GalleryProps = {
   polaroid?: boolean;
   editorial?: boolean;
   startIndex?: number;
+  /** Stays at the top right while the photos move. */
+  corner?: ReactNode;
   onPhotoChange?: (index: number) => void;
 };
 
 export function PhotoCarousel({
   urls, fullUrls, variant = "detail", aspectClass, coverPosition, className = "", href, listingTitle,
-  locale = "en", sharedAt, polaroid = false, editorial = false, startIndex = 0, onPhotoChange,
+  locale = "en", sharedAt, polaroid = false, editorial = false, startIndex = 0, corner, onPhotoChange,
 }: GalleryProps) {
   const count = urls.length;
   const [index, setIndex] = useState(startIndex);
@@ -167,6 +169,7 @@ export function PhotoCarousel({
         {editorial && <span aria-hidden="true" className="pointer-events-none absolute right-2 bottom-2 grid size-8 place-items-center border border-petrol bg-paper text-petrol">
           <PixelIcon name="zoom-in" size={20} />
         </span>}
+        {corner && <div className="absolute top-2 right-2">{corner}</div>}
         {sharedAt != null && <DateStamp date={sharedAt} className="absolute right-3 bottom-3" />}
       </div>
 

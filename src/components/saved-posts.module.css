@@ -22,15 +22,33 @@
 
 .button { flex: none; gap: 8px; min-height: 48px; }
 
-.onCard svg, .button svg { flex: none; }
-.onCard[data-pop] svg, .button[data-pop] svg { animation: drop .32s steps(5) both; }
+/* As tall as the magnifying glass in the corner below, but a full 48 pixels to tap. */
+.onPhoto {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 8px 0 5px;
+  border: 1px solid var(--color-petrol);
+  background: #fffcf6;
+  color: var(--color-petrol);
+  font: 18px/1 var(--font-retro), monospace;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.onPhoto::after { position: absolute; inset: -9px; content: ""; }
+.onPhoto:focus-visible { outline: 2px solid var(--color-petrol); outline-offset: 2px; }
+
+.onCard svg, .button svg, .onPhoto svg { flex: none; }
+.onCard[data-pop] svg, .button[data-pop] svg, .onPhoto[data-pop] svg { animation: drop .32s steps(5) both; }
 @keyframes drop {
   from { translate: 0 -8px; }
   60% { translate: 0 3px; }
   to { translate: 0 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .onCard[data-pop] svg, .button[data-pop] svg { animation: none; }
+  .onCard[data-pop] svg, .button[data-pop] svg, .onPhoto[data-pop] svg { animation: none; }
 }
 
 .toast {
