@@ -155,8 +155,8 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
   const [draftStatus, setDraftStatus] = useState("");
   const [photoKeys, setPhotoKeys] = useState<string[]>(existing?.photoKeys ?? []);
 
-  const [openEnded, setOpenEnded] = useState(existing?.openEndedStartDay != null);
-  const [openStart, setOpenStart] = useState(existing?.openEndedStartDay != null ? fromDayNumber(existing.openEndedStartDay) : "");
+  const [openEnded, setOpenEnded] = useState(existing ? existing.openEndedStartDay != null : start?.openStart !== undefined);
+  const [openStart, setOpenStart] = useState(existing?.openEndedStartDay != null ? fromDayNumber(existing.openEndedStartDay) : start?.openStart !== undefined ? fromDayNumber(start.openStart) : "");
   const [availabilityPeriods, setAvailabilityPeriods] = useState<DatedPeriod[]>(
     existing ? existing.blocks.map(({ startDay, endDay }) => ({ start: fromDayNumber(startDay), end: fromDayNumber(endDay) }))
       : start?.from != null && start.until != null ? [{ start: fromDayNumber(start.from), end: fromDayNumber(start.until) }] : [],

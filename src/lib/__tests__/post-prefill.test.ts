@@ -102,4 +102,13 @@ describe("own search post covering a search", () => {
     expect(ownCoveringSearch(own, { city: "Lisbon", near: { lat: 38.7, lng: -9.1 }, checkIn: 15, checkOut: 25 })).toBeNull();
     expect(ownCoveringSearch(own, { city: "Berlin", near: null, checkIn: 20, checkOut: 25 })).toBeNull();
   });
+
+  it("carries a flexible period or an open start from Explore", () => {
+    const again = (raw: Record<string, string>) => readPostPrefill(new URLSearchParams(postPrefillQuery(raw)));
+    expect(again({ when: "length", length: "1", lengthUnit: "month", earliest: "2027-02-01", latest: "2027-04-30" }).stay)
+      .toEqual({ amount: 1, unit: "month", moveIn: null, earliest: toDayNumber("2027-02-01"), latest: toDayNumber("2027-04-30") });
+    expect(again({ when: "from", earliest: "2027-02-01" }).openStart).toBe(toDayNumber("2027-02-01"));
+    expect(again({ when: "length", length: "1", lengthUnit: "month", earliest: "2027-02-01", latest: "2027-02-05" })).not.toHaveProperty("stay");
+    expect(again({ checkIn: "2027-02-01", checkOut: "2027-03-01" })).not.toHaveProperty("stay");
+  });
 });
