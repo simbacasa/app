@@ -1,38 +1,25 @@
-"use client";
+import { ExperienceBreakdown, experienceCounts } from "@/components/experience-breakdown";
+import { ExperienceStory, type Review } from "@/components/experience-stories";
+import { MoreReviews } from "@/components/more-reviews";
 
-import { useId, useRef, useState, type ReactNode } from "react";
-import { RetroDialog } from "@/components/v6/retro-dialog";
+/** Readable straight away. Any further reviews unfold below. */
+const shownAtOnce = 2;
 
-import { ExperienceBreakdown, type ResponseKey } from "@/components/experience-breakdown";
-
-export function OfferExperiences({ counts, hostName, children }: { hostName: string; counts: Record<ResponseKey, number>; children: ReactNode }) {
-  const titleId = useId();
-  const opener = useRef<HTMLButtonElement>(null);
-  const [open, setOpen] = useState(false);
-  const total = counts.absolutely + counts.maybe + counts.no;
-  if (!total) return null;
-
-  function close() {
-    setOpen(false);
-    requestAnimationFrame(() => opener.current?.focus({ preventScroll: true }));
-  }
-
+/** What guests wrote about staying at this home, newest first. */
+export function OfferExperiences({ reviews, hostName }: { reviews: readonly Review[]; hostName: string }) {
+  if (!reviews.length) return null;
+  const stories = (entries: readonly Review[]) => entries.map(review =>
+    <ExperienceStory review={review} name={hostName} atThisHome key={review.id} />);
+  const more = reviews.slice(shownAtOnce);
   return (
-    <section aria-labelledby={titleId} className="retro-card min-w-0 border border-petrol/35 bg-paper p-3 sm:p-4">
-      <h2 id={titleId} className="v6-h2 text-petrol">Shared stays.</h2>
-      <p className="mt-1 text-sm text-ink-muted">
-        {total} {total === 1 ? "review from a previous guest" : "reviews from previous guests"}
-      </p>
-      <ExperienceBreakdown counts={counts} name={hostName} as="host" />
-      <button ref={opener} type="button" aria-haspopup="dialog" className="v6-link mt-1 inline-flex min-h-11 items-center text-left text-sm" onClick={() => setOpen(true)}>
-        Read their reviews ›
-      </button>
-      {open && (
-        <RetroDialog title="Shared stays" onClose={close} writing={total > 2} lockScroll wide closeLabel="Close shared stays"
-          footer={<button type="button" className="btn btn-secondary" onClick={close}>Close</button>}>
-          {children}
-        </RetroDialog>
-      )}
+    <section aria-labelledby="shared-stays-title" className="min-w-0">
+      <h2 id="shared-stays-title" className="v6-h2">Shared stays.</h2>
+      {more.length > 0 && <p className="mt-1 text-sm text-ink-soft">{reviews.length} reviews from previous guests</p>}
+      <ExperienceBreakdown counts={experienceCounts(reviews)} name={hostName} as="host" />
+      <div className="-mx-2 mt-2 space-y-2">
+        {stories(reviews.slice(0, shownAtOnce))}
+        {more.length > 0 && <MoreReviews count={more.length}>{stories(more)}</MoreReviews>}
+      </div>
     </section>
   );
 }

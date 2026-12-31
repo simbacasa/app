@@ -15,9 +15,7 @@ import { swapListingIds } from "@/lib/swap";
 import { HomeSwapIndicator } from "@/components/home-swap-indicator";
 import { HiddenPostNotice } from "@/components/hidden-post-notice";
 import { countryName } from "@/lib/explore-locations";
-import { experienceCounts } from "@/components/experience-breakdown";
 import { OfferExperiences } from "@/components/offer-experiences";
-import { ExperienceStories } from "@/components/experience-stories";
 import { completedExperienceCount, publishedExperiences } from "@/lib/home-sharing-experiences";
 import { Suspense } from "react";
 import { utilityLabels } from "@/lib/utilities";
@@ -104,11 +102,6 @@ export default async function ListingPage({ params, searchParams }: {
     completedExperienceCount(listing.hostId),
   ]) : [[], 0] as const;
   const hostName = listing.host.name?.trim().split(/\s+/)[0] || "this member";
-  const experiences = reviews.length > 0 && (
-    <OfferExperiences counts={experienceCounts(reviews)} hostName={hostName}>
-      <ExperienceStories reviews={reviews} name={hostName} atThisHome showAll />
-    </OfferExperiences>
-  );
   const shareable = !isOwner && Boolean(await activeSharedPostOwner("offer", id));
   const ownSharing = isOwner ? (await shareablePosts([id], [])).offer.get(id) : undefined;
   const photos = viewer ? listing.photoKeys : listing.photoKeys.slice(0, 1);
@@ -374,8 +367,8 @@ export default async function ListingPage({ params, searchParams }: {
                 {listing.swapDestination && <p className="mt-1 break-words text-sm text-ink-soft">{de ? `Gesucht wird ein Zuhause in ${joinSwapPlaces(splitSwapPlaces(listing.swapDestination), "oder")}.` : `The host would like to stay in ${listing.swapDestination}.`}</p>}
               </section>
             )}
-            {experiences && <div className="mt-6">{experiences}</div>}
           </div>
+          <OfferExperiences reviews={reviews} hostName={hostName} />
           <section>
             <h2 id="neighbourhood" tabIndex={-1} className="v6-h2 scroll-mt-4 outline-none">{de ? "Die Nachbarschaft." : "The neighbourhood."}</h2>
             <p className="mt-1 text-sm text-ink-soft">{de ? "Die Karte zeigt die ungefähre Lage." : "The map shows the approximate area."}</p>
