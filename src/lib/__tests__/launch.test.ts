@@ -53,6 +53,13 @@ describe("posting a place", () => {
     expect(listingSchema.safeParse({ ...offer, depositCents: 2_147_483_648 }).success).toBe(false);
   });
 
+  it("requires the number of people a home suits", () => {
+    const missing = Object.fromEntries(Object.entries(base).filter(([key]) => key !== "maxGuests"));
+    for (const home of [missing, { ...base, maxGuests: null }, { ...base, maxGuests: 0 }]) {
+      expect(listingSchema.safeParse(home).error?.issues[0]?.message).toBe("Choose how many people your home suits.");
+    }
+  });
+
   it("caps the public short description at 160 characters", () => {
     const ok = { ...base, fairRentPledge: true, summary: "x".repeat(160) };
     expect(listingSchema.safeParse(ok).success).toBe(true);

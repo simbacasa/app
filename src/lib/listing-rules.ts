@@ -24,6 +24,9 @@ export const MAX_NEW_POSTS_A_DAY = 5;
 
 export const TOO_MANY_NEW_POSTS = `You’ve put up ${MAX_NEW_POSTS_A_DAY} posts in the last 24 hours. Please wait a little before the next one.`;
 
+/** Home seekers need to know this first, so a home can't be saved without it. */
+export const HOME_CAPACITY_REQUIRED = "Choose how many people your home suits.";
+
 /** Human-readable stay limits shared by cards, listings and the post preview. */
 export function stayLengthLabel(min: number | null, max: number | null): string {
   if (min !== null && max !== null && min !== max) return `${min} to ${max} nights`;
