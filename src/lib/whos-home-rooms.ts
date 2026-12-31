@@ -313,17 +313,28 @@ export const DAYS: (Room & { day: string })[] = [
     drawResident(c, art, 166, FLOOR, "sit", false, t); drawKey(c, 156, FLOOR - 13);
     guest(c, art, t, 66);
   } },
-  { day: "Friday", title: "Shoes off, music up!", draw(c, art, t, p) {
-    const r = brush(c), fast = p < 3 ? 1.8 : 1, b = Math.floor(t * 3.2 * fast);
-    c.drawImage(art.room, 0, 0); c.fillStyle = "rgba(48,38,84,.62)"; c.fillRect(0, 0, 270, 90);
-    // Mirror ball and its lights.
-    const colours = [GOLD, "#e49a8c", "#a8ccc2", "#b8a6d9"];
-    for (let i = 0; i < 26; i++) { const x = (i * 37 + t * 14 * fast) % 270, y = (i * 23) % 84; r(x, y, 3, 2, colours[(i + b) % 4]); }
-    r(134, 0, 1, 7, CREAM); r(129, 7, 11, 15, "#c4cfd6"); r(127, 9, 15, 11, "#c4cfd6");
-    for (let y = 0; y < 5; y++) for (let x = 0; x < 5; x++) if ((x + y + b) % 3 === 0) r(128 + x * 3, 8 + y * 3, 2, 2, (x + b) % 2 ? CREAM : "#7e8f9b");
-    [[64, 0], [114, 1], [164, 0]].forEach(([x, o], i) => { const k = b + o; if (i || t > 1.1) drawResident(c, art, x, FLOOR + (i === 1 ? -5 : 2) - (k % 2 ? 3 : 0), "stand", Math.floor(k / 4) % 2 === 0, t); else guest(c, art, t * 1.1, 64, FLOOR + 2); });
-    // The shoes, neatly by the wall.
-    for (let i = 0; i < 3; i++) { r(188 + i * 11, 63, 4, 3, colours[i]); r(193 + i * 11, 63, 4, 3, colours[i]); }
+  { day: "Friday", title: "Always room for one more.", draw(c, art, t, p) {
+    const r = brush(c), here = t > 1.3, cheers = p < 1.8 || (t > 1.6 && t < 3.6), clink = cheers ? Math.floor(t * 4) % 2 : 0;
+    c.drawImage(art.warm, 0, 0);
+    // Dusk outside.
+    c.globalCompositeOperation = "multiply"; r(26, 14, 39, 34, "#8c93bd"); c.globalCompositeOperation = "source-over";
+    // Two pictures and a lamp low over the table.
+    r(98, 14, 17, 13, P); r(99, 15, 15, 11, "#7fa79a"); r(99, 22, 15, 4, "#5e8a86"); r(108, 17, 3, 3, GOLD); r(181, 12, 13, 16, P); r(182, 13, 11, 14, CREAM); r(185, 17, 5, 6, "#c9705f");
+    c.globalAlpha = .22; for (let i = 0; i < 9; i++) r(138 - i * 5, 19 + i * 5, 22 + i * 10, 5, "#fff1c4"); c.globalAlpha = 1;
+    r(148, 0, 1, 10, P); r(143, 10, 11, 2, P); r(140, 12, 17, 3, P); r(137, 15, 23, 3, P); r(141, 13, 15, 2, "#c9705f"); r(139, 15, 19, 2, "#c9705f"); r(144, 18, 9, 2, "#f7e5b3");
+    // Everyone at the table. When someone joins, or the room is tapped, they raise a glass.
+    const glass: Garment[] = cheers ? [[15, -1, 4, 4, "#c4dfe0"], [15, 1, 4, 2, "#c9705f"], [16, 3, 2, 1, "#c4dfe0"]] : [];
+    for (const [x, right, she, beat] of [[73, true, false, 0], [116, false, true, 1], [135, true, true, 0], [181, false, false, 1]] as const)
+      dancer(c, art, x, 75, right, cheers && clink === beat ? 1 : 0, she, cheers, false, glass);
+    // The long table with a cloth.
+    r(88, 81, 4, 6, "#83593b"); r(206, 81, 4, 6, "#83593b");
+    r(83, 65, 132, 3, P); r(84, 65, 130, 2, CREAM); r(84, 67, 130, 14, "#ead9b4"); r(84, 80, 130, 1, "#cdb88d"); for (let x = 90; x < 212; x += 8) r(x, 76, 4, 2, "#c9705f");
+    // Plates, candles, bread and a big bowl of spaghetti.
+    for (const x of [100, 121, 163, 187]) { r(x, 63, 11, 2, "#7fa79a"); r(x + 3, 62, 5, 1, "#e8893c"); }
+    for (const x of [115, 180]) { const f = Math.floor(t * 6 + x) % 2; r(x, 57, 2, 8, CREAM); r(x - 1, 64, 4, 1, P); r(x, 54 - f, 2, 3 + f, GOLD); }
+    r(137, 59, 21, 6, "#5e8a86"); r(139, 64, 17, 1, "#42637f"); r(139, 57, 17, 2, "#f3d996"); r(142, 56, 11, 1, "#f3d996"); r(144, 57, 2, 1, "#c9705f"); r(150, 57, 2, 1, "#c9705f");
+    for (let i = 0; i < 3; i++) { const q = (t * .4 + i * .33) % 1; c.globalAlpha = .7 * (1 - q); r(141 + i * 5 + Math.round(Math.sin(q * 7 + i)), 53 - q * 18, 3, 2, CREAM); } c.globalAlpha = 1;
+    if (here) dancer(c, art, 46, 87, true, 0, false, cheers, false, glass); else guest(c, art, t, 46, 87);
   } },
   { day: "Saturday", title: "First to eleven wins.", draw(c, art, t, p) {
     const r = brush(c);
