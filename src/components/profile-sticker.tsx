@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from "react";
+import type { CSSProperties } from "react";
 import { lionPortraitSource } from "@/lib/lion-avatars";
 import { stickerColours, stickerPreferences, type StickerPreferences } from "@/lib/profile-sticker";
 import styles from "./profile-sticker.module.css";
@@ -19,12 +19,4 @@ export function ProfileSticker({ name, image, preferences, size = "full", classN
       </span>
     </span>
   </span>;
-}
-
-/** Puts a small button beside the name on the frame. It lies over the sticker's link, not inside it. */
-export function StickerWithButton({ button, className = "", children }: { button: ReactNode; className?: string; children: ReactNode }) {
-  return <div className={`${styles.withButton} ${className}`}>
-    {children}
-    {button && <div className={styles.besideName}>{button}</div>}
-  </div>;
 }

@@ -1,5 +1,3 @@
-.button { flex: none; gap: 8px; min-height: 48px; }
-
 .besideTitle { display: flex; align-items: flex-start; gap: 12px; }
 .besideTitle > :first-child { min-width: 0; }
 .besideTitle > span { position: relative; z-index: 10; display: flex; flex: none; align-items: center; height: 1lh; }
@@ -9,15 +7,14 @@
 .disk::after { position: absolute; inset: -13px; content: ""; }
 .disk:focus-visible { outline: 2px solid var(--color-petrol); outline-offset: 3px; }
 
-.button svg { flex: none; }
-.button[data-pop] svg, .disk[data-pop] svg { animation: drop .32s steps(5) both; }
+.disk[data-pop] svg { animation: drop .32s steps(5) both; }
 @keyframes drop {
   from { translate: 0 -8px; }
   60% { translate: 0 3px; }
   to { translate: 0 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .button[data-pop] svg, .disk[data-pop] svg { animation: none; }
+  .disk[data-pop] svg { animation: none; }
 }
 
 .toast {

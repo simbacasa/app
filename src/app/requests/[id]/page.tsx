@@ -23,7 +23,7 @@ import { MembershipEndedNotice } from "@/components/membership-ended-notice";
 import { NavTab } from "@/components/v6/nav-tab";
 import { canSeeNames } from "@/lib/access";
 import { PostUnavailable } from "@/components/post-unavailable";
-import { SaveButton, SavedPosts } from "@/components/saved-posts";
+import { BesideTitle, SaveButton, SavedPosts } from "@/components/saved-posts";
 import { savedPostKey } from "@/lib/saved-post-key";
 import { savedKeys } from "@/lib/saved-posts";
 import { BackLink } from "@/components/v6/back-link";
@@ -34,7 +34,7 @@ import { Moment } from "@/components/v6/moment";
 import { getPublicProfile } from "@/lib/members";
 import { answeredProfilePrompts } from "@/lib/profile-prompts";
 import { ProfileQuestions } from "@/components/profile-questions";
-import { ProfileSticker, StickerWithButton } from "@/components/profile-sticker";
+import { ProfileSticker } from "@/components/profile-sticker";
 import styles from "@/components/listing-spread.module.css";
 import { ContactReveal } from "@/components/contact-reveal";
 import { hasAcceptedOnboarding } from "@/lib/onboarding-progress";
@@ -157,8 +157,7 @@ export default async function RequestPage({ params, searchParams }: {
     if (request.flintaOnly) facts.push({ icon: "text-only", text: "FLINTA*" });
   }
   const saved = isOwner ? undefined : (await savedKeys(viewer.id).catch(() => null))?.saved;
-  const onSticker = Boolean(status === "open" && seeker && profileHref);
-  const save = saved && <SavedPosts saved={saved}><SaveButton button={!onSticker} post={savedPostKey("search", id)} /></SavedPosts>;
+  const save = saved && <SavedPosts saved={saved}><SaveButton post={savedPostKey("search", id)} /></SavedPosts>;
 
   return (
     <div className={styles.canvas} lang={locale}>
@@ -169,7 +168,6 @@ export default async function RequestPage({ params, searchParams }: {
           href={isOwner ? withMyPostsOrigin(de ? "/my-posts?lang=de" : "/my-posts", from) : `/explore?tab=people${de ? "&lang=de" : ""}`}>
           {isOwner ? (de ? "Zurück zu meinen Beiträgen" : "Back to My Posts") : de ? "Zurück zu Explore" : "Back to Explore"}
         </BackLink>
-        {status !== "open" && save}
       </div>
       {status === "hidden" && <HiddenPostNotice locale={locale} />}
       {isOwner && status === "open" && <MembershipEndedNotice userId={viewer.id} kind="search" id={id} locale={locale} />}
@@ -180,9 +178,9 @@ export default async function RequestPage({ params, searchParams }: {
       )}
       <div className={styles.layout} data-has-person={Boolean((seeker && profileHref) || (!isOwner && status === "open"))}>
         <header className={`${styles.heading} flex min-w-0 items-start justify-between gap-3`}>
-          <div className="min-w-0">
-            <h1 className={styles.headline} data-long-title={headline.length > 105 ? "extra" : headline.length > 70 ? "long" : undefined}>{headline}</h1>
-          </div>
+          <BesideTitle className={`${styles.headline} min-w-0`} data-long-title={headline.length > 105 ? "extra" : headline.length > 70 ? "long" : undefined} button={save}>
+            <h1>{headline}</h1>
+          </BesideTitle>
           <div className="flex shrink-0 flex-col items-end">
             {isOwner && <RequestStatusBadge status={status} de={de} />}
             {shareable && <SharePost path={sharedPostPath("search", id)} title={`Looking for a home in ${request.city}`} detail={request.city} />}
@@ -191,15 +189,13 @@ export default async function RequestPage({ params, searchParams }: {
 
         {((seeker && profileHref) || (!isOwner && status === "open")) && (
           <aside className={`${styles.person} ${styles.member}`} aria-label={seeker ? displayName : contactLabel}>
-            {seeker && profileHref && <StickerWithButton className={styles.seekerPicture} button={onSticker && save}>
-              <Link href={profileHref} data-artwork-link className={styles.seekerIdentity}>
-                <ProfileSticker name={seeker.name?.trim() || displayName} image={seeker.image} preferences={seeker.profileSticker} className={styles.seekerPortrait} />
-                <span data-interaction-label className="mt-2 inline-flex min-h-10 items-center font-retro text-xl [overflow-wrap:anywhere]">{meet}</span>
-              </Link>
-            </StickerWithButton>}
+            {seeker && profileHref && <Link href={profileHref} data-artwork-link className={`${styles.seekerIdentity} ${styles.seekerPicture}`}>
+              <ProfileSticker name={seeker.name?.trim() || displayName} image={seeker.image} preferences={seeker.profileSticker} className={styles.seekerPortrait} />
+              <span data-interaction-label className="mt-2 inline-flex min-h-10 items-center font-retro text-xl [overflow-wrap:anywhere]">{meet}</span>
+            </Link>}
             {!isOwner && status === "open" && (
               <div id="home-search-contact" className={styles.contact}>
-                <ContactReveal {...contactProps} fullWidth welcomeStyle beside={!onSticker && save} />
+                <ContactReveal {...contactProps} fullWidth welcomeStyle />
               </div>
             )}
           </aside>

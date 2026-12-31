@@ -5,7 +5,7 @@ import { contactCopy, telegramPostContactUrl } from "@/lib/contact-copy";
 import { contactGateHref, searchContactGateHref } from "@/lib/member-gate";
 import { RetroError } from "@/components/v6/retro-error";
 import { TelegramIcon } from "@/components/v6/telegram-icon";
-import { useState, type MouseEvent, type ReactNode } from "react";
+import { useState, type MouseEvent } from "react";
 import Link from "next/link";
 import type { RevealedContact } from "@/lib/contact";
 
@@ -20,14 +20,12 @@ export function ContactReveal(props: ContactSource & {
   supportingText?: string;
   welcomeStyle?: boolean;
   available?: boolean;
-  /** A second button that stands next to this one, such as "Save". */
-  beside?: ReactNode;
   signedIn: boolean;
   member: boolean;
   onboardingAccepted: boolean;
   idCheckStatus: "none" | "submitted" | "verified" | "rejected";
 }) {
-  const { contactName, overview, fullWidth, locale = "en", supportingText, welcomeStyle, available = true, beside,
+  const { contactName, overview, fullWidth, locale = "en", supportingText, welcomeStyle, available = true,
     signedIn, member, onboardingAccepted, idCheckStatus } = props;
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -38,17 +36,14 @@ export function ContactReveal(props: ContactSource & {
     : props.kind === "search" ? `/requests/${props.listingId}` : `/listing/${props.listingId}`;
   const next = new URLSearchParams({ next: destination });
   const buttonClass = `btn ${welcomeStyle ? "home-welcome-action !min-h-12" : "min-h-11"} max-w-full whitespace-normal text-center [overflow-wrap:anywhere] ${overview
-    ? "btn-secondary px-2 py-1 text-sm leading-tight" : `btn-primary ${fullWidth && !beside ? "w-full" : ""}`}`;
-  const buttonRow = beside ? "flex flex-wrap items-center justify-center gap-2" : "contents";
+    ? "btn-secondary px-2 py-1 text-sm leading-tight" : `btn-primary ${fullWidth ? "w-full" : ""}`}`;
   const gate = !signedIn
     ? props.kind === "profile" ? `/sign-in?${next}`
       : props.kind === "search" ? searchContactGateHref(props.listingId) : contactGateHref(props.listingId)
     : !member || !onboardingAccepted ? `/join?${next}`
       : idCheckStatus !== "verified" ? `/verify?${next}` : null;
 
-  if (welcomeStyle && (!available || missingContact)) return <>
-    <p className="text-sm text-ink-muted">{copy.detailsUnavailable}</p>{beside && <div className="mt-3 flex justify-center">{beside}</div>}
-  </>;
+  if (welcomeStyle && (!available || missingContact)) return <p className="text-sm text-ink-muted">{copy.detailsUnavailable}</p>;
 
   if (!available) return fullWidth ? (
     <div className="space-y-1 border border-line bg-surface px-3 py-2 text-sm">
@@ -59,8 +54,8 @@ export function ContactReveal(props: ContactSource & {
 
   if (gate && signedIn) {
     const localized = locale === "de" ? `${destination}?lang=de` : destination;
-    return <div className={buttonRow}><Link href={`/join?${new URLSearchParams({ next: localized, ...(locale === "de" ? { lang: "de" } : {}) })}`}
-      data-verification-contact={localized} prefetch={false} className={buttonClass}>{buttonLabel}</Link>{beside}</div>;
+    return <Link href={`/join?${new URLSearchParams({ next: localized, ...(locale === "de" ? { lang: "de" } : {}) })}`}
+      data-verification-contact={localized} prefetch={false} className={buttonClass}>{buttonLabel}</Link>;
   }
 
   if (gate) {
@@ -123,13 +118,10 @@ export function ContactReveal(props: ContactSource & {
 
   return (
     <div className="min-w-0 space-y-2">
-      <div className={buttonRow}>
-        <button type="button" onClick={openContact} disabled={loading} aria-busy={loading}
-          className={`relative z-10 ${buttonClass}`}>
-          {icon}{buttonLabel}
-        </button>
-        {beside}
-      </div>
+      <button type="button" onClick={openContact} disabled={loading} aria-busy={loading}
+        className={`relative z-10 ${buttonClass}`}>
+        {icon}{buttonLabel}
+      </button>
       {supportingText && <p className={`text-sm text-ink-soft ${fullWidth ? "text-center italic" : ""}`}>{supportingText}</p>}
       {welcomeStyle && !overview && (
         <Link className="v6-link block py-1 text-xs text-ink-muted"

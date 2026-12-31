@@ -92,20 +92,20 @@ export function SavedPosts({ saved, own = none, away = none, list = false, child
   </Saved>;
 }
 
-/** Only the disk, always beside a name. As a normal button with the word where it stands alone. Shows nothing where posts can't be saved. */
-export function SaveButton({ post, button = false }: { post: string; button?: boolean }) {
+/** Only the disk, always beside a name. Shows nothing where posts can't be saved. */
+export function SaveButton({ post }: { post: string }) {
   const state = useContext(Saved);
   useChanges();
   const [pop, setPop] = useState(false);
   if (!state || state.list || state.own.has(post)) return null;
   const saved = isSaved(post, state.saved.has(post));
   return <button type="button" aria-pressed={saved}
-    aria-label={button ? undefined : `${saved ? "Saved" : "Save"}: this ${post.startsWith("offer") ? "home" : "search"}`}
-    title={button ? undefined : saved ? "Saved" : "Save"}
+    aria-label={`${saved ? "Saved" : "Save"}: this ${post.startsWith("offer") ? "home" : "search"}`}
+    title={saved ? "Saved" : "Save"}
     data-pop={pop && saved || undefined}
-    className={button ? `${styles.button} btn btn-secondary min-h-11` : styles.disk}
+    className={styles.disk}
     onClick={() => { setPop(!saved); void state.set(post, !saved); }}>
-    <FloppyDisk saved={saved} kind={post.startsWith("offer") ? "offer" : "search"} />{button && <span>{saved ? "Saved" : "Save"}</span>}
+    <FloppyDisk saved={saved} kind={post.startsWith("offer") ? "offer" : "search"} />
   </button>;
 }
 
