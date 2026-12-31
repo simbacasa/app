@@ -47,7 +47,7 @@ export function ContactReveal(props: ContactSource & {
       : idCheckStatus !== "verified" ? `/verify?${next}` : null;
 
   if (welcomeStyle && (!available || missingContact)) return <>
-    <p className="text-sm text-ink-muted">{copy.detailsUnavailable}</p>{beside && <div className="flex justify-center [&>*]:mt-3">{beside}</div>}
+    <p className="text-sm text-ink-muted">{copy.detailsUnavailable}</p>{beside && <div className="mt-3 flex justify-center">{beside}</div>}
   </>;
 
   if (!available) return fullWidth ? (

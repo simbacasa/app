@@ -304,7 +304,7 @@ export default async function ListingPage({ params, searchParams }: {
           {photos.length > 0 ? (
             <PhotoCarousel editorial aspectClass="aspect-[4/3]" coverPosition={coverPosition(listing.propertyDetails?.coverFraming)}
               urls={photos.map(key => photoUrl(key, 800))} fullUrls={photos.map(key => photoUrl(key, 1600))} locale={locale}
-              corner={live && saved && <div className="lg:hidden"><SavedPosts saved={saved}><SaveButton photo post={savedPostKey("offer", id)} /></SavedPosts></div>} />
+              corner={live && saved && <SavedPosts saved={saved}><SaveButton photo post={savedPostKey("offer", id)} /></SavedPosts>} />
           ) : (
             <IllustratedHomeOffer city={listing.city} country={listing.country} />
           )}
@@ -346,7 +346,7 @@ export default async function ListingPage({ params, searchParams }: {
 
           <ListingContactSection locale={locale} member={member ? { ...listing.host, profileSticker: isOwner ? viewer.profileSticker : eligibleOwner?.profileSticker } : null}
             experienceCount={experienceCount}
-            contact={!isOwner && live && <ContactReveal {...contactProps} available={hasTelegram} fullWidth welcomeStyle beside={photos.length ? save && <div className="max-lg:hidden">{save}</div> : save} />}>
+            contact={!isOwner && live && <ContactReveal {...contactProps} available={hasTelegram} fullWidth welcomeStyle beside={photos.length ? undefined : save} />}>
             {!isOwner && !live && <p className="text-sm text-ink-muted">{de ? "Dieses Zuhause ist nicht mehr verfügbar." : "This home is no longer available."}</p>}
             {shareable && <SharePost path={sharedPostPath("offer", id)} title={listing.title} detail={listing.city} />}
           </ListingContactSection>
