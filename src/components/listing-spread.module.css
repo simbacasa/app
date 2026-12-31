@@ -65,6 +65,13 @@
 .articleText { max-width: 66ch; }
 .articleText > :first-child { margin-block-start: 0; }
 
+/* The title stands above the picture here, so the save disk goes right above the picture, in line with the photo arrow. */
+@media (max-width: 899.98px) {
+  .offerHeader { position: relative; }
+  .offerHeader .headline > span { position: absolute; right: 17px; bottom: 2px; font-size: .875rem; line-height: 22px; }
+  .offerHeader .headline:has(> span) + div { padding-inline-end: 51px; }
+}
+
 @media (min-width: 900px) {
   .spread {
     grid-template-columns: minmax(0, 2.25fr) minmax(0, 1fr);
@@ -135,4 +142,10 @@
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: "heading" "content" "report";
   }
+}
+
+@media (max-width: 699.98px) {
+  .heading > div:empty { display: none; }
+  .heading .headline { flex: 1; align-items: flex-end; justify-content: space-between; }
+  .heading .headline > span { margin-inline-end: 17px; }
 }
