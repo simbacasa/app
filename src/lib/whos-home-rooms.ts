@@ -401,7 +401,14 @@ export const ROOMS: Room[] = [
     for (let i = 0; i < 6; i++) r(173, 32 + i * 4, 1, 2, "#7fa79a");
     const s = p < 2 ? 2.6 : 1.1, tri = (v: number) => Math.abs((v % 2) - 1), bx = 160 + tri(t * s) * 25, by = 33 + tri(t * s * .73 + .3) * 18;
     r(bx, by, 2, 2, GOLD); r(158, Math.max(32, Math.min(47, by - 3)), 1, 7, CREAM); r(188, Math.max(32, Math.min(47, by - 3)), 1, 7, CREAM);
-    drawResident(c, art, 104, 78, "sit", true, t, 0, true); guest(c, art, t, 60, 86);
+    // Two joysticks on long cords. She has one, the other is free until our lion picks it up.
+    const plays = t > 3, wild = p < 2, hop = (o: number) => wild ? Math.round(Math.abs(Math.sin(t * 9 + o)) * 3) : 0, tilt = (o: number) => Math.round(Math.sin(t * (wild ? 11 : 4) + o));
+    const joystick = (dx: number, dy: number, lean: number): Garment[] => [[dx, dy + 6, 10, 4, P], [dx, dy + 6, 10, 1, "#42637f"], [dx + 1, dy + 4, 2, 2, "#c9705f"], [dx + 5, dy + 2, 2, 4, "#17302f"], [dx + 5 + lean, dy - 1, 2, 3, "#17302f"]];
+    r(145, 70, 1, 9, P); r(145, 79, 9, 1, P);
+    dancer(c, art, 98, 80, true, hop(0), true, false, false, joystick(-7, 11, tilt(0)));
+    const x = plays ? 106 : 112; if (plays) r(x, 77, 1, 9, P); r(x, 86, 159 - x, 1, P); r(158, 82, 1, 5, P);
+    if (plays) dancer(c, art, 60, 87, true, hop(2), false, false, false, joystick(-7, 11, tilt(2)));
+    else { guest(c, art, t, 60, 87); for (const [dx, dy, w, h, colour] of joystick(103, 78, 0)) r(dx, dy, w, h, colour); }
   } },
   { title: "Has anyone seen my sock?", draw(c, art, t, p) {
     const r = brush(c), wind = p < 2 ? 3 : 1, line = (x: number) => 40 + Math.round(5 * (1 - ((x - 135) / 78) ** 2));
