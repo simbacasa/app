@@ -270,6 +270,19 @@ export async function subscriptionState(db: Executor, row: Billing, subscription
   return item;
 }
 
+/** Checkout saves a card on the subscription, and Stripe charges that one first. Without this, a member who pays
+ * a declined renewal with a new card is charged on the old one again next year. */
+async function keepWorkingCard(subscription: Stripe.Subscription) {
+  if (!["active", "past_due"].includes(subscription.status)
+    || subscription.payment_settings?.save_default_payment_method === "on_subscription") return;
+  try {
+    await stripe().subscriptions.update(subscription.id, { payment_settings: { save_default_payment_method: "on_subscription" } });
+  } catch (error) {
+    // The payment itself is recorded. The next event or the daily check tries again.
+    reportError(error, "Saving the card for the next renewal");
+  }
+}
+
 export async function processRenewalEvent(event: Pick<Stripe.Event, "id" | "type" | "data">) {
   if (!membershipPaymentsEnabled()) return;
   const object = event.data.object;
@@ -435,6 +448,7 @@ export async function processRenewalEvent(event: Pick<Stripe.Event, "id" | "type
         .onConflictDoNothing();
     }
   });
+  await keepWorkingCard(initial);
   return userId;
 }
 

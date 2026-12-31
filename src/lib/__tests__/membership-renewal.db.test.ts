@@ -289,6 +289,21 @@ describe.skipIf(!hasTestDatabase)("recurring billing (database and Stripe fixtur
       where user_id=${userId} and key in ('telegram:failed:in_renewal', 'telegram:recovered:in_renewal') order by key`)
       .toEqual([{ notice: "failed" }, { notice: "recovered" }]);
   });
+  it("has Stripe keep the card that worked for the next renewal, without holding up the payment", async () => {
+    const setting = { payment_settings: { save_default_payment_method: "on_subscription" } };
+    const settings = () => api.subscriptions.update.mock.calls.filter(([, params]) => params.payment_settings);
+    const paid = { ...invoice("in_renewal", "paid", renewal, next), amount_paid: 2000 };
+    api.subscriptions.update.mockClear();
+    api.subscriptions.update.mockRejectedValueOnce(new Error("Stripe temporarily unavailable"));
+    expect(await processRenewalEvent(subscriptionEvent("evt_card_fails", "invoice.paid", paid))).toBe(userId);
+    await processRenewalEvent(subscriptionEvent("evt_card_again", "invoice.paid", paid));
+    expect(settings()).toEqual([["sub_demo", setting], ["sub_demo", setting]]);
+    const before = subscription;
+    subscription = { ...subscription, ...setting };
+    await processRenewalEvent(subscriptionEvent("evt_card_set", "invoice.paid", paid));
+    expect(settings()).toHaveLength(2);
+    subscription = before;
+  });
   it("publishes a checkout draft only once when two requests resume it", async () => {
     const { publishOnce } = await import("@/lib/post-limits");
     const { saveRequest } = await import("@/lib/requests");
