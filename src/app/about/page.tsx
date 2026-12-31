@@ -72,7 +72,7 @@ export default async function AboutPage() {
           </div>
           {/* On phones the drawing opens the page. It is small enough for the title and first lines to fit below it. */}
           <figure className="min-w-0 px-1 max-md:order-first max-md:-mb-2.5 max-md:mx-auto max-md:w-[min(100%,18.5rem)] md:-translate-y-3">
-            <Image src="/about/berlin-dinner-graphite.webp" width={1536} height={1024}
+            <Image src="/about/berlin-dinner-graphite.webp" width={1270} height={810}
               sizes="(max-width: 767px) 288px, (max-width: 1152px) 44vw, 488px"
               alt="Friends sharing a meal by an open window overlooking hills."
               className="h-auto w-full" loading="eager" />
