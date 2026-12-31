@@ -356,6 +356,9 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
       : de ? `${scope.districts.length} Stadtteilen von ${selectedCity}` : `${scope.districts.length} ${selectedCity} neighbourhoods`
     : selectedCity;
 
+  // The empty page names what is missing and has its own post button, so the row above it goes.
+  const nothingPosted = !unavailable && !noMatches && found.count === 0 && found.close === 0;
+
   const publishKind = tab === "homes" ? "search" : "offer";
   const publishLabel = copy[publishKind];
   const noFitPost = byFit && !hasOwn && !results && cards.length > 0;
@@ -428,11 +431,11 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
         {canFilterSwaps && <SwapToggle active={raw.swap === "1"}
           href={href({ swap: raw.swap === "1" ? null : "1", offer: null, n: null })}
           label={de ? "Nur Wohnungstausch" : "Home swaps only"} />}
-        <PublishingQuickStart key={publishKind} kind={publishKind} prefill={prefill} locale={locale} accent
+        {!nothingPosted && <PublishingQuickStart key={publishKind} kind={publishKind} prefill={prefill} locale={locale} accent
           className="explore-publish min-h-11 gap-1 px-3">
           <span aria-hidden="true">+</span>{publishLabel}
-        </PublishingQuickStart>
-        {!unavailable && <ShowResults tab={tab} {...found} locale={locale} />}
+        </PublishingQuickStart>}
+        {!unavailable && !nothingPosted && <ShowResults tab={tab} {...found} locale={locale} />}
         {!unavailable && found.count > 0 && <ResultCount tab={tab} count={found.count} fits={fits} locale={locale}
           place={results ? undefined : resultPlace} around={radius !== null || area === "surroundings" || (!scope.districts.length && !area && destination !== undefined && citySurroundings(destination))} />}
       </div>
