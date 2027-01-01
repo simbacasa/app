@@ -26,7 +26,7 @@ describe("where posts go on Explore's map", () => {
 
 describe("labels and pins", () => {
   it("counts a post once per neighbourhood and moves labels apart", () => {
-    const labels = mapLabels([at(1, 52.5, 13.4), at(1, 52.5, 13.4), at(2, 52.501, 13.4, "Mitte")], 10);
+    const labels = mapLabels([at(1, 52.5, 13.4), at(1, 52.5, 13.4), at(2, 52.501, 13.4, "Mitte")], 10, { height: 38, room: 44 });
     expect(labels.map(label => label.ids)).toEqual([[2], [1]]);
     expect(Math.abs(labels[0].dy - labels[1].dy)).toBeGreaterThan(30);
   });

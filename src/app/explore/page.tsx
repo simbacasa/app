@@ -375,11 +375,9 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
     const spot = posts.find(post => post.spots.length)?.spots[0];
     const [lat, lng] = [Number(scalar("boardLat")), Number(scalar("boardLng"))];
     const centre = matchingDestination ?? (lat || lng ? { lat, lng } : spot);
-    const canWiden = postsAround && !radius && !selectedAreas.size && (!destination || area === "city");
     map = centre && <ExploreMap kind={tab} posts={posts} de={de} place={{ name: selectedCity, lat: centre.lat, lng: centre.lng }}
       scope={[scope.districts.join("|"), destination && (area ?? "all"), scalar("radiusKm")].join(";")}
-      wide={Boolean(destination && citySurroundings(destination) && area !== "city")}
-      around={canWiden ? href({ boardDestination: "1", boardDestinationArea: null }) : undefined} />;
+      wide={Boolean(destination && citySurroundings(destination) && area !== "city")} />;
   }
 
   // Homes without a neighbourhood can't be picked by one, so say that they exist.

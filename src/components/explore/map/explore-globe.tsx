@@ -72,6 +72,7 @@ export function ExploreGlobe({ kind, places, de }: { kind: "homes" | "people"; p
     if (near) { near.places.push(place); near.count += place.count; }
     else groups.push({ places: [place], count: place.count, x: point.x, y: point.y });
   }
+  const listed = failed ? places : places.filter(place => !place.pin);
   const pin = `/brand-lab/noticeglobe/pin-${kind === "homes" ? "home.png" : "search.png?v=approved-mane"}`;
   const noun = (count: number) => kind === "homes" ? (de ? (count === 1 ? "Angebot" : "Angebote") : (count === 1 ? "home" : "homes"))
     : (de ? (count === 1 ? "Gesuch" : "Gesuche") : (count === 1 ? "seeker" : "seekers"));
@@ -111,9 +112,10 @@ export function ExploreGlobe({ kind, places, de }: { kind: "homes" | "people"; p
         </div>;
       })}
     </div>}
-    {/* Every place by name too, also those the globe has no pin for. */}
-    <nav aria-label={de ? "Orte" : "Places"} className={styles.places}>
-      {places.map(place => <ExploreLink key={place.href} href={place.href}>{place.label}<b>{place.count}</b></ExploreLink>)}
-    </nav>
+    {/* Only the places the globe has no pin for. */}
+    {listed.length > 0 && <nav aria-label={de ? "Weitere Orte" : "More places"} className={styles.places}>
+      {failed ? null : <span>{de ? "Auch in" : "Also in"}</span>}
+      {listed.map(place => <ExploreLink key={place.href} href={place.href}>{place.label} <b>{place.count}</b></ExploreLink>)}
+    </nav>}
   </div>;
 }

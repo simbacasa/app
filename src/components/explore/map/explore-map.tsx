@@ -7,7 +7,6 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { PixelIcon } from "@/components/brand/v2/analog";
 import { ProfileSticker } from "@/components/profile-sticker";
 import { Notification } from "@/components/v6/notification";
-import { ExploreLink } from "../updates";
 import { mapLabels, mapPins, type MapSpot } from "@/lib/explore-map";
 import type { StickerPreferences } from "@/lib/profile-sticker";
 import { circle, mapStyle } from "./map-style";
@@ -33,11 +32,11 @@ const closeUp = 11.9;
 const farOut = 9.75;
 /** The posts that name no neighbourhood. */
 const anywhere = "";
-const sizes = { homes: { width: 66, height: 84 }, people: { width: 60, height: 64 } };
+const sizes = { homes: { width: 94, height: 84 }, people: { width: 60, height: 64 } };
 /** Where someone left the map, so that coming back from a post shows the same piece of it. */
 const left = new Map<string, Chosen & { center: [number, number]; zoom: number }>();
 
-export function ExploreMap({ kind, posts, place, scope, wide, around, de }: {
+export function ExploreMap({ kind, posts, place, scope, wide, de }: {
   kind: "homes" | "people";
   posts: MapPost[];
   place: Place;
@@ -45,8 +44,6 @@ export function ExploreMap({ kind, posts, place, scope, wide, around, de }: {
   scope: string;
   /** The towns around the city are on the map too. */
   wide: boolean;
-  /** Opens the same map with the towns around the city. */
-  around?: string;
   de: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
@@ -69,7 +66,7 @@ export function ExploreMap({ kind, posts, place, scope, wide, around, de }: {
   const labels = useMemo(() => near ? [] : mapLabels(far ? [
     ...placed.map(({ id, spot }) => ({ id, spot: spot.outside ? spot : { ...place, kind: "town" as const } })),
     ...posts.filter(post => !post.spots.length).map(({ id }) => ({ id, spot: { ...place, kind: "town" as const } })),
-  ] : placed, zoom), [near, far, placed, posts, place, zoom]);
+  ] : placed, zoom, { height: 56, room: 24 }), [near, far, placed, posts, place, zoom]);
   const pins = useMemo(() => near ? mapPins(placed, zoom, sizes[kind]) : [], [near, placed, zoom, kind]);
 
   const inArea = (post: MapPost, area: string | null) => area === null
@@ -85,7 +82,7 @@ export function ExploreMap({ kind, posts, place, scope, wide, around, de }: {
     const phone = !matchMedia("(min-width: 1024px)").matches;
     const bottom = withCards && phone ? (cards.current?.parentElement?.offsetHeight ?? 0) + 44 : 48;
     const room = (box.current?.offsetHeight ?? 600) - bottom;
-    return { top: room < 240 ? 48 : 76, left: 76, right: 80, bottom };
+    return { top: room < 240 ? 48 : 76, left: 76, right: withCards && !phone ? 440 : 80, bottom };
   }, []);
   const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
   const fit = useCallback((target: MapLibreMap, points: { lat: number; lng: number }[], maxZoom: number, withCards: boolean, duration = 700) => {
@@ -190,7 +187,7 @@ export function ExploreMap({ kind, posts, place, scope, wide, around, de }: {
     const card = id === undefined ? list?.firstElementChild : list?.querySelector(`[data-post="${id}"]`);
     if (!list || !(card instanceof HTMLElement)) return;
     swiping.current = false;
-    list.scrollTo({ left: card.offsetLeft - list.offsetLeft - 12, top: card.offsetTop - list.offsetTop - 12, behavior: calm() ? "auto" : "smooth" });
+    list.scrollTo({ left: card.offsetLeft - parseFloat(getComputedStyle(list).paddingLeft), behavior: calm() ? "auto" : "smooth" });
   }
   function choosePost(id: number, next: Partial<Chosen> = {}, scroll = true) {
     setChosen({ area, ...next, post: id });
@@ -224,6 +221,9 @@ export function ExploreMap({ kind, posts, place, scope, wide, around, de }: {
     else choosePost(ids[(ids.indexOf(active?.id ?? -1) + 1) % ids.length]);
   }
 
+  const index = Math.max(0, shown.findIndex(post => post.id === active?.id));
+  const step = (by: number) => choosePost(shown[index + by].id);
+
   // Phones: after a swipe, the card in the middle is the one on the map.
   const settle = useRef<ReturnType<typeof setTimeout>>(undefined);
   function swiped() {
@@ -233,7 +233,7 @@ export function ExploreMap({ kind, posts, place, scope, wide, around, de }: {
       if (!list || !swiping.current || list.scrollWidth <= list.clientWidth) return;
       const middle = list.scrollLeft + list.clientWidth / 2;
       const card = [...list.children].filter(child => child instanceof HTMLElement)
-        .sort((a, b) => Math.abs(a.offsetLeft - list.offsetLeft + a.offsetWidth / 2 - middle) - Math.abs(b.offsetLeft - list.offsetLeft + b.offsetWidth / 2 - middle))[0];
+        .sort((a, b) => Math.abs(a.offsetLeft + a.offsetWidth / 2 - middle) - Math.abs(b.offsetLeft + b.offsetWidth / 2 - middle))[0];
       if (card && Number(card.dataset.post) !== active?.id) choosePost(Number(card.dataset.post), {}, false);
     }, 140);
   }
@@ -241,15 +241,16 @@ export function ExploreMap({ kind, posts, place, scope, wide, around, de }: {
 
   const noun = (count: number) => kind === "homes" ? (de ? (count === 1 ? "Angebot" : "Angebote") : (count === 1 ? "home" : "homes"))
     : (de ? (count === 1 ? "Gesuch" : "Gesuche") : (count === 1 ? "seeker" : "seekers"));
-  const flexibleLabel = kind === "people" ? (de ? "überall" : "happy anywhere") : (de ? "ohne Stadtteil" : `somewhere in ${place.name}`);
+  const flexibleLabel = kind === "people" ? (de ? "überall" : `happy anywhere in ${place.name}`) : (de ? "ohne Stadtteil" : `somewhere in ${place.name}`);
   const heading = area === null ? (wide ? (de ? `${place.name} und Umgebung` : `${place.name} & surroundings`) : place.name)
     : area === anywhere ? (kind === "people" ? (de ? `Überall in ${place.name}` : `Happy anywhere in ${place.name}`) : (de ? `Irgendwo in ${place.name}` : `Somewhere in ${place.name}`)) : area;
 
+  const pinSource = `/brand-lab/noticeglobe/pin-${kind === "homes" ? "home.png" : "search.png?v=approved-mane"}`;
   const overlay = map && <div ref={layer} className={styles.pins}>
     {labels.map(({ name, lat, lng, dy, ids }) => <button key={name} type="button" className={styles.label}
       data-lat={lat} data-lng={lng} data-dx={0} data-dy={dy} data-on={area === name || (lit !== undefined && ids.includes(lit)) || undefined}
       aria-label={`${name}, ${ids.length} ${noun(ids.length)}`} onClick={() => { if (far && name === place.name) openCity(); else chooseArea(name); }}>
-      {name}<b>{ids.length}</b>
+      <img src={pinSource} alt="" draggable={false} /><span>{name} <b>{ids.length}</b></span>
     </button>)}
     {pins.map(({ key, lat, lng, dx, dy, posts: pile }) => {
       const ids = [...new Set(pile.map(({ id }) => id))];
@@ -274,12 +275,9 @@ export function ExploreMap({ kind, posts, place, scope, wide, around, de }: {
       <div ref={box} className={styles.map} />
       {/* Inside the map's own canvas, so that a drag can also start on a pin. */}
       {map && createPortal(overlay, map.getCanvasContainer())}
-      <div className={styles.chips}>
-        {flexible.length > 0 && <button type="button" aria-pressed={area === anywhere} onClick={() => chooseArea(area === anywhere ? null : anywhere)}>
-          <b>{flexible.length}</b> {flexibleLabel}
-        </button>}
-        {around && <ExploreLink href={around}>{de ? `+ Rund um ${place.name}` : `+ Around ${place.name}`}</ExploreLink>}
-      </div>
+      {flexible.length > 0 && <button type="button" className={styles.flexible} aria-pressed={area === anywhere} onClick={() => chooseArea(anywhere)}>
+        {flexible.length} {flexibleLabel}
+      </button>}
       {failed === "map" && <p role="status" className={styles.unavailable}>{de ? "Die Karte ist auf diesem Gerät nicht verfügbar." : "The map isn’t available on this device."}</p>}
       {failed === "tiles" && <Notification tone="error" announce="polite" className={styles.noTiles}>
         {de ? "Der Kartenhintergrund konnte nicht geladen werden." : "The map background couldn’t load. The pins are still in the right places."}
@@ -288,8 +286,12 @@ export function ExploreMap({ kind, posts, place, scope, wide, around, de }: {
     <section className={styles.sheet} aria-label={heading} data-open={area !== null || active !== null || undefined}>
       <header className={styles.heading}>
         <h2>{heading} <span>{shown.length}</span></h2>
-        {area !== null ? <button type="button" onClick={() => chooseArea(null)}>{de ? "Alle zeigen" : "Show all"}</button>
-          : <button type="button" className={styles.close} aria-label={de ? "Schließen" : "Close"} onClick={() => setChosen({ area: null, post: null })}><PixelIcon name="close" size={14} /></button>}
+        {shown.length > 1 && <div className={styles.arrows}>
+          <button type="button" aria-label={de ? "Vorheriger Beitrag" : "Previous post"} disabled={index === 0} onClick={() => step(-1)}>‹</button>
+          <button type="button" aria-label={de ? "Nächster Beitrag" : "Next post"} disabled={index === shown.length - 1} onClick={() => step(1)}>›</button>
+        </div>}
+        <button type="button" aria-label={de ? "Schließen" : "Close"}
+          onClick={() => { if (area) chooseArea(null); else setChosen({ area: null, post: null }); }}><PixelIcon name="close" size={14} /></button>
       </header>
       <div ref={cards} className={styles.cards} onScroll={swiped} onPointerDown={() => { swiping.current = true; }} onWheel={() => { swiping.current = true; }} tabIndex={-1}>
         {shown.map(post => <div key={post.id} data-post={post.id} data-on={post.id === lit || undefined}

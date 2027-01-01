@@ -1,5 +1,4 @@
-.frame { --accent: #b0cedf; margin-top: 14px; }
-.frame[data-kind="people"] { --accent: #e8c0a2; }
+.frame { margin-top: 14px; }
 .stage { position: relative; width: min(100%, 560px, calc(100svh - 220px)); min-width: min(100%, 340px); aspect-ratio: 1; margin-inline: auto; cursor: grab; touch-action: pan-y; user-select: none; }
 .stage:active { cursor: grabbing; }
 .stage:focus-visible { outline: 2px dotted var(--color-petrol); outline-offset: 4px; }
@@ -12,17 +11,16 @@
 .pin { position: absolute; bottom: -4px; left: -22px; display: grid; place-items: end center; width: 44px; height: 44px; cursor: pointer; }
 .pin img { grid-area: 1 / 1; width: auto; height: 32px; image-rendering: pixelated; }
 .pin img:not(:nth-last-of-type(1)) { transform: translate(-6px, -4px); }
-.pin b, .places b, .choices b { min-width: 20px; background: var(--accent); padding: 2px 5px; color: var(--color-petrol); font: 1rem/1 var(--font-retro); text-align: center; }
-.pin b { position: absolute; top: 2px; left: 28px; border: 1px solid var(--color-petrol); }
+.pin b, .places b, .choices b { color: #7a6240; font: 1.125rem/1 var(--font-retro); }
+.pin b { position: absolute; top: 12px; left: 37px; color: var(--color-petrol); font-size: 1.25rem; text-shadow: 1px 1px #fbf3e1, -1px -1px #fbf3e1, 1px -1px #fbf3e1, -1px 1px #fbf3e1, 2px 0 #fbf3e1, -2px 0 #fbf3e1, 0 2px #fbf3e1, 0 -2px #fbf3e1; }
 .pin:hover img { filter: brightness(1.08); }
 .pin:focus-visible { outline: 2px solid var(--color-petrol); }
 
 .choices { position: absolute; top: 8px; left: -12px; min-width: 168px; max-height: 240px; overflow-y: auto; border: 1px solid var(--color-petrol); background: #faf6ef; box-shadow: 2px 2px #014e4c26; }
 .choices[data-side="left"] { right: -12px; left: auto; }
-.choices button, .places a { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 42px; color: var(--color-petrol); font: 1.125rem/1.1 var(--font-retro); text-align: left; }
+.choices button { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 42px; color: var(--color-petrol); font: 1.125rem/1.1 var(--font-retro); text-align: left; }
 .choices button { width: 100%; padding: 4px 8px 4px 12px; cursor: pointer; }
 .choices button:is(:hover, :focus-visible) { background: var(--color-petrol-tint); }
-.places { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 18px; }
-.places a { gap: 8px; min-height: 40px; padding: 4px 6px 4px 10px; border: 1px solid var(--color-petrol); background: #faf6ef; }
-.places a:hover { background: #fff; }
+.places { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 14px; margin-top: 14px; color: var(--color-petrol); font: 1.125rem/40px var(--font-retro); }
+.places a { text-decoration: underline; text-underline-offset: .22em; }
 @media (prefers-reduced-motion: reduce) { .stage > canvas { transition: none; } }

@@ -45,7 +45,7 @@ export const mapStyle: StyleSpecification = {
     words("street-names", "transportation_name", 14, 11, { layout: { "symbol-placement": "line" } }),
     words("districts", "place", 12, 12, { filter: ["in", ["get", "class"], ["literal", ["suburb", "quarter", "neighbourhood"]]] }),
     words("towns", "place", 8, 13, { filter: ["in", ["get", "class"], ["literal", ["town", "village"]]] }),
-    words("cities", "place", 4, 15, { filter: ["==", ["get", "class"], "city"] }),
+    words("cities", "place", 4, 15, { maxzoom: 9.75, filter: ["==", ["get", "class"], "city"] }),
   ],
 };
 

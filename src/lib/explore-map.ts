@@ -37,7 +37,7 @@ function pixels({ lat, lng }: { lat: number; lng: number }, zoom: number) {
 }
 
 /** Zoomed out: one label per neighbourhood, moved apart where they would cover each other. */
-export function mapLabels(placed: readonly Placed[], zoom: number): MapLabel[] {
+export function mapLabels(placed: readonly Placed[], zoom: number, size: { height: number; room: number }): MapLabel[] {
   const groups = new Map<string, Placed[]>();
   for (const post of placed) groups.set(post.spot.name, [...groups.get(post.spot.name) ?? [], post]);
   const labels = [...groups].map(([name, posts]) => {
@@ -47,14 +47,13 @@ export function mapLabels(placed: readonly Placed[], zoom: number): MapLabel[] {
     const lat = around.reduce((sum, { spot }) => sum + spot.lat, 0) / around.length;
     const lng = around.reduce((sum, { spot }) => sum + spot.lng, 0) / around.length;
     const { x, y } = pixels({ lat, lng }, zoom);
-    return { name, lat, lng, x, y, from: y, width: name.length * 8 + 52, ids: [...new Set(posts.map(post => post.id))] };
+    return { name, lat, lng, x, y, from: y, width: name.length * 8 + size.room, ids: [...new Set(posts.map(post => post.id))] };
   }).sort((a, b) => a.y - b.y);
-  const height = 38;
   for (let round = 0; round < 40; round++) {
     let moved = false;
     for (let i = 0; i < labels.length; i++) for (let j = i + 1; j < labels.length; j++) {
       const a = labels[i], b = labels[j];
-      const overlap = height - (b.y - a.y) * (b.from >= a.from ? 1 : -1);
+      const overlap = size.height - (b.y - a.y) * (b.from >= a.from ? 1 : -1);
       if (Math.abs(a.x - b.x) >= (a.width + b.width) / 2 || overlap < .5) continue;
       // Whatever lies further north stays on top.
       const down = b.from >= a.from ? 1 : -1;
