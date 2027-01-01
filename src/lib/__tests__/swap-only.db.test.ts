@@ -70,7 +70,7 @@ describe.skipIf(!hasTestDatabase)("homes offered only as a swap", () => {
     expect((await runOpenEndedSearch({ ...request, swapListingId: 1 })).find(home => home.id === agreed)).toMatchObject({ budgetFit: "fits" });
   });
 
-  it("finds homes with a cat", async () => {
+  it("finds homes with a pet", async () => {
     const preferences = { furnished: false, utilities: false, amenities: [] };
     expect(await found({ swapOnly: true, preferences: { ...preferences, care: ["pet"] } })).toEqual([agreed]);
     expect(await found({ swapOnly: true, preferences: { ...preferences, care: ["pet", "plants"] } })).toEqual([]);
@@ -80,7 +80,7 @@ describe.skipIf(!hasTestDatabase)("homes offered only as a swap", () => {
     const text = await listingPostText(agreed, getDb());
     expect(text).toContain("🔁 Only as a swap: Lisbon");
     expect(text).toContain("Dates to be agreed");
-    expect(text).toContain("Comes with a cat");
+    expect(text).toContain("Comes with a pet");
     expect(text).not.toMatch(/€|Free:/);
     await expireListingPeriods(today + 100);
     expect(await getListing(agreed)).toMatchObject({ status: "published" });
