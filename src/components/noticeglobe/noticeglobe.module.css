@@ -878,7 +878,8 @@ button.globeMarker:is(:hover, :active, :focus) {
 
 .postcardCard [data-postcard-copy] > :first-child { padding-top: 0; }
 
-.postcardCard :global(.public-card-title) {
+.postcardCard [data-discovery-card="search"] [data-saved-sign] { margin-inline-end: 0; }
+.postcardCard :is(:global(.public-card-title), :global(.public-card-title-size)) {
   color: var(--color-petrol-deep);
   font-size: clamp(1.05rem, 3.8vw, 1.25rem);
   line-height: 1.15;

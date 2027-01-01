@@ -156,7 +156,7 @@ export default async function RequestPage({ params, searchParams }: {
     if (request.needsAnmeldung) facts.push({ icon: "document", text: copy.needsRegistration });
     if (request.flintaOnly) facts.push({ icon: "text-only", text: "FLINTA*" });
   }
-  const saved = isOwner ? undefined : (await savedKeys(viewer.id).catch(() => null))?.saved;
+  const saved = isOwner ? undefined : await savedKeys(viewer.id).catch(() => undefined);
   const save = saved && <SavedPosts saved={saved}><SaveButton post={savedPostKey("search", id)} /></SavedPosts>;
 
   return (

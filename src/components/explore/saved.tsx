@@ -71,7 +71,7 @@ function NothingSaved() {
   return <section className="mt-5 max-w-md">
     <EmptyBoardScene />
     <h2 className="explore-lit v6-h2 mt-4 text-petrol">Nothing saved yet.</h2>
-    <p className="mt-2">Found a home you like, or someone who’d fit yours? Tap the floppy disk on the post and it waits for you here. Only you can see your list.</p>
+    <p className="mt-2">Found a home you like, or someone who’d fit yours? Open the post, tap the floppy disk and it waits for you here. Only you can see your list.</p>
     <Link href="/explore" className="btn btn-primary mt-4">Explore homes</Link>
   </section>;
 }

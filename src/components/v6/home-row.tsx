@@ -1,4 +1,4 @@
-import { BesideTitle, SaveButton } from "@/components/saved-posts";
+import { BesideTitle, SavedSign } from "@/components/saved-posts";
 import { savedPostKey } from "@/lib/saved-post-key";
 import { ListingInfoIcon } from "@/components/listing-info-icon";
 import { CardDates } from "./card-dates";
@@ -88,7 +88,7 @@ export function HomeRow({ home, locale = "en", footer, href, match, homepageHost
       <div className={discovery ? "min-w-0 self-center" : "contents"} data-postcard-copy={discovery || undefined} data-offer-composition={discovery ? stickerPlacement : undefined}>
         <div className="min-w-0 pt-2" data-offer-details>
           {previewOnly ? <p className="public-card-title line-clamp-2 text-petrol-deep">{home.title}</p> :
-            <BesideTitle className="public-card-title-size justify-between pr-[17px] sm:pr-[19px]" button={<SaveButton post={savedPostKey("offer", home.id)} />}>
+            <BesideTitle className="public-card-title-size justify-between" button={<SavedSign post={savedPostKey("offer", home.id)} />}>
               <PageLink prefetch={false} href={destination} data-listing-trigger data-listing-label className="public-card-title line-clamp-2 min-w-0 text-petrol-deep no-underline underline-offset-2">
                 {home.title}
               </PageLink>
