@@ -3,9 +3,8 @@ import { HomeRow } from "@/components/v6/home-row";
 import { canSeeNames } from "@/lib/access";
 import { advertisedPrice } from "@/lib/accommodation-cost";
 import type { ExploreHome } from "@/lib/explore";
-import { homeSpot, searchSpots, type GlobePlace, type MapSpot } from "@/lib/explore-map";
+import { homeSpot, searchSpots, type GlobePlace } from "@/lib/explore-map";
 import { countryName } from "@/lib/explore-locations";
-import { noticeboardNeighbourhood } from "@/lib/noticeboard-search";
 import type { GlobeDestination } from "@/lib/noticeglobe-destinations";
 import { noticeGlobeCityKey } from "@/lib/noticeglobe-featured";
 import { photoUrl } from "@/lib/photos";
@@ -33,20 +32,17 @@ export function homePosts(cards: Cards, homes: readonly ExploreHome[], outside: 
   });
 }
 
-export function searchPosts(cards: Cards, searches: Searches, viewer: Parameters<typeof canSeeNames>[0], districts: ReadonlySet<string>, outside: (place: { city: string; country: string }) => boolean, locale: Locale): MapPost[] {
+export function searchPosts(cards: Cards, searches: Searches, viewer: Parameters<typeof canSeeNames>[0], city: string, outside: (place: { city: string; country: string }) => boolean, locale: Locale): MapPost[] {
   const byId = new Map(searches.map(search => [search.request.id, search]));
   const named = canSeeNames(viewer);
+  const spots = searchSpots(cards.flatMap(({ key }) => {
+    const request = byId.get(key)?.request;
+    return request ? [{ id: key, town: outside(request) ? request.city : city, lat: request.cityLat, lng: request.cityLng, outside: outside(request) }] : [];
+  }));
   return cards.flatMap(({ key, card }) => {
-    const search = byId.get(key);
-    if (!search) return [];
-    const { request, member } = search;
-    const picked = (spot: MapSpot) => !districts.size || districts.has(noticeboardNeighbourhood(spot.name));
-    const name = (named && member.name?.trim()) || (locale === "de" ? "Ein Mitglied" : "A member");
-    return [{
-      id: key, title: name, spots: searchSpots({ ...request, areas: request.areas }).filter(spot => spot.kind === "town" || picked(spot))
-        .map(spot => outside(request) ? { ...spot, name: request.city, outside: true } : spot), card,
-      person: { name, image: named ? member.image : null, sticker: named ? member.profileSticker : null },
-    }];
+    const spot = spots.get(key);
+    if (!spot) return [];
+    return [{ id: key, title: (named && byId.get(key)?.member.name?.trim()) || (locale === "de" ? "Ein Mitglied" : "A member"), spots: [spot], card }];
   });
 }
 

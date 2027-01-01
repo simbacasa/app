@@ -6,30 +6,25 @@ import { useRouter } from "next/navigation";
 import type { ExpressionSpecification, GeoJSONSource, Map as MapLibreMap } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { PixelIcon } from "@/components/brand/v2/analog";
-import { ProfileSticker } from "@/components/profile-sticker";
 import { resultCount } from "../result-count";
 import { useExploreNavigate } from "../updates";
 import { WindowTitleBar } from "@/components/v6/window-title-bar";
 import { sphericalDistanceM } from "@/lib/search-distance";
 import { Notification } from "@/components/v6/notification";
 import { keepFree, mapLabels, mapPins, type MapSpot } from "@/lib/explore-map";
-import type { StickerPreferences } from "@/lib/profile-sticker";
 import { circle, districts, mapStyle } from "./map-style";
 import { arrivedFrom, cityLimit, endCrossing, leaveForGlobe, loadMap, showWhole, zoomOutToGlobe } from "./crossing";
 import crossing from "./crossing.module.css";
-import { CardDisk } from "@/components/saved-posts";
-import { savedPostKey } from "@/lib/saved-post-key";
 import styles from "./explore-map.module.css";
 
 export type MapPost = {
   id: number;
   spots: MapSpot[];
-  /** What screen readers hear for the pin. */
+  /** What screen readers hear for the pin: the home's title or the person's name. */
   title: string;
   /** Homes: the price below the photo. */
   price?: string;
   photo?: string | null;
-  person?: { name: string; image?: string | null; sticker?: StickerPreferences | null };
   card: ReactNode;
 };
 type Place = { name: string; country: string; lat: number; lng: number };
@@ -40,9 +35,9 @@ type Chosen = { area: string | null; post: number | null; from?: number | null }
 const closeUp = 11.9;
 /** Below this the city itself is a single label. */
 const farOut = 9.75;
-const sizes = { homes: { width: 94, height: 84 }, people: { width: 60, height: 64 } };
+const size = { width: 94, height: 84 };
 /** Seen from further away they are smaller, with the neighbourhood's name below. */
-const small = { homes: { width: 82, height: 94 }, people: { width: 54, height: 76 } };
+const small = { width: 82, height: 94 };
 /** Where someone left the map, so that coming back from a post shows the same piece of it. */
 const left = new Map<string, Chosen & { center: [number, number]; zoom: number }>();
 
@@ -53,7 +48,7 @@ function around(points: { lat: number; lng: number }[]): [[number, number], [num
   const lats = points.map(point => point.lat), lngs = points.map(point => point.lng);
   return [[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]];
 }
-/** The photo or sticker on a pin. */
+/** The photo on a pin. */
 const pictureOf = (pin?: Element | null) => (pin?.querySelector("img:not([class])") ?? pin?.firstElementChild)?.getBoundingClientRect() ?? null;
 
 export function ExploreMap({ kind, posts, place, scope, count, wide, globe, de }: {
@@ -93,11 +88,12 @@ export function ExploreMap({ kind, posts, place, scope, count, wide, globe, de }
   const placed = useMemo(() => posts.flatMap(post => post.spots.map(spot => ({ id: post.id, spot }))), [posts]);
   const byId = useMemo(() => new Map(posts.map(post => [post.id, post])), [posts]);
   const areas = new Set(placed.map(({ spot }) => spot.name)).size;
-  const near = zoom >= closeUp || areas < 2;
+  /** Home seekers share one pin per town at every zoom. */
+  const near = kind === "homes" && (zoom >= closeUp || areas < 2);
   const far = placed.some(({ spot }) => spot.outside) ? zoom < farOut : zoom < Math.min(10, opening - .3);
   const labels = useMemo(() => near || !map ? [] : mapLabels(far ? placed.map(({ id, spot }) => ({ id, spot: spot.outside ? spot : { ...place, kind: "town" as const } }))
-    : placed, zoom, { height: 56, room: 24 }, small[kind]), [near, map, far, placed, place, zoom, kind]);
-  const pins = useMemo(() => near ? mapPins(placed, zoom, sizes[kind]) : [], [near, placed, zoom, kind]);
+    : placed, zoom, { height: 56, room: 24 }, kind === "homes" ? small : undefined), [near, map, far, placed, place, zoom, kind]);
+  const pins = useMemo(() => near ? mapPins(placed, zoom, size) : [], [near, placed, zoom]);
 
   const inArea = (post: MapPost, area: string | null) => area === null || post.spots.some(spot => spot.name === area);
   // Filters can take the chosen neighbourhood or post away.
@@ -120,14 +116,15 @@ export function ExploreMap({ kind, posts, place, scope, count, wide, globe, de }
     const open = { ...pin, lat: own.spot.lat, lng: own.spot.lng, dx: 0, dy: -18 };
     return others.some(({ spot }) => spot.lat !== own.spot.lat || spot.lng !== own.spot.lng)
       ? [{ ...pin, posts: others }, { ...open, key: `${pin.key}-open`, posts: [own] }] : [open];
-  }), lit, zoom, sizes[kind]), [pins, lit, zoom, kind]);
+  }), lit, zoom, size), [pins, lit, zoom]);
 
   /** What stands furthest west and east reaches over its point by half a row of photos. */
   const sides = useMemo(() => {
     const row = (way: 1 | -1) => {
       const outer = placed.reduce<(typeof placed)[number] | null>((most, one) => !most || (one.spot.lng - most.spot.lng) * way > 0 ? one : most, null);
+      if (kind === "people") return 0;
       const beside = outer && areas > 1 ? placed.filter(({ spot }) => spot.name === outer.spot.name).length : 1;
-      return beside > 3 ? 0 : beside * (small[kind].width + 4) / 2 + 6;
+      return beside > 3 ? 0 : beside * (small.width + 4) / 2 + 6;
     };
     return { left: Math.max(76, row(-1)), right: Math.max(80, row(1)) };
   }, [placed, areas, kind]);
@@ -179,10 +176,11 @@ export function ExploreMap({ kind, posts, place, scope, count, wide, globe, de }
     const first = !framed.current;
     framed.current = placeKey;
     const points = placed.length ? placed.map(({ spot }) => spot) : [place];
-    const closest = placed.length > 1 ? 12.5 : 11.5;
+    const closest = kind === "people" ? 11 : placed.length > 1 ? 12.5 : 11.5;
     const whole = map.cameraForBounds(around(points), { padding: padding(false), maxZoom: closest });
     // Surroundings or a region can need more room than a city.
     map.setMinZoom(Math.min(cityLimit, whole?.zoom ?? cityLimit));
+    map.setMaxZoom(kind === "people" ? 12 : 15.5);
     setOpening(whole?.zoom ?? farOut);
     const before = first && !fromGlobe ? left.get(location.search) : undefined;
     if (before) {
@@ -195,7 +193,7 @@ export function ExploreMap({ kind, posts, place, scope, count, wide, globe, de }
     // The first time it only comes a little closer, so that no map has to load on the way.
     if (first && whole?.zoom !== undefined) map.jumpTo({ center: whole.center, zoom: whole.zoom - (calm() ? 0 : .4) });
     fit(map, points, closest, false, first ? 800 : 900);
-  }, [map, placeKey, placed, place, fit, padding, fromGlobe]);
+  }, [map, placeKey, placed, place, fit, padding, fromGlobe, kind]);
   useEffect(() => {
     if (!map) return;
     const keep = () => { const { lng, lat } = map.getCenter(); left.set(location.search, { ...chosen, center: [lng, lat], zoom: map.getZoom() }); };
@@ -342,9 +340,8 @@ export function ExploreMap({ kind, posts, place, scope, count, wide, globe, de }
     return () => { map.off("click", clear); map.off("dragstart", makeRoom); map.off("zoomstart", makeRoom); };
   }, [map]);
 
-  /** The title bar already says where it is. A search for all of the city has nothing to add either. */
-  const placeNamed = ({ spots: [spot, ...more] }: MapPost) =>
-    spot && !more.length && !spot.outside && (kind === "people" || (spot.kind !== "town" && spot.name !== place.name));
+  /** The title bar already says where this home is. */
+  const placeNamed = ({ spots: [spot] }: MapPost) => kind === "homes" && spot && !spot.outside && spot.kind !== "town" && spot.name !== place.name;
   function showCard(id: number, smooth = true) {
     const list = cards.current;
     const card = list?.querySelector(`[data-post="${id}"]`);
@@ -369,8 +366,7 @@ export function ExploreMap({ kind, posts, place, scope, count, wide, globe, de }
       const { clientWidth, clientHeight } = map.getContainer();
       // While the map still moves to the last one, nothing stays where it is now.
       const visible = !map.isMoving() && point.x > room.left && point.x < clientWidth - room.right && point.y > room.top && point.y < clientHeight - room.bottom;
-      if (spots.length > 1) fit(map, spots, 12.5, true);
-      else if (!visible || !near) fit(map, spots, Math.max(map.getZoom(), 12.6), true, 600);
+      if (!visible || (kind === "homes" && !near)) fit(map, spots, kind === "people" ? map.getZoom() : Math.max(map.getZoom(), 12.6), true, 600);
     }
     if (scroll && active) requestAnimationFrame(() => showCard(id));
   }
@@ -393,13 +389,15 @@ export function ExploreMap({ kind, posts, place, scope, count, wide, globe, de }
     const box = pictureOf(pin);
     tapped.current = box && { box, photo: pin.querySelector<HTMLImageElement>("img:not([class])")?.src };
   }
+  /** The open post's own pin: back down to its card, or close it. */
+  function tapOpen() { if (!showWhole(frame.current)) closeCard(); }
+  function openTown(ids: number[]) {
+    if (lit !== undefined && ids.includes(lit)) tapOpen();
+    else choosePost(ids[0]);
+  }
   /** Several posts on a pile: closer, or one after the other when they can't come apart. */
   function openPile(ids: number[], spots: MapSpot[], pin: Element) {
-    if (ids.length === 1 && ids[0] === lit) {
-      if (showWhole(frame.current)) return;
-      closeCard();
-      return;
-    }
+    if (ids.length === 1 && ids[0] === lit) { tapOpen(); return; }
     remember(pin);
     if (ids.length === 1) { choosePost(ids[0]); return; }
     const together = spots.every(spot => spot.lat === spots[0].lat && spot.lng === spots[0].lng);
@@ -427,29 +425,29 @@ export function ExploreMap({ kind, posts, place, scope, count, wide, globe, de }
 
   const noun = (count: number) => kind === "homes" ? (de ? (count === 1 ? "Angebot" : "Angebote") : (count === 1 ? "home" : "homes"))
     : (de ? (count === 1 ? "Gesuch" : "Gesuche") : (count === 1 ? "seeker" : "seekers"));
-  const heading = area === null ? (wide ? (de ? `${place.name} und Umgebung` : `${place.name} & surroundings`) : place.name) : area;
+  const heading = kind === "people" ? (active ?? shown[0])?.title : area === null ? (wide ? (de ? `${place.name} und Umgebung` : `${place.name} & surroundings`) : place.name) : area;
 
   /** The part of town the cards are from, after the city in the title bar. */
-  const counted = area ?? (active?.spots.length === 1 ? active.spots[0].name : null);
-  /** Who names no neighbourhood would live anywhere in the city. */
-  const part = counted !== place.name ? counted : kind === "people" && areas > 1 ? (de ? "Überall" : "Anywhere") : null;
-  const open = area !== null || active !== null;
+  const from = area ?? active?.spots[0]?.name ?? null;
+  const counted = kind === "people" && from === place.name ? null : from;
+  const part = counted !== place.name ? counted : null;
+  const open = kind === "people" ? part !== null : area !== null || active !== null;
   const inThisPart = posts.filter(post => inArea(post, counted)).length;
   const closeCard = () => setChosen({ ...chosen, area, post: null });
   const wholeCity = () => { if (area) chooseArea(null); else setChosen({ area: null, post: null }); };
 
   const pinSource = `/brand-lab/noticeglobe/pin-${kind === "homes" ? "home.png" : "search.png?v=approved-mane"}`;
-  /** A home's photo with its price, or a home seeker's sticker. */
-  const picturePin = (post: MapPost, piled = 1) => kind === "homes" ? <span className={styles.polaroid}>
+  /** A home's photo with its price. */
+  const picturePin = (post: MapPost, piled = 1) => <span className={styles.polaroid}>
     {post.photo ? <img src={post.photo} alt="" draggable={false} /> : <img className={styles.noPhoto} src="/brand-lab/noticeglobe/pin-home.png" alt="" draggable={false} />}
     {piled > 1 ? <span>{piled} {noun(piled)}</span> : <span className="monetary-amount">{post.price}</span>}
-  </span> : post.person && <ProfileSticker size="compact" showName={false} {...post.person} preferences={post.person.sticker} className={styles.sticker} />;
+  </span>;
   const overlay = map && <div ref={layer} className={styles.pins}>
     {labels.map(({ name, lat, lng, dy, ids, photos }) => {
       const at = { className: styles.label, "data-lat": lat, "data-lng": lng, "data-dx": 0, "data-dy": dy,
         "data-on": area === name || (lit !== undefined && ids.includes(lit)) || undefined };
       const city = far && name === place.name;
-      const closer = { type: "button" as const, "aria-label": `${name}, ${ids.length} ${noun(ids.length)}`, onClick: () => { if (city) openCity(); else chooseArea(name); } };
+      const closer = { type: "button" as const, "aria-label": `${name}, ${ids.length} ${noun(ids.length)}`, onClick: () => { if (kind === "people") openTown(ids); else if (city) openCity(); else chooseArea(name); } };
       if (!photos) return <button key={name} {...at} {...closer}>
         <img src={pinSource} alt="" draggable={false} /><span className={styles.name}>{name}{ids.length > 1 && <> <b>{ids.length}</b></>}</span>
       </button>;
@@ -469,14 +467,13 @@ export function ExploreMap({ kind, posts, place, scope, count, wide, globe, de }
       const open = lit !== undefined && ids.includes(lit);
       const top = byId.get(open ? lit : ids[0]);
       if (!top) return null;
-      return <button key={key} type="button" className={open ? styles.spot : kind === "homes" ? styles.home : styles.person} data-posts={ids.join(" ")}
+      return <button key={key} type="button" className={open ? styles.spot : styles.home} data-posts={ids.join(" ")}
         data-lat={lat} data-lng={lng} data-dx={dx} data-dy={dy} data-pile={ids.length > 1 || undefined}
         data-on={open || undefined} data-quiet={area !== null && !pile.some(({ spot }) => spot.name === area) || undefined}
         aria-pressed={open} aria-label={ids.length > 1 ? `${ids.length} ${noun(ids.length)}` : [top.title, top.price].filter(Boolean).join(", ")}
         onClick={event => openPile(ids, pile.map(({ spot }) => spot), event.currentTarget)}>
         {/* The card shows the picture now, so our pin marks the place. */}
         {open ? <img src={pinSource} alt="" draggable={false} /> : picturePin(top, ids.length)}
-        {kind === "people" && !open && ids.length > 1 && <b>{ids.length}</b>}
       </button>;
     })}
   </div>;
@@ -505,18 +502,16 @@ export function ExploreMap({ kind, posts, place, scope, count, wide, globe, de }
           <button type="button" aria-label={de ? "Vorheriger Beitrag" : "Previous post"} disabled={index === 0} onClick={() => step(-1)}>‹</button>
           <button type="button" aria-label={de ? "Nächster Beitrag" : "Next post"} disabled={index === shown.length - 1} onClick={() => step(1)}>›</button>
         </div>}
-        {/* A search has no photo whose edge could hold the disk. */}
-        {kind === "people" && active && <span className={styles.disk}><CardDisk key={active.id} post={savedPostKey("search", active.id)} /></span>}
         <button type="button" aria-label={de ? "Schließen" : "Close"}
           onClick={closeCard}><PixelIcon name="close" size={14} /></button>
       </header>
-      <div ref={cards} className={styles.cards} onScroll={swiped} onPointerDown={() => { swiping.current = true; }} onWheel={() => { swiping.current = true; }} tabIndex={-1}>
+      <div ref={cards} className={styles.cards} data-kind={kind} onScroll={swiped} onPointerDown={() => { swiping.current = true; }} onWheel={() => { swiping.current = true; }} tabIndex={-1}>
         {shown.map(post => <div key={post.id} data-post={post.id} data-placed={placeNamed(post) || undefined}>{post.card}</div>)}
       </div>
     </section>
   </div>
   <div className={styles.note}>
-    <p>{de ? "Gebiete sind ungefähr." : "Areas are approximate."}</p>
+    {kind === "homes" && <p>{de ? "Gebiete sind ungefähr." : "Areas are approximate."}</p>}
     {/* The map data's licences ask for this credit. Beside the map is fine, so nothing covers the map itself. */}
     <p className={styles.credit}>
       © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>,{" "}

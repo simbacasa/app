@@ -368,7 +368,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
       change => href({ continent: null, country: null, city: null, ...change }), locale)} />;
   } else if (onMap.length) {
     const posts = tab === "homes" ? homePosts(onMap, homes, isNearby, locale, galleries)
-      : searchPosts(onMap, searches, viewer, selectedAreas, isNearby, locale);
+      : searchPosts(onMap, searches, viewer, selectedCity, isNearby, locale);
     const spot = posts.find(post => post.spots.length)?.spots[0];
     const [lat, lng] = [Number(scalar("boardLat")), Number(scalar("boardLng"))];
     const centre = matchingDestination ?? (lat || lng ? { lat, lng } : spot);

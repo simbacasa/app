@@ -18,11 +18,12 @@ describe("where posts go on Explore's map", () => {
     expect(homeSpot({ ...home, neighbourhood: null, city: "Potsdam", lat: 52.4, lng: 13.06 })).toMatchObject({ name: "Potsdam", kind: "town" });
   });
 
-  it("puts a search in every neighbourhood it names", () => {
-    const search = { city: "Berlin", country: "DE", cityLat: 52.52, cityLng: 13.405, areas: ["Mitte", "Neukölln"] };
-    expect(searchSpots(search).map(spot => spot.name)).toEqual(["Mitte", "Neukölln"]);
-    expect(searchSpots({ ...search, areas: [] })).toMatchObject([{ name: "Berlin", lat: 52.52, kind: "town" }]);
-    expect(searchSpots({ ...search, areas: [], city: "Hamburg" })).toMatchObject([{ name: "Hamburg", kind: "town" }]);
+  it("gives everyone searching in a town the same pin", () => {
+    const search = { town: "Berlin", lat: 52.52, lng: 13.4, outside: false };
+    const spots = searchSpots([{ ...search, id: 1 }, { ...search, id: 2, lat: 52.5 }, { id: 3, town: "Potsdam", lat: 52.4, lng: 13.06, outside: true }]);
+    expect(spots.get(2)).toEqual({ name: "Berlin", lat: 52.52, lng: 13.4, kind: "town" });
+    expect(spots.get(2)).toBe(spots.get(1));
+    expect(spots.get(3)).toMatchObject({ name: "Potsdam", outside: true });
   });
 });
 

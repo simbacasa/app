@@ -56,14 +56,13 @@ button.label::before, .label > button::before { content: ""; position: absolute;
 .name { text-shadow: var(--halo); }
 .label[data-on] .name { padding: 2px 6px; background: var(--color-petrol); color: #faf6ef; text-shadow: none; }
 
-/* Wherever there is room the photos or stickers show right away, with the neighbourhood's name below. */
+/* Wherever there is room the photos show right away, with the neighbourhood's name below. */
 .label[data-photos] { gap: 4px; }
 .label button { position: relative; padding: 0; font: inherit; cursor: pointer; }
 .row { display: flex; align-items: end; gap: 4px; }
 .row > img { display: block; width: auto; height: 32px; image-rendering: pixelated; }
 .label .polaroid { width: 76px; font-family: var(--font-sans); }
 .label .polaroid img { height: 46px; }
-.label .sticker { width: 48px; }
 
 /* Zoomed in: a small polaroid for each home. */
 .home { padding: 0; }
@@ -81,10 +80,6 @@ button.label::before, .label > button::before { content: ""; position: absolute;
 .polaroid .noPhoto { padding: 8px 10px; background: #e6efee; object-fit: contain; image-rendering: pixelated; }
 .polaroid > span { display: block; overflow: hidden; padding: 3px 0 4px; color: var(--color-petrol); font-size: 12px; font-weight: 700; line-height: 1; text-align: center; white-space: nowrap; }
 .home[data-pile]::before { content: ""; position: absolute; inset: 0; border: 1px solid #014e4c; background: #fffdf8; rotate: 7deg; }
-.person > b { position: absolute; z-index: 2; top: -10px; right: -10px; min-width: 24px; padding: 4px 5px; border: 1px solid var(--color-petrol); background: #faf6ef; color: var(--color-petrol); font: 1.0625rem/1 var(--font-retro); text-align: center; }
-/* Home seekers keep their sticker. */
-.person { width: 54px; padding: 0; transition: none; }
-.sticker { display: block; width: 54px; max-width: none; }
 
 /* The post whose card is open. */
 .spot { padding: 0; animation: drop .3s cubic-bezier(.3, 1.5, .6, 1); }
@@ -154,6 +149,10 @@ button.label::before, .label > button::before { content: ""; position: absolute;
   .cards article[data-discovery-card] { border: 0; background: none; box-shadow: none; padding: 0 !important; }
   .cards article::before { display: none; }
   .cards article[data-discovery-card="search"] { grid-template-columns: 112px minmax(0, 1fr); }
+  /* On the top edge of the sticker, as it sits on a home's photo. */
+  .cards article[data-discovery-card="search"] > [data-card-disk] { right: calc(100% - 100px); }
+  .cards article[data-discovery-card="search"] [data-place] { align-items: start; }
+  .cards article[data-discovery-card="search"] [data-place] > span:last-child { white-space: normal; }
   /* The photo comes first: a title and two small lines below it. */
   .cards { --photo: clamp(88px, 17svh, 150px); --rim: 4px; }
   .heading { min-height: 38px; }
@@ -201,14 +200,8 @@ button.label::before, .label > button::before { content: ""; position: absolute;
   .heading { min-height: 42px; padding-inline: 4px 0; border: 0; }
 }
 .arrows { display: flex; gap: 6px; }
-.disk { display: none; }
-@media (max-width: 1023px) {
-  /* Level with the X, far enough from it. */
-  .disk { display: flex; flex: none; margin-left: 2px; }
-  .disk > [data-card-disk] { position: relative; inset: auto; min-height: 22px; height: 22px; padding-block: 0; }
-  .disk > button { padding: 0; }
-  .cards article[data-discovery-card="search"] > [data-card-disk] { display: none; }
-}
+/* The title bar names the town, so a search only names the neighbourhoods someone picked. */
+.cards[data-kind="people"] :is([data-place="city"], [data-city]) { display: none; }
 .heading .arrows button { justify-content: center; width: 34px; min-height: 34px; padding: 0; border: 1px solid var(--color-petrol); background: #fbf4e4; font-size: 1.5rem; text-decoration: none; position: relative; }
 .heading .arrows button::after { content: ""; position: absolute; inset: -5px -3px; }
 .heading .arrows button:disabled { opacity: .35; }
