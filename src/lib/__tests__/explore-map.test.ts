@@ -33,6 +33,14 @@ describe("labels and pins", () => {
     expect(Math.abs(labels[0].dy - labels[1].dy)).toBeGreaterThan(30);
   });
 
+  it("shows the photo of a neighbourhood's only post while there are few and they have room", () => {
+    const sizes = [{ height: 38, room: 24 }, { width: 76, height: 90, most: 2 }] as const;
+    const apart = [at(1, 52.5, 13.3), at(2, 52.5, 13.5, "Mitte"), at(3, 52.54, 13.4, "Wedding"), at(4, 52.54, 13.4, "Wedding")];
+    expect(mapLabels(apart, 11, ...sizes).map(({ name, picture }) => [name, picture])).toEqual([["Wedding", false], ["Kreuzberg", true], ["Mitte", true]]);
+    expect(mapLabels([...apart, at(5, 52.6, 13.4, "Pankow")], 11, ...sizes).some(label => label.picture)).toBe(false);
+    expect(mapLabels([at(1, 52.5, 13.4), at(2, 52.5001, 13.4, "Mitte"), at(3, 52.4999, 13.4, "Neukölln")], 11, sizes[0], { ...sizes[1], most: 9 }).some(label => label.picture)).toBe(false);
+  });
+
   it("sets posts at one point side by side and piles up what still overlaps", () => {
     expect(mapPins([at(1, 52.5, 13.4), at(2, 52.5, 13.4)], 13, size).map(pin => pin.dx)).toEqual([-30, 30]);
     const near = [at(1, 52.5, 13.4), at(2, 52.501, 13.4)];

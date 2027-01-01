@@ -27,7 +27,8 @@ export function searchSpots(search: Search): MapSpot[] {
 
 export type Placed = { id: number; spot: MapSpot };
 export type MapPin = { key: string; lat: number; lng: number; dx: number; dy: number; posts: Placed[] };
-export type MapLabel = { name: string; lat: number; lng: number; dy: number; ids: number[] };
+/** `picture`: the only post of its neighbourhood, shown with its photo instead of our pin. */
+export type MapLabel = { name: string; lat: number; lng: number; dy: number; ids: number[]; picture: boolean };
 
 /** Screen pixels at a zoom, from the corner of MapLibre's 512 pixel world. */
 function pixels({ lat, lng }: { lat: number; lng: number }, zoom: number) {
@@ -36,8 +37,26 @@ function pixels({ lat, lng }: { lat: number; lng: number }, zoom: number) {
   return { x: (lng + 180) / 360 * world, y: (.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)) * world };
 }
 
-/** Zoomed out: one label per neighbourhood, moved apart where they would cover each other. */
-export function mapLabels(placed: readonly Placed[], zoom: number, size: { height: number; room: number }): MapLabel[] {
+/** Photos moved further than this from their neighbourhood would say something wrong about where they are. */
+const farthest = 34;
+
+/**
+ * Zoomed out: one label per neighbourhood, moved apart where they would cover
+ * each other. With `pictures`, every neighbourhood with a single post shows its
+ * photo, as long as there are at most `most` of them and all find room. So a
+ * pin beside photos always means several posts.
+ */
+export function mapLabels(placed: readonly Placed[], zoom: number, size: { height: number; room: number }, pictures?: { width: number; height: number; most: number }): MapLabel[] {
+  const pins = spread(placed, zoom, size);
+  const alone = new Set(pins.filter(({ ids }) => ids.length === 1).map(({ name }) => name));
+  if (!pictures || alone.size > pictures.most) return pins;
+  const labels = spread(placed, zoom, size, { ...pictures, names: alone });
+  // Where the pins alone already need room, photos may move a little more.
+  const before = new Map(pins.map(({ name, dy }) => [name, Math.max(farthest, Math.abs(dy) + 8)]));
+  return labels.every(({ name, dy }) => Math.abs(dy) <= before.get(name)!) ? labels : pins;
+}
+
+function spread(placed: readonly Placed[], zoom: number, size: { height: number; room: number }, pictures?: { width: number; height: number; names: ReadonlySet<string> }): MapLabel[] {
   const groups = new Map<string, Placed[]>();
   for (const post of placed) groups.set(post.spot.name, [...groups.get(post.spot.name) ?? [], post]);
   const labels = [...groups].map(([name, posts]) => {
@@ -47,13 +66,16 @@ export function mapLabels(placed: readonly Placed[], zoom: number, size: { heigh
     const lat = around.reduce((sum, { spot }) => sum + spot.lat, 0) / around.length;
     const lng = around.reduce((sum, { spot }) => sum + spot.lng, 0) / around.length;
     const { x, y } = pixels({ lat, lng }, zoom);
-    return { name, lat, lng, x, y, from: y, width: name.length * 8 + size.room, ids: [...new Set(posts.map(post => post.id))] };
+    const ids = [...new Set(posts.map(post => post.id))];
+    const picture = pictures?.names.has(name) ?? false;
+    const width = name.length * 8 + size.room;
+    return { name, lat, lng, x, y, from: y, ids, picture, width: picture ? Math.max(width, pictures!.width) : width, height: picture ? pictures!.height : size.height };
   }).sort((a, b) => a.y - b.y);
   for (let round = 0; round < 40; round++) {
     let moved = false;
     for (let i = 0; i < labels.length; i++) for (let j = i + 1; j < labels.length; j++) {
       const a = labels[i], b = labels[j];
-      const overlap = size.height - (b.y - a.y) * (b.from >= a.from ? 1 : -1);
+      const overlap = (a.height + b.height) / 2 - (b.y - a.y) * (b.from >= a.from ? 1 : -1);
       if (Math.abs(a.x - b.x) >= (a.width + b.width) / 2 || overlap < .5) continue;
       // Whatever lies further north stays on top.
       const down = b.from >= a.from ? 1 : -1;
@@ -63,7 +85,7 @@ export function mapLabels(placed: readonly Placed[], zoom: number, size: { heigh
     }
     if (!moved) break;
   }
-  return labels.map(({ name, lat, lng, y, from, ids }) => ({ name, lat, lng, dy: Math.round(y - from), ids }));
+  return labels.map(({ name, lat, lng, y, from, ids, picture }) => ({ name, lat, lng, dy: Math.round(y - from), ids, picture }));
 }
 
 /**

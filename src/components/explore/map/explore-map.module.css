@@ -20,7 +20,7 @@
 @media (max-width: 767px) { .count[data-whole] { display: none; } }
 @media (max-width: 359px) { .bar:has(.place button) .count { display: none; } }
 /* Below the map: nobody should think a pin is an address. */
-.note { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1px 7px; margin-top: 9px; color: var(--color-ink-muted); font-size: .6875rem; line-height: 1.3; }
+.note { display: flex; flex-wrap: wrap; gap: 1px 5px; margin-top: 9px; color: var(--color-ink-muted); font-size: .6875rem; line-height: 1.3; }
 .note .credit { font-size: .625rem; }
 .note .credit a:hover { text-decoration: underline; }
 
@@ -51,9 +51,15 @@
 .label { display: grid; justify-items: center; gap: 1px; color: var(--color-petrol); font: 1.125rem/1 var(--font-retro); white-space: nowrap; }
 .label::before { content: ""; position: absolute; inset: -6px -3px; }
 .label b { margin-left: 4px; font-weight: 400; }
-.label img { display: block; width: auto; height: 32px; image-rendering: pixelated; }
-.label span { text-shadow: var(--halo); }
-.label[data-on] span { padding: 2px 6px; background: var(--color-petrol); color: #faf6ef; text-shadow: none; }
+.label > img { display: block; width: auto; height: 32px; image-rendering: pixelated; }
+.label > span:last-child { text-shadow: var(--halo); }
+.label[data-on] > span:last-child { padding: 2px 6px; background: var(--color-petrol); color: #faf6ef; text-shadow: none; }
+
+/* A neighbourhood with a single post shows its photo or sticker right away. */
+.label[data-picture] { gap: 4px; }
+.label .polaroid { width: 76px; font-family: var(--font-sans); }
+.label .polaroid img { height: 46px; }
+.label .sticker { width: 48px; }
 
 /* Zoomed in: a small polaroid for each home. */
 .home { padding: 0; }
@@ -115,10 +121,9 @@
   .cards article[data-discovery-card] img[class*="object-contain"] { width: 18px; height: 18px; }
   .cards article[data-discovery-card="offer"] { padding: 8px 8px 10px !important; }
   .cards article[data-discovery-card="offer"] > :first-child { padding: var(--rim) var(--rim) 0 !important; }
+  /* The thinnest Polaroid frame, closed below the photo too. A gallery with one photo brings its own edge. */
+  .cards article[data-discovery-card="offer"] > :first-child:not(section:not([data-photo-gallery]))::after { content: ""; display: block; height: calc(var(--rim) + 3px); }
   .cards article[data-discovery-card="offer"] [class*="aspect-[4/3]"] { aspect-ratio: auto; height: var(--photo); }
-  /* A single photo has no row to click through below it, so it takes that room. */
-  .cards article[data-discovery-card="offer"] > :has(> :global(.explore-single-photo-strip)) { padding-bottom: var(--rim) !important; }
-  .cards article[data-discovery-card="offer"] > :has(> :global(.explore-single-photo-strip)) [class*="aspect-[4/3]"] { height: calc(var(--photo) + var(--row) - var(--rim)); }
   .cards [data-offer-details] { display: grid; gap: 1px; padding-top: 8px; font-size: .8125rem; }
   .cards [data-offer-details] > * { margin: 0; font-size: inherit; }
   .cards article[data-discovery-card="offer"] :global(.public-card-title) { -webkit-line-clamp: 2; min-height: 0; font-size: 1.0625rem; line-height: 1.3; }
@@ -130,24 +135,27 @@
   .cards article[data-discovery-card="search"] > [data-seeker-copy] { display: block; grid-area: 1 / 2; align-self: start; padding: 0; }
   .cards article[data-discovery-card="search"] [data-seeker-copy] > * { font-size: .8125rem; }
   .cards article[data-discovery-card="search"] [data-seeker-heading] { padding: 0 34px 0 0; font-size: 1.0625rem; }
-  /* Click through a home's photos in the same row as on Explore's own cards, only lower. */
+  /* A swipe over the photo shows the next one. Only the homes are counted, so the card stays low. */
   .cards [data-photo-gallery] > :first-child > div { overscroll-behavior-x: contain; }
-  .cards [data-photo-gallery] > :last-child { height: var(--row); min-height: 0; }
-  .cards [data-photo-gallery] > :last-child > button { position: relative; min-height: 0; height: 100%; }
-  .cards [data-photo-gallery] > :last-child > button::after { content: ""; position: absolute; inset: calc((var(--row) - 44px) / 2) 0; }
+  .cards [data-photo-gallery] > :last-child { display: none; }
   /* The window is the card's frame. */
   .cards article[data-discovery-card] { border: 0; background: none; box-shadow: none; padding: 0 !important; }
   .cards article::before { display: none; }
   .cards article[data-discovery-card="search"] { grid-template-columns: 112px minmax(0, 1fr); }
   /* The photo comes first: a title and two small lines below it. */
-  .cards { --photo: clamp(88px, 17svh, 150px); --rim: 6px; --row: 28px; }
+  .cards { --photo: clamp(88px, 17svh, 150px); --rim: 4px; }
   .heading { min-height: 38px; }
   .heading button { min-height: 38px; }
   .cards article[data-discovery-card="offer"] :global(.public-card-title) { -webkit-line-clamp: 1; font-size: 1rem; }
-  .cards [data-offer-details] { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; padding-top: 6px; font-size: .75rem; }
-  .cards [data-offer-details] > :first-child { width: 100%; }
+  /* Two columns, so the icons stand below each other: place and dates, kind of home and price. */
+  .cards [data-offer-details] { display: grid; grid-template-columns: fit-content(60%) minmax(0, 1fr); align-items: center; gap: 3px 14px; padding-top: 6px; font-size: .75rem; }
+  .cards [data-offer-details] > :is(:first-child, [data-card-slot="swap"]:not(:empty)) { grid-column: 1 / -1; }
+  .cards [data-offer-details] > [data-card-slot="swap"]:empty { display: none; }
+  .cards [data-offer-details] > [data-card-slot="dates"] { grid-column: 1; }
+  .cards [data-offer-details] > [data-card-slot="price"] { margin: 0; white-space: nowrap; }
+  .cards [data-offer-details]:has(> [data-card-slot="dates"]) > [data-card-slot="price"] { grid-column: 2; }
   .cards [data-offer-details] > div:nth-child(2) { display: contents; }
-  .cards [data-offer-details] [data-card-slot="type"] { flex: 1 1 0; min-width: 84px; }
+  .cards [data-offer-details] [data-card-slot="type"] { min-width: 0; }
   .cards [data-offer-details] > [data-card-slot="dates"] { max-width: 100%; }
   .cards article[data-discovery-card="offer"] [data-card-date-note] { display: none; }
   /* As wide as its dates, so the price follows right behind. Two or three periods fit, the rest is a number. */
@@ -158,7 +166,13 @@
   .cards > * { padding-bottom: 8px; }
 }
 
-@media (min-width: 768px) { .frame { box-shadow: 5px 5px #00525338; } }
+@media (max-width: 359px) {
+  .cards article[data-discovery-card="offer"] [data-periods-fit] { display: none; }
+  .cards article[data-discovery-card="offer"] [data-periods-fit~="tiny"] { display: inline; }
+  .cards [data-offer-details] { grid-template-columns: minmax(0, 1fr) 114px; column-gap: 6px; }
+}
+
+@media (min-width: 768px) { .frame { box-shadow: 5px 5px #00525338; } .note { column-gap: 14px; } }
 
 @media (min-width: 1024px) {
   .stage { height: clamp(440px, calc(100svh - 236px), 780px); }

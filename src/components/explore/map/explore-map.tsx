@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal, flushSync } from "react-dom";
 import type { GeoJSONSource, Map as MapLibreMap } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
@@ -35,9 +35,19 @@ const closeUp = 11.9;
 /** Below this, with towns around it, the city itself is a single label. */
 const farOut = 9.75;
 const sizes = { homes: { width: 94, height: 84 }, people: { width: 60, height: 64 }, prices: { width: 66, height: 32 } };
+/** A neighbourhood's only post with its name below, seen from further away. */
+const alone = { homes: { width: 80, height: 96 }, people: { width: 54, height: 80 } };
 /** Where someone left the map, so that coming back from a post shows the same piece of it. */
 const left = new Map<string, Chosen & { center: [number, number]; zoom: number }>();
 
+/** From here on the card stands beside the map instead of on it. */
+const wideEnough = "(min-width: 1024px)";
+const onWidth = (changed: () => void) => {
+  const query = matchMedia(wideEnough);
+  query.addEventListener("change", changed);
+  return () => query.removeEventListener("change", changed);
+};
+const isWide = () => matchMedia(wideEnough).matches;
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** The photo or sticker on a pin, or its price where photos don't fit. */
 const pictureOf = (pin?: Element | null) => (pin?.querySelector("img:not([class])") ?? pin?.firstElementChild)?.getBoundingClientRect() ?? null;
@@ -54,6 +64,7 @@ export function ExploreMap({ kind, posts, place, scope, count, wide, de }: {
   wide: boolean;
   de: boolean;
 }) {
+  const beside = useSyncExternalStore(onWidth, isWide, () => false);
   const box = useRef<HTMLDivElement>(null);
   const cards = useRef<HTMLDivElement>(null);
   const layer = useRef<HTMLDivElement>(null);
@@ -70,8 +81,8 @@ export function ExploreMap({ kind, posts, place, scope, count, wide, de }: {
   const areas = new Set(placed.map(({ spot }) => spot.name)).size;
   const near = zoom >= closeUp || areas < 2;
   const far = zoom < farOut && placed.some(({ spot }) => spot.outside);
-  const labels = useMemo(() => near ? [] : mapLabels(far ? placed.map(({ id, spot }) => ({ id, spot: spot.outside ? spot : { ...place, kind: "town" as const } }))
-    : placed, zoom, { height: 56, room: 24 }), [near, far, placed, place, zoom]);
+  const labels = useMemo(() => near || !map ? [] : mapLabels(far ? placed.map(({ id, spot }) => ({ id, spot: spot.outside ? spot : { ...place, kind: "town" as const } }))
+    : placed, zoom, { height: 56, room: 24 }, { ...alone[kind], most: beside ? 12 : 6 }), [map, near, far, placed, place, zoom, kind, beside]);
   /** Where many homes lie close together only their prices fit. Closer up the photos come back. */
   const prices = useMemo(() => near && kind === "homes" && isCrowded(placed, zoom, sizes.homes), [near, kind, placed, zoom]);
   const pins = useMemo(() => near ? mapPins(placed, zoom, sizes[prices ? "prices" : kind]) : [], [near, placed, zoom, kind, prices]);
@@ -89,10 +100,17 @@ export function ExploreMap({ kind, posts, place, scope, count, wide, de }: {
   }, [posts, byId, chosen.from]);
   const active = shown.find(post => post.id === chosen.post) ?? null;
   const lit = active?.id;
+  /** The open post leaves its pile, so that its pin stands where it belongs. At the very same point the pin stands for all. */
+  const standing = useMemo(() => pins.flatMap(pin => {
+    const own = pin.posts.find(({ id }) => id === lit);
+    const others = pin.posts.filter(({ id }) => id !== lit);
+    if (!own || !others.some(({ spot }) => spot.lat !== own.spot.lat || spot.lng !== own.spot.lng)) return [pin];
+    return [{ ...pin, posts: others }, { key: `${pin.key}-open`, lat: own.spot.lat, lng: own.spot.lng, dx: 0, dy: 0, posts: [own] }];
+  }), [pins, lit]);
 
   /** Room for the labels and buttons, and on phones for the cards once they are up. On computers the card stands beside the map. */
   const padding = useCallback((withCards: boolean) => {
-    const phone = !matchMedia("(min-width: 1024px)").matches;
+    const phone = !isWide();
     const bottom = withCards && phone ? (cards.current?.parentElement?.offsetHeight ?? 0) + 44 : 48;
     const room = (box.current?.offsetHeight ?? 600) - bottom;
     return { top: room < 240 ? 48 : 76, left: 76, right: 80, bottom };
@@ -177,7 +195,7 @@ export function ExploreMap({ kind, posts, place, scope, count, wide, de }: {
     map.on("move", follow);
     map.on("resize", follow);
     return () => { map.off("move", follow); map.off("resize", follow); };
-  }, [map, labels, pins, lit]);
+  }, [map, labels, standing, lit]);
 
   // The small picture on the map grows into the card's, and shrinks back to its place.
   const grown = useRef<{ id: number; area: string | null } | null>(null);
@@ -199,7 +217,7 @@ export function ExploreMap({ kind, posts, place, scope, count, wide, de }: {
     if (from?.photo && photo && !photo.complete) photo.parentElement!.style.background = `url("${from.photo}") center / cover`;
     const small = from?.box ?? (lit === undefined ? pictureOf(layer.current?.querySelector(`[data-posts~="${id}"]`)) : null);
     // Beside the map there's nothing to shrink back from: the map takes the room again at once.
-    if (calm() || !picture || (lit === undefined && matchMedia("(min-width: 1024px)").matches)) return;
+    if (calm() || !picture || (lit === undefined && isWide())) return;
     box.getAnimations().forEach(animation => animation.cancel());
     const whole = box.getBoundingClientRect();
     const scale = small ? small.width / picture.width : 1;
@@ -231,7 +249,7 @@ export function ExploreMap({ kind, posts, place, scope, count, wide, de }: {
     };
     // On phones the card makes room as soon as a finger moves the map. Moves the map makes by itself have no event.
     const makeRoom = ({ originalEvent }: { originalEvent?: unknown }) => {
-      if (originalEvent && !matchMedia("(min-width: 1024px)").matches) setChosen(now => now.post === null ? now : { ...now, post: null });
+      if (originalEvent && !isWide()) setChosen(now => now.post === null ? now : { ...now, post: null });
     };
     map.on("click", clear);
     map.on("dragstart", makeRoom);
@@ -280,11 +298,15 @@ export function ExploreMap({ kind, posts, place, scope, count, wide, de }: {
     const inside = placed.filter(({ spot }) => !spot.outside).map(({ spot }) => spot);
     if (map) fit(map, inside.length ? inside : [place], 12.5, false);
   }
+  /** The picture a card grows from. */
+  function remember(pin: Element) {
+    const box = pictureOf(pin);
+    tapped.current = box && { box, photo: pin.querySelector<HTMLImageElement>("img:not([class])")?.src };
+  }
   /** Several posts on a pile: closer, or one after the other when they can't come apart. */
   function openPile(ids: number[], spots: MapSpot[], pin: Element) {
     if (ids.length === 1 && ids[0] === lit) { closeCard(); return; }
-    const box = pictureOf(pin);
-    tapped.current = box && { box, photo: pin.querySelector<HTMLImageElement>("img:not([class])")?.src };
+    remember(pin);
     if (ids.length === 1) { choosePost(ids[0]); return; }
     const together = spots.every(spot => spot.lat === spots[0].lat && spot.lng === spots[0].lng);
     if (!together && map && map.getZoom() < 14.5) fit(map, spots, 15, active !== null || area !== null);
@@ -323,13 +345,27 @@ export function ExploreMap({ kind, posts, place, scope, count, wide, de }: {
   const wholeCity = () => { if (area) chooseArea(null); else setChosen({ area: null, post: null }); };
 
   const pinSource = `/brand-lab/noticeglobe/pin-${kind === "homes" ? "home.png" : "search.png?v=approved-mane"}`;
+  /** A home's photo with its price, or a home seeker's sticker. */
+  const picturePin = (post: MapPost, piled = 1) => kind === "homes" ? <span className={styles.polaroid}>
+    {prices ? null : post.photo ? <img src={post.photo} alt="" draggable={false} /> : <img className={styles.noPhoto} src="/brand-lab/noticeglobe/pin-home.png" alt="" draggable={false} />}
+    {piled > 1 ? <span>{piled} {noun(piled)}</span> : <span className="monetary-amount">{post.price}</span>}
+  </span> : post.person && <ProfileSticker size="compact" showName={false} {...post.person} preferences={post.person.sticker} className={styles.sticker} />;
   const overlay = map && <div ref={layer} className={styles.pins}>
-    {labels.map(({ name, lat, lng, dy, ids }) => <button key={name} type="button" className={styles.label}
-      data-lat={lat} data-lng={lng} data-dx={0} data-dy={dy} data-on={area === name || (lit !== undefined && ids.includes(lit)) || undefined}
-      aria-label={`${name}, ${ids.length} ${noun(ids.length)}`} onClick={() => { if (far && name === place.name) openCity(); else chooseArea(name); }}>
-      <img src={pinSource} alt="" draggable={false} /><span>{name}{ids.length > 1 && <> <b>{ids.length}</b></>}</span>
-    </button>)}
-    {pins.map(({ key, lat, lng, dx, dy, posts: pile }) => {
+    {labels.map(({ name, lat, lng, dy, ids, picture }) => {
+      // The open card shows the photo, and our pin marks the place.
+      const post = picture && ids[0] !== lit ? byId.get(ids[0]) : undefined;
+      return <button key={name} type="button" className={styles.label} data-posts={picture ? ids[0] : undefined} data-picture={post ? true : undefined}
+        data-lat={lat} data-lng={lng} data-dx={0} data-dy={dy} data-on={area === name || (lit !== undefined && ids.includes(lit)) || undefined}
+        aria-label={[name, ...post ? [post.title, post.price].filter(Boolean) : [`${ids.length} ${noun(ids.length)}`]].join(", ")}
+        onClick={event => {
+          if (post) remember(event.currentTarget);
+          if (far && name === place.name) openCity();
+          else chooseArea(name);
+        }}>
+        {post ? picturePin(post) : <img src={pinSource} alt="" draggable={false} />}<span>{name}{ids.length > 1 && <> <b>{ids.length}</b></>}</span>
+      </button>;
+    })}
+    {standing.map(({ key, lat, lng, dx, dy, posts: pile }) => {
       const ids = [...new Set(pile.map(({ id }) => id))];
       const open = lit !== undefined && ids.includes(lit);
       const top = byId.get(open ? lit : ids[0]);
@@ -339,11 +375,8 @@ export function ExploreMap({ kind, posts, place, scope, count, wide, de }: {
         data-on={open || undefined} data-quiet={area !== null && !pile.some(({ spot }) => spot.name === area) || undefined}
         aria-pressed={open} aria-label={ids.length > 1 ? `${ids.length} ${noun(ids.length)}` : [top.title, top.price].filter(Boolean).join(", ")}
         onClick={event => openPile(ids, pile.map(({ spot }) => spot), event.currentTarget)}>
-        {/* The card shows the picture now, so only our pin stays. */}
-        {open ? <img src={pinSource} alt="" draggable={false} /> : kind === "homes" ? <span className={styles.polaroid}>
-          {prices ? null : top.photo ? <img src={top.photo} alt="" draggable={false} /> : <img className={styles.noPhoto} src="/brand-lab/noticeglobe/pin-home.png" alt="" draggable={false} />}
-          {ids.length > 1 ? <span>{ids.length} {noun(ids.length)}</span> : <span className="monetary-amount">{top.price}</span>}
-        </span> : top.person && <ProfileSticker size="compact" showName={false} {...top.person} preferences={top.person.sticker} className={styles.sticker} />}
+        {/* The card shows the picture now, so our pin marks the place. */}
+        {open ? <img src={pinSource} alt="" draggable={false} /> : picturePin(top, ids.length)}
         {kind === "people" && !open && ids.length > 1 && <b>{ids.length}</b>}
       </button>;
     })}

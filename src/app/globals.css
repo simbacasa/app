@@ -3079,8 +3079,6 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
   min-width: 0;
   align-items: center;
   gap: 14px;
-  padding-top: 12px;
-  border-top: 1px dashed #cdbfa6;
 }
 
 .explore-paper .explore-single-photo-strip { height: 6px; }
