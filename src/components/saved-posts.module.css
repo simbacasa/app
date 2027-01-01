@@ -50,6 +50,8 @@
   white-space: nowrap;
   cursor: pointer;
 }
+/* The menu is taller on computers. */
+@media (min-width: 64rem) { .toast { bottom: calc(var(--v6-nav-row) + .875rem + env(safe-area-inset-bottom, 0px)); } }
 /* Easy to tap all the same. */
 .toast :is(a, button)::after { position: absolute; inset: -18px -12px -7px; content: ""; }
 
