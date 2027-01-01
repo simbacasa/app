@@ -32,8 +32,9 @@ const useChanges = () => useSyncExternalStore(subscribe, () => version, () => 0)
 const isSaved = (post: string, loaded: boolean) => changes.get(post) ?? loaded;
 
 type Toast = { text: string; error?: boolean; undo?: string; list?: boolean };
+type Cards = "save" | "sign" | "none";
 type State = {
-  saved: ReadonlySet<string>; list: boolean;
+  saved: ReadonlySet<string>; own: ReadonlySet<string>; cards: Cards;
   set: (post: string, saved: boolean) => Promise<void>;
 };
 
@@ -42,12 +43,13 @@ const none: string[] = [];
 
 /**
  * What the member saved, for the disk on a post's own page, the sign on cards, the number on Explore and the list.
- * On the `list` itself every card is saved, so none has the sign.
+ * `cards`: where people compare posts they "save" from the card, other cards only have a "sign" once saved.
+ * On the list itself every card is saved, so "none" has a disk. `own` posts can't be saved.
  * An `away` post can't be put back once it is off the list.
  * Without `saved` the list couldn't be read, so nothing can be saved and the page works as usual.
  */
-export function SavedPosts({ saved, away = none, list = false, children }: {
-  saved: string[] | undefined; away?: string[]; list?: boolean; children: ReactNode;
+export function SavedPosts({ saved, own = none, away = none, cards = "sign", children }: {
+  saved: string[] | undefined; own?: string[]; away?: string[]; cards?: Cards; children: ReactNode;
 }) {
   const [toast, setToast] = useState<Toast | null>(null);
   const busy = useRef(new Set<string>());
@@ -82,7 +84,7 @@ export function SavedPosts({ saved, away = none, list = false, children }: {
     return () => clearTimeout(timer);
   }, [toast]);
 
-  const value = useMemo(() => saved ? { saved: new Set(saved), list, set } : null, [saved, list, set]);
+  const value = useMemo(() => saved ? { saved: new Set(saved), own: new Set(own), cards, set } : null, [saved, own, cards, set]);
   return <Saved value={value}>
     {children}
     {toast && createPortal(<div role={toast.error ? "alert" : "status"} className={styles.toast}>
@@ -93,29 +95,31 @@ export function SavedPosts({ saved, away = none, list = false, children }: {
   </Saved>;
 }
 
-/** Only the disk, and only on a post's own page. Shows nothing where posts can't be saved. */
-export function SaveButton({ post }: { post: string }) {
+/** Only the disk. Shows nothing where posts can't be saved. */
+export function SaveButton({ post, card = false }: { post: string; card?: boolean }) {
   const state = useContext(Saved);
   useChanges();
   const [pop, setPop] = useState(false);
-  if (!state) return null;
+  if (!state || state.own.has(post)) return null;
   const saved = isSaved(post, state.saved.has(post));
   return <button type="button" aria-pressed={saved}
     aria-label={`${saved ? "Saved" : "Save"}: this ${post.startsWith("offer") ? "home" : "search"}`}
     title={saved ? "Saved" : "Save"}
     data-pop={pop && saved || undefined}
-    className={styles.disk}
+    data-card-disk={card || undefined} className={`${styles.disk} ${card ? styles.onCard : ""}`}
     onClick={() => { setPop(!saved); void state.set(post, !saved); }}>
     <FloppyDisk saved={saved} />
   </button>;
 }
 
-/** On a card: only tells the member that they already saved it. */
-export function SavedSign({ post }: { post: string }) {
+/** The disk on a card, in the row with "Say hello". A sign is no button, so a tap on it opens the card like the rest. */
+export function CardDisk({ post }: { post: string }) {
   const state = useContext(Saved);
   useChanges();
-  if (!state || state.list || !isSaved(post, state.saved.has(post))) return null;
-  return <span className={styles.sign} data-saved-sign><span className="sr-only">Saved</span><FloppyDisk saved /></span>;
+  if (!state || state.cards === "none") return null;
+  if (state.cards === "save") return <SaveButton card post={post} />;
+  return isSaved(post, state.saved.has(post))
+    ? <span data-card-disk className={`${styles.onCard} pointer-events-none`}><span className="sr-only">Saved</span><FloppyDisk saved /></span> : null;
 }
 
 /** Keeps the disk on the first line of a title, also when the title needs more lines. The text size belongs on this box. */

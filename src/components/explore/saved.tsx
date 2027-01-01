@@ -49,7 +49,7 @@ export async function SavedOnExplore({ viewer, raw }: { viewer: User; raw: Recor
   };
 
   return <ExploreUpdates>
-    <SavedPosts list saved={posts.map(post => post.key)} away={posts.flatMap(post => post.state === "away" ? post.key : [])}>
+    <SavedPosts cards="none" saved={posts.map(post => post.key)} away={posts.flatMap(post => post.state === "away" ? post.key : [])}>
       <div className="explore-paper min-h-full">
         <div className="mx-auto max-w-6xl px-4 pb-10 md:px-5 lg:px-6">
           <BackLink href="/">{locale === "de" ? "Zurück" : "Back"}</BackLink>

@@ -1,4 +1,4 @@
-import { BesideTitle, SavedSign } from "@/components/saved-posts";
+import { CardDisk } from "@/components/saved-posts";
 import { savedPostKey } from "@/lib/saved-post-key";
 import { ListingInfoIcon } from "@/components/listing-info-icon";
 import { CardDates } from "./card-dates";
@@ -71,6 +71,7 @@ export function HomeRow({ home, locale = "en", footer, href, match, homepageHost
     </div>
   );
 
+  const disk = <CardDisk post={savedPostKey("offer", home.id)} />;
   return (
     <article data-discovery-card="offer" data-offer-sticker-placement={stickerPlacement} data-listing-group={!previewOnly || undefined} className={`${polaroidGridCard} relative !pb-2 sm:!pb-2`}>
       {discovery ? <div className="contents" data-postcard-property>
@@ -88,11 +89,9 @@ export function HomeRow({ home, locale = "en", footer, href, match, homepageHost
       <div className={discovery ? "min-w-0 self-center" : "contents"} data-postcard-copy={discovery || undefined} data-offer-composition={discovery ? stickerPlacement : undefined}>
         <div className="min-w-0 pt-2" data-offer-details>
           {previewOnly ? <p className="public-card-title line-clamp-2 text-petrol-deep">{home.title}</p> :
-            <BesideTitle className="public-card-title-size justify-between" button={<SavedSign post={savedPostKey("offer", home.id)} />}>
-              <PageLink prefetch={false} href={destination} data-listing-trigger data-listing-label className="public-card-title line-clamp-2 min-w-0 text-petrol-deep no-underline underline-offset-2">
-                {home.title}
-              </PageLink>
-            </BesideTitle>}
+            <PageLink prefetch={false} href={destination} data-listing-trigger data-listing-label className="public-card-title line-clamp-2 text-petrol-deep no-underline underline-offset-2">
+              {home.title}
+            </PageLink>}
           <div className={`mt-1 flex min-w-0 gap-y-0.5 text-sm text-ink-muted ${homepage ? "flex-wrap items-center gap-x-3" : "flex-col"}`}>
             <span className="inline-flex min-w-0 max-w-full items-center gap-1" title={home.area}>
               <ListingInfoIcon name="location" /><span className="truncate">{home.area}</span>
@@ -137,9 +136,9 @@ export function HomeRow({ home, locale = "en", footer, href, match, homepageHost
             : portrait}
         </div>}
       </div>
-      {discovery && footer && <div className="relative z-10 empty:hidden" data-postcard-tools>{footer}</div>}
+      {discovery && footer && <div className="relative z-10 empty:hidden" data-postcard-tools>{footer}{disk}</div>}
       {!homepage && <div className="relative z-10 mt-1 empty:mt-0" data-card-slot="match">{match}</div>}
-      {!homepage && footer && <div data-offer-footer className="mt-3 pb-2 pt-2">{footer}</div>}
+      {!homepage && footer && <div data-offer-footer className="relative mt-3 pb-2 pt-2">{footer}{disk}</div>}
     </article>
   );
 }

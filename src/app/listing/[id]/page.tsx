@@ -257,7 +257,7 @@ export default async function ListingPage({ params, searchParams }: {
     ? `${neighbourhood}, ${listing.city}` : `${listing.city}, ${countryName(listing.country, locale)}`;
   const publicArea = offerPublicArea({ city: listing.city, country: listing.country, cityId: listing.cityId, neighbourhood: neighbourhood || null,
     lat: listing.lat, lng: listing.lng, aroundStreet: listing.propertyDetails?.aroundStreet });
-  const saved = isOwner ? undefined : await savedKeys(viewer.id).catch(() => undefined);
+  const saved = isOwner ? undefined : (await savedKeys(viewer.id).catch(() => null))?.saved;
   const save = saved && <SavedPosts saved={saved}><SaveButton post={savedPostKey("offer", id)} /></SavedPosts>;
 
   return (

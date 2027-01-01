@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { SavedSign } from "@/components/saved-posts";
+import { CardDisk } from "@/components/saved-posts";
 import { savedPostKey } from "@/lib/saved-post-key";
 import { ListingInfoIcon } from "@/components/listing-info-icon";
 import { CardDates } from "./card-dates";
@@ -71,6 +71,7 @@ export function PersonRow({ request, member, viewer, href, locale = "en", match,
     className={discovery ? undefined : "mx-auto max-w-40"} />;
   const headingClass = "public-card-title flex min-w-0 items-start gap-1 text-petrol-deep no-underline underline-offset-2";
   const description = publishedSearchHomeTypes[locale][request.roomType];
+  const disk = <CardDisk post={savedPostKey("search", request.id)} />;
   return (
     <article data-discovery-card="search" data-listing-group={!previewOnly || undefined} className={`${profileStickerFrame} relative !pb-2 sm:!pb-2`}>
       {previewOnly ? <div data-postcard-sticker={discovery || undefined} className={discovery ? undefined : "px-2 pt-2"}>{portrait}</div>
@@ -83,7 +84,6 @@ export function PersonRow({ request, member, viewer, href, locale = "en", match,
             data-seeker-heading={!homepage || undefined} className={headingClass}>
             <ListingInfoIcon name="home-type" /><span className="min-w-0">{description}</span>
             {homepage && where && <span className="sr-only"> · {where}</span>}
-            <SavedSign post={savedPostKey("search", request.id)} />
           </PageLink>
         )}
         {where && <p className="mt-1 flex min-w-0 items-center gap-1 text-sm text-ink-muted" title={where}>
@@ -117,9 +117,10 @@ export function PersonRow({ request, member, viewer, href, locale = "en", match,
         {!homepage && <div className="relative z-10" data-seeker-tools data-card-slot="match">{match}</div>}
         {!homepage && !previewOnly && <div className="relative z-10 self-start empty:hidden" data-seeker-tools data-seeker-contact>
           <PreviewContactRow actionsOnly compact kind="search" listingId={request.id} member={member} viewer={viewer} locale={locale} />
+          {disk}
         </div>}
       </div>
-      {discovery && footer && <div className="relative z-10 empty:hidden" data-postcard-tools>{footer}</div>}
+      {discovery && footer && <div className="relative z-10 empty:hidden" data-postcard-tools>{footer}{disk}</div>}
     </article>
   );
 }
