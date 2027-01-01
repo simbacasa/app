@@ -28,7 +28,7 @@ import { PlaceInput, placeFromParams, placeToParams } from "./place-input";
  * people know when they need a place. Flexibility is the host's to offer, and
  * near-miss results below the exact ones are where it surfaces.
  */
-export function SearchForm({ compact = false, canFilterSwaps = false, onSearch, mode, onQuery, scopedCountry, initialCity, formId, locationInToolbar = false }: {
+export function SearchForm({ compact = false, canFilterSwaps = false, onSearch, mode, onQuery, scopedCountry, initialCity, formId, phone, locationInToolbar = false }: {
   compact?: boolean; canFilterSwaps?: boolean; onSearch?: () => void;
   /** Defaults to the page: People on Explore → People looking, homes elsewhere. "share" is Share a home's quick start. */
   mode?: "homes" | "people" | "share" | "publish-search";
@@ -37,6 +37,8 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch, 
   scopedCountry?: string;
   initialCity?: string;
   formId?: string;
+  /** What Explore shows beside its filters on computers and in here on phones. */
+  phone?: { swaps: boolean };
   locationInToolbar?: boolean;
 }) {
   const navigate = useExploreNavigate();
@@ -84,7 +86,7 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch, 
   const [utilities, setUtilities] = useState(params.get("utilities") === "1");
   const [flintaOnly, setFlintaOnly] = useState(params.get("flintaOnly") === "1");
   const [anmeldung, setAnmeldung] = useState(params.get("anmeldung") === "1");
-  const [swapOnly, setSwapOnly] = useState(canFilterSwaps && params.get("swap") === "1");
+  const [swapOnly, setSwapOnly] = useState((canFilterSwaps || Boolean(phone?.swaps)) && params.get("swap") === "1");
   const [pets, setPets] = useState(params.get("pets") === "1");
   // Secondary filters start folded away everywhere; open only if one is on.
   const activeFilters =
@@ -135,9 +137,13 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch, 
 
     const q = new URLSearchParams();
     if (locationInToolbar) {
-      for (const key of ["boardCity", "boardCountry", "boardDestination", "boardDestinationArea", "boardLat", "boardLng", "radiusKm", "city", "country", "place", "lat", "lng", "bbox", "mine", "sort", "when", "length", "lengthUnit", "moveIn", "earliest", "latest", "maxPrice", "budgetUnit", "budgetCurrency", "swap"]) {
+      for (const key of ["boardCity", "boardCountry", "boardDestination", "boardDestinationArea", "boardLat", "boardLng", "radiusKm", "city", "country", "place", "lat", "lng", "bbox", "mine", "sort", "view", "when", "length", "lengthUnit", "moveIn", "earliest", "latest", "maxPrice", "budgetUnit", "budgetCurrency", "swap"]) {
         const value = params.get(key);
         if (value) q.set(key, value);
+      }
+      if (phone?.swaps) {
+        if (swapOnly) q.set("swap", "1");
+        else q.delete("swap");
       }
     } else if (place) {
       placeToParams(place, q);
@@ -258,6 +264,10 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch, 
       </div>
 
       </>}
+
+      {phone?.swaps && <div className="md:hidden">
+        <SearchFilter checked={swapOnly} onChange={setSwapOnly} label={german ? "Nur Wohnungstausch" : "Home swaps only"} />
+      </div>}
 
       {/* Budget and type of home: two of the first things people decide. */}
       {(!locationInToolbar || people) && <fieldset className={locationInToolbar ? "mt-3" : "mt-3 grid gap-3 sm:grid-cols-[minmax(0,1fr)_6rem]"}>

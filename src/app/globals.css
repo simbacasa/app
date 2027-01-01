@@ -2791,9 +2791,7 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
     "tabs tabs tabs tabs tabs tabs"
     "location location location location location location"
     "when when budget budget filters filters"
-    "sort sort sort swap swap swap"
-    "show show show publish publish publish"
-    "view view view view view view";
+    "row row row row row row";
   align-items: center;
   gap: 6px;
 }
@@ -2850,8 +2848,12 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
   color: var(--color-petrol);
   font: 1.125rem/1.1 var(--font-retro);
 }
+/* With sorting in the row, narrow phones show the two views as icons. */
+@media (max-width: 389px) {
+  .explore-view:has(+ .explore-sort-small) > a > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
 /* In the middle of the row, whatever stands beside it. */
-@media (min-width: 768px) { .explore-view { grid-area: publish / 1 / publish / -1; justify-self: center; } }
+@media (min-width: 768px) { .explore-row { display: contents; } .explore-toolbar .explore-sort-small { display: none; } .explore-view { grid-area: publish / 1 / publish / -1; justify-self: center; } }
 .explore-view > a + a { border-left: 1px solid var(--color-petrol); }
 .explore-view > a:hover { background: #fff; }
 .explore-view > a[aria-current] { background: var(--color-petrol-tint); box-shadow: inset 1px 1px #fff, inset -2px -2px #014e4c24; text-decoration: underline; text-underline-offset: .21em; }
@@ -2921,28 +2923,20 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
       "location location location location location location"
       "when when when when when when"
       "budget budget budget filters filters filters"
-      "sort sort sort swap swap swap"
-      "show show show publish publish publish"
-      "view view view view view view";
+      "row row row row row row";
   }
 
-  /* One row on phones: the results button stands out, posting stays lighter.
-     The post button's frame is 4px wider than its box on every side. */
-  .explore-toolbar .explore-publish {
-    place-self: stretch;
-    justify-content: center;
-    margin: 6px 4px 4px;
-    background: #faf6ef;
-    padding-inline: 4px;
-  }
-  .explore-toolbar .explore-show { align-self: stretch; margin-top: 2px; min-height: 50px; padding-inline: 4px; }
+  /* Phones start with the place, dates, budget and filters. Swaps are in Filters,
+     sorting is in the row with the number, posting is in the bottom menu. */
+  .explore-toolbar > :is(.explore-sort, .explore-swap, .explore-publish) { display: none; }
+  .explore-toolbar .explore-filters > button[data-phone-active] { background: var(--color-petrol-tint); }
 
-  .explore-toolbar .explore-sort > button {
-    width: auto;
-    border-color: transparent;
-    background: transparent;
-    padding-inline: 0 4px;
-  }
+  /* The number on the left, the views in the middle, sorting on the right. */
+  .explore-row { grid-area: row; display: grid; grid-template-columns: minmax(max-content, 1fr) auto 1fr; align-items: center; gap: 6px; }
+  .explore-row:has(.explore-sort-small) { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+  .explore-row > :is(.explore-count, .explore-view) { grid-area: auto; }
+  .explore-toolbar .explore-sort-small { justify-self: end; min-height: 40px; gap: 5px; border: 0; background: none; box-shadow: none; padding-inline: 4px 0; color: var(--color-petrol); font: 1.125rem/1.1 var(--font-retro); }
+  .explore-view > a { min-height: 38px; gap: 6px; padding-inline: 10px; }
 
   .explore-toolbar .explore-when button:first-child { gap: 4px; }
   .explore-toolbar .explore-when button:first-child svg { width: 12px; }
@@ -3044,26 +3038,15 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
 [data-state="loading"] p.explore-lit { visibility: hidden; }
 .explore-lit { width: fit-content; }
 .explore-count { grid-area: count; }
-/* On phones the button lights up instead. */
+.explore-found { width: fit-content; color: var(--color-petrol); font: 1.25rem/1.1 var(--font-retro); }
+[data-state="done"] .explore-found { animation: explore-lit 1.8s ease-out; }
+/* On phones only the number above the results lights up. */
 @media (min-width: 768px) {
   [data-state="done"] .explore-lit { animation: explore-lit 1.8s ease-out; }
 }
 @keyframes explore-lit {
   0%, 45% { background: var(--special-butter); box-shadow: 0 0 0 5px var(--special-butter); }
   100% { background: transparent; box-shadow: 0 0 0 5px transparent; }
-}
-.explore-show { grid-area: show; width: 100%; min-height: 48px; }
-/* Only phones. The count above the results says it on a computer. */
-@media (width < 48rem) { p.explore-show { display: grid; } }
-p.explore-show {
-  place-items: center;
-  border: 1px dashed var(--color-petrol);
-  color: var(--color-petrol);
-  font: 1.125rem/1.1 var(--font-retro);
-}
-.explore-show[data-state="done"] { animation: explore-show-lit 1.8s ease-out; }
-@keyframes explore-show-lit {
-  0%, 45% { background: var(--special-butter); color: var(--color-petrol); }
 }
 @media (prefers-reduced-motion: no-preference) {
   [data-state="done"] > .explore-results-body { animation: explore-arrive .45s ease-out; }
@@ -3302,9 +3285,6 @@ p.explore-show {
 .explore-swap:hover, .explore-swap:focus-visible { text-decoration: underline; }
 .explore-swap:focus-visible { outline: 1px solid currentColor; outline-offset: 3px; }
 .explore-swap:active .retro-switch-track { box-shadow: inset 2px 2px #014e4c60; }
-@media (max-width: 767px) {
-  .explore-swap { justify-self: end; min-height: 44px; }
-}
 
 [data-offer-sticker-placement="beside"]:has(> [data-offer-footer]) [data-offer-details] {
   padding-inline-end: 4.5rem;

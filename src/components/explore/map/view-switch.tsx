@@ -19,7 +19,7 @@ export function ViewSwitch({ map, hrefs, de }: { map: boolean; hrefs: { list: st
     {(["list", "map"] as const).map(view => (
       <ExploreLink key={view} href={hrefs[view]} aria-current={(view === "map") === map ? "true" : undefined}>
         <PixelIcon name={view} size={16} />
-        {view === "list" ? (de ? "Karten" : "Cards") : (de ? "Landkarte" : "Map")}
+        <span>{view === "list" ? (de ? "Karten" : "Cards") : (de ? "Landkarte" : "Map")}</span>
       </ExploreLink>
     ))}
   </nav>;
