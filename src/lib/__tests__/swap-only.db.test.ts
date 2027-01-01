@@ -54,7 +54,7 @@ describe.skipIf(!hasTestDatabase)("homes offered only as a swap", () => {
     expect(home).toMatchObject({ swapOnly: true, priceMonthCents: null, depositCents: 0, utilityStatus: null, mandatoryCosts: null, openEndedStartDay: today });
     expect(datesToAgree(home)).toBe(true);
     expect(datesToAgree((await getListing(dated))!)).toBe(false);
-    expect(formatAdvertisedPrice(home, home.currency)).toBe("Only as a swap");
+    expect(formatAdvertisedPrice(home, home.currency)).toBe("Swap only, dates open");
     expect(accommodationQuote(home, { checkIn: today + 1, checkOut: today + 8 })).toBeNull();
     expect((await exploreHomes()).filter(({ city: name }) => name === city)).toHaveLength(2);
   });
@@ -78,8 +78,7 @@ describe.skipIf(!hasTestDatabase)("homes offered only as a swap", () => {
 
   it("says what it is in the group post and stays online without dates", async () => {
     const text = await listingPostText(agreed, getDb());
-    expect(text).toContain("🔁 Only as a swap: Lisbon");
-    expect(text).toContain("Dates to be agreed");
+    expect(text).toContain("🔁 Swap only, dates open: Lisbon");
     expect(text).toContain("Comes with a pet");
     expect(text).not.toMatch(/€|Free:/);
     await expireListingPeriods(today + 100);

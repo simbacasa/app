@@ -205,6 +205,7 @@ export default async function ListingPage({ params, searchParams }: {
     locale,
   };
 
+  const confirmed = listing.status === "published" ? confirmedFree(listing.availabilityConfirmedAt) : null;
   const receipt = rentReceipt(listing, listing.currency, locale);
   // Only a deposit, or nothing: a plain line is enough.
   const hasRows = receipt.rows.length > 0 || receipt.apart.length > 1;
@@ -312,9 +313,10 @@ export default async function ListingPage({ params, searchParams }: {
             <TermsGroup icon={listing.swapOnly ? "swap" : "money"}>
               <h2 className="sr-only">{listing.swapOnly ? de ? "Wohnungstausch" : "Home swap" : de ? "Miete" : "Rent"}</h2>
               {price}
+              {datesToAgree(listing) && confirmed && <p className={styles.termsNote}>Still free, confirmed {confirmed}</p>}
             </TermsGroup>
-            <AvailabilityCalendar confirmed={listing.status === "published" ? confirmedFree(listing.availabilityConfirmedAt) : null} toAgree={datesToAgree(listing)} blocks={listing.blocks} openEndedStartDay={listing.openEndedStartDay} minimumNights={listing.minNights} flexibleDays={listing.flexibleDays} locale={locale}
-              stayLength={listing.minNights !== null || listing.maxNights !== null ? listingStayLength(listing.minNights, listing.maxNights, locale) : null} />
+            {!datesToAgree(listing) && <AvailabilityCalendar confirmed={confirmed} blocks={listing.blocks} openEndedStartDay={listing.openEndedStartDay} minimumNights={listing.minNights} flexibleDays={listing.flexibleDays} locale={locale}
+              stayLength={listing.minNights !== null || listing.maxNights !== null ? listingStayLength(listing.minNights, listing.maxNights, locale) : null} />}
             {(orderedFacts.length > 0 || hasSharedLiving) && <div>
               {orderedFacts.length > 0 && <ListingFacts facts={orderedFacts} />}
               {hasSharedLiving && <p className="mt-2 whitespace-pre-wrap break-words pl-8 text-sm text-ink-soft">{details?.sharedLiving}</p>}

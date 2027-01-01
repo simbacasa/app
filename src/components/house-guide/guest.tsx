@@ -9,8 +9,8 @@ import { Fridge, noteClass, NoteText } from "./fridge";
 import { TakeAlong } from "./take-along";
 
 /** The house guide as the guest reads it. */
-export function GuestHouseGuide({ arrangement, host, place, notes, canLeaveNote, guestNote }: {
-  arrangement: string; host: string; place: string; notes: HouseNote[]; canLeaveNote: boolean; guestNote: string | null;
+export function GuestHouseGuide({ arrangement, host, notes, canLeaveNote, guestNote }: {
+  arrangement: string; host: string; notes: HouseNote[]; canLeaveNote: boolean; guestNote: string | null;
 }) {
   const router = useRouter();
   const [text, setText] = useState(guestNote ?? "");
@@ -29,7 +29,7 @@ export function GuestHouseGuide({ arrangement, host, place, notes, canLeaveNote,
   }
   return <RetroDialog title={`${host}’s house guide`} page lockScroll wide writing busy={busy} onClose={() => router.push(`/experiences/${arrangement}`)}>
     <div className="space-y-5">
-      <div><h1 className="v6-h2 text-petrol">Make yourself at home.</h1><p className="mt-1 text-sm text-ink-muted">{place}</p></div>
+      <h1 className="v6-h2 text-petrol">Make yourself at home.</h1>
       <Fridge label="House guide">{notes.map((note, index) => <div key={index} className={noteClass(note)}><NoteText note={note} /></div>)}</Fridge>
       <TakeAlong pdf={`/api/experiences/${arrangement}/guide`} heading={`House guide: ${host}’s home`} notes={notes} />
       {canLeaveNote && <form className="border-t border-line pt-4" onSubmit={event => { event.preventDefault(); void leave(); }}>

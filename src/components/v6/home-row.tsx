@@ -3,7 +3,7 @@ import { savedPostKey } from "@/lib/saved-post-key";
 import { ListingInfoIcon } from "@/components/listing-info-icon";
 import { CardDates } from "./card-dates";
 import { IllustratedHomeOffer } from "@/components/illustrated-home-offer";
-import { datesToAgree, datesToAgreeCopy, formatOpenEnded } from "@/lib/open-ended-availability";
+import { datesToAgree, formatOpenEnded } from "@/lib/open-ended-availability";
 import { HomeSwapIndicator } from "@/components/home-swap-indicator";
 import { coverPosition } from "@/lib/property-details";
 import { listingDetailCopy } from "@/lib/listing-detail-copy";
@@ -103,9 +103,9 @@ export function HomeRow({ home, locale = "en", footer, href, match, homepageHost
             </span>}
           </div>
           {homepage ? <>
-            {home.openEndedStartDay != null && <p className="mt-1 flex items-start gap-1 text-sm text-petrol" data-card-slot="dates">
+            {home.openEndedStartDay != null && !datesToAgree(home) && <p className="mt-1 flex items-start gap-1 text-sm text-petrol" data-card-slot="dates">
               <ListingInfoIcon name="dates" />
-              <span>{datesToAgree(home) ? datesToAgreeCopy[locale] : formatOpenEnded(home.openEndedStartDay, home.minNights, locale, shortDay)}</span>
+              <span>{formatOpenEnded(home.openEndedStartDay, home.minNights, locale, shortDay)}</span>
             </p>}
             {next && <p className="mt-1 flex items-start gap-1 text-sm text-petrol" data-card-slot="dates">
               <ListingInfoIcon name="dates" />
@@ -114,8 +114,8 @@ export function HomeRow({ home, locale = "en", footer, href, match, homepageHost
               </span>
             </p>}
           </> : <>
-            {home.openEndedStartDay != null && <CardDates notes={[home.minNights ? listingDetailCopy[locale].nightsOrMore(home.minNights) : null, ...(next ? [] : shortNotes)]}>
-              {datesToAgree(home) ? datesToAgreeCopy[locale] : formatOpenEnded(home.openEndedStartDay, null, locale, shortDay)}
+            {home.openEndedStartDay != null && !datesToAgree(home) && <CardDates notes={[home.minNights ? listingDetailCopy[locale].nightsOrMore(home.minNights) : null, ...(next ? [] : shortNotes)]}>
+              {formatOpenEnded(home.openEndedStartDay, null, locale, shortDay)}
             </CardDates>}
             {next && <CardDates hint={rentalDateHint[locale]} notes={shortNotes}><ShortPeriods fitted periods={home.blocks} locale={locale} /></CardDates>}
           </>}

@@ -36,7 +36,7 @@
 .peach { background: #f9dfd0; }
 .add {
   min-height: 2.75rem; padding: .375rem .5rem; border: 1.5px dashed var(--color-petrol-deep); background: #ffffff59;
-  color: var(--color-petrol-deep); font-size: .875rem; cursor: pointer;
+  color: var(--color-petrol-deep); font-family: var(--font-retro); font-size: 1.125rem; line-height: 1.1; cursor: pointer;
 }
 .add:hover, .add:focus-visible { background: #ffffffb3; }
 button.note { cursor: pointer; }

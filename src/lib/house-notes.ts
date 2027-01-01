@@ -8,7 +8,7 @@ export const houseNoteKinds = {
   heating: { title: "Heating", icon: "utilities", example: "Turn the knob until it clicks.", paper: "peach" },
   kitchen: { title: "Kitchen", icon: "dishwasher", example: "The left hob is the good one.", paper: "plain" },
   bins: { title: "Bins", icon: "document", example: "Paper on Tuesday. The rest is in the courtyard.", paper: "plain" },
-  corner: { title: "Our corner", icon: "location", example: "Coffee at the kiosk downstairs. Sunset from the bridge.", paper: "butter" },
+  corner: { title: "Nearby", icon: "location", example: "Coffee at the kiosk downstairs. Sunset from the bridge.", paper: "butter" },
   own: { title: "", icon: "preferences", example: "Anything else that helps.", paper: "blue" },
 } as const;
 export type HouseNoteKind = keyof typeof houseNoteKinds;

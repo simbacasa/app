@@ -5,7 +5,7 @@ import { draftHref } from "@/lib/account-draft-types";
 
 import { returnFromPostEditor } from "./post-edit-link";
 
-import { datesToAgreeCopy, formatOpenEnded } from "@/lib/open-ended-availability";
+import { formatOpenEnded } from "@/lib/open-ended-availability";
 import { advertisedPrice, recurringCostsUnknown } from "@/lib/accommodation-cost";
 import { addressRegistrationCopy, addressRegistrationLabel, addressRegistrationStatus, type RegistrationStatus } from "@/lib/address-registration";
 import { RetroDropdown } from "@/components/retro-dropdown";
@@ -589,7 +589,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
   }
   const recurringAmount = hasAdditionalMandatoryCosts ? rateCents(recurringCost) : null;
   const previewAmounts = swapOnly ? {
-    swapOnly, priceNightCents: null, priceWeekCents: null, priceMonthCents: null,
+    swapOnly, openEndedStartDay: datesAgreed ? toDayNumber(openFrom) : null, priceNightCents: null, priceWeekCents: null, priceMonthCents: null,
     utilityStatus: null, mandatoryCosts: null, oneTimeMandatoryCostCents: null, recurringMandatoryCost: null,
   } : {
     priceNightCents: rateCents(priceNight), priceWeekCents: rateCents(priceWeek), priceMonthCents: rateCents(priceMonth),
@@ -652,7 +652,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
             { label: "Location", icon: "pin", value: selectedCity ? [publicLocation?.neighbourhood, selectedCity.name,
               !publicLocation?.neighbourhood && countryName(selectedCity.country, locale)].filter(Boolean).join(", ") : cityHint },
             { label: homeTypeCopy.en.label, icon: "house", value: homeTypeCopy[locale].options[roomType] },
-            { label: "Availability", icon: "calendar", value: datesAgreed ? datesToAgreeCopy[locale] : openEnded ? formatOpenEnded(toDayNumber(openStart), showStayLimits ? Number(minNights) || null : null, locale) : availabilityPeriods.map(b => rentalDateRange(toDayNumber(b.start), toDayNumber(b.end), locale)).join(" · ") },
+            { label: "Availability", icon: "calendar", value: datesAgreed ? null : openEnded ? formatOpenEnded(toDayNumber(openStart), showStayLimits ? Number(minNights) || null : null, locale) : availabilityPeriods.map(b => rentalDateRange(toDayNumber(b.start), toDayNumber(b.end), locale)).join(" · ") },
             { label: "Guests", icon: "capacity", value: maxGuests ? `Suitable for up to ${maxGuests} ${String(maxGuests) === "1" ? "person" : "people"}` : null },
             { label: "Length of stay", icon: "calendar", value: !openEnded && (minNights || maxNights) ? stayLengthLabel(Number(minNights) || null, Number(maxNights) || null) : null },
             { label: "Rent before additional costs", icon: "costs", value: previewAmounts.recurringMandatoryCost

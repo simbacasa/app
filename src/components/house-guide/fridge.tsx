@@ -17,7 +17,7 @@ export const noteClass = (note: HouseNote) =>
 
 export function NoteText({ note }: { note: HouseNote }) {
   return <>
-    <span className="mb-1 flex items-center gap-1.5 font-semibold text-petrol">
+    <span className="mb-1 flex items-center gap-1.5 font-display text-lg leading-tight text-petrol">
       <ListingInfoIcon name={houseNoteKinds[note.kind].icon} className="size-5 shrink-0" />{noteTitle(note)}
     </span>
     <span className="block whitespace-pre-wrap">{note.text}</span>

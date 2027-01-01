@@ -7,6 +7,8 @@ export type RecurringMandatoryCost = { cents: number; period: PricePeriod };
 export type AccommodationCosts = {
   /** Offered only as a swap, so there is no rent and nothing to pay on top. */
   swapOnly?: boolean;
+  /** A swap without dates: the two sides agree them. */
+  openEndedStartDay?: number | null;
   mandatoryCosts?: string | null;
   utilityStatus?: UtilityStatus | null;
   utilitiesIncluded?: boolean | null;
@@ -14,7 +16,12 @@ export type AccommodationCosts = {
   recurringMandatoryCost?: RecurringMandatoryCost | null;
 };
 
-export const swapOnlyCopy = { en: "Only as a swap", de: "Nur im Tausch" };
+export const swapOnlyCopy = { en: "Swap only", de: "Nur im Tausch" };
+
+/** One line for both, since a swap without dates has nothing else to say about them. */
+export function swapOnlyText(openEndedStartDay?: number | null, locale: "en" | "de" = "en") {
+  return openEndedStartDay == null ? swapOnlyCopy[locale] : `${swapOnlyCopy[locale]}, ${locale === "de" ? "Termine offen" : "dates open"}`;
+}
 
 export function recurringCostStatus(costs: AccommodationCosts) {
   if (costs.swapOnly) return "none";
@@ -68,7 +75,7 @@ export function advertisedCostQualification(costs: AccommodationCosts, locale: "
 }
 
 export function advertisedPrice(offer: Prices & AccommodationCosts, currency: string, locale: "en" | "de" = "en", allRates = false) {
-  if (offer.swapOnly) return { text: swapOnlyCopy[locale], qualification: null };
+  if (offer.swapOnly) return { text: swapOnlyText(offer.openEndedStartDay, locale), qualification: null };
   const qualification = advertisedCostQualification(offer, locale) ?? (!offer.fixedStayPrice && offer.oneTimeMandatoryCostCents
     ? locale === "de" ? "Einmalige Zusatzkosten fallen an." : "A one-time charge applies." : null);
   if (offer.fixedStayPrice) {

@@ -336,7 +336,7 @@ See [account email, declarations and analytics review](ACCOUNT_EMAIL_ANALYTICS_R
 ## Homes offered only as a swap (Boris, 1 Jan 2027)
 
 A member who only wants to swap needs no price. They say where they'd like to stay and either enter dates or leave them open. The
-post then says "Only as a swap" where the rent would be and "Dates to be agreed". These homes appear in Explore like any other, but
+post then says "Swap only" where the rent would be, or "Swap only, dates open" in one line. These homes appear in Explore like any other, but
 a budget or a saved search for a rental leaves them out: they match when the other person asks for swaps or offers a home of their
 own. Nothing else about posts changes.
 

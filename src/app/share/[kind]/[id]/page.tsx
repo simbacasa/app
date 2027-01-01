@@ -71,7 +71,7 @@ export default async function SharedPostPage({ params, searchParams }: Props) {
         </h1>
         <div className="space-y-1">
           <p className="text-lg">{post.dates}</p>
-          <p className="text-ink-muted">{[post.type, area, post.people, post.swapOnly ? swapOnlyCopy.en : post.swap && "Open to a home swap"].filter(Boolean).join(" · ")}</p>
+          <p className="text-ink-muted">{[post.type, area, post.people, post.swapOnly ? !post.dates.startsWith(swapOnlyCopy.en) && swapOnlyCopy.en : post.swap && "Open to a home swap"].filter(Boolean).join(" · ")}</p>
         </div>
         <div className="space-y-3">
           {asked === "invited" ? <>

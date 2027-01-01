@@ -18,7 +18,7 @@ export function datesToAgree(home: { swapOnly?: boolean; openEndedStartDay?: num
   return Boolean(home.swapOnly) && home.openEndedStartDay != null;
 }
 
-export const datesToAgreeCopy = { en: "Dates to be agreed", de: "Termine nach Absprache" };
+export const datesToAgreeCopy = { en: "Dates open", de: "Termine offen" };
 
 /** Intersect unbounded availability with a real, finite query, never a stored substitute date. */
 export function availabilityThrough(blocks: Block[], openFrom: number | null | undefined, until: number) {

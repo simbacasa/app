@@ -12,7 +12,7 @@ import { ManageSearchAlerts } from "@/components/search-alert-settings";
 import { searchAlertOptions } from "@/lib/search-alert-settings";
 import { ShareOwnPost } from "@/components/post-sharing";
 import { shareablePosts } from "@/lib/shared-posts";
-import { datesToAgree, datesToAgreeCopy, formatOpenEnded } from "@/lib/open-ended-availability";
+import { datesToAgree, formatOpenEnded } from "@/lib/open-ended-availability";
 import { formatAdvertisedPrice } from "@/lib/accommodation-cost";
 import { ProfileSticker } from "@/components/profile-sticker";
 import { coverPosition, propertyDetailsSchema } from "@/lib/property-details";
@@ -194,7 +194,7 @@ export default async function MyPostsPage({ searchParams }: { searchParams: Prom
                       : l.pausedReason === "membership_expiry" && l.status === "paused" ? (language === "de" ? "Nach Mitgliedschaftsende ausgeblendet" : "Hidden after membership ended")
                       : autoPaused ? "Automatically paused" : l.status === "paused" ? "Paused by you"
                       : "Active";
-                  const dates = datesToAgree(l) ? datesToAgreeCopy[language] : l.openEndedStartDay !== null ? formatOpenEnded(l.openEndedStartDay, l.minNights, language) : l.blocks.filter(block => block.endDay > today)
+                  const dates = datesToAgree(l) ? "" : l.openEndedStartDay !== null ? formatOpenEnded(l.openEndedStartDay, l.minNights, language) : l.blocks.filter(block => block.endDay > today)
                     .map(block => rentalDateRange(block.startDay, block.endDay, language)).join(" · ");
                   return <ManagedPost key={l.id} kind="offer" title={l.title} href={visible ? href : undefined}
                     city={l.city} country={l.country} cover={photosFor.get(l.id)?.[0]?.key}

@@ -19,5 +19,5 @@ export default async function GuestHouseGuidePage({ params }: { params: Promise<
   const guide = await guestHouseGuide(id.data, viewer.id);
   // Switched off, over or never shared: the stay itself says where things stand.
   if (!guide) redirect(`/experiences/${id.data}`);
-  return <GuestHouseGuide arrangement={id.data} host={guide.host} place={guide.place} notes={guide.notes} canLeaveNote={guide.started} guestNote={guide.guestNote} />;
+  return <GuestHouseGuide arrangement={id.data} host={guide.host} notes={guide.notes} canLeaveNote={guide.started} guestNote={guide.guestNote} />;
 }

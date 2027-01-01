@@ -3,8 +3,8 @@ import { peopleWithExpiredIdPhotos } from "./id-check";
 import { tellGuestAboutStay } from "./stay-news";
 import { escapeHtml, siteUrl } from "./message-links";
 export { escapeHtml, siteUrl } from "./message-links";
-import { datesToAgree, datesToAgreeCopy, formatOpenEnded } from "./open-ended-availability";
-import { formatAdvertisedPrice, swapOnlyCopy } from "@/lib/accommodation-cost";
+import { datesToAgree, formatOpenEnded } from "./open-ended-availability";
+import { formatAdvertisedPrice, swapOnlyText } from "@/lib/accommodation-cost";
 import { communityEmailLanguage } from "./transactional-email/language";
 import { emailCatalogue } from "./transactional-email/render";
 import { directMessagePayload, englishCommunityMessage, sendCommunityMessage, sendDirect } from "./telegram-direct";
@@ -413,9 +413,9 @@ export async function listingPostText(listingId: number, db: Executor): Promise<
     ...(listing.utilityStatus === "partly_included" ? ["Utilities partly included in rent"] : []),
     ...(listing.utilityStatus === "not_included" ? ["Utilities separate from rent"] : []),
     ...(costs ? [escapeHtml(costs)] : []),
-    ...(when ? [`Free: ${escapeHtml(when)}`] : datesToAgree(listing) ? [datesToAgreeCopy.en] : []),
+    ...(when ? [`Free: ${escapeHtml(when)}`] : []),
     ...(tags ? [tags] : []),
-    ...(listing.swapDestination ? [`🔁 ${listing.swapOnly ? swapOnlyCopy.en : "Swap possible"}: ${escapeHtml(listing.swapDestination)}`] : []),
+    ...(listing.swapDestination ? [`🔁 ${listing.swapOnly ? swapOnlyText(listing.openEndedStartDay) : "Swap possible"}: ${escapeHtml(listing.swapDestination)}`] : []),
   ].join("\n");
 }
 

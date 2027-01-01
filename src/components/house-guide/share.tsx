@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { ListingInfoIcon } from "@/components/listing-info-icon";
 import { RetroError } from "@/components/v6/retro-error";
 
 /** The host decides here whether this one guest can read the house guide. */
@@ -28,9 +29,10 @@ export function ShareHouseGuide({ arrangement, listingId, name, written, initial
   }
   return <div className="text-sm">
     <button type="button" role="switch" aria-checked={open} disabled={busy} onClick={() => void change()}
-      className="flex min-h-12 w-full cursor-pointer items-center justify-between gap-3 border border-petrol bg-paper px-3 py-2 text-left">
-      <span>Share your house guide with {name}</span>
-      <span aria-hidden="true" className="retro-switch-track text-petrol"><span /></span>
+      className="flex min-h-12 w-full cursor-pointer items-center gap-2.5 border border-petrol bg-petrol-tint px-3 py-2 text-left text-petrol">
+      <ListingInfoIcon name="home-type" className="size-6 shrink-0" />
+      <span className="min-w-0 flex-1 font-display text-base leading-snug">House guide for {name}</span>
+      <span aria-hidden="true" className="flex shrink-0 items-center gap-2 font-retro text-lg leading-none">{open ? "On" : "Off"}<span className="retro-switch-track"><span /></span></span>
     </button>
     <p role="status" className="mt-1 text-ink-muted">{open ? `${name} can read it until the last day of the stay.` : `${name} can’t see it.`}</p>
     {editor}

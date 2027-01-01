@@ -1,10 +1,10 @@
 import { and, asc, eq, gt, inArray, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { availabilityBlocks, housingRequests, listingPhotos, listings, users } from "@/db/schema";
-import { advertisedPrice } from "./accommodation-cost";
+import { advertisedPrice, swapOnlyText } from "./accommodation-cost";
 import { rentalDateRange, todayInBerlin } from "./dates";
 import { homeTypeCopy, publishedSearchHomeTypes } from "./home-type-copy";
-import { datesToAgreeCopy, formatOpenEnded } from "./open-ended-availability";
+import { formatOpenEnded } from "./open-ended-availability";
 import { liveOfferFilter, liveSearchFilter } from "./post-discovery";
 import type { Executor } from "./post-limits";
 import { formatRate, readFixedStayPrice } from "./pricing";
@@ -108,7 +108,7 @@ async function loadOfferPreview(id: number, audience: "public" | "search-alert",
     city: offer.city, country: offer.country, version: offer.version, framing: offer.framing,
     title: offer.title, place: [offer.city, offer.neighbourhood && !looksLikeAddress(offer.neighbourhood) ? offer.neighbourhood : null].filter(Boolean).join(" · "),
     type: homeTypeCopy.en.options[offer.type],
-    dates: offer.open === null ? blocks.map(block => rentalDateRange(Math.max(block.start, today), block.end)).join(" · ") : offer.swapOnly ? datesToAgreeCopy.en : formatOpenEnded(offer.open, null),
+    dates: offer.open === null ? blocks.map(block => rentalDateRange(Math.max(block.start, today), block.end)).join(" · ") : offer.swapOnly ? swapOnlyText(offer.open) : formatOpenEnded(offer.open, null),
     duration: duration(offer.min, offer.max) ?? duration(availableNights, availableNights), price: price.text || null,
     qualification: price.qualification ? "The advertised price may not include all mandatory costs." : null,
     people: offer.guests ? `Up to ${offer.guests} ${offer.guests === 1 ? "person" : "people"}` : null,
