@@ -2793,7 +2793,8 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
     "location location location location location location"
     "when when budget budget filters filters"
     "sort sort sort swap swap swap"
-    "show show show publish publish publish";
+    "show show show publish publish publish"
+    "view view view view view view";
   align-items: center;
   gap: 6px;
 }
@@ -2836,6 +2837,24 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
 .explore-toolbar .explore-when > div:has(> [aria-expanded="true"]),
 .explore-toolbar .explore-budget > div > [aria-expanded="true"],
 .explore-toolbar .explore-budget > div > .explore-budget-active { background: var(--color-petrol-tint); }
+
+/* Cards or map: one button in two halves, like the tabs. */
+.explore-view { grid-area: view; scroll-margin-top: 10px; display: flex; border: 1px solid var(--color-petrol); background: #faf6ef; }
+.explore-view > a {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 42px;
+  padding-inline: 14px;
+  color: var(--color-petrol);
+  font: 1.125rem/1.1 var(--font-retro);
+}
+@media (min-width: 768px) { .explore-view { justify-self: end; } }
+.explore-view > a + a { border-left: 1px solid var(--color-petrol); }
+.explore-view > a:hover { background: #fff; }
+.explore-view > a[aria-current] { background: var(--color-petrol-tint); box-shadow: inset 1px 1px #fff, inset -2px -2px #014e4c24; text-decoration: underline; text-underline-offset: .21em; }
 
 .explore-publish {
   grid-area: publish;
@@ -2903,7 +2922,8 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
       "when when when when when when"
       "budget budget budget filters filters filters"
       "sort sort sort swap swap swap"
-      "show show show publish publish publish";
+      "show show show publish publish publish"
+      "view view view view view view";
   }
 
   /* One row on phones: the results button stands out, posting stays lighter.
@@ -2931,7 +2951,7 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
 @media (min-width: 768px) {
   .explore-toolbar {
     grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, .7fr) auto minmax(0, .95fr);
-    grid-template-areas: "tabs tabs tabs tabs tabs" "location when budget filters sort" "swap swap swap . ." "count count count publish publish";
+    grid-template-areas: "tabs tabs tabs tabs tabs" "location when budget filters sort" "swap swap swap . ." "count count view publish publish";
     gap: 8px;
   }
 

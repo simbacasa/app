@@ -26,8 +26,6 @@ import { HomeRow } from "@/components/v6/home-row";
 import { MatchSummary } from "./match-summary";
 import { explainShortfall, type NearMiss } from "@/lib/matching";
 import type { ResultListing } from "@/lib/search";
-import { SearchResultsMap } from "@/components/search-results-map";
-import { MobileMapToggle } from "@/components/mobile-map-toggle";
 import { ProgressiveList } from "@/components/progressive-list";
 import { formatRange } from "@/lib/dates";
 import { swapListingIds, swapOffersOf, hostSearchesFor, findBothWays } from "@/lib/swap";
@@ -36,14 +34,16 @@ type Raw = Record<string, string | string[] | undefined>;
 /** How many posts fit, and how many come close, for the button below the filters. */
 /** `fits`: the number counts only posts that fit everything entered. */
 export type OnCount = (count: number, close: number, fits?: boolean) => void;
+/** For the map: the same cards, handed over instead of listed. */
+export type OnCards = (cards: { key: number; card: React.ReactNode }[]) => void;
 
 /**
  * Explore → Homes with a search: what fits, then what comes close, each
- * with its fit and reasons, beside the map. Returns null with no dates, so
+ * with its fit and reasons. Returns null with no dates, so
  * Explore shows its newest-first board instead. A member with a search post
  * gets homes ranked by fit with it unless they ask for newest.
  */
-export async function HomesResults({ raw, sortControl, empty, illustratedTail, locationNames, onCount }: { raw: Raw; onCount?: OnCount; locationNames?: readonly string[]; sortControl?: React.ReactNode; empty: React.ReactNode; illustratedTail?: React.ReactNode }) {
+export async function HomesResults({ raw, sortControl, empty, illustratedTail, locationNames, onCount, onCards }: { raw: Raw; onCount?: OnCount; onCards?: OnCards; locationNames?: readonly string[]; sortControl?: React.ReactNode; empty: React.ReactNode; illustratedTail?: React.ReactNode }) {
 
   const viewer = await currentUser().catch(() => null);
   const full = viewer !== null && isMember(viewer) && !viewer.isBanned;
@@ -60,6 +60,7 @@ export async function HomesResults({ raw, sortControl, empty, illustratedTail, l
     const q = ownSearchQuery(pick);
     if (raw.lang === "de") q.set("lang", "de");
     if (typeof raw.posted === "string") q.set("posted", raw.posted);
+    if (raw.view === "map") q.set("view", "map");
     redirect(`/explore?${q}`);
   }
   const mine = ownSearches.find((r) => String(r.id) === raw.mine) ?? null;
@@ -84,7 +85,7 @@ export async function HomesResults({ raw, sortControl, empty, illustratedTail, l
       maxBudgetCents: Number.isFinite(budget) && budget >= 0 ? Math.round(budget * 100) : null,
       budgetPeriod: typeof raw.budgetUnit === "string" && isPricePeriod(raw.budgetUnit) ? raw.budgetUnit : null,
       currency: filterCurrency };
-    return OpenEndedMatches({ request, onCount, locale: raw.lang === "de" ? "de" : "en", browsing: hasOverrides,
+    return OpenEndedMatches({ request, onCount, onCards, locale: raw.lang === "de" ? "de" : "en", browsing: hasOverrides,
       filters: { scope: scopedLocation, near, roomType: null, roomTypes: readHomeTypes(typeof raw.roomType === "string" ? raw.roomType : null),
         guests: Number.isInteger(guests) && guests >= 1 && guests <= 20 ? guests : null, preferences: readHomePreferences(raw),
         pets: raw.pets === "1", anmeldung: raw.anmeldung === "1", flintaOnly: raw.flintaOnly === "1",
@@ -211,6 +212,12 @@ export async function HomesResults({ raw, sortControl, empty, illustratedTail, l
       match={viewer && hosts.get(listing.id)?.id === viewer.id ? null : <MatchSummary against="search" locale={locale} fit={listing.near ? fitPercent(listing.near) : budgetUnknown || confirmation.length || districtReason ? 99 : 100} unknown={budgetUnknown || confirmation.length > 0 || listing.neighbourhoodFit === "unknown"}
         reasons={reasons} label={label} />} />;
   };
+  if (onCards) {
+    const card = (listing: ResultListing & { near?: NearMiss }, budgetUnknown = false) => ({ key: listing.id, card: renderCard(listing, budgetUnknown) });
+    onCards([...twoWayExact, ...twoWayNear, ...restExact, ...unconfirmed].map(listing => card(listing))
+      .concat(unknown.map(listing => card(listing, true)), restNear.map(listing => card(listing))));
+    return null;
+  }
   return (
     <>
     {sortControl}
@@ -248,12 +255,6 @@ export async function HomesResults({ raw, sortControl, empty, illustratedTail, l
         {mine && <p className="mb-3 text-sm text-ink-muted">{hasOverrides
           ? (locale === "de" ? "Treffer für deine aktuellen Filter" : "Matches for your current filters")
           : (locale === "de" ? "Treffer für deine gespeicherte Suche" : "Matches for your saved search")}</p>}
-        <details className="mb-4 hidden lg:block">
-          <summary className="v6-link min-h-11 cursor-pointer content-center">{locale === "de" ? "Auf der Karte ansehen" : "Show on map"}</summary>
-          <div className="h-[min(60vh,32rem)]"><SearchResultsMap exact={exact} nearMisses={nearMisses} /></div>
-        </details>
-        {/* Phones: the map is a view you open from here, not a floating button. */}
-        <MobileMapToggle exact={exact} nearMisses={nearMisses} />
         {bothWays.size > 0 && (
           <section className="mb-12">
             <SectionHead

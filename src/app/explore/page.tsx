@@ -24,7 +24,7 @@ import { PreviewContactRow } from "@/components/member-contact-row";
 import { hostsForListings } from "@/lib/search";
 import { exploreRadius, insideExploreRadius } from "@/lib/explore-radius";
 import { citySurroundings, destinationLocations } from "@/lib/noticeglobe-scope";
-import { exploreDestination } from "@/lib/noticeglobe-destinations";
+import { exploreDestination, noticeGlobeDestinations } from "@/lib/noticeglobe-destinations";
 import { noticeboardNeighbourhood, noticeboardScope } from "@/lib/noticeboard-search";
 import { searchesNeighbourhood } from "@/lib/explore-area";
 import { postPrefillQuery } from "@/lib/post-prefill";
@@ -56,7 +56,11 @@ import { WindowTitleBar } from "@/components/v6/window-title-bar";
 import { currencyFor } from "@/lib/currency";
 import { ExploreBudgetFilter } from "@/components/explore/budget-filter";
 import { DetailedSearch } from "@/components/explore/detailed-search";
-import { HomesResults, type OnCount } from "@/components/explore/homes-results";
+import { ExploreGlobe } from "@/components/explore/map/explore-globe";
+import { ExploreMap } from "@/components/explore/map/explore-map";
+import { ViewSwitch } from "@/components/explore/map/view-switch";
+import { globePlaces, homePosts, searchPosts } from "@/components/explore/map/posts";
+import { HomesResults, type OnCards, type OnCount } from "@/components/explore/homes-results";
 import { ExploreLink, ExploreResults, ExploreUpdates, ResultCount, ShowResults } from "@/components/explore/updates";
 import { PeopleResults } from "@/components/explore/people-results";
 import { exploreHomes, homeGalleries, type ExploreHome } from "@/lib/explore";
@@ -91,6 +95,7 @@ type Raw = Record<string, string | string[] | undefined>;
 export default async function ExplorePage({ searchParams }: { searchParams: Promise<Raw> }) {
   const raw = await searchParams;
   const savedTab = raw.tab === "saved";
+  const mapView = raw.view === "map";
   const tab: "homes" | "people" = raw.tab === "people" ? "people" : "homes";
   const locale = raw.lang === "de" ? "de" : "en";
   const copy = explorePublishingCopy[locale];
@@ -322,6 +327,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
     || scope.districts.length || scope.area || radius || raw.bbox || (selectedCity && selectedCountry && Number.isFinite(price) && price >= 0));
   const reset = new URLSearchParams(tab === "people" ? { tab } : {});
   if (de) reset.set("lang", "de");
+  if (mapView) reset.set("view", "map");
   if (selectedCity) reset.set("boardCity", selectedCity);
   if (selectedCountry) reset.set(selectedCity ? "boardCountry" : "country", selectedCountry);
   if (destination) {
@@ -343,14 +349,35 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
   let found = { count: cards.length, close: 0 };
   let fits = false;
   const onCount: OnCount = (count, close, fitsSearch = false) => { found = { count, close }; fits = fitsSearch; };
+  let detailed: Parameters<OnCards>[0] | undefined;
+  const onCards: OnCards | undefined = mapView ? cards => { detailed = cards; } : undefined;
   const results = unavailable ? null : tab === "homes"
-    ? (raw.checkIn || raw.checkOut || raw.mine ? await HomesResults({ raw, empty: emptyResults, illustratedTail, locationNames, onCount }) : null)
-    : await PeopleResults({ raw, viewer, searches, empty: emptyResults, illustratedTail, locationNames, onCount });
+    ? (raw.checkIn || raw.checkOut || raw.mine ? await HomesResults({ raw, empty: emptyResults, illustratedTail, locationNames, onCount, onCards }) : null)
+    : await PeopleResults({ raw, viewer, searches, empty: emptyResults, illustratedTail, locationNames, onCount, onCards });
 
-  const visibleCards = results || unavailable ? [] : cards.slice(0, shown);
+  const onMap = mapView && !unavailable && !results ? detailed ?? cards.map(({ key, node }) => ({ key, card: node() })) : [];
+  const visibleCards = results || unavailable || mapView ? [] : cards.slice(0, shown);
   if (tab === "homes") {
     const ids = visibleCards.map(card => card.key);
     [hosts, galleries] = await Promise.all([hostsForListings(ids).catch(() => new Map()), homeGalleries(ids).catch(() => new Map())]);
+  }
+
+  let map: React.ReactNode = null;
+  if (onMap.length && !selectedCity) {
+    const ids = new Set(onMap.map(card => card.key));
+    const posts = tab === "homes" ? homes.filter(home => ids.has(home.id))
+      : searches.filter(({ request }) => ids.has(request.id)).map(({ request: r }) => ({ city: r.city, country: r.country, lat: r.cityLat, lng: r.cityLng }));
+    map = <ExploreGlobe kind={tab} de={de} places={globePlaces(posts, await noticeGlobeDestinations().catch(() => []),
+      change => href({ continent: null, country: null, city: null, ...change }), locale)} />;
+  } else if (onMap.length) {
+    const posts = tab === "homes" ? homePosts(onMap, homes, isNearby, locale)
+      : searchPosts(onMap, searches, viewer, selectedAreas, isNearby, locale);
+    const spot = posts.find(post => post.spots.length)?.spots[0];
+    const [lat, lng] = [Number(scalar("boardLat")), Number(scalar("boardLng"))];
+    const centre = matchingDestination ?? (lat || lng ? { lat, lng } : spot);
+    map = centre && <ExploreMap kind={tab} posts={posts} de={de} place={{ name: selectedCity, lat: centre.lat, lng: centre.lng }}
+      scope={[scope.districts.join("|"), destination && (area ?? "all"), scalar("radiusKm")].join(";")}
+      wide={Boolean(destination && citySurroundings(destination) && area !== "city")} />;
   }
 
   // Homes without a neighbourhood can't be picked by one, so say that they exist.
@@ -435,6 +462,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
         {canFilterSwaps && <SwapToggle active={raw.swap === "1"}
           href={href({ swap: raw.swap === "1" ? null : "1", offer: null, n: null })}
           label={de ? "Nur Wohnungstausch" : "Home swaps only"} />}
+        {!nothingPosted && <ViewSwitch map={mapView} de={de} hrefs={{ list: href({ view: null }), map: href({ view: "map" }) }} />}
         {!nothingPosted && <PublishingQuickStart key={publishKind} kind={publishKind} prefill={prefill} locale={locale} accent
           className="explore-publish min-h-11 gap-1 px-3">
           <span aria-hidden="true">+</span>{publishLabel}
@@ -453,7 +481,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
       <>
       {fitPrompt}
 
-      {cards.length > 0 ? (
+      {map ? map : cards.length > 0 ? (
         <>
           {tab === "homes" && (length || openStart !== null) && <p className="mt-1 text-sm text-ink-muted">
             {stayNote({ start: length ? length.moveIn ?? length.earliest ?? null : openStart, end: length?.latest ?? null, length: length && stayLengthLabel(length.amount, length.unit, de) }, de)}
