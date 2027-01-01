@@ -89,6 +89,13 @@ export function formatDay(day: number, locale: "en" | "de" = "en"): string {
   }).format(new Date(day * MS_PER_DAY));
 }
 
+/** One day on a card. This year goes without saying. */
+export function shortDay(day: number, locale: "en" | "de" = "en", today = todayInBerlin()): string {
+  const date = new Date(day * MS_PER_DAY);
+  if (date.getUTCFullYear() !== new Date(today * MS_PER_DAY).getUTCFullYear()) return formatDay(day, locale);
+  return dateFormatter(locale === "de" ? "de-DE" : "en-GB", { timeZone: "UTC", day: "numeric", month: "short" }).format(date);
+}
+
 /** Monday-first grid for a calendar month, using the same UTC day numbers as stays. */
 export function calendarMonth(year: number, month: number, locale: "en" | "de" = "en") {
   const first = new Date(Date.UTC(year, month, 1));
@@ -143,28 +150,31 @@ export function orderDateInputs(start: string, end: string): [string, string] {
 type Period = { startDay: number; endDay: number };
 
 /**
- * Several periods in as few letters as possible, such as "23 Dec – 13 Jan, 1–28 Feb 2027".
- * As many as fit into `letters` are shown, and `rest` counts the others. The year comes
- * once at the end, and also before the next period belongs to another year.
+ * Several periods in as few letters as possible, such as "23 Dec – 13 Jan, 1–28 Feb".
+ * As many as fit into `letters` are shown, and `rest` counts the others. Dates in this
+ * year need no year. Once one is in another year, the last period of each year names it.
  */
-export function shortPeriods(periods: readonly Period[], locale: "en" | "de" = "en", letters = 40): { shown: string[]; rest: number } {
+export function shortPeriods(periods: readonly Period[], locale: "en" | "de" = "en", letters = 40, today = todayInBerlin()): { shown: string[]; rest: number } {
   const year = (value: number) => new Date(value * MS_PER_DAY).getUTCFullYear();
   const day = dateFormatter(locale === "de" ? "de-DE" : "en-GB", { timeZone: "UTC", day: "numeric", month: "short" });
-  const write = (count: number) => periods.slice(0, count).map(({ startDay, endDay }, index) => {
-    const next = index + 1 < count ? periods[index + 1] : undefined;
-    // From about a year on, only both years make the length clear.
-    if (endDay - startDay >= 330) return compactDateRange(startDay, endDay, locale);
-    const [start, end] = [startDay, endDay].map(value => new Date(value * MS_PER_DAY));
-    const dates = start.getUTCMonth() === end.getUTCMonth()
-      ? `${start.getUTCDate()}${locale === "de" ? "." : ""}–${day.format(end)}`
-      : `${day.format(start)} – ${day.format(end)}`;
-    return next && year(next.endDay) === year(endDay) ? dates : `${dates} ${year(endDay)}`;
-  });
-  if (periods.length < 2) return { shown: periods.map(period => compactDateRange(period.startDay, period.endDay, locale)), rest: 0 };
+  const write = (count: number) => {
+    const part = periods.slice(0, count);
+    const thisYear = part.every(period => year(period.endDay) === year(today));
+    return part.map(({ startDay, endDay }, index) => {
+      const next = part[index + 1];
+      // From about a year on, only both years make the length clear.
+      if (endDay - startDay >= 330) return compactDateRange(startDay, endDay, locale);
+      const [start, end] = [startDay, endDay].map(value => new Date(value * MS_PER_DAY));
+      const dates = start.getUTCMonth() === end.getUTCMonth()
+        ? `${start.getUTCDate()}${locale === "de" ? "." : ""}–${day.format(end)}`
+        : `${day.format(start)} – ${day.format(end)}`;
+      return thisYear || (next && year(next.endDay) === year(endDay)) ? dates : `${dates} ${year(endDay)}`;
+    });
+  };
   for (let count = periods.length; count > 1; count--) {
     const shown = write(count);
     const rest = periods.length - count;
     if (shown.join(", ").length + (rest ? ` +${rest}`.length : 0) <= letters) return { shown, rest };
   }
-  return { shown: write(1), rest: periods.length - 1 };
+  return { shown: write(1), rest: Math.max(0, periods.length - 1) };
 }

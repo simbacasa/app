@@ -14,7 +14,7 @@ import type { ResultHost } from "@/lib/search";
 import { ListingPhotograph } from "@/components/listing-photograph";
 import { ProfileSticker } from "@/components/profile-sticker";
 import type { ShowcaseHome } from "@/lib/showcase";
-import { rentalDateHint } from "@/lib/dates";
+import { rentalDateHint, shortDay } from "@/lib/dates";
 import { ShortPeriods } from "@/components/short-periods";
 import { photoUrl } from "@/lib/photos";
 import { PhotoCarousel } from "@/components/photo-carousel";
@@ -105,7 +105,7 @@ export function HomeRow({ home, locale = "en", footer, href, match, homepageHost
           {homepage ? <>
             {home.openEndedStartDay != null && <p className="mt-1 flex items-start gap-1 text-sm text-petrol" data-card-slot="dates">
               <ListingInfoIcon name="dates" />
-              <span>{formatOpenEnded(home.openEndedStartDay, home.minNights, locale)}</span>
+              <span>{formatOpenEnded(home.openEndedStartDay, home.minNights, locale, shortDay)}</span>
             </p>}
             {next && <p className="mt-1 flex items-start gap-1 text-sm text-petrol" data-card-slot="dates">
               <ListingInfoIcon name="dates" />
@@ -115,7 +115,7 @@ export function HomeRow({ home, locale = "en", footer, href, match, homepageHost
             </p>}
           </> : <>
             {home.openEndedStartDay != null && <CardDates notes={[home.minNights ? listingDetailCopy[locale].nightsOrMore(home.minNights) : null, ...(next ? [] : shortNotes)]}>
-              {formatOpenEnded(home.openEndedStartDay, null, locale)}
+              {formatOpenEnded(home.openEndedStartDay, null, locale, shortDay)}
             </CardDates>}
             {next && <CardDates hint={rentalDateHint[locale]} notes={shortNotes}><ShortPeriods fitted periods={home.blocks} locale={locale} /></CardDates>}
           </>}

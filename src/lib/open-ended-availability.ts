@@ -5,12 +5,12 @@ import { formatDay, todayInBerlin } from "./dates";
 import { mergeBlocks } from "./blocks";
 import type { Block } from "./matching";
 
-export function formatOpenEnded(startDay: number, minimumNights?: number | null, locale: "en" | "de" = "en") {
+export function formatOpenEnded(startDay: number, minimumNights?: number | null, locale: "en" | "de" = "en", date: (day: number, locale: "en" | "de") => string = formatDay) {
   const de = locale === "de";
   const minimum = minimumNights
     ? ` · ${de ? "Mindestens" : "Minimum"} ${minimumNights} ${minimumNights === 1 ? (de ? "Nacht" : "night") : (de ? "Nächte" : "nights")}`
     : "";
-  return `${de ? "Ab" : "From"} ${formatDay(startDay, locale)} · ${de ? "Ohne Enddatum" : "Open-ended"}${minimum}`;
+  return `${de ? "Ab" : "From"} ${date(startDay, locale)} · ${de ? "Ohne Enddatum" : "Open-ended"}${minimum}`;
 }
 
 /** Intersect unbounded availability with a real, finite query, never a stored substitute date. */

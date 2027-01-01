@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calendarMonth, compactDateRange, nightsBetween, orderDateInputs, rentalDateRange, shortPeriods, toDayNumber as day } from "../dates";
+import { calendarMonth, compactDateRange, nightsBetween, orderDateInputs, rentalDateRange, shortDay, shortPeriods, toDayNumber as day } from "../dates";
 
 describe("shared calendar dates", () => {
   it("keeps incomplete dates in place and orders complete dates in either direction", () => {
@@ -36,19 +36,25 @@ describe("several periods in short", () => {
   const period = (start: string, end: string) => ({ startDay: day(start), endDay: day(end) });
   const winter = [period("2026-12-23", "2027-01-13"), period("2027-02-01", "2027-02-28")];
 
-  it("says the year once at the end", () => {
-    expect(shortPeriods(winter)).toEqual({ shown: ["23 Dec – 13 Jan", "1–28 Feb 2027"], rest: 0 });
-    expect(shortPeriods(winter, "de").shown[1]).toBe("1.–28. Feb. 2027");
+  const today = day("2027-01-01");
+  const short = (periods: { startDay: number; endDay: number }[], letters = 40, locale: "en" | "de" = "en") => shortPeriods(periods, locale, letters, today);
+
+  it("leaves out this year", () => {
+    expect(short(winter)).toEqual({ shown: ["23 Dec – 13 Jan", "1–28 Feb"], rest: 0 });
+    expect(short(winter.slice(0, 1))).toEqual({ shown: ["23 Dec – 13 Jan"], rest: 0 });
+    expect(short(winter, 40, "de").shown[1]).toBe("1.–28. Feb.");
+    expect(short([])).toEqual({ shown: [], rest: 0 });
+    expect(shortDay(day("2027-03-01"), "en", today)).toBe("1 Mar");
+    expect(shortDay(day("2028-03-01"), "en", today)).toBe("1 Mar 2028");
   });
-  it("says it again where the year changes", () => {
-    expect(shortPeriods([period("2026-12-01", "2026-12-05"), ...winter.slice(1)]).shown).toEqual(["1–5 Dec 2026", "1–28 Feb 2027"]);
-    expect(shortPeriods([period("2027-02-01", "2028-02-05"), period("2028-03-01", "2028-03-05")], "en", 60).shown)
-      .toEqual(["1 Feb 2027 – 5 Feb 2028", "1–5 Mar 2028"]);
+  it("names the year once another one is involved", () => {
+    expect(short([period("2028-01-03", "2028-01-10"), period("2028-02-01", "2028-02-05")]).shown).toEqual(["3–10 Jan", "1–5 Feb 2028"]);
+    expect(short([winter[1], period("2028-02-01", "2028-02-05")]).shown).toEqual(["1–28 Feb 2027", "1–5 Feb 2028"]);
+    expect(short([period("2026-02-01", "2027-02-05")]).shown).toEqual(["1 Feb 2026 – 5 Feb 2027"]);
   });
-  it("counts what doesn't fit and leaves a single period as it was", () => {
+  it("counts what doesn't fit", () => {
     const many = [...winter, period("2027-03-03", "2027-04-02"), period("2027-05-03", "2027-06-02")];
-    expect(shortPeriods(many, "en", 33)).toEqual({ shown: ["23 Dec – 13 Jan", "1–28 Feb 2027"], rest: 2 });
-    expect(shortPeriods(many, "en", 0)).toEqual({ shown: ["23 Dec – 13 Jan 2027"], rest: 3 });
-    expect(shortPeriods(winter.slice(0, 1))).toEqual({ shown: ["23 Dec 2026 – 13 Jan 2027"], rest: 0 });
+    expect(short(many, 30)).toEqual({ shown: ["23 Dec – 13 Jan", "1–28 Feb"], rest: 2 });
+    expect(short(many, 0)).toEqual({ shown: ["23 Dec – 13 Jan"], rest: 3 });
   });
 });

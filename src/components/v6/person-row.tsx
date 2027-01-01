@@ -12,6 +12,7 @@ import { PageLink } from "./page-navigation-loading";
 import type { User } from "@/db/schema";
 import { canSeeNames } from "@/lib/access";
 import { formatFlexibleDuration } from "@/lib/flexible-search";
+import { shortDay } from "@/lib/dates";
 import { ShortPeriods } from "@/components/short-periods";
 import { formatMoney } from "@/lib/pricing";
 import { requestPeriods } from "@/lib/request-periods";
@@ -89,7 +90,7 @@ export function PersonRow({ request, member, viewer, href, locale = "en", match,
         {homepage ? <>
           {request.checkOut === null && <p className="mt-1 flex items-start gap-1 text-sm text-petrol" data-card-slot="dates">
             <ListingInfoIcon name="dates" />
-            <span>{formatOpenEnded(request.checkIn, request.openEndedMinimumNights, locale)}</span>
+            <span>{formatOpenEnded(request.checkIn, request.openEndedMinimumNights, locale, shortDay)}</span>
           </p>}
           {periods.length > 0 && <p className="mt-1 flex items-start gap-1 text-sm text-petrol" data-card-slot="dates">
             <ListingInfoIcon name="dates" />
@@ -101,7 +102,7 @@ export function PersonRow({ request, member, viewer, href, locale = "en", match,
           </p>}
         </> : <>
           {request.checkOut === null && <CardDates notes={[request.openEndedMinimumNights ? listingDetailCopy[locale].nightsOrMore(request.openEndedMinimumNights) : null]}>
-            {formatOpenEnded(request.checkIn, null, locale)}
+            {formatOpenEnded(request.checkIn, null, locale, shortDay)}
           </CardDates>}
           {periods.length > 0 && <CardDates notes={shortNotes}><ShortPeriods fitted periods={periods} locale={locale} /></CardDates>}
         </>}
