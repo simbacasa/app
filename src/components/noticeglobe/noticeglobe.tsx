@@ -865,6 +865,8 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
             <button type="button" aria-label={de ? "Nächster Beitrag" : "Next listing"}
               disabled={slide >= postcards.length - 1} onClick={() => setSlide(slide + 1)}><span aria-hidden="true">›</span></button>
           </div>}
+          {live && !live.restricted && <Link className={`v6-link font-retro ${styles.contextLink}`} href={`/explore?${cityLink}&view=map`}
+            aria-label={de ? `${place.name} auf der Karte` : `See ${place.name} on the map`}>{de ? "Auf der Karte" : "On the map"} ›</Link>}
           {!live?.restricted && <div className={styles.contextLinks}>
             <span className={`v6-link font-retro ${styles.contextLink}`} aria-hidden="true">{marketplaceLabel(activeTab === "home" ? "search" : "home")}</span>
             <Link className={`v6-link font-retro ${styles.contextLink}`} href={`/explore?${cityLink}`}>{marketplaceLabel(activeTab)}</Link>

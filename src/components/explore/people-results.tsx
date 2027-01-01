@@ -15,7 +15,7 @@ import { ProgressiveList } from "@/components/progressive-list";
 import { currencyFor } from "@/lib/currency";
 import { formatRange, toDayNumber, todayInBerlin } from "@/lib/dates";
 import { byFit, criteriaForListing, matchPeople, type PeopleCriteria, type PeopleMatch } from "@/lib/people-search";
-import type { OnCount } from "./homes-results";
+import type { OnCards, OnCount } from "./homes-results";
 import { MatchSummary } from "./match-summary";
 import { readOpenStart, readStayLength, searchRequestsStayLength } from "@/lib/explore-stay";
 import { requestPeriods } from "@/lib/request-periods";
@@ -80,8 +80,9 @@ async function ownOffers(userId: string) {
  * with it, with the meter; "Newest" or their own filters switch that off.
  * Signed-in people see the whole search; names and getting in touch are for members.
  */
-export async function PeopleResults({ raw, sortControl, viewer, searches, empty, illustratedTail, locationNames, onCount }: {
+export async function PeopleResults({ raw, sortControl, viewer, searches, empty, illustratedTail, locationNames, onCount, onCards }: {
   onCount?: OnCount;
+  onCards?: OnCards;
   locationNames?: readonly string[];
   raw: Raw;
   sortControl?: React.ReactNode;
@@ -136,6 +137,13 @@ export async function PeopleResults({ raw, sortControl, viewer, searches, empty,
       match={(meter || reasons.length > 0) && <MatchSummary against={offer ? "home" : "filters"} editHref={offer && homeIncomplete ? postEditorHref(`/listing/${offer.id}`, null, "detail", locale === "de") : null} fit={fit} unknown={unknown} reasons={reasons} locale={locale} />}
       href={filtered && !offer ? `/requests/${r.id}?${new URLSearchParams({ ...(locale === "de" ? { lang: locale } : {}), fromPeople: `/search/people?${urlQuery}` })}` : undefined} />
   );
+
+  if (onCards) {
+    const close = raw.sort === "newest" ? near : byFit(near);
+    onCards([...ranked.map(match => ({ key: match.request.id, card: card(match, Boolean(offer)) })),
+      ...(offer ? [] : close.map(match => ({ key: match.request.id, card: card(match, true) })))]);
+    return null;
+  }
 
   const copy = explorePublishingCopy[raw.lang === "de" ? "de" : "en"];
   return (
