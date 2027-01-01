@@ -155,10 +155,16 @@ export function ExploreMap({ kind, posts, place, scope, wide, de }: {
   useLayoutEffect(() => {
     if (!map) return;
     const follow = () => {
+      const { clientWidth: width, clientHeight: height } = map.getContainer();
       for (const pin of layer.current?.children ?? []) {
         if (!(pin instanceof HTMLElement)) continue;
-        const { x, y } = map.project([Number(pin.dataset.lng), Number(pin.dataset.lat)]);
-        pin.style.transform = `translate(${x + Number(pin.dataset.dx)}px, ${y + Number(pin.dataset.dy)}px) translate(-50%, -50%)`;
+        const point = map.project([Number(pin.dataset.lng), Number(pin.dataset.lat)]);
+        const [x, y] = [point.x + Number(pin.dataset.dx), point.y + Number(pin.dataset.dy)];
+        pin.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
+        // Past the edge a pin is cut off, but it must not catch taps on the buttons around the map either.
+        const past = Math.max(-x, x - width, -y, y - height);
+        pin.style.pointerEvents = past > 0 ? "none" : "";
+        pin.style.visibility = past > 90 ? "hidden" : "";
       }
     };
     follow();
