@@ -4,6 +4,9 @@ import { RetroError } from "@/components/v6/retro-error";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+// The question is taller than the button it replaces, so its answers would sit below the visible part.
+const showWhole = (box: HTMLDivElement | null) => box?.scrollIntoView({ block: "nearest" });
+
 /**
  * Confirm deletion in place for a home offer or search.
  * It asks once more in place, since there's no undo.
@@ -37,7 +40,7 @@ export function DeleteButton({ endpoint, what, returnHref = "/my-posts", seconda
   }
 
   return (
-    <div className="card border-delete p-4">
+    <div ref={showWhole} className="card scroll-mb-4 border-delete p-4">
       <p className="text-sm text-center">
         Delete this {what} for good? This can&apos;t be undone.
       </p>

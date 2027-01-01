@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { homeSpot, mapLabels, keepFree, mapPins, searchSpots, type Placed } from "../explore-map";
+import { homeSpot, mapLabels, keepFree, mapPins, pinPrice, searchSpots, type Placed } from "../explore-map";
 
 const home = { city: "Berlin", country: "DE", neighbourhood: "Kreuzberg", lat: 52.5, lng: 13.42, propertyDetails: null };
 const at = (id: number, lat: number, lng: number, name = "Kreuzberg"): Placed => ({ id, spot: { name, lat, lng, kind: "area" } });
@@ -76,4 +76,11 @@ it("moves photos away from the pin of the open home", () => {
   expect([near.dx, near.dy].filter(Boolean)).toHaveLength(1);
   expect(away).toMatchObject({ dx: 0, dy: 0 });
   expect(keepFree([near], undefined, 13, size)).toEqual([near]);
+});
+
+describe("the price below a photo", () => {
+  it("says what it is for unless it is per month", () => {
+    expect(["€1,170 / month", "€80 / night", "€387 / week", "≈ €90 / night", "€690 total · 27 Feb to 13 Mar 2027", null].map(pinPrice))
+      .toEqual(["€1,170", "€80/night", "€387/week", "≈ €90/night", "€690 total", undefined]);
+  });
 });
