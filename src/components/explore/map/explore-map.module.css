@@ -53,7 +53,13 @@
 .polaroid .noPhoto { padding: 8px 10px; background: #e6efee; object-fit: contain; image-rendering: pixelated; }
 .polaroid > span { display: block; overflow: hidden; padding: 3px 0 4px; color: var(--color-petrol); font-size: 12px; font-weight: 700; line-height: 1; text-align: center; white-space: nowrap; }
 .home[data-pile]::before { content: ""; position: absolute; inset: 0; border: 1px solid #014e4c; background: #fffdf8; rotate: 7deg; }
-.home > b, .person > b { position: absolute; z-index: 2; top: -10px; right: -10px; min-width: 24px; padding: 4px 5px; border: 1px solid var(--color-petrol); background: #faf6ef; color: var(--color-petrol); font: 1.0625rem/1 var(--font-retro); text-align: center; }
+.person > b { position: absolute; z-index: 2; top: -10px; right: -10px; min-width: 24px; padding: 4px 5px; border: 1px solid var(--color-petrol); background: #faf6ef; color: var(--color-petrol); font: 1.0625rem/1 var(--font-retro); text-align: center; }
+/* Many homes close together: only the price, and the photo for the chosen one. */
+.home[data-small] .polaroid { width: auto; min-width: 46px; padding: 0 6px; }
+.home[data-small] .polaroid > span { padding: 6px 0; }
+.home[data-small]::after { content: ""; position: absolute; inset: -8px -3px; }
+.home[data-small][data-pile]::before { rotate: 4deg; }
+.home[data-on] { z-index: 2; }
 .home[data-on] .polaroid { border-color: var(--color-petrol); background: var(--color-petrol); transform: scale(1.18); }
 .home[data-on] .polaroid > span { color: #faf6ef; }
 

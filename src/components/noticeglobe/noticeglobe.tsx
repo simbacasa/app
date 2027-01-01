@@ -16,7 +16,6 @@ import { Mascot } from "@/components/brand/mascot";
 import { PublishingQuickStart } from "@/components/publishing-quick-start";
 import type { PlaceSuggestion } from "@/lib/geo";
 import { PlaceInput, placeToParams } from "@/components/place-input";
-import { DropdownOptions } from "@/components/retro-dropdown";
 import { WindowTitleBar } from "@/components/v6/window-title-bar";
 import { RetroDialog } from "@/components/v6/retro-dialog";
 import { followLink } from "@/lib/window-history";
@@ -25,7 +24,7 @@ import { drawGlobe, globeSize, projectVisibleDestination, type View, type GlobeP
 import { IllustratedCard } from "./illustrated-card";
 import { ShootingStar } from "./shooting-star";
 import { nightLights, subsolarPoint, type GlobeAtmosphere, type GlobeNight } from "./atmosphere";
-import { clusterDropdown } from "./cluster-layout";
+import { ClusterMenu } from "./cluster-menu";
 import { animatePostcard, postcardEase, postcardFrame, postcardTiming, type ScreenPoint } from "./postcard-transition";
 import { fitDesktopGlobePreview, scrollToGlobePreview } from "./preview-scroll";
 import { ReviewIcon } from "./review-icons";
@@ -161,7 +160,7 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
   const [expansion, setExpansion] = useState<{
     key: string; x: number; y: number; destinations: PlaceSuggestion[]; trigger: HTMLButtonElement;
   }>();
-  const expansionElement = useRef<HTMLDivElement>(null);
+  const closeExpansion = useCallback(() => setExpansion(undefined), []);
   const [inView, setInView] = useState(false);
   /** The walk below begins in Berlin, so the globe stays there while the walk is in view. */
   const [inBerlin, setInBerlin] = useState(false);
@@ -439,102 +438,6 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
     : `See all ${kind === "home" ? "homes" : "home seekers"} ${live?.area === "surroundings" ? `around ${place?.name}` : `in ${listingScopeTitle}`} ›`;
   const rotationStopped = paused || inBerlin || destinationPaused || Boolean(expansion) || reduced || dragging || markerInfo !== null || stageFocused || !inView || globeFailed;
   const panelOpen = discovery && Boolean(place);
-  useLayoutEffect(() => {
-    const menu = expansionElement.current;
-    const element = stage.current;
-    if (!expansion || !menu || !element) return;
-    const list = menu.querySelector<HTMLDivElement>('[role="listbox"]');
-    const first = list?.querySelector("button");
-    if (!list || !first) return;
-    menu.showPopover?.();
-    const viewport = window.visualViewport;
-    const updateScroll = () => {
-      const remaining = list.scrollHeight - list.clientHeight;
-      const ratio = remaining > 0 ? Math.max(0, Math.min(1, list.scrollTop / remaining)) : 0;
-      menu.dataset.moreBelow = String(remaining > 0 && list.scrollTop < remaining - 1);
-      menu.style.setProperty("--cluster-scroll", String(ratio));
-      menu.style.setProperty("--cluster-thumb", `${100 * list.clientHeight / Math.max(1, list.scrollHeight)}%`);
-    };
-    const position = (event?: Event) => {
-      if (event?.target === list) return;
-      const box = element.getBoundingClientRect();
-      const pin = expansion.trigger.isConnected ? expansion.trigger.getBoundingClientRect() : undefined;
-      if (!box.width) return;
-      const scrollArea = element.closest("#app-scroll");
-      const scrollBounds = scrollArea?.getBoundingClientRect();
-      const viewportTop = viewport?.offsetTop ?? 0;
-      const viewportLeft = viewport?.offsetLeft ?? 0;
-      const header = scrollArea?.querySelector(":scope > header")?.getBoundingClientRect();
-      const taskbar = document.querySelector(".app-taskbar")?.getBoundingClientRect();
-      const anchor = pin
-        ? { x: pin.left + pin.width / 2, y: pin.top + pin.height / 2 }
-        : { x: box.left + expansion.x * box.width, y: box.top + expansion.y * box.height };
-      const bounds = {
-        left: Math.max(viewportLeft, box.left),
-        right: Math.min(viewportLeft + (viewport?.width ?? window.innerWidth), box.right),
-        top: Math.max(viewportTop, scrollBounds?.top ?? 0, header?.bottom ?? 0),
-        bottom: Math.min(viewportTop + (viewport?.height ?? window.innerHeight),
-          scrollBounds?.bottom ?? Infinity, taskbar && taskbar.height ? taskbar.top : Infinity),
-      };
-      if (pin && (pin.bottom <= bounds.top || pin.top >= bounds.bottom)) {
-        setExpansion(undefined);
-        return;
-      }
-
-      const availableWidth = Math.max(0, bounds.right - bounds.left - 12);
-      menu.style.width = "max-content";
-      menu.style.minWidth = `${Math.min(224, availableWidth)}px`;
-      menu.style.maxWidth = `${Math.min(400, availableWidth)}px`;
-      const row = first.getBoundingClientRect().height;
-      const count = expansion.destinations.length;
-      menu.dataset.scrollable = String(clusterDropdown(anchor, bounds, menu.offsetWidth, row, count).overflow);
-      const layout = clusterDropdown(anchor, bounds, menu.offsetWidth, row, count);
-      menu.style.width = `${layout.width}px`;
-      menu.dataset.placement = layout.top < anchor.y ? "above" : "below";
-      menu.style.top = `${layout.top}px`;
-      menu.style.left = `${layout.left}px`;
-      menu.style.visibility = layout.height > 0 ? "" : "hidden";
-      list.style.maxHeight = `${layout.height}px`;
-      updateScroll();
-    };
-    position();
-    void document.fonts.ready.then(() => { if (menu.isConnected) position(); });
-    list.addEventListener("scroll", updateScroll);
-    window.addEventListener("scroll", position, true);
-    window.addEventListener("resize", position);
-    viewport?.addEventListener("resize", position);
-    viewport?.addEventListener("scroll", position);
-    return () => {
-      menu.hidePopover?.();
-      list.removeEventListener("scroll", updateScroll);
-      window.removeEventListener("scroll", position, true);
-      window.removeEventListener("resize", position);
-      viewport?.removeEventListener("resize", position);
-      viewport?.removeEventListener("scroll", position);
-    };
-  }, [expansion, stageWidth]);
-  useEffect(() => {
-    if (!expansion) return;
-    const dismissOutside = (event: Event) => {
-      if (!(event.target instanceof Node)) return;
-      if (!expansionElement.current?.contains(event.target) && !expansion.trigger.contains(event.target)) setExpansion(undefined);
-    };
-    const dismissEscape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      event.preventDefault();
-      event.stopPropagation();
-      setExpansion(undefined);
-      requestAnimationFrame(() => {
-        (expansion.trigger.isConnected ? expansion.trigger : stage.current)?.focus({ preventScroll: true });
-      });
-    };
-    document.addEventListener("pointerdown", dismissOutside);
-    document.addEventListener("keydown", dismissEscape, true);
-    return () => {
-      document.removeEventListener("pointerdown", dismissOutside);
-      document.removeEventListener("keydown", dismissEscape, true);
-    };
-  }, [expansion]);
   const nearbyLabel = de ? "Reiseziele" : "Destinations";
   const browseLabel = de ? "Wohin?" : "Where to?";
   const directoryButton = useRef<HTMLButtonElement>(null);
@@ -866,7 +769,7 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
               disabled={slide >= postcards.length - 1} onClick={() => setSlide(slide + 1)}><span aria-hidden="true">›</span></button>
           </div>}
           {live && !live.restricted && <Link className={`v6-link font-retro ${styles.contextLink}`} href={`/explore?${cityLink}&view=map`}
-            aria-label={de ? `${place.name} auf der Karte` : `See ${place.name} on the map`}>{de ? "Auf der Karte" : "On the map"} ›</Link>}
+            aria-label={de ? `${place.name} auf der Karte` : `See ${place.name} on the map`}>{de ? "Karte" : "Map"} ›</Link>}
           {!live?.restricted && <div className={styles.contextLinks}>
             <span className={`v6-link font-retro ${styles.contextLink}`} aria-hidden="true">{marketplaceLabel(activeTab === "home" ? "search" : "home")}</span>
             <Link className={`v6-link font-retro ${styles.contextLink}`} href={`/explore?${cityLink}`}>{marketplaceLabel(activeTab)}</Link>
@@ -968,7 +871,6 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
                   key: markerKey, x: group.x, y: group.y - (group.dot ? 0 : pinSize / 2 / stageWidth),
                   trigger: event.currentTarget, destinations,
                 });
-                requestAnimationFrame(() => expansionElement.current?.querySelector("button")?.focus({ preventScroll: true }));
               }}>
               {discovery && !clustered && !expansion && markerInfo === markerKey && <span data-below={group.y < .15 || anchorBelow || undefined} className={styles.markerTooltip} aria-hidden="true"
                 style={{ "--tooltip-offset": `${tooltipX - group.x * stageWidth}px` } as CSSProperties}>{label}</span>}
@@ -984,24 +886,14 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
               </>}
             </button>;
           })}
-          {expansion && <div ref={expansionElement} popover="manual" className={styles.clusterDropdown}>
-            <DropdownOptions id="noticeglobe-cluster-destinations"
-            label={nearbyLabel} className={styles.clusterOptions}
-            optionIcon="/brand-lab/noticeglobe/pin-micro.png"
-            options={expansion.destinations.map((destination, index) => ({ value: String(index),
-              label: destination.name + (expansion.destinations.some(other => other !== destination && other.name === destination.name)
-                ? `, ${countryName(destination.country, de ? "de" : "en")}` : "") }))}
-            onDismiss={restoreFocus => {
-              setExpansion(undefined);
-              if (restoreFocus) requestAnimationFrame(() =>
-                (expansion.trigger.isConnected ? expansion.trigger : stage.current)?.focus({ preventScroll: true }));
-            }}
+          {expansion && <ClusterMenu id="noticeglobe-cluster-destinations" stage={stage} stageWidth={stageWidth} anchor={expansion} label={nearbyLabel}
+            options={expansion.destinations.map(destination => destination.name + (expansion.destinations.some(other => other !== destination && other.name === destination.name)
+              ? `, ${countryName(destination.country, de ? "de" : "en")}` : ""))}
+            onClose={closeExpansion}
             onSelect={index => {
               opener.current = expansion.trigger;
-              revealDestination(expansion.destinations[Number(index)], expansion.trigger, true);
-            }} />
-            <span className={styles.clusterScrollbar} aria-hidden="true"><span /></span>
-          </div>}
+              revealDestination(expansion.destinations[index], expansion.trigger, true);
+            }} />}
 
         </div>
         {!artwork && <>

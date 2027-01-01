@@ -7,7 +7,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { PixelIcon } from "@/components/brand/v2/analog";
 import { ProfileSticker } from "@/components/profile-sticker";
 import { Notification } from "@/components/v6/notification";
-import { mapLabels, mapPins, type MapSpot } from "@/lib/explore-map";
+import { isCrowded, mapLabels, mapPins, type MapSpot } from "@/lib/explore-map";
 import type { StickerPreferences } from "@/lib/profile-sticker";
 import { circle, mapStyle } from "./map-style";
 import styles from "./explore-map.module.css";
@@ -32,7 +32,7 @@ const closeUp = 11.9;
 const farOut = 9.75;
 /** The posts that name no neighbourhood. */
 const anywhere = "";
-const sizes = { homes: { width: 94, height: 84 }, people: { width: 60, height: 64 } };
+const sizes = { homes: { width: 94, height: 84 }, people: { width: 60, height: 64 }, prices: { width: 66, height: 32 } };
 /** Where someone left the map, so that coming back from a post shows the same piece of it. */
 const left = new Map<string, Chosen & { center: [number, number]; zoom: number }>();
 
@@ -61,13 +61,17 @@ export function ExploreMap({ kind, posts, place, scope, wide, de }: {
   const byId = useMemo(() => new Map(posts.map(post => [post.id, post])), [posts]);
   const flexible = posts.filter(post => !post.spots.length);
   const areas = new Set(placed.map(({ spot }) => spot.name)).size;
-  const near = zoom >= closeUp || areas < 2;
+  /** Nobody here names a neighbourhood: one pin for the whole city. */
+  const whole = areas === 0;
+  const near = !whole && (zoom >= closeUp || areas < 2);
   const far = zoom < farOut && placed.some(({ spot }) => spot.outside);
-  const labels = useMemo(() => near ? [] : mapLabels(far ? [
+  const labels = useMemo(() => near ? [] : mapLabels(far || whole ? [
     ...placed.map(({ id, spot }) => ({ id, spot: spot.outside ? spot : { ...place, kind: "town" as const } })),
     ...posts.filter(post => !post.spots.length).map(({ id }) => ({ id, spot: { ...place, kind: "town" as const } })),
-  ] : placed, zoom, { height: 56, room: 24 }), [near, far, placed, posts, place, zoom]);
-  const pins = useMemo(() => near ? mapPins(placed, zoom, sizes[kind]) : [], [near, placed, zoom, kind]);
+  ] : placed, zoom, { height: 56, room: 24 }), [near, far, whole, placed, posts, place, zoom]);
+  /** Where many homes lie close together only their prices fit. Closer up the photos come back. */
+  const prices = useMemo(() => near && kind === "homes" && isCrowded(placed, zoom, sizes.homes), [near, kind, placed, zoom]);
+  const pins = useMemo(() => near ? mapPins(placed, zoom, sizes[prices ? "prices" : kind]) : [], [near, placed, zoom, kind, prices]);
 
   const inArea = (post: MapPost, area: string | null) => area === null
     || (area === anywhere ? !post.spots.length : post.spots.some(spot => spot.name === area));
@@ -205,6 +209,7 @@ export function ExploreMap({ kind, posts, place, scope, wide, de }: {
   function chooseArea(name: string | null) {
     setChosen({ area: name, post: null });
     requestAnimationFrame(() => showCard());
+    if (map && whole) fit(map, [place], map.getZoom(), name !== null);
     if (!map || name === anywhere) return;
     const spots = placed.filter(({ spot }) => name === null || spot.name === name).map(({ spot }) => spot);
     if (spots.length) fit(map, spots, name === null ? 12.5 : 13.2, name !== null);
@@ -217,8 +222,9 @@ export function ExploreMap({ kind, posts, place, scope, wide, de }: {
   /** Several posts on a pile: closer, or one after the other when they can't come apart. */
   function openPile(ids: number[], spots: MapSpot[]) {
     if (ids.length === 1) { choosePost(ids[0]); return; }
-    if (map && map.getZoom() < 14.5) fit(map, spots, 15, active !== null || area !== null);
-    else choosePost(ids[(ids.indexOf(active?.id ?? -1) + 1) % ids.length]);
+    const together = spots.every(spot => spot.lat === spots[0].lat && spot.lng === spots[0].lng);
+    if (!together && map && map.getZoom() < 14.5) fit(map, spots, 15, active !== null || area !== null);
+    else choosePost(ids[(ids.indexOf(active?.id ?? -1) + 1) % ids.length], together ? { area: spots[0].name } : {});
   }
 
   const index = Math.max(0, shown.findIndex(post => post.id === active?.id));
@@ -248,8 +254,8 @@ export function ExploreMap({ kind, posts, place, scope, wide, de }: {
   const pinSource = `/brand-lab/noticeglobe/pin-${kind === "homes" ? "home.png" : "search.png?v=approved-mane"}`;
   const overlay = map && <div ref={layer} className={styles.pins}>
     {labels.map(({ name, lat, lng, dy, ids }) => <button key={name} type="button" className={styles.label}
-      data-lat={lat} data-lng={lng} data-dx={0} data-dy={dy} data-on={area === name || (lit !== undefined && ids.includes(lit)) || undefined}
-      aria-label={`${name}, ${ids.length} ${noun(ids.length)}`} onClick={() => { if (far && name === place.name) openCity(); else chooseArea(name); }}>
+      data-lat={lat} data-lng={lng} data-dx={0} data-dy={dy} data-on={area === name || (whole && area === anywhere) || (lit !== undefined && ids.includes(lit)) || undefined}
+      aria-label={`${name}, ${ids.length} ${noun(ids.length)}`} onClick={() => { if (whole) chooseArea(anywhere); else if (far && name === place.name) openCity(); else chooseArea(name); }}>
       <img src={pinSource} alt="" draggable={false} /><span>{name} <b>{ids.length}</b></span>
     </button>)}
     {pins.map(({ key, lat, lng, dx, dy, posts: pile }) => {
@@ -257,15 +263,15 @@ export function ExploreMap({ kind, posts, place, scope, wide, de }: {
       const top = byId.get(lit !== undefined && ids.includes(lit) ? lit : ids[0]);
       if (!top) return null;
       return <button key={key} type="button" className={kind === "homes" ? styles.home : styles.person}
-        data-lat={lat} data-lng={lng} data-dx={dx} data-dy={dy} data-pile={ids.length > 1 || undefined}
+        data-lat={lat} data-lng={lng} data-dx={dx} data-dy={dy} data-pile={ids.length > 1 || undefined} data-small={prices && top.id !== lit || undefined}
         data-on={top.id === lit || undefined} data-quiet={area !== null && !pile.some(({ spot }) => spot.name === area) || undefined}
         aria-pressed={top.id === active?.id} aria-label={ids.length > 1 ? `${ids.length} ${noun(ids.length)}` : [top.title, top.price].filter(Boolean).join(", ")}
         onClick={() => openPile(ids, pile.map(({ spot }) => spot))}>
         {kind === "homes" ? <span className={styles.polaroid}>
-          {top.photo ? <img src={top.photo} alt="" draggable={false} /> : <img className={styles.noPhoto} src="/brand-lab/noticeglobe/pin-home.png" alt="" draggable={false} />}
-          <span className="monetary-amount">{top.price}</span>
+          {prices && top.id !== lit ? null : top.photo ? <img src={top.photo} alt="" draggable={false} /> : <img className={styles.noPhoto} src="/brand-lab/noticeglobe/pin-home.png" alt="" draggable={false} />}
+          {ids.length > 1 && top.id !== lit ? <span>{ids.length} {noun(ids.length)}</span> : <span className="monetary-amount">{top.price}</span>}
         </span> : top.person && <ProfileSticker size="compact" showName={false} {...top.person} preferences={top.person.sticker} className={styles.sticker} />}
-        {ids.length > 1 && <b>{ids.length}</b>}
+        {kind === "people" && ids.length > 1 && <b>{ids.length}</b>}
       </button>;
     })}
   </div>;
@@ -275,7 +281,7 @@ export function ExploreMap({ kind, posts, place, scope, wide, de }: {
       <div ref={box} className={styles.map} />
       {/* Inside the map's own canvas, so that a drag can also start on a pin. */}
       {map && createPortal(overlay, map.getCanvasContainer())}
-      {flexible.length > 0 && <button type="button" className={styles.flexible} aria-pressed={area === anywhere} onClick={() => chooseArea(anywhere)}>
+      {flexible.length > 0 && !whole && <button type="button" className={styles.flexible} aria-pressed={area === anywhere} onClick={() => chooseArea(anywhere)}>
         {flexible.length} {flexibleLabel}
       </button>}
       {failed === "map" && <p role="status" className={styles.unavailable}>{de ? "Die Karte ist auf diesem Gerät nicht verfügbar." : "The map isn’t available on this device."}</p>}

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
 import { GlobeCanvas } from "@/components/noticeglobe/noticeglobe";
+import { ClusterMenu } from "@/components/noticeglobe/cluster-menu";
 import { subsolarPoint } from "@/components/noticeglobe/atmosphere";
 import { projectVisibleDestination, type View } from "@/components/noticeglobe/projection";
 import { ExploreLink, useExploreNavigate } from "../updates";
@@ -22,7 +23,8 @@ export function ExploreGlobe({ kind, places, de }: { kind: "homes" | "people"; p
   const [width, setWidth] = useState(360);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useState<{ places: GlobePlace[]; x: number; y: number; trigger: HTMLElement } | null>(null);
+  const close = useCallback(() => setOpen(null), []);
   const [going, setGoing] = useState(false);
   const fail = useCallback(() => setFailed(true), []);
   const arrive = useCallback(() => setReady(true), []);
@@ -76,11 +78,11 @@ export function ExploreGlobe({ kind, places, de }: { kind: "homes" | "people"; p
   const noun = (count: number) => kind === "homes" ? (de ? (count === 1 ? "Angebot" : "Angebote") : (count === 1 ? "home" : "homes"))
     : (de ? (count === 1 ? "Gesuch" : "Gesuche") : (count === 1 ? "seeker" : "seekers"));
 
-  return <div className={styles.frame} data-kind={kind} onKeyDown={event => { if (event.key === "Escape") setOpen(null); }}>
+  return <div className={styles.frame} data-kind={kind}>
     {!failed && <div ref={stage} role="region" tabIndex={0} className={styles.stage} data-going={going || undefined}
       aria-label={de ? "Globus mit Pfeiltasten drehen" : "Globe. Use arrow keys to rotate."}
       onPointerDown={event => {
-        if ((event.target as HTMLElement).closest("button, ul") || (event.pointerType === "mouse" && event.button !== 0)) return;
+        if ((event.target as HTMLElement).closest("button, [role=listbox]") || (event.pointerType === "mouse" && event.button !== 0)) return;
         setOpen(null);
         last.current = { x: event.clientX, y: event.clientY };
         event.currentTarget.setPointerCapture(event.pointerId);
@@ -97,19 +99,22 @@ export function ExploreGlobe({ kind, places, de }: { kind: "homes" | "people"; p
         const [first, ...others] = group.places;
         const key = first.href;
         const names = group.places.map(place => place.label).join(", ");
-        return <div key={key} className={styles.spot} data-open={open === key || undefined} style={{ left: `${(group.x * 100).toFixed(3)}%`, top: `${(group.y * 100).toFixed(3)}%` }}>
+        return <div key={key} className={styles.spot} style={{ left: `${(group.x * 100).toFixed(3)}%`, top: `${(group.y * 100).toFixed(3)}%` }}>
           <button type="button" className={styles.pin} title={names} aria-label={`${names}, ${group.count} ${noun(group.count)}`}
-            aria-expanded={others.length ? open === key : undefined}
-            onClick={() => { if (others.length) setOpen(open === key ? null : key); else visit(first); }}>
+            aria-haspopup={others.length ? "listbox" : undefined} aria-expanded={others.length ? Boolean(open?.places.includes(first)) : undefined}
+            onClick={event => {
+              if (!others.length) visit(first);
+              else if (open) setOpen(null);
+              else setOpen({ places: [...group.places].sort((a, b) => a.label.localeCompare(b.label)), x: group.x, y: group.y, trigger: event.currentTarget });
+            }}>
             {others.length > 0 && <img src={pin} alt="" draggable={false} />}
             <img src={pin} alt="" draggable={false} />
             <b>{group.count}</b>
           </button>
-          {open === key && <ul className={styles.choices} data-side={group.x > .55 ? "left" : undefined}>
-            {group.places.map(place => <li key={place.href}><button type="button" onClick={() => visit(place)}>{place.label}<b>{place.count}</b></button></li>)}
-          </ul>}
         </div>;
       })}
+      {open && <ClusterMenu id="explore-globe-places" stage={stage} stageWidth={width} anchor={open} label={de ? "Reiseziele" : "Destinations"}
+        options={open.places.map(place => place.label)} onClose={close} onSelect={index => visit(open.places[index])} />}
     </div>}
     {failed ? <nav aria-label={de ? "Orte" : "Places"} className={styles.places}>
       {places.map(place => <ExploreLink key={place.href} href={place.href}>{place.label} <b>{place.count}</b></ExploreLink>)}

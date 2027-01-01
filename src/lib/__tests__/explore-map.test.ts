@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { homeSpot, mapLabels, mapPins, searchSpots, type Placed } from "../explore-map";
+import { homeSpot, isCrowded, mapLabels, mapPins, searchSpots, type Placed } from "../explore-map";
 
 const home = { city: "Berlin", country: "DE", neighbourhood: "Kreuzberg", lat: 52.5, lng: 13.42, propertyDetails: null };
 const at = (id: number, lat: number, lng: number, name = "Kreuzberg"): Placed => ({ id, spot: { name, lat, lng, kind: "area" } });
@@ -9,6 +9,8 @@ describe("where posts go on Explore's map", () => {
   it("uses the circle around a street, or else the middle of the neighbourhood", () => {
     expect(homeSpot({ ...home, propertyDetails: { aroundStreet: true } })).toEqual({ name: "Kreuzberg", lat: 52.5, lng: 13.42, kind: "street" });
     expect(homeSpot(home)).toEqual({ name: "Kreuzberg", lat: 52.4976, lng: 13.4119, kind: "area" });
+    expect(homeSpot({ ...home, neighbourhood: null, area: "Kreuzberg, Berlin" })).toMatchObject({ name: "Kreuzberg", kind: "area" });
+    expect(homeSpot({ ...home, neighbourhood: null, area: "Berlin" })).toBeNull();
   });
 
   it("gives homes without a neighbourhood a spot only in cities that have none", () => {
@@ -36,5 +38,18 @@ describe("labels and pins", () => {
     const near = [at(1, 52.5, 13.4), at(2, 52.501, 13.4)];
     expect(mapPins(near, 11, size).map(pin => pin.posts.length)).toEqual([2]);
     expect(mapPins(near, 16, size)).toHaveLength(2);
+  });
+
+  it("makes one pile of more than four posts at the same point", () => {
+    const pins = mapPins([1, 2, 3, 4, 5].map(id => at(id, 52.5, 13.4)), 15, size);
+    expect(pins.map(pin => pin.posts.length)).toEqual([5]);
+    expect(pins[0]).toMatchObject({ dx: 0, dy: 0 });
+  });
+
+  it("calls an area crowded only until the map is close enough", () => {
+    const many = [0, 1, 2, 3, 4].map(id => at(id, 52.5 + id * .001, 13.4));
+    expect(isCrowded(many, 12, size)).toBe(true);
+    expect(isCrowded(many, 16, size)).toBe(false);
+    expect(isCrowded([1, 2, 3, 4, 5].map(id => at(id, 52.5, 13.4)), 12, size)).toBe(false);
   });
 });

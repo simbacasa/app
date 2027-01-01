@@ -3,13 +3,14 @@ import { areasFor, findArea } from "./areas";
 /** A place on Explore's map: a 500 m circle around a street, a neighbourhood or a whole town. Never an address. */
 export type MapSpot = { name: string; lat: number; lng: number; kind: "street" | "area" | "town"; outside?: boolean };
 type Town = { city: string; country: string };
-type Home = Town & { neighbourhood: string | null; lat: number; lng: number; propertyDetails: { aroundStreet?: boolean } | null };
+type Home = Town & { neighbourhood: string | null; /** What the card says, such as "Neukölln, Berlin". */ area?: string; lat: number; lng: number; propertyDetails: { aroundStreet?: boolean } | null };
 type Search = Town & { areas: readonly string[]; cityLat: number; cityLng: number };
 
 /** Where a home goes on the map. Null when its city has neighbourhoods and the host didn't name one. */
 export function homeSpot(home: Home): MapSpot | null {
   const { lat, lng, city, country } = home;
-  const area = findArea(city, country, home.neighbourhood);
+  // Older homes only name their neighbourhood in the line on the card.
+  const area = findArea(city, country, home.neighbourhood ?? home.area?.split(",")[0] ?? null);
   const name = area?.name ?? home.neighbourhood?.trim();
   if (home.propertyDetails?.aroundStreet) return { name: name || city, lat, lng, kind: "street" };
   if (area) return { ...area, kind: "area" };
@@ -68,7 +69,8 @@ export function mapLabels(placed: readonly Placed[], zoom: number, size: { heigh
 
 /**
  * Zoomed in: one pin per post. Posts at the same point, such as the middle of
- * a neighbourhood, stand side by side. What still overlaps becomes a pile.
+ * a neighbourhood, stand side by side while they are few. Otherwise, and where
+ * pins would overlap, they become a pile.
  */
 export function mapPins(placed: readonly Placed[], zoom: number, size: { width: number; height: number }): MapPin[] {
   const points = new Map<string, Placed[]>();
@@ -78,7 +80,12 @@ export function mapPins(placed: readonly Placed[], zoom: number, size: { width: 
   }
   const pins: (MapPin & { x: number; y: number; point: string })[] = [];
   for (const [point, posts] of points) {
-    const columns = Math.min(4, Math.ceil(Math.sqrt(posts.length)));
+    if (posts.length > 4) {
+      const { lat, lng } = posts[0].spot;
+      pins.push({ key: `${posts[0].id}-${posts[0].spot.name}`, lat, lng, dx: 0, dy: 0, posts: [...posts], ...pixels(posts[0].spot, zoom), point });
+      continue;
+    }
+    const columns = Math.ceil(Math.sqrt(posts.length));
     const rows = Math.ceil(posts.length / columns);
     posts.forEach((post, index) => {
       const row = Math.floor(index / columns);
@@ -95,6 +102,12 @@ export function mapPins(placed: readonly Placed[], zoom: number, size: { width: 
     });
   }
   return pins.map(({ key, lat, lng, dx, dy, posts }) => ({ key, lat, lng, dx, dy, posts }));
+}
+
+/** Too many posts side by side for a photo each. Those at the same point count once. */
+export function isCrowded(placed: readonly Placed[], zoom: number, size: { width: number; height: number }): boolean {
+  const points = [...new Map(placed.map(({ spot }) => [`${spot.lat.toFixed(4)},${spot.lng.toFixed(4)}`, pixels(spot, zoom)])).values()];
+  return points.some(({ x, y }) => points.filter(point => Math.abs(point.x - x) < size.width * 1.6 && Math.abs(point.y - y) < size.height * 1.6).length > 4);
 }
 
 export type GlobePlace = { name: string; label: string; lat: number; lng: number; count: number; href: string };
