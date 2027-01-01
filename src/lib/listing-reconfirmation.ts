@@ -1,4 +1,4 @@
-import { verifiedPostOwner } from "./post-discovery";
+import { offerHasAvailability, verifiedPostOwner } from "./post-discovery";
 import { pauseForConfirmation } from "./publishing-rights";
 import { and, eq, gt, lte, sql } from "drizzle-orm";
 import { getDb } from "@/db";
@@ -7,7 +7,7 @@ import { todayInBerlin } from "./dates";
 import { countActive, LIMITS, listingCityConflicts, OfferCityLimitError, PostLimitError, withPostOwnerLock, type Executor, type PostKind } from "./post-limits";
 import { syncListingPost, syncSearchPost } from "./bot";
 
-// Legacy recovery helpers only. The V1.0 scheduler does not run this cycle.
+// Hosts confirm by hand in My Posts. The reminders and pauses below are legacy recovery helpers that the V1.0 scheduler does not run.
 export const CONFIRMATION_DAYS = 28;
 export const CONFIRMATION_GRACE_DAYS = 3;
 export const CONFIRMATION_REMINDER_DAY = CONFIRMATION_DAYS + CONFIRMATION_GRACE_DAYS - 1;
@@ -28,7 +28,7 @@ export function confirmationStage(confirmed: Date, now: Date) {
 async function liveForConfirmation(db: Executor, kind: PostKind, id: number, userId: string, today: number) {
   if (kind === "offer") {
     const [post] = await db.select({ confirmedAt: listings.availabilityConfirmedAt }).from(listings)
-      .where(and(eq(listings.id, id), eq(listings.hostId, userId), eq(listings.status, "published"), futureOffer(today)));
+      .where(and(eq(listings.id, id), eq(listings.hostId, userId), eq(listings.status, "published"), offerHasAvailability(today)));
     return post;
   }
   const [post] = await db.select({ confirmedAt: housingRequests.availabilityConfirmedAt }).from(housingRequests)

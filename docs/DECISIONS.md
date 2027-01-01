@@ -352,6 +352,12 @@ Both can print it, keep it as a PDF or copy it as text, which is also how a host
 The guest can leave the host a note once the stay has started. In a swap each host shares their own guide.
 The guide is optional and changes nothing about a post. Hosts are asked to send door codes and passwords on Telegram instead.
 
+## "Still free" on homes (Boris, 1 Jan 2027)
+
+A host can say in My Posts that their home is still free. The home's page then shows "Still free, confirmed 3 days ago" for up to four
+weeks. Putting a home online or changing its dates counts too. It is voluntary: nobody is reminded, and no home is paused, hidden or
+ranked lower without it.
+
 ## Administration only on HQ (Ezequiel, 15 Dec 2026)
 
 Staff who can see ID photos must sign in with two-step verification. So all administration lives on HQ (`hq.simbacasa.com`): Google staff accounts with enforced two-step verification, roles and an audit log. The member site has no admin pages or endpoints any more. `/admin` and `/api/admin` answer 404 there, and a Telegram sign-in with the `is_admin` flag opens nothing. The flag now only decides who receives staff alerts on Telegram, and those alerts link to HQ. The password login stays for isolated local testing only. See [HQ production readiness](HQ_PRODUCTION_READINESS.md).

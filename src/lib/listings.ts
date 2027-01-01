@@ -72,6 +72,7 @@ export interface FullListing {
   minNights: number | null;
   maxNights: number | null;
   status: string;
+  availabilityConfirmedAt: Listing["availabilityConfirmedAt"];
   pausedReason: Listing["pausedReason"];
   telegramMessageId: number | null;
   blocks: Block[];
@@ -127,6 +128,7 @@ export async function getListing(id: number, db: Executor = getDb()): Promise<Fu
     utilitiesIncluded: l.utilitiesIncluded, utilityStatus: readUtilityStatus(l.utilityStatus, l.utilitiesIncluded), mandatoryCosts: l.mandatoryCosts, recurringMandatoryCost: l.recurringMandatoryCost, oneTimeMandatoryCostCents: l.oneTimeMandatoryCostCents,
     anmeldung: l.anmeldung, petsAllowed: l.petsAllowed,
     minNights: l.minNights, maxNights: l.maxNights, status: l.status,
+    availabilityConfirmedAt: l.availabilityConfirmedAt,
     pausedReason: l.pausedReason,
     telegramMessageId: l.telegramMessageId,
     openEndedStartDay: l.openEndedStartDay,

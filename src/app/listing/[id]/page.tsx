@@ -1,4 +1,5 @@
 import { datesToAgree } from "@/lib/open-ended-availability";
+import { confirmedFree } from "@/lib/still-free";
 import { careLabels } from "@/lib/property-details";
 import { amenityFactIcons, ListingInfoIcon } from "@/components/listing-info-icon";
 import { joinSwapPlaces, splitSwapPlaces } from "@/lib/swap-places";
@@ -312,7 +313,7 @@ export default async function ListingPage({ params, searchParams }: {
               <h2 className="sr-only">{listing.swapOnly ? de ? "Wohnungstausch" : "Home swap" : de ? "Miete" : "Rent"}</h2>
               {price}
             </TermsGroup>
-            <AvailabilityCalendar toAgree={datesToAgree(listing)} blocks={listing.blocks} openEndedStartDay={listing.openEndedStartDay} minimumNights={listing.minNights} flexibleDays={listing.flexibleDays} locale={locale}
+            <AvailabilityCalendar confirmed={listing.status === "published" ? confirmedFree(listing.availabilityConfirmedAt) : null} toAgree={datesToAgree(listing)} blocks={listing.blocks} openEndedStartDay={listing.openEndedStartDay} minimumNights={listing.minNights} flexibleDays={listing.flexibleDays} locale={locale}
               stayLength={listing.minNights !== null || listing.maxNights !== null ? listingStayLength(listing.minNights, listing.maxNights, locale) : null} />
             {(orderedFacts.length > 0 || hasSharedLiving) && <div>
               {orderedFacts.length > 0 && <ListingFacts facts={orderedFacts} />}

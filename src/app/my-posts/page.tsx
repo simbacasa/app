@@ -1,3 +1,5 @@
+import { StillFreeButton } from "@/components/still-free-button";
+import { confirmedFree } from "@/lib/still-free";
 import { freePostingText, LAUNCH_POST_EDITS } from "@/lib/launch-copy";
 import { listAccountDrafts } from "@/lib/account-drafts";
 import { draftHref, draftsAnchor } from "@/lib/account-draft-types";
@@ -200,9 +202,10 @@ export default async function MyPostsPage({ searchParams }: { searchParams: Prom
                     details={[publicPlace(l.city, [l.neighbourhood]), homeTypeCopy[language].options[l.roomType]]}
                     price={l.pausedReason === "pricing_review" ? "Price review needed" : formatAdvertisedPrice(l, l.currency, language, true)} swapOnly={Boolean(l.swapOnly)}
                     dates={dates}
-                    extra={visible && l.status !== "hidden" && <Link href={`/listing/${l.id}/guide`} className="v6-link inline-flex min-h-11 items-center gap-1.5 !font-retro text-lg">
+                    extra={<>{visible && l.status !== "hidden" && <Link href={`/listing/${l.id}/guide`} className="v6-link inline-flex min-h-11 items-center gap-1.5 !font-retro text-lg">
                       <ListingInfoIcon name="home-type" className="size-6" />House guide
-                    </Link>}>
+                    </Link>}
+                      {l.status === "published" && !l.expired && <StillFreeButton id={l.id} confirmed={confirmedFree(l.availabilityConfirmedAt)} />}</>}>
                     {l.status === "hidden" ? null : l.pausedReason === "pricing_review" && !l.expired ? (
                       <PostEditLink href={postEditorHref(`/listing/${l.id}`, from, "posts", language === "de")} className="btn btn-primary">Review price</PostEditLink>
                     ) : <MyListingActions share={shareable.offer.has(l.id) && <ShareOwnPost kind="offer" id={l.id} title={l.title} detail={l.city} isPublic={shareable.offer.get(l.id)!} />} from={from} id={l.id} status={l.status} fixedPrice={Boolean(l.fixedStayPrice)}

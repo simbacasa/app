@@ -23,6 +23,7 @@ export function AvailabilityCalendar({
   locale = "en",
   stayLength,
   toAgree = false,
+  confirmed,
 }: {
   blocks: Block[];
   flexibleDays: number[];
@@ -33,8 +34,11 @@ export function AvailabilityCalendar({
   stayLength?: string | null;
   /** A swap whose dates the two sides agree. */
   toAgree?: boolean;
+  /** When the host last said that it is still free, such as "3 days ago". */
+  confirmed?: string | null;
 }) {
-  if (toAgree) return <TermsGroup icon="dates"><p className={styles.termsMain}>{datesToAgreeCopy[locale]}</p></TermsGroup>;
+  const stillFree = confirmed && <p className={styles.termsNote}>Still free, confirmed {confirmed}</p>;
+  if (toAgree) return <TermsGroup icon="dates"><p className={styles.termsMain}>{datesToAgreeCopy[locale]}</p>{stillFree}</TermsGroup>;
   const copy = listingDetailCopy[locale];
   const today = todayInBerlin();
   const remaining = blocks.filter((block) => block.endDay > today);
@@ -108,6 +112,7 @@ export function AvailabilityCalendar({
         })}
       </ul>
       {stayLength && <p className={`${styles.termsNote} mt-1.5`}>{stayLength}</p>}
+      {stillFree}
       {/* The link keeps its full tap height without leaving a bigger gap than the other parts. */}
       <div className="-mb-2.5 -mt-0.5"><AvailabilityDialog title={copy.viewCalendar}>{calendar}</AvailabilityDialog></div>
     </TermsGroup>
