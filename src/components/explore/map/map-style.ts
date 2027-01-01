@@ -26,7 +26,7 @@ export const mapStyle: StyleSpecification = {
   glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
   sources: {
     map: { type: "vector", url: tiles },
-    around: { type: "geojson", data: { type: "FeatureCollection", features: [] } },
+    around: { type: "geojson", tolerance: 0, data: { type: "FeatureCollection", features: [] } },
   },
   layers: [
     { id: "ground", type: "background", paint: { "background-color": "#f0e6d1" } },
@@ -40,8 +40,8 @@ export const mapStyle: StyleSpecification = {
     road("motorways", ["motorway", "trunk"], "#e9cf9c", 2.4, 7),
     { id: "houses", type: "fill", source: "map", "source-layer": "building", minzoom: 14.5, paint: { "fill-color": "#e2d3b6" } },
     { id: "around", type: "fill", source: "around", paint: {
-      "fill-color": ["match", ["get", "kind"], "homes", "#fdb94a", "#6fb3a6"], "fill-opacity": ["interpolate", ["linear"], ["zoom"], 13, .3, 15, .1] } },
-    { id: "around-edge", type: "line", source: "around", paint: { "line-color": ink, "line-width": 2 } },
+      "fill-color": ["match", ["get", "kind"], "homes", "#fdb94a", "#6fb3a6"], "fill-opacity": ["interpolate", ["linear"], ["zoom"], 13, 0.34, 15, 0.2] } },
+    { id: "around-edge", type: "line", source: "around", paint: { "line-color": ["match", ["get", "kind"], "homes", "#fdb94a", "#6fb3a6"], "line-width": 18, "line-blur": 18, "line-opacity": .4 } },
     words("street-names", "transportation_name", 14, 11, { layout: { "symbol-placement": "line" } }),
     words("districts", "place", 12, 12, { filter: ["in", ["get", "class"], ["literal", ["suburb", "quarter", "neighbourhood"]]] }),
     words("towns", "place", 8, 13, { filter: ["in", ["get", "class"], ["literal", ["town", "village"]]] }),
@@ -49,15 +49,11 @@ export const mapStyle: StyleSpecification = {
   ],
 };
 
-/** A circle of that many metres on the ground, with a pixel edge like our globe's. */
+/** A circle of that many metres on the ground. */
 export function circle({ lat, lng }: { lat: number; lng: number }, metres: number): [number, number][] {
-  const cells = 22;
-  const quarter: [number, number][] = [];
-  for (let row = 0; row < cells; row++) {
-    const reach = Math.round(Math.sqrt(cells ** 2 - (row + .5) ** 2));
-    quarter.push([reach, row], [reach, row + 1]);
-  }
-  const back = quarter.toReversed();
-  const edge = [...quarter, ...back.map(([x, y]) => [-x, y]), ...quarter.map(([x, y]) => [-x, -y]), ...back.map(([x, y]) => [x, -y])];
-  return [...edge, edge[0]].map(([x, y]) => [lng + x / cells * metres / (111_320 * Math.cos(lat * Math.PI / 180)), lat + y / cells * metres / 110_540]);
+  const corners = 96;
+  return Array.from({ length: corners + 1 }, (_, corner) => {
+    const turn = 2 * Math.PI * (corner % corners) / corners;
+    return [lng + Math.cos(turn) * metres / (111_320 * Math.cos(lat * Math.PI / 180)), lat + Math.sin(turn) * metres / 110_540];
+  });
 }
