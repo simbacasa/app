@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { FloppyDisk, SavedCount } from "@/components/saved-posts";
+import { SavedLabel } from "@/components/saved-posts";
 import { ExploreLink } from "./updates";
 
 export function ExploreHeading() {
@@ -26,7 +26,7 @@ export function ExploreTabs({ current, hrefs, de }: { current: ExploreTab; hrefs
     ))}
     {/* Smaller, so the two main choices stand out. Phones show only the number beside the disk, until it is open. */}
     <ExploreLink href={hrefs.saved} aria-current={current === "saved" ? "page" : undefined} title="Saved" className="explore-saved">
-      <FloppyDisk saved={false} /><span><span className="explore-saved-word">Saved</span><SavedCount /></span>
+      <SavedLabel />
     </ExploreLink>
   </nav>;
 }

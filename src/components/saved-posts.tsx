@@ -145,13 +145,22 @@ export function FloppyDisk({ saved, className }: { saved: boolean; className?: s
 }
 
 /** The number follows the disks on the page. */
-export function SavedCount() {
+function useSavedCount() {
   const state = useContext(Saved);
   useChanges();
-  if (!state) return null;
+  if (!state) return 0;
   const posts = new Set(state.saved);
   for (const [post, saved] of changes) if (saved) posts.add(post); else posts.delete(post);
-  return posts.size > 0 && <> <span data-saved-count>{posts.size}</span></>;
+  return posts.size;
+}
+
+/** The disk turns gold once something is saved, as it does on a post. */
+export function SavedLabel() {
+  const count = useSavedCount();
+  return <>
+    <FloppyDisk saved={count > 0} />
+    <span><span className="explore-saved-word">Saved</span>{count > 0 && <> <span data-saved-count>{count}</span></>}</span>
+  </>;
 }
 
 /** The list itself. A post that comes off it goes at once, so nobody has to reload. */

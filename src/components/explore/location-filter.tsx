@@ -6,7 +6,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useExploreNavigate } from "@/components/explore/updates";
 import { PlaceInput } from "@/components/place-input";
 import { RetroDropdown } from "@/components/retro-dropdown";
-import { areaKeys, neighbourhoodSummary, placeChoices, type FilterDestination } from "@/lib/explore-area";
+import { areaKeys, placeKeys, neighbourhoodSummary, placeChoices, type FilterDestination } from "@/lib/explore-area";
 import { rememberExplorePlace } from "@/lib/explore-place";
 import { noticeGlobeCityKey } from "@/lib/noticeglobe-featured";
 import { noticeboardNeighbourhood, selectedDistricts } from "@/lib/noticeboard-search";
@@ -79,7 +79,7 @@ export function LocationFilter({ city, country, cityLabel, destination, postsAro
 
   function searchCity(place?: PlaceSuggestion) {
     const next = new URLSearchParams(params.toString());
-    for (const key of ["continent", "country", "city", "boardCity", "boardCountry", "boardLat", "boardLng", "place", "lat", "lng", "bbox", "offer", ...areaKeys]) next.delete(key);
+    for (const key of [...placeKeys, "offer"]) next.delete(key);
     if (!place || place.country !== (params.get("boardCountry") ?? params.get("country"))) {
       next.delete("maxPrice");
       next.delete("budgetUnit");

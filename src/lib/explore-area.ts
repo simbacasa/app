@@ -10,6 +10,8 @@ type Option = { value: string; label: string };
 
 /** Everything that says how much of a place is searched. */
 export const areaKeys = ["boardDestination", "boardDestinationArea", "boardArea", "districts", "radiusKm"] as const;
+/** Everything in Explore's address that says where. */
+export const placeKeys = ["continent", "country", "city", "boardCity", "boardCountry", "boardLat", "boardLng", "place", "lat", "lng", "bbox", ...areaKeys] as const;
 
 /**
  * What Explore asks once a place is chosen, one question at a time: the
