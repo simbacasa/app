@@ -95,11 +95,11 @@
 .cards [data-offer-details] [data-card-slot="type"] { grid-area: 3 / 1 / auto / -1; }
 .cards [data-offer-details] [data-card-slot="type"] > :last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cards [data-offer-details] > :is([data-card-slot="dates"], [data-card-slot="swap"]) { grid-column: 1 / -1; }
-.cards article[data-discovery-card="offer"] :global(.public-card-title-size) { font-size: 1.0625rem; line-height: 1.3; }
-/* No photo arrow above it here, so the sign keeps to the right edge like the price. */
-.cards [data-offer-details] > div:first-child:has([data-saved-sign]) { padding-right: 0; }
-.cards [data-saved-sign] { margin-inline-end: 0; }
-.cards [data-discovery-card="offer"] [data-saved-sign] { translate: 0 -3px; }
+/* "Say hello" is left out here, so the sign of a saved post has the bottom corner to itself. */
+.cards article[data-discovery-card] :is([data-offer-footer], [data-seeker-contact]):has(> [data-card-disk]) { display: block; position: static; min-height: 0; padding: 0; margin: 0; }
+.cards article[data-discovery-card] [data-offer-footer] > :not([data-card-disk]) { display: none; }
+.cards article[data-discovery-card] [data-card-disk] { top: auto; right: 10px; bottom: 10px; }
+@media (max-width: 767px) { .cards article[data-discovery-card] [data-seeker-contact] > :not([data-card-disk]) { display: none; } }
 .cards [data-card-dates] { max-height: 1lh; }
 
 /* Home seekers: a big sticker with their search beside it. */
