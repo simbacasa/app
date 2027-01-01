@@ -3153,9 +3153,13 @@ p.explore-show {
   [data-periods-fit~="tiny"] { display: inline; }
 }
 
-/* Beside the sticker on the map there is no room for a period and its "+2" on one line. */
-[data-post] article[data-discovery-card="search"] [data-card-dates]:has([data-periods-fit]) { max-height: 3lh; }
-[data-post] article[data-discovery-card="search"] [data-periods-fit] span { white-space: normal; }
+/* Beside the sticker on the map the periods go below each other instead. */
+[data-post] article[data-discovery-card="search"] [data-card-dates]:has([data-periods-fit]) { container: none; max-height: none; }
+[data-post] article[data-discovery-card="search"] :has(> [data-periods-fit]) ~ [data-card-date-note] { display: none; }
+
+@media (max-width: 359px) {
+  [data-post] article[data-discovery-card="search"] [data-periods-fit] span { white-space: normal; }
+}
 
 /* Three narrow columns on a tablet: these lines often need a second row. */
 @media (min-width: 768px) and (max-width: 1023px) {
