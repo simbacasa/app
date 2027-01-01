@@ -66,13 +66,12 @@ export function ExploreGlobe({ kind, places, de }: { kind: "homes" | "people"; p
   // Places too close for a pin each share one.
   const groups: Group[] = [];
   for (const place of places) {
-    const point = place.pin && projectVisibleDestination(place.lat, place.lng, view);
+    const point = projectVisibleDestination(place.lat, place.lng, view);
     if (!point) continue;
     const near = groups.find(group => Math.hypot(group.x - point.x, group.y - point.y) * width < 34);
     if (near) { near.places.push(place); near.count += place.count; }
     else groups.push({ places: [place], count: place.count, x: point.x, y: point.y });
   }
-  const listed = failed ? places : places.filter(place => !place.pin);
   const pin = `/brand-lab/noticeglobe/pin-${kind === "homes" ? "home.png" : "search.png?v=approved-mane"}`;
   const noun = (count: number) => kind === "homes" ? (de ? (count === 1 ? "Angebot" : "Angebote") : (count === 1 ? "home" : "homes"))
     : (de ? (count === 1 ? "Gesuch" : "Gesuche") : (count === 1 ? "seeker" : "seekers"));
@@ -97,7 +96,7 @@ export function ExploreGlobe({ kind, places, de }: { kind: "homes" | "people"; p
       {ready && !going && groups.map(group => {
         const [first, ...others] = group.places;
         const key = first.href;
-        const names = group.places.map(place => place.name).join(", ");
+        const names = group.places.map(place => place.label).join(", ");
         return <div key={key} className={styles.spot} data-open={open === key || undefined} style={{ left: `${(group.x * 100).toFixed(3)}%`, top: `${(group.y * 100).toFixed(3)}%` }}>
           <button type="button" className={styles.pin} title={names} aria-label={`${names}, ${group.count} ${noun(group.count)}`}
             aria-expanded={others.length ? open === key : undefined}
@@ -107,15 +106,14 @@ export function ExploreGlobe({ kind, places, de }: { kind: "homes" | "people"; p
             <b>{group.count}</b>
           </button>
           {open === key && <ul className={styles.choices} data-side={group.x > .55 ? "left" : undefined}>
-            {group.places.map(place => <li key={place.href}><button type="button" onClick={() => visit(place)}>{place.name}<b>{place.count}</b></button></li>)}
+            {group.places.map(place => <li key={place.href}><button type="button" onClick={() => visit(place)}>{place.label}<b>{place.count}</b></button></li>)}
           </ul>}
         </div>;
       })}
     </div>}
-    {/* Only the places the globe has no pin for. */}
-    {listed.length > 0 && <nav aria-label={de ? "Weitere Orte" : "More places"} className={styles.places}>
-      {failed ? null : <span>{de ? "Auch in" : "Also in"}</span>}
-      {listed.map(place => <ExploreLink key={place.href} href={place.href}>{place.label} <b>{place.count}</b></ExploreLink>)}
-    </nav>}
+    {failed ? <nav aria-label={de ? "Orte" : "Places"} className={styles.places}>
+      {places.map(place => <ExploreLink key={place.href} href={place.href}>{place.label} <b>{place.count}</b></ExploreLink>)}
+    </nav> : <p className={styles.hint}>{kind === "homes" ? (de ? "Wähle einen Ort und sieh seine Angebote." : "Pick a place to see its homes.")
+      : (de ? "Wähle einen Ort und sieh, wer dort sucht." : "Pick a place to see who’s looking there.")}</p>}
   </div>;
 }

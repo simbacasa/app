@@ -61,7 +61,7 @@ export function globePlaces(posts: readonly { city: string; country: string; lat
     const key = noticeGlobeCityKey(name, country);
     const place = places.get(key);
     if (place) { place.count++; continue; }
-    places.set(key, { name, label: name, lat, lng, count: 1, pin: Boolean(hub), href: href({
+    places.set(key, { name, label: name, lat, lng, count: 1, href: href({
       boardCity: name, boardCountry: country, boardLat: String(lat), boardLng: String(lng), ...(hub ? { boardDestination: "1" } : {}),
     }) });
   }

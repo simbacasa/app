@@ -22,5 +22,6 @@
 .choices button { width: 100%; padding: 4px 8px 4px 12px; cursor: pointer; }
 .choices button:is(:hover, :focus-visible) { background: var(--color-petrol-tint); }
 .places { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 14px; margin-top: 14px; color: var(--color-petrol); font: 1.125rem/40px var(--font-retro); }
+.hint { margin: 14px 0 24px; color: var(--color-ink-muted); text-align: center; }
 .places a { text-decoration: underline; text-underline-offset: .22em; }
 @media (prefers-reduced-motion: reduce) { .stage > canvas { transition: none; } }

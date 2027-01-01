@@ -97,4 +97,4 @@ export function mapPins(placed: readonly Placed[], zoom: number, size: { width: 
   return pins.map(({ key, lat, lng, dx, dy, posts }) => ({ key, lat, lng, dx, dy, posts }));
 }
 
-export type GlobePlace = { name: string; label: string; lat: number; lng: number; count: number; href: string; pin: boolean };
+export type GlobePlace = { name: string; label: string; lat: number; lng: number; count: number; href: string };
