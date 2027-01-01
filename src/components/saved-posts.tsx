@@ -112,7 +112,7 @@ export function SaveButton({ post, card = false }: { post: string; card?: boolea
   </button>;
 }
 
-/** The disk on a card, in the row with "Say hello". A sign is no button, so a tap on it opens the card like the rest. */
+/** The disk on the top edge of a card. A sign is no button, so a tap on it opens the card like the rest. */
 export function CardDisk({ post }: { post: string }) {
   const state = useContext(Saved);
   useChanges();

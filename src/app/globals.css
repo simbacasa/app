@@ -3100,16 +3100,6 @@ p.explore-show {
   border-top: 1px dashed #cdbfa6;
 }
 
-/* The save disk stands at the end of the row with "Say hello". */
-:is([data-seeker-contact], [data-postcard-tools]):has(> [data-card-disk]) { align-self: stretch; min-height: 44px; padding-right: 48px; }
-/* Narrow on phones, so the name stays on one line with "Say hello". */
-@media (max-width: 767px) {
-  .explore-paper [data-seeker-contact]:has(> [data-card-disk]) { padding-right: 32px; }
-  .explore-paper [data-seeker-contact] > [data-card-disk] { right: 0; }
-}
-[data-offer-footer]:has(> [data-card-disk]) > [data-card-contact] { padding-right: 48px; }
-[data-offer-footer] > [data-card-disk] { top: 21px; bottom: 8px; }
-
 .explore-paper .explore-single-photo-strip { height: 6px; }
 .explore-paper [data-photo-gallery] > :last-child { min-height: 44px; }
 .explore-paper [data-listing-artwork]:not([data-sticker-artwork]) { padding-bottom: 0 !important; }
