@@ -121,3 +121,12 @@ it("never caches or logs what was typed, also when the search fails", async () =
   expect((await post({ in: berlin, query: "W" })).status).toBe(400);
   expect(JSON.stringify(warning.mock.calls)).not.toContain("Weser");
 });
+
+it("knows every neighbourhood a street runs through, and puts the circle in the host's own", async () => {
+  const [kreuzberg, neukoelln] = [{ lat: 52.497, lng: 13.42 }, { lat: 52.488, lng: 13.425 }];
+  answer(street("Kottbusser Damm", kreuzberg.lat, kreuzberg.lng, { suburb: "Kreuzberg" }), street("Kottbusser Damm", neukoelln.lat, neukoelln.lng, { suburb: "Neukölln" }));
+  for (const [neighbourhood, part] of [["Kreuzberg", kreuzberg], ["Neukölln", neukoelln]] as const) {
+    const lookup = await lookupStreets("Kottbusser Damm", { ...berlin, neighbourhood }, "host");
+    expect(lookup).toMatchObject({ ok: true, streets: [{ ...part, neighbourhoods: expect.arrayContaining(["Kreuzberg", "Neukölln"]) }] });
+  }
+});

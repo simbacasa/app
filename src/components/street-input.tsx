@@ -200,7 +200,7 @@ export function StreetInput({ city, area, onChange, neighbourhood, onNeighbourho
 
     {picked && !neighbourhood && picked.neighbourhoods.length > 1 && <div role="group" aria-labelledby="offer-street-areas"
       className="border border-petrol bg-petrol-tint px-3 py-2 text-sm">
-      <p id="offer-street-areas">This street runs through a few neighbourhoods. Which one is yours?</p>
+      <p id="offer-street-areas">This street runs through more than one neighbourhood. Which one is yours?</p>
       <div className="mt-2 flex flex-wrap gap-2">
         {picked.neighbourhoods.map(name => <button key={name} type="button" className="btn btn-secondary min-h-11"
           onClick={() => void settle(picked, name)}>{name}</button>)}
