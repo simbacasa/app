@@ -17,6 +17,8 @@ import type { StickerPreferences } from "@/lib/profile-sticker";
 import { circle, districts, mapStyle } from "./map-style";
 import { arrivedFrom, cityLimit, endCrossing, leaveForGlobe, loadMap, showWhole, zoomOutToGlobe } from "./crossing";
 import crossing from "./crossing.module.css";
+import { CardDisk } from "@/components/saved-posts";
+import { savedPostKey } from "@/lib/saved-post-key";
 import styles from "./explore-map.module.css";
 
 export type MapPost = {
@@ -340,6 +342,9 @@ export function ExploreMap({ kind, posts, place, scope, count, wide, globe, de }
     return () => { map.off("click", clear); map.off("dragstart", makeRoom); map.off("zoomstart", makeRoom); };
   }, [map]);
 
+  /** The title bar already says where it is. A search for all of the city has nothing to add either. */
+  const placeNamed = ({ spots: [spot, ...more] }: MapPost) =>
+    spot && !more.length && !spot.outside && (kind === "people" || (spot.kind !== "town" && spot.name !== place.name));
   function showCard(id: number, smooth = true) {
     const list = cards.current;
     const card = list?.querySelector(`[data-post="${id}"]`);
@@ -351,12 +356,13 @@ export function ExploreMap({ kind, posts, place, scope, count, wide, globe, de }
   function choose(next: Chosen) {
     flushSync(() => setChosen(next));
     map?.resize();
+    // The card lies at the map's lower end, which can be below the screen.
+    if (next.post !== null) showWhole(frame.current);
   }
   function choosePost(id: number, next: Partial<Chosen> = {}, scroll = true) {
     const spots = byId.get(id)?.spots ?? [];
     choose({ area: area === null || spots.some(spot => spot.name === area) ? area : spots[0]?.name ?? null,
       ...next, post: id, from: active ? chosen.from : id });
-    showWhole(frame.current);
     if (map && spots.length) {
       const point = map.project([spots[0].lng, spots[0].lat]);
       const room = padding(true);
@@ -389,7 +395,11 @@ export function ExploreMap({ kind, posts, place, scope, count, wide, globe, de }
   }
   /** Several posts on a pile: closer, or one after the other when they can't come apart. */
   function openPile(ids: number[], spots: MapSpot[], pin: Element) {
-    if (ids.length === 1 && ids[0] === lit) { closeCard(); return; }
+    if (ids.length === 1 && ids[0] === lit) {
+      if (showWhole(frame.current)) return;
+      closeCard();
+      return;
+    }
     remember(pin);
     if (ids.length === 1) { choosePost(ids[0]); return; }
     const together = spots.every(spot => spot.lat === spots[0].lat && spot.lng === spots[0].lng);
@@ -495,11 +505,13 @@ export function ExploreMap({ kind, posts, place, scope, count, wide, globe, de }
           <button type="button" aria-label={de ? "Vorheriger Beitrag" : "Previous post"} disabled={index === 0} onClick={() => step(-1)}>‹</button>
           <button type="button" aria-label={de ? "Nächster Beitrag" : "Next post"} disabled={index === shown.length - 1} onClick={() => step(1)}>›</button>
         </div>}
+        {/* A search has no photo whose edge could hold the disk. */}
+        {kind === "people" && active && <span className={styles.disk}><CardDisk key={active.id} post={savedPostKey("search", active.id)} /></span>}
         <button type="button" aria-label={de ? "Schließen" : "Close"}
           onClick={closeCard}><PixelIcon name="close" size={14} /></button>
       </header>
       <div ref={cards} className={styles.cards} onScroll={swiped} onPointerDown={() => { swiping.current = true; }} onWheel={() => { swiping.current = true; }} tabIndex={-1}>
-        {shown.map(post => <div key={post.id} data-post={post.id}>{post.card}</div>)}
+        {shown.map(post => <div key={post.id} data-post={post.id} data-placed={placeNamed(post) || undefined}>{post.card}</div>)}
       </div>
     </section>
   </div>

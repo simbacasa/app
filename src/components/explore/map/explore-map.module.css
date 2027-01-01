@@ -2,7 +2,8 @@
 .split { position: relative; margin-top: 14px; }
 .frame {
   position: relative;
-  scroll-margin-block: 12px 14px;
+  /* With room for the line below it. */
+  scroll-margin-block: 12px 32px;
   border: 2px solid var(--color-petrol);
   box-shadow: 0 4px #00525338;
   background: #f3e8cd;
@@ -120,7 +121,7 @@ button.label::before, .label > button::before { content: ""; position: absolute;
   .cards article[data-discovery-card="offer"] { padding: 8px 8px 10px !important; }
   .cards article[data-discovery-card="offer"] > :first-child { padding: var(--rim) var(--rim) 0 !important; }
   /* The thinnest Polaroid frame, closed below the photo too. A gallery with one photo brings its own edge. */
-  .cards article[data-discovery-card="offer"] > :first-child:not(section:not([data-photo-gallery]))::after { content: ""; display: block; height: calc(var(--rim) + 3px); }
+  .cards article[data-discovery-card="offer"] > :first-child:not(section:not([data-photo-gallery]))::after { content: ""; display: block; height: var(--below, calc(var(--rim) + 3px)); }
   .cards article[data-discovery-card="offer"] [class*="aspect-[4/3]"] { aspect-ratio: auto; height: var(--photo); }
   .cards [data-offer-details] { display: grid; gap: 1px; padding-top: 8px; font-size: .8125rem; }
   .cards [data-offer-details] > * { margin: 0; font-size: inherit; }
@@ -132,7 +133,7 @@ button.label::before, .label > button::before { content: ""; position: absolute;
   .cards article[data-discovery-card="search"] > :first-child { grid-row: 1; padding: 0; }
   .cards article[data-discovery-card="search"] > [data-seeker-copy] { display: block; grid-area: 1 / 2; align-self: start; padding: 0; }
   .cards article[data-discovery-card="search"] [data-seeker-copy] > * { font-size: .8125rem; }
-  .cards article[data-discovery-card="search"] [data-seeker-heading] { padding: 0 34px 0 0; font-size: 1.0625rem; }
+  .cards article[data-discovery-card="search"] [data-seeker-heading] { padding: 0; font-size: 1.0625rem; }
   /* A swipe over the photo shows the next one. Only the homes are counted, so the card stays low. */
   .cards [data-photo-gallery] > :first-child > div { overscroll-behavior-x: contain; }
   .cards [data-photo-gallery] { position: relative; }
@@ -141,8 +142,12 @@ button.label::before, .label > button::before { content: ""; position: absolute;
   .cards [data-photo-gallery] > :last-child > button { display: grid; place-items: center; width: 44px; height: 64px; padding: 0; background: none; pointer-events: auto; }
   .cards [data-photo-gallery] > :last-child > button:disabled { visibility: hidden; }
   .cards [data-photo-gallery] > :last-child > button > span { display: grid; place-items: center; width: 26px; height: 26px; padding-bottom: 3px; border: 1px solid var(--color-petrol); background: #fffdf8e6; }
-  /* They say that there is more to swipe and take no room of their own. */
-  .cards [data-photo-dots] { display: flex; }
+  /* On iPhones a swipeable photo hides what lies on it, unless that has a layer of its own. */
+  .cards [data-photo-gallery] > :first-child > div:first-child { position: relative; z-index: 0; }
+  .cards [data-photo-gallery] > :last-child { z-index: 2; transform: translateZ(0); }
+  /* They say that there is more to swipe: in the white frame below the photo, where nothing can cover them. */
+  .cards [data-photo-gallery] { --below: 15px; }
+  .cards [data-photo-dots] { display: flex; bottom: -11px; }
   .cards [data-photo-dots] i { width: 7px; height: 7px; border: 1px solid var(--color-petrol); background: #fffdf8; }
   .cards [data-photo-dots] i[data-on] { background: var(--color-petrol); box-shadow: 0 0 0 1px #fffdf8; }
   /* The window is the card's frame. */
@@ -164,6 +169,9 @@ button.label::before, .label > button::before { content: ""; position: absolute;
   .cards [data-offer-details] > div:nth-child(2) { display: contents; }
   .cards [data-offer-details] [data-card-slot="type"] { min-width: 0; }
   .cards [data-offer-details] > [data-card-slot="dates"] { max-width: 100%; }
+  /* The title bar names the neighbourhood already, so the kind of home gets the line. */
+  .cards [data-placed] [data-place] { display: none; }
+  .cards [data-placed] [data-offer-details] [data-card-slot="type"] { grid-column: 1 / -1; }
   .cards article[data-discovery-card="offer"] [data-card-date-note] { display: none; }
   /* As wide as its dates, so the price follows right behind. Two or three periods fit, the rest is a number. */
   .cards article[data-discovery-card="offer"] [data-card-dates] { container: none; }
@@ -193,6 +201,14 @@ button.label::before, .label > button::before { content: ""; position: absolute;
   .heading { min-height: 42px; padding-inline: 4px 0; border: 0; }
 }
 .arrows { display: flex; gap: 6px; }
+.disk { display: none; }
+@media (max-width: 1023px) {
+  /* Level with the X, far enough from it. */
+  .disk { display: flex; flex: none; margin-left: 2px; }
+  .disk > [data-card-disk] { position: relative; inset: auto; min-height: 22px; height: 22px; padding-block: 0; }
+  .disk > button { padding: 0; }
+  .cards article[data-discovery-card="search"] > [data-card-disk] { display: none; }
+}
 .heading .arrows button { justify-content: center; width: 34px; min-height: 34px; padding: 0; border: 1px solid var(--color-petrol); background: #fbf4e4; font-size: 1.5rem; text-decoration: none; position: relative; }
 .heading .arrows button::after { content: ""; position: absolute; inset: -5px -3px; }
 .heading .arrows button:disabled { opacity: .35; }

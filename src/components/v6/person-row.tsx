@@ -84,7 +84,7 @@ export function PersonRow({ request, member, viewer, href, locale = "en", match,
             {homepage && where && <span className="sr-only"> · {where}</span>}
           </PageLink>
         )}
-        {where && <p className="mt-1 flex min-w-0 items-center gap-1 text-sm text-ink-muted" title={where}>
+        {where && <p className="mt-1 flex min-w-0 items-center gap-1 text-sm text-ink-muted" data-place title={where}>
           <ListingInfoIcon name="location" /><span className="truncate">{where}</span>
         </p>}
         {homepage ? <>

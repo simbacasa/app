@@ -30,10 +30,13 @@ export function arrivedFrom<To extends Crossing["to"]>(to: To): Extract<Crossing
 }
 export const endCrossing = () => { crossing = null; };
 
-/** Phones: the page glides until all of the map or globe stands above the bottom menu. */
+/** Phones: the page glides until all of the map or globe stands above the bottom menu. True when its end was out of sight. */
 export function showWhole(element: HTMLElement | null) {
-  if (!element || matchMedia("(min-width: 1024px)").matches) return;
+  if (!element || matchMedia("(min-width: 1024px)").matches) return false;
+  const menu = document.querySelector(".app-taskbar")?.getBoundingClientRect().top ?? innerHeight;
+  const hidden = element.getBoundingClientRect().bottom > menu;
   element.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+  return hidden;
 }
 
 /** The map's code, its worker and what every city's map needs, while people still look at the globe. */

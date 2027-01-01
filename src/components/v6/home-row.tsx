@@ -92,7 +92,7 @@ export function HomeRow({ home, locale = "en", footer, href, match, homepageHost
               {home.title}
             </PageLink>}
           <div className={`mt-1 flex min-w-0 gap-y-0.5 text-sm text-ink-muted ${homepage ? "flex-wrap items-center gap-x-3" : "flex-col"}`}>
-            <span className="inline-flex min-w-0 max-w-full items-center gap-1" title={home.area}>
+            <span className="inline-flex min-w-0 max-w-full items-center gap-1" data-place title={home.area}>
               <ListingInfoIcon name="location" /><span className="truncate">{home.area}</span>
             </span>
             <span className="inline-flex min-w-0 max-w-full items-center gap-1" data-card-slot="type">
