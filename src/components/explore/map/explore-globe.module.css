@@ -10,8 +10,7 @@
 .pin { position: absolute; bottom: -4px; left: -22px; display: grid; place-items: end center; width: 44px; height: 44px; cursor: pointer; }
 .pin img { grid-area: 1 / 1; width: auto; height: 32px; image-rendering: pixelated; }
 .pin img:not(:nth-last-of-type(1)) { transform: translate(-6px, -4px); }
-.pin b, .places b { color: #7a6240; font: 1.125rem/1 var(--font-retro); }
-.pin b { position: absolute; top: 12px; left: 37px; color: var(--color-petrol); font-size: 1.25rem; text-shadow: 1px 1px #fbf3e1, -1px -1px #fbf3e1, 1px -1px #fbf3e1, -1px 1px #fbf3e1, 2px 0 #fbf3e1, -2px 0 #fbf3e1, 0 2px #fbf3e1, 0 -2px #fbf3e1; }
+.places b { color: #7a6240; font: 1.125rem/1 var(--font-retro); }
 .pin:hover img { filter: brightness(1.08); }
 .pin:focus-visible { outline: 2px solid var(--color-petrol); }
 

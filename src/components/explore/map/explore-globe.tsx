@@ -109,7 +109,6 @@ export function ExploreGlobe({ kind, places, de }: { kind: "homes" | "people"; p
             }}>
             {others.length > 0 && <img src={pin} alt="" draggable={false} />}
             <img src={pin} alt="" draggable={false} />
-            <b>{group.count}</b>
           </button>
         </div>;
       })}
