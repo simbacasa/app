@@ -363,7 +363,7 @@ export function ExploreMap({ kind, posts, place, scope, count, wide, de }: {
       {open ? <button type="button" aria-label={de ? `Zurück zu ganz ${place.name}` : `Back to all of ${place.name}`} onClick={wholeCity}>{place.name}</button>
         : <span>{wide ? (de ? `${place.name} und Umgebung` : `${place.name} & surroundings`) : `${place.name}, ${place.country}`}</span>}
       {open && part && part !== place.name && <><i aria-hidden>›</i><span>{part}</span></>}
-    </p>} action={<span className={styles.count}>{area === null ? count : resultCount(kind, inThisPart, { locale: de ? "de" : "en" })}</span>} />
+    </p>} action={<span className={styles.count} data-whole={area === null || undefined}>{area === null ? count : resultCount(kind, inThisPart, { locale: de ? "de" : "en" })}</span>} />
     <section className={styles.stage} aria-label={de ? `Karte von ${place.name}` : `Map of ${place.name}`}>
       <div ref={box} className={styles.map} />
       {/* Inside the map's own canvas, so that a drag can also start on a pin. */}
