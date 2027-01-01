@@ -336,7 +336,7 @@ export function ExploreMap({ kind, posts, place, scope, count, wide, de }: {
     {labels.map(({ name, lat, lng, dy, ids }) => <button key={name} type="button" className={styles.label}
       data-lat={lat} data-lng={lng} data-dx={0} data-dy={dy} data-on={area === name || (whole && area === anywhere) || (lit !== undefined && ids.includes(lit)) || undefined}
       aria-label={`${name}, ${ids.length} ${noun(ids.length)}`} onClick={() => { if (whole) chooseArea(anywhere); else if (far && name === place.name) openCity(); else chooseArea(name); }}>
-      <img src={pinSource} alt="" draggable={false} /><span>{name} <b>{ids.length}</b></span>
+      <img src={pinSource} alt="" draggable={false} /><span>{name}{ids.length > 1 && <> <b>{ids.length}</b></>}</span>
     </button>)}
     {pins.map(({ key, lat, lng, dx, dy, posts: pile }) => {
       const ids = [...new Set(pile.map(({ id }) => id))];
