@@ -375,7 +375,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
     const spot = posts.find(post => post.spots.length)?.spots[0];
     const [lat, lng] = [Number(scalar("boardLat")), Number(scalar("boardLng"))];
     const centre = matchingDestination ?? (lat || lng ? { lat, lng } : spot);
-    map = centre && <ExploreMap kind={tab} posts={posts} de={de} place={{ name: selectedCity, lat: centre.lat, lng: centre.lng }}
+    map = centre && <ExploreMap kind={tab} posts={posts} de={de} place={{ name: selectedCity, country: countryName(selectedCountry ?? "", locale), lat: centre.lat, lng: centre.lng }}
       scope={[scope.districts.join("|"), destination && (area ?? "all"), scalar("radiusKm")].join(";")}
       wide={Boolean(destination && citySurroundings(destination) && area !== "city")} />;
   }
@@ -412,7 +412,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
 
   return (
     <ExploreUpdates>
-    <SavedPosts cards={mapView ? "sign" : "save"} saved={list?.saved} own={list?.own}>
+    <SavedPosts cards="save" saved={list?.saved} own={list?.own}>
     <div className="explore-paper min-h-full">
     <div className="mx-auto max-w-6xl px-4 pb-10 md:px-5 lg:px-6">
       <BackLink href="/">{de ? "Zurück" : "Back"}</BackLink>

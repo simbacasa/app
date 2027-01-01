@@ -6,6 +6,7 @@ import type { GeoJSONSource, Map as MapLibreMap } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { PixelIcon } from "@/components/brand/v2/analog";
 import { ProfileSticker } from "@/components/profile-sticker";
+import { WindowTitleBar } from "@/components/v6/window-title-bar";
 import { Notification } from "@/components/v6/notification";
 import { isCrowded, mapLabels, mapPins, type MapSpot } from "@/lib/explore-map";
 import type { StickerPreferences } from "@/lib/profile-sticker";
@@ -23,7 +24,7 @@ export type MapPost = {
   person?: { name: string; image?: string | null; sticker?: StickerPreferences | null };
   card: ReactNode;
 };
-type Place = { name: string; lat: number; lng: number };
+type Place = { name: string; country: string; lat: number; lng: number };
 type Chosen = { area: string | null; post: number | null };
 
 /** From here on every post has its own pin. */
@@ -251,6 +252,12 @@ export function ExploreMap({ kind, posts, place, scope, wide, de }: {
   const heading = area === null ? (wide ? (de ? `${place.name} und Umgebung` : `${place.name} & surroundings`) : place.name)
     : area === anywhere ? (kind === "people" ? (de ? `Überall in ${place.name}` : `Happy anywhere in ${place.name}`) : place.name) : area;
 
+  /** The part of town the cards are from, after the city in the title bar. */
+  const part = area === anywhere ? (whole ? null : kind === "people" ? (de ? "Überall" : "Happy anywhere") : (de ? "Ohne Stadtteil" : "Somewhere in the city"))
+    : area ?? (active?.spots.length === 1 ? active.spots[0].name : null);
+  const open = area !== null || active !== null;
+  const close = () => { if (area) chooseArea(null); else setChosen({ area: null, post: null }); };
+
   const pinSource = `/brand-lab/noticeglobe/pin-${kind === "homes" ? "home.png" : "search.png?v=approved-mane"}`;
   const overlay = map && <div ref={layer} className={styles.pins}>
     {labels.map(({ name, lat, lng, dy, ids }) => <button key={name} type="button" className={styles.label}
@@ -277,6 +284,11 @@ export function ExploreMap({ kind, posts, place, scope, wide, de }: {
   </div>;
 
   return <div className={styles.frame} data-kind={kind}>
+    <WindowTitleBar className={styles.bar} label={<p className={styles.place}>
+      {open ? <button type="button" aria-label={de ? `Zurück zu ganz ${place.name}` : `Back to all of ${place.name}`} onClick={close}>{place.name}</button>
+        : <span>{wide ? (de ? `${place.name} und Umgebung` : `${place.name} & surroundings`) : `${place.name}, ${place.country}`}</span>}
+      {open && part && part !== place.name && <><i aria-hidden>›</i><span>{part}</span></>}
+    </p>} action={open && <button type="button" className={styles.away} aria-label={de ? "Schließen" : "Close"} onClick={close}><PixelIcon name="close" size={12} /></button>} />
     <section className={styles.stage} aria-label={de ? `Karte von ${place.name}` : `Map of ${place.name}`}>
       <div ref={box} className={styles.map} />
       {/* Inside the map's own canvas, so that a drag can also start on a pin. */}
@@ -289,15 +301,15 @@ export function ExploreMap({ kind, posts, place, scope, wide, de }: {
         {de ? "Der Kartenhintergrund konnte nicht geladen werden." : "The map background couldn’t load. The pins are still in the right places."}
       </Notification>}
     </section>
-    <section className={styles.sheet} aria-label={heading} data-open={area !== null || active !== null || undefined}>
+    <section className={styles.sheet} aria-label={heading} data-open={open || undefined}>
       <header className={styles.heading}>
-        <h2>{heading} <span>{shown.length}</span></h2>
+        <h2>{shown.length > 1 ? `${index + 1} ${de ? "von" : "of"} ${shown.length}` : heading}</h2>
         {shown.length > 1 && <div className={styles.arrows}>
           <button type="button" aria-label={de ? "Vorheriger Beitrag" : "Previous post"} disabled={index === 0} onClick={() => step(-1)}>‹</button>
           <button type="button" aria-label={de ? "Nächster Beitrag" : "Next post"} disabled={index === shown.length - 1} onClick={() => step(1)}>›</button>
         </div>}
         <button type="button" aria-label={de ? "Schließen" : "Close"}
-          onClick={() => { if (area) chooseArea(null); else setChosen({ area: null, post: null }); }}><PixelIcon name="close" size={14} /></button>
+          onClick={close}><PixelIcon name="close" size={14} /></button>
       </header>
       <div ref={cards} className={styles.cards} onScroll={swiped} onPointerDown={() => { swiping.current = true; }} onWheel={() => { swiping.current = true; }} tabIndex={-1}>
         {shown.map(post => <div key={post.id} data-post={post.id} data-on={post.id === lit || undefined}
