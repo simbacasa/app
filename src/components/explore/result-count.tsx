@@ -17,3 +17,11 @@ export function resultCount(tab: "homes" | "people", count: number, { fits = fal
   }
   return found;
 }
+
+/** For phones, where it shares its row with the view switch. Says so when posts only come close. */
+export function shortCount(tab: "homes" | "people", count: number, close: number, locale: "en" | "de"): string {
+  const de = locale === "de";
+  if (count > 0) return tab === "homes" || de ? resultCount(tab, count, { locale }) : `${count} ${count === 1 ? "search" : "searches"}`;
+  if (close > 0) return de ? `${close} ähnliche Treffer` : `${close} close ${close === 1 ? "match" : "matches"}`;
+  return tab === "homes" ? (de ? "Keine Angebote" : "No homes found") : (de ? "Keine Gesuche" : "No searches found");
+}
