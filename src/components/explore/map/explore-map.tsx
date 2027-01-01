@@ -508,8 +508,7 @@ export function ExploreMap({ kind, posts, place, scope, count, wide, globe, de }
     {/* The map data's licences ask for this credit. Beside the map is fine, so nothing covers the map itself. */}
     <p className={styles.credit}>
       © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>,{" "}
-      <a href="https://www.openmaptiles.org" target="_blank" rel="noopener noreferrer">OpenMapTiles</a>,{" "}
-      <a href="https://openfreemap.org" target="_blank" rel="noopener noreferrer">OpenFreeMap</a>
+      <a href="https://www.openmaptiles.org" target="_blank" rel="noopener noreferrer">OpenMapTiles</a>
     </p>
   </div>
   </>;

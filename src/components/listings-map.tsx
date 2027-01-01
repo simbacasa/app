@@ -9,9 +9,10 @@ import { formatMoney } from "@/lib/pricing";
 
 /**
  * OpenFreeMap serves these tiles: no API key, no request limits, no logo.
- * Attribution is required and MapLibre renders it automatically from the style.
+ * The map data has to be credited. MapLibre shows it on the map.
  */
 const STYLE_URL = "https://tiles.openfreemap.org/styles/positron";
+const CREDIT = '<a href="https://www.openmaptiles.org/" target="_blank" rel="noopener noreferrer">© OpenMapTiles</a> <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a>';
 
 /**
  * Marker styling, applied inline rather than with Tailwind classes.
@@ -175,11 +176,13 @@ export function ListingsMap({
 
       const instance = new maplibre.Map({
         container: container.current,
-        style: STYLE_URL,
         center: publicArea ? [publicArea.lng, publicArea.lat] : [DEFAULT_CENTER.lng, DEFAULT_CENTER.lat],
         zoom: publicArea ? publicAreaZoom(publicArea) : 10.5,
         attributionControl: { compact: true },
       });
+      // The licences ask us to name these two. What the tiles say about themselves is longer.
+      instance.setStyle(STYLE_URL, { transformStyle: (_, style) => ({ ...style, sources: Object.fromEntries(Object.entries(style.sources)
+        .map(([name, source]) => [name, source.type === "vector" ? { ...source, attribution: CREDIT } : source])) }) });
       instance.addControl(new maplibre.NavigationControl({ showCompass: false }), "top-right");
       map.current = instance;
       setReady(true);
