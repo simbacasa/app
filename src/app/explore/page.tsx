@@ -21,7 +21,6 @@ import { formatRate, isPricePeriod } from "@/lib/pricing";
 import { fromDayNumber, toDayNumber, todayInBerlin } from "@/lib/dates";
 import { swapListingIds } from "@/lib/swap";
 import { PreviewContactRow } from "@/components/member-contact-row";
-import { canSeeNames } from "@/lib/access";
 import { hostsForListings } from "@/lib/search";
 import { exploreRadius, insideExploreRadius } from "@/lib/explore-radius";
 import { citySurroundings, destinationLocations } from "@/lib/noticeglobe-scope";
@@ -356,7 +355,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
   if (tab === "homes") {
     const ids = visibleCards.map(card => card.key);
     const pictured = mapView && !unavailable && selectedCity ? cards.map(card => card.key) : ids;
-    [hosts, galleries] = await Promise.all([hostsForListings(pictured).catch(() => new Map()), homeGalleries(pictured).catch(() => new Map())]);
+    [hosts, galleries] = await Promise.all([hostsForListings(ids).catch(() => new Map()), homeGalleries(pictured).catch(() => new Map())]);
   }
 
   const onMap = mapView && !unavailable && !results ? detailed ?? cards.map(({ key, node }) => ({ key, card: node() })) : [];
@@ -368,7 +367,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
     map = <ExploreGlobe kind={tab} de={de} places={globePlaces(posts, await noticeGlobeDestinations().catch(() => []),
       change => href({ continent: null, country: null, city: null, ...change }), locale)} />;
   } else if (onMap.length) {
-    const posts = tab === "homes" ? homePosts(onMap, homes, isNearby, locale, galleries, canSeeNames(viewer) ? hosts : new Map())
+    const posts = tab === "homes" ? homePosts(onMap, homes, isNearby, locale, galleries)
       : searchPosts(onMap, searches, viewer, selectedAreas, isNearby, locale);
     const spot = posts.find(post => post.spots.length)?.spots[0];
     const [lat, lng] = [Number(scalar("boardLat")), Number(scalar("boardLng"))];
