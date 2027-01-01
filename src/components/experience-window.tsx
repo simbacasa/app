@@ -10,6 +10,7 @@ import { ListingPhotograph } from "./listing-photograph";
 import { ThanksScene } from "./home-scenes";
 import { ProfileSticker } from "./profile-sticker";
 import type { StickerPreferences } from "@/lib/profile-sticker";
+import { ShareHouseGuide } from "./house-guide/share";
 import { RetroDialog } from "./v6/retro-dialog";
 import { RetroError } from "./v6/retro-error";
 import type { ExperienceReview } from "@/lib/home-sharing-experiences";
@@ -43,7 +44,9 @@ function ReviewText({ title, shownOn, review, again, replyTitle, children }: {
 }
 
 export function ExperienceWindow({ id, viewerId, profileHref, name, image, profileSticker, home, line, dates, asHost, reviewOpen, reviewDeadline, reviewOpensOn, initial, published, ownHidden, question, reviews, reportHref,
-  denied, canDeny, askWhatsWrong, free, rented, available, finished }: {
+  denied, canDeny, askWhatsWrong, free, rented, available, finished, guide }: {
+  /** The notes about the home, for the host to share and the guest to read. `note` is what the guest left. */
+  guide: { listingId: number; written: boolean; open: boolean; current: boolean; readable: boolean; note: string | null } | null;
   id: string; viewerId: string; profileHref: string | null; name: string; image: string | null; profileSticker: StickerPreferences | null; 
   /** Where the stay was. `href` only while the post can be opened. */
   home: { title: string; city: string | null; photo: string | null; photoPosition?: string; href: string | null };
@@ -217,6 +220,15 @@ export function ExperienceWindow({ id, viewerId, profileHref, name, image, profi
           </li>)}</ul>
         </div>
       </div>
+      {guide && !asHost && guide.readable && <Link href={`/experiences/${id}/guide`} className="btn btn-primary">Open {name}’s house guide</Link>}
+      {guide && asHost && (guide.current || guide.note) && <section id="house-guide" className="space-y-2 border-t border-line pt-4" aria-labelledby="house-guide-title">
+        <h2 id="house-guide-title" className="v6-h3 text-petrol">House guide</h2>
+        {guide.note && <div className="pb-2 [overflow-wrap:anywhere]">
+          <p className="text-sm text-ink-muted">{name} left you a note</p>
+          <blockquote className="whitespace-pre-wrap font-display leading-relaxed">{guide.note}</blockquote>
+        </div>}
+        {guide.current && <ShareHouseGuide arrangement={id} listingId={guide.listingId} name={name} written={guide.written} initial={guide.open} />}
+      </section>}
       {question && <form className="space-y-2 border-t border-line pt-4" onSubmit={event => { event.preventDefault(); void tellSide(); }}>
         <h2 className="v6-h3 text-petrol">Our team has a question about your review</h2>
         <p className="whitespace-pre-wrap text-sm">{question.question}</p>

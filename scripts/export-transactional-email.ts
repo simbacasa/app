@@ -69,6 +69,8 @@ async function exportCollection() {
         "stay-cancelled": "/experiences/PREVIEW-ONLY",
         "stay-changed": "/experiences/PREVIEW-ONLY",
         "stay-denied": "/experiences/PREVIEW-ONLY",
+        "house-guide": "/experiences/PREVIEW-ONLY/guide",
+        "house-guide-note": "/experiences/PREVIEW-ONLY",
         "stay-question": "/stay-claims/PREVIEW-ONLY",
         "stay-answer": "/stay-claims/PREVIEW-ONLY",
         "stay-added": "/experiences/PREVIEW-ONLY",

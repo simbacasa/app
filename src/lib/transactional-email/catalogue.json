@@ -759,6 +759,46 @@
       "preheader": "Tell us if it did take place."
     }
   },
+  "house-guide": {
+    "en": {
+      "label": "House guide shared",
+      "subject": "A house guide for your stay",
+      "heading": "A house guide for your stay.",
+      "intro": "Your host shared their house guide with you.",
+      "action": "Open the house guide",
+      "window": "House guide",
+      "preheader": "A few notes about the home."
+    },
+    "de": {
+      "label": "House guide shared",
+      "subject": "A house guide for your stay",
+      "heading": "A house guide for your stay.",
+      "intro": "Your host shared their house guide with you.",
+      "action": "Open the house guide",
+      "window": "House guide",
+      "preheader": "A few notes about the home."
+    }
+  },
+  "house-guide-note": {
+    "en": {
+      "label": "Note from a guest",
+      "subject": "Your guest left you a note",
+      "heading": "Your guest left you a note.",
+      "intro": "Your guest left you a few words.",
+      "action": "Read the note",
+      "window": "House guide",
+      "preheader": "A few words about your home."
+    },
+    "de": {
+      "label": "Note from a guest",
+      "subject": "Your guest left you a note",
+      "heading": "Your guest left you a note.",
+      "intro": "Your guest left you a few words.",
+      "action": "Read the note",
+      "window": "House guide",
+      "preheader": "A few words about your home."
+    }
+  },
   "stay-question": {
     "en": {
       "label": "Is this your guest?",

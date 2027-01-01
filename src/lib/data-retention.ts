@@ -8,7 +8,7 @@
 import { eq, inArray, or, sql, type SQL } from "drizzle-orm";
 import { getDb } from "@/db";
 import {
-  accountEmailChallenges, accounts, contactReveals, deletionCleanup, housingRequests, listings, publishingDrafts, savedPosts, users,
+  accountEmailChallenges, accounts, contactReveals, deletionCleanup, houseGuideShares, housingRequests, listings, publishingDrafts, savedPosts, users,
 } from "@/db/schema";
 import { deleteAccount, draftPhotoKeys, ownAvatarKey, photoTasks, postCleanupTasks } from "./account-deletion";
 import { sendAccountEmail } from "./billing-email";
@@ -77,6 +77,7 @@ const rules: Rule[] = [
       await tx.delete(listings).where(eq(listings.hostId, id));
       await tx.delete(housingRequests).where(eq(housingRequests.seekerId, id));
       await tx.delete(savedPosts).where(eq(savedPosts.userId, id));
+      await tx.delete(houseGuideShares).where(eq(houseGuideShares.guestId, id));
       await tx.delete(contactReveals).where(or(eq(contactReveals.viewerId, id), eq(contactReveals.memberId, id)));
       await tx.delete(accountEmailChallenges).where(eq(accountEmailChallenges.userId, id));
       // The stored Telegram sign-in holds their picture and username. The next sign-in brings its own.

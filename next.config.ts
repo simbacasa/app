@@ -12,6 +12,7 @@ const nextConfig: NextConfig = {
     "/api/sharing/**": ["./src/lib/membership-pdf-assets/*.ttf", "./public/brand/simbacasa-golden-brush.webp", "./public/brand/publishing/lion-sprites.png", "./public/icons/noticeboard-pushpin.png", "./public/brand/noticeglobe/illustrations/home-*.webp", "./public/avatars/lions/*.png"],
     "/api/**/membership/invoices/**": ["./src/lib/membership-pdf-assets/*.ttf", "./src/lib/membership-pdf-assets/wordmark.png", "./public/brand-mark.png"],
     "/api/safe-home-sharing/**": ["./src/lib/membership-pdf-assets/*.ttf", "./src/lib/membership-pdf-assets/wordmark.png", "./public/brand-mark.png", "./public/safe-home-sharing/host.png", "./public/safe-home-sharing/guest.png"],
+    "/api/**/guide": ["./src/lib/membership-pdf-assets/*.ttf", "./src/lib/membership-pdf-assets/wordmark.png", "./public/brand-mark.png", "./public/icons/listing-information/*.png"],
     "/api/membership/contract": ["./src/lib/membership-pdf-assets/*.ttf", "./src/lib/membership-pdf-assets/wordmark.png", "./public/brand-mark.png"],
   },
   // Keep the development badge from covering the first mobile taskbar link.

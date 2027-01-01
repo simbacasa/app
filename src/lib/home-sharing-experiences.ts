@@ -280,6 +280,7 @@ export async function disputedStayCount() {
 
 export type MemberArrangement = {
   id: string;
+  listing_id: number | null;
   title: string;
   end_day: number | null;
   periods: number;
@@ -327,7 +328,7 @@ export async function listMemberArrangements(member: string, showMemberDetails: 
       FROM participant_periods
       GROUP BY arrangement_id ORDER BY max(created_at) DESC, arrangement_id LIMIT 50
     )
-    SELECT a.id, a.title, a.end_day, a.periods, a.cancelled, a.denied, a.dates_free, a.outside, a.as_host,
+    SELECT a.id, a.listing_id, a.title, a.end_day, a.periods, a.cancelled, a.denied, a.dates_free, a.outside, a.as_host,
       coalesce(other.id IS NOT NULL AND NOT a.denied AND NOT a.end_unknown AND a.end_day<=${today} AND a.end_day>${today - reviewWindowDays}
         AND NOT EXISTS (SELECT 1 FROM reviews r WHERE r.arrangement_id=a.id AND r.author_id=${member}),false) AS review_due,
       coalesce(a.active_dates, a.recorded_dates) AS dates,

@@ -11,6 +11,7 @@ import { isCurrentStay, stayLine, stayMoment } from "@/lib/stay-line";
 import { currentUser, isMember } from "@/lib/session";
 import { canSeeNames, requireMarketplaceAdmission } from "@/lib/access";
 import { experienceForParticipant, publishedPair } from "@/lib/home-sharing-experiences";
+import { stayHouseGuide } from "@/lib/house-guide";
 import { openWriterQuestion } from "@/lib/review-reports";
 import { formatDay, formatRange, fromDayNumber, todayInBerlin } from "@/lib/dates";
 
@@ -44,8 +45,8 @@ export default async function ExperiencePage({ params, searchParams }: { params:
   const { other, available, asHost, own, window, city, periods, denied, free } = experience;
   const applicable = periods.filter(period => !period.cancelled_at);
   const listingId = (applicable.find(period => period.listing_id) ?? periods.find(period => period.listing_id))?.listing_id ?? null;
-  const [reviews, question, home] = await Promise.all([publishedPair(id.data, viewer.id, other.id), own ? openWriterQuestion(id.data, viewer.id) : null,
-    stayHome(listingId, asHost, canSeeNames(viewer) && (asHost || available))]);
+  const [reviews, question, home, guide] = await Promise.all([publishedPair(id.data, viewer.id, other.id), own ? openWriterQuestion(id.data, viewer.id) : null,
+    stayHome(listingId, asHost, canSeeNames(viewer) && (asHost || available)), stayHouseGuide(id.data, experience)]);
   const today = todayInBerlin();
   const dates = periods.map(period => ({
     id: period.id,
@@ -64,6 +65,7 @@ export default async function ExperiencePage({ params, searchParams }: { params:
     reviewDue: reviewOpen && !own && !denied.mine, datesFree: free.length > 0 }, today);
   return <ExperienceWindow finished={finished} id={id.data} viewerId={viewer.id} profileHref={available && other.id ? `/members/${encodeURIComponent(other.id)}` : null} name={other.name} image={other.image} profileSticker={other.profileSticker}
     home={{ title: periods[0].listing_title, city, ...home }}
+    guide={guide && { listingId: guide.listingId, written: guide.written, open: guide.open, current: guide.current, readable: guide.readable, note: asHost ? guide.guestNote : null }}
     line={stayLine({ name: !asHost && !available ? "a SimbaCasa member" : other.name, asHost,
       moment: denied.mine || denied.other ? null : stayMoment(applicable, today) })}
     dates={dates} asHost={asHost} reviewOpen={reviewOpen}

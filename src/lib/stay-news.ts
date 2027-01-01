@@ -2,6 +2,7 @@ import { getSql } from "@/db";
 import { billingEmailAccepted } from "./billing-email";
 import { formatDay, formatRange, todayInBerlin } from "./dates";
 import { experienceNotices, publishedExperiences, recentReviewNews, reviewWindowDays } from "./home-sharing-experiences";
+import { houseGuidePeople } from "./house-guide";
 import { newsEmailKey, sendNewsEmail } from "./member-news";
 import { reviewRemovalReasons, type ReviewRemovalReason } from "./experience-questions";
 import { directMessagePayload, sendDirect, type DirectCopy } from "./telegram-direct";
@@ -227,3 +228,18 @@ export async function retryStayNews(now = new Date()) {
     if (cancelled) await onStayCancelled(cancelled);
   }
 }
+
+/** The guest hears once that they can read the house guide. */
+export const onHouseGuideShared = (arrangement: string) => quietly(async () => {
+  const people = await houseGuidePeople(arrangement);
+  if (people) await send(people.guestId, `house-guide:${arrangement}`, { scenario: "house-guide", heading: "A house guide for your stay. 🏠",
+    body: `${firstName(people.host) || "Your host"} shared the house guide for “${people.title}” with you.\n\nYou can read it until the last day of your stay.`,
+    button: "Open the house guide", path: `/experiences/${arrangement}/guide` });
+});
+
+export const onGuestNoteLeft = (arrangement: string) => quietly(async () => {
+  const people = await houseGuidePeople(arrangement);
+  if (people?.note) await send(people.hostId, `house-guide-note:${arrangement}`, { scenario: "house-guide-note", heading: "A note from your guest. 💌",
+    body: `${firstName(people.guest) || "Your guest"} left you a few words in “${people.title}”:\n\n${people.note}`,
+    button: "See the stay", path: `/experiences/${arrangement}` });
+});

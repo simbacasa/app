@@ -25,6 +25,8 @@ export const emailArtwork: Record<EmailScenario, Artwork> = {
   "stay-cancelled": scene("dates-cancelled"),
   "stay-denied": scene("dates-open"),
   "stay-answer": scene("dates-open"),
+  "house-guide": scene("keys"),
+  "house-guide-note": scene("letter-home"),
   "home-outcome": scene("found-someone"),
   "search-outcome": scene("found-home"),
   "review-invite": scene("application"),

@@ -1,3 +1,4 @@
+import type { HouseNote } from "@/lib/house-notes";
 import type { RecurringMandatoryCost } from "@/lib/accommodation-cost";
 import type { StickerPreferences } from "@/lib/profile-sticker";
 import type { EmailDesign } from "@/lib/transactional-email/render";
@@ -438,6 +439,25 @@ export const savedPosts = pgTable("saved_posts", {
   index("idx_saved_posts_request").on(t.requestId),
   check("saved_post_kind", sql`(${t.kind} = 'offer' AND ${t.requestId} IS NULL) OR (${t.kind} = 'search' AND ${t.listingId} IS NULL)`),
 ]);
+
+/** A host's short notes about their home, for the guests they share them with. */
+export const houseGuides = pgTable("house_guides", {
+  listingId: integer("listing_id").primaryKey().references(() => listings.id, { onDelete: "cascade" }),
+  notes: jsonb("notes").$type<HouseNote[]>().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** One row per stay whose guest was shown the guide. Closed again with `open`, so the guest's own note stays. */
+export const houseGuideShares = pgTable("house_guide_shares", {
+  arrangementId: uuid("arrangement_id").primaryKey(),
+  listingId: integer("listing_id").notNull().references(() => listings.id, { onDelete: "cascade" }),
+  guestId: text("guest_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  open: boolean("open").notNull().default(true),
+  /** A few words the guest leaves for the host. */
+  guestNote: text("guest_note"),
+  guestNoteAt: timestamp("guest_note_at", { withTimezone: true }),
+  sharedAt: timestamp("shared_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("idx_house_guide_shares_listing").on(t.listingId), index("idx_house_guide_shares_guest").on(t.guestId)]);
 
 export const supportRequests = pgTable("support_requests", {
   id: uuid("id").primaryKey(),

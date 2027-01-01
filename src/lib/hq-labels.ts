@@ -44,6 +44,7 @@ const notices: [RegExp, string][] = [
   [/^post-moderation:/, "Post hidden or restored"], [/^member-moderation:/, "Account suspended or restored"],
   [/^stay-guest:/, "Stay recorded, to the guest"], [/^stay-host:/, "Stay recorded, to the host"], [/^stay-cancelled:/, "Stay cancelled"],
   [/^stay-dates:/, "Stay dates changed"], [/^stay-denied:/, "Stay didn’t take place"],
+  [/^house-guide:/, "House guide shared, to the guest"], [/^house-guide-note:/, "Guest’s note, to the host"],
   [/^stay-claim:/, "Guest’s stay, to the host"], [/^stay-claim-(no|quiet|closed):/, "Stay not confirmed, to the guest"], [/^stay-claim-team:/, "Stay recorded by our team, to the host"],
   [/^post-outcome:/, "Did you find someone?"],
   [/^stay-feedback:/, "Private stay feedback"], [/^experience:/, "Stay review reminder"], [/^review-written:/, "The other person wrote a review"], [/^review-out:/, "Stay review published"], [/^review-question:/, "Asked the writer of a review"], [/^review-decision:/, "Decision about a review"],

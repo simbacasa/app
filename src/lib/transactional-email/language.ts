@@ -33,6 +33,8 @@ export const emailPurpose = {
   "stay-cancelled": "community",
   "stay-changed": "community",
   "stay-denied": "community",
+  "house-guide": "community",
+  "house-guide-note": "community",
   "stay-question": "community",
   "stay-answer": "community",
   "stay-added": "community",

@@ -15,7 +15,7 @@ import { PauseButton } from "./pause-button";
 import { PostEditLink } from "./post-edit-link";
 import { postEditorHref } from "@/lib/my-posts-navigation";
 import { useRouter } from "next/navigation";
-import { useId, useState, type ReactNode } from "react";
+import { useId, useState, type ComponentProps, type ReactNode } from "react";
 import { KeysScene } from "./keys-scene";
 import { StayDateFields } from "./stay-date-fields";
 import { MemberPicker, type Candidate, type Choice } from "./member-picker";
@@ -43,7 +43,7 @@ export function MyListingActions({ id, share, from, status, blocks, expired, ope
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<PutBackFailure | null>(null);
-  const [connection, setConnection] = useState<{ partial: boolean } | null>(null);
+  const [connection, setConnection] = useState<{ partial: boolean; guide: ComponentProps<typeof ConnectionConfirmation>["guide"] } | null>(null);
   const [asking, setAsking] = useState(false);
 
   async function setStatus(next: "taken" | "published" | "paused", extra: Record<string, unknown> = {}) {
@@ -61,7 +61,11 @@ export function MyListingActions({ id, share, from, status, blocks, expired, ope
       } else {
         const result = await response.json();
         setAsking(false);
-        if (result.connection) setConnection({ partial: result.partial });
+        if (result.connection) {
+          setConnection({ partial: result.partial, guide: result.guide });
+          // The list changes its order, which would close the window. It updates once the window is closed.
+          return;
+        }
       }
       router.refresh();
     } catch {
@@ -97,7 +101,7 @@ export function MyListingActions({ id, share, from, status, blocks, expired, ope
         label={openEnded ? "Mark as rented" : language === "de" ? connectionCopy.de.providerTitle : "I've found someone"} />}
       {failure && !asking && <PutBackRefusal kind="offer" failure={failure} className="mt-2" />}
 
-      {connection && <ConnectionConfirmation host partial={connection.partial} language={language} onClose={() => setConnection(null)} />}
+      {connection && <ConnectionConfirmation host guide={connection.guide} partial={connection.partial} language={language} onClose={() => { setConnection(null); router.refresh(); }} />}
       {asking && (
         <WhoIsStaying
           listingId={id}

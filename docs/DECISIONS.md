@@ -343,6 +343,15 @@ own. Nothing else about posts changes.
 "Comes with a pet" and "Plants to water" are optional notes on any home, with a filter in Explore. Hosts say which pet in their own text. They are never a requirement and
 a home without them says nothing about it.
 
+## House guide (Boris, 1 Jan 2027)
+
+A host can write short notes about their home, shown as notes on a fridge and always called "House guide". There is no switch to turn it
+on: writing a note starts it and taking all notes off ends it. Nobody sees it until the host shares it with one guest whose stay is
+recorded. That guest can read it until the last day of the stay, and the host can stop sharing at any time. The guest hears about it once.
+Both can print it, keep it as a PDF or copy it as text, which is also how a host gives it to someone who isn't a member.
+The guest can leave the host a note once the stay has started. In a swap each host shares their own guide.
+The guide is optional and changes nothing about a post. Hosts are asked to send door codes and passwords on Telegram instead.
+
 ## Administration only on HQ (Ezequiel, 15 Dec 2026)
 
 Staff who can see ID photos must sign in with two-step verification. So all administration lives on HQ (`hq.simbacasa.com`): Google staff accounts with enforced two-step verification, roles and an audit log. The member site has no admin pages or endpoints any more. `/admin` and `/api/admin` answer 404 there, and a Telegram sign-in with the `is_admin` flag opens nothing. The flag now only decides who receives staff alerts on Telegram, and those alerts link to HQ. The password login stays for isolated local testing only. See [HQ production readiness](HQ_PRODUCTION_READINESS.md).

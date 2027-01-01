@@ -14,6 +14,7 @@ import { todayInBerlin, toDayNumber } from "@/lib/dates";
 import { getDb } from "@/db";
 import { availabilityBlocks, flexibleDays, listingPhotos, listings, stays } from "@/db/schema";
 import { publishingRightsResponse } from "@/lib/publishing-rights";
+import { guideForNewStay } from "@/lib/house-guide";
 import { deleteOwnPost } from "@/lib/reported-post";
 import { publishWithinLimit, postLimitResponse, withPostOwnerLock, type Tx } from "@/lib/post-limits";
 import { mergeBlocks } from "@/lib/blocks";
@@ -297,7 +298,8 @@ export async function PATCH(
       await syncListingPost(id);
       if (stayId !== null) await onStayRecorded(stayId);
     });
-    return Response.json({ ok: true, connection: stayId !== null && guest?.kind === "member", partial: coverage === "partial" });
+    const connection = stayId !== null && guest?.kind === "member";
+    return Response.json({ ok: true, connection, partial: coverage === "partial", guide: connection ? await guideForNewStay(stayId!) : null });
   } catch (error) {
     if (error instanceof MissingOfferPhotoError) return Response.json({ error: error.message }, { status: 400 });
     return authErrorResponse(error) ?? publishingTelegramErrorResponse(error) ?? postLimitResponse(error) ?? publishingRightsResponse(error) ?? Response.json(

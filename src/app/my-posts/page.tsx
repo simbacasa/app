@@ -198,8 +198,11 @@ export default async function MyPostsPage({ searchParams }: { searchParams: Prom
                     city={l.city} country={l.country} cover={photosFor.get(l.id)?.[0]?.key}
                     position={coverPosition(l.propertyDetails?.coverFraming)} status={grace ?? status} attention={Boolean(grace || l.status === "paused" && !l.expired)}
                     details={[publicPlace(l.city, [l.neighbourhood]), homeTypeCopy[language].options[l.roomType]]}
-                    price={l.pausedReason === "pricing_review" ? "Price review needed" : formatAdvertisedPrice(l, l.currency, language, true)}
-                    dates={dates}>
+                    price={l.pausedReason === "pricing_review" ? "Price review needed" : formatAdvertisedPrice(l, l.currency, language, true)} swapOnly={Boolean(l.swapOnly)}
+                    dates={dates}
+                    extra={visible && l.status !== "hidden" && <Link href={`/listing/${l.id}/guide`} className="v6-link inline-flex min-h-11 items-center gap-1.5 !font-retro text-lg">
+                      <ListingInfoIcon name="home-type" className="size-6" />House guide
+                    </Link>}>
                     {l.status === "hidden" ? null : l.pausedReason === "pricing_review" && !l.expired ? (
                       <PostEditLink href={postEditorHref(`/listing/${l.id}`, from, "posts", language === "de")} className="btn btn-primary">Review price</PostEditLink>
                     ) : <MyListingActions share={shareable.offer.has(l.id) && <ShareOwnPost kind="offer" id={l.id} title={l.title} detail={l.city} isPublic={shareable.offer.get(l.id)!} />} from={from} id={l.id} status={l.status} fixedPrice={Boolean(l.fixedStayPrice)}
@@ -304,7 +307,8 @@ function PostIcon({ kind }: { kind: "offer" | "search" }) {
     className="size-8 shrink-0 object-contain [image-rendering:pixelated]" />;
 }
 
-function ManagedPost({ kind, title, href, cover, city, country, position, status, attention, details, price, dates, extra, portrait, children }: {
+function ManagedPost({ kind, title, href, cover, city, country, position, status, attention, details, price, swapOnly = false, dates, extra, portrait, children }: {
+  swapOnly?: boolean;
   kind: "offer" | "search"; title: string; href?: string; cover?: string; city?: string; country?: string; position?: string; status: string; attention: boolean;
   details: string[]; price: string | null; dates: string; portrait?: ReactNode; extra?: ReactNode; children: ReactNode;
 }) {
@@ -325,7 +329,7 @@ function ManagedPost({ kind, title, href, cover, city, country, position, status
       </h3>
       <p className="mt-1 text-sm text-ink-muted">{details.join(" · ")}</p>
       {price && <p className="mt-1 flex items-start gap-1.5 text-sm font-semibold monetary-amount text-petrol">
-        <ListingInfoIcon name="money" />{price}
+        <ListingInfoIcon name={swapOnly ? "swap" : "money"} />{price}
       </p>}
       {dates && <p className="mt-1 flex items-start gap-1.5 text-sm text-ink-muted">
         <ListingInfoIcon name="dates" />{dates}
