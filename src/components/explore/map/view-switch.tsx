@@ -8,11 +8,11 @@ import { ExploreLink } from "../updates";
 export function ViewSwitch({ map, hrefs, de }: { map: boolean; hrefs: { list: string; map: string }; de: boolean }) {
   const nav = useRef<HTMLElement>(null);
   const before = useRef(map);
-  // Phones: the filters fill the screen, so the other view glides up below this row: the map, or the whole first card.
+  // The filters fill much of the screen, so the other view glides up below this row: the map, or the whole first cards.
   useEffect(() => {
     const switched = map !== before.current;
     before.current = map;
-    if (switched && matchMedia("(max-width: 767px)").matches) nav.current?.scrollIntoView({ block: "start",
+    if (switched) nav.current?.scrollIntoView({ block: "start",
       behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   }, [map]);
   return <nav ref={nav} aria-label={de ? "Ansicht" : "View"} className="explore-view">

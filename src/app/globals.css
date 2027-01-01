@@ -3208,7 +3208,7 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
   .explore-paper article[data-discovery-card="offer"]:has(> [data-card-slot="match"]:not(:empty)) { --extra: 36px; }
   .explore-paper article[data-discovery-card="offer"]:has([data-card-slot="swap"]:not(:empty)) { --extra: 26px; }
   .explore-paper article[data-discovery-card="offer"]:has(> [data-card-slot="match"]:not(:empty)):has([data-card-slot="swap"]:not(:empty)) { --extra: 62px; }
-  .explore-paper article[data-discovery-card="offer"]:not([data-post] > *) :is([data-listing-artwork], [data-photo-gallery]) .aspect-\[4\/3\] { max-height: var(--card-photo); }
+  .explore-paper article[data-discovery-card="offer"]:not([data-post] > *) :is([data-listing-artwork], [data-photo-gallery]) .aspect-\[4\/3\] { width: 100%; max-height: var(--card-photo); }
   .explore-paper article:not([data-post] > *) [data-photo-gallery] > :last-child { min-height: 36px; }
   .explore-paper article:not([data-post] > *) [data-photo-gallery] > :last-child > button { margin-block: -4px; }
   .explore-paper article:not([data-post] > *) > [data-offer-footer] { margin-top: 2px; padding-block: 6px 0; }
