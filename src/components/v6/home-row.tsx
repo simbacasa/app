@@ -42,6 +42,10 @@ export function HomeRow({ home, locale = "en", footer, href, match, homepageHost
 }) {
   const de = locale === "de";
   const price = advertisedPrice(home, home.currency, locale);
+  // A total for the home's only dates needn't repeat them, they stand on the line above.
+  const fixed = home.fixedStayPrice;
+  const priceText = fixed && home.blocks.length === 1 && home.blocks[0].startDay === fixed.startDay && home.blocks[0].endDay === fixed.endDay
+    ? price.text?.split(" · ")[0] : price.text;
   const approximate = budgetEquivalent ?? approximatePrices(home, home.searchCurrency, locale)[0];
   const destination = href ?? `/listing/${home.id}${de ? "?lang=de" : ""}`;
   const homepage = homepageHost !== undefined;
@@ -123,7 +127,7 @@ export function HomeRow({ home, locale = "en", footer, href, match, homepageHost
             : <div data-card-slot="swap">{swap && <HomeSwapIndicator locale={locale} />}</div>}
           {price.text && <p className="mt-1 flex items-start gap-1 text-sm font-semibold tabular-nums monetary-amount text-ink" data-card-slot="price">
             <ListingInfoIcon name="money" />
-            <span className="min-w-0">{price.text}{approximate && <span className="font-normal text-ink-muted"> ({approximate})</span>}</span>
+            <span className="min-w-0">{priceText}{approximate && <span className="font-normal text-ink-muted"> ({approximate})</span>}</span>
           </p>}
           {/* Explore leaves cost notes to the post itself. */}
           {homepage && price.text && price.qualification && <p className="pl-7 text-xs text-ink-muted">{price.qualification}</p>}

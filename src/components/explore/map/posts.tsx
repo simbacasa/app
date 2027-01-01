@@ -3,7 +3,7 @@ import { HomeRow } from "@/components/v6/home-row";
 import { canSeeNames } from "@/lib/access";
 import { advertisedPrice } from "@/lib/accommodation-cost";
 import type { ExploreHome } from "@/lib/explore";
-import { homeSpot, searchSpots, type GlobePlace } from "@/lib/explore-map";
+import { homeSpot, pinPrice, searchSpots, type GlobePlace } from "@/lib/explore-map";
 import { countryName } from "@/lib/explore-locations";
 import type { GlobeDestination } from "@/lib/noticeglobe-destinations";
 import { noticeGlobeCityKey } from "@/lib/noticeglobe-featured";
@@ -24,8 +24,7 @@ export function homePosts(cards: Cards, homes: readonly ExploreHome[], outside: 
     const spot = homeSpot(home);
     return [{
       id: key, title: home.title, spots: [outside(home) ? { ...spot, name: home.city, outside: true } : spot],
-      // Just the amount, so it fits below a small photo. The card says what it is for.
-      price: advertisedPrice(home, home.currency, locale).text?.split(" / ")[0].replace(/ total$/, ""),
+      price: pinPrice(advertisedPrice(home, home.currency, locale).text),
       photo: home.coverPhotoKey && photoUrl(home.coverPhotoKey, 400),
       card: card ?? <HomeRow home={{ ...home, photoKeys: photos.get(key) }} locale={locale} />,
     }];

@@ -151,3 +151,9 @@ export function keepFree(pins: MapPin[], open: number | undefined, zoom: number,
     return right <= below ? { ...pin, dx: Math.round(pin.dx + (across < 0 ? -right : right)) } : { ...pin, dy: Math.round(pin.dy + (down < 0 ? -below : below)) };
   });
 }
+
+/**
+ * Short enough for below a small photo. An amount on its own is per month, as most are. Everything else says
+ * what it is for, or €80 a night would look cheaper than €900 a month next to it.
+ */
+export const pinPrice = (text: string | null) => text?.split(" · ")[0].replace(/ \/ (month|Monat)$/, "").replace(" / ", "/");
