@@ -167,6 +167,9 @@ export function PhotoCarousel({
         {editorial && <span aria-hidden="true" className="pointer-events-none absolute right-2 bottom-2 grid size-8 place-items-center border border-petrol bg-paper text-petrol">
           <PixelIcon name="zoom-in" size={20} />
         </span>}
+        {compact && count > 1 && <span aria-hidden="true" data-photo-dots className="pointer-events-none absolute inset-x-0 bottom-1.5 hidden justify-center gap-1">
+          {urls.map((url, i) => <i key={`${i}-${url}`} data-on={i === index || undefined} />)}
+        </span>}
         {sharedAt != null && <DateStamp date={sharedAt} className="absolute right-3 bottom-3" />}
       </div>
 

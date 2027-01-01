@@ -10,11 +10,11 @@ import { projectVisibleDestination, type View } from "@/components/noticeglobe/p
 import { ExploreLink, useExploreNavigate } from "../updates";
 import type { GlobePlace } from "@/lib/explore-map";
 import { arrivedFrom, endCrossing, globeView, keepGlobeView, leaveForMap, warmCity, warmMap } from "./crossing";
+import { atClosest, closest, turned, wheelPastLimit, zoomed } from "./globe-zoom";
 import crossing from "./crossing.module.css";
 import styles from "./explore-globe.module.css";
 
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
 type Group = { places: GlobePlace[]; count: number; x: number; y: number };
 
 /** Explore's map before a place is chosen: our globe, with how many posts each place has. */
@@ -24,7 +24,9 @@ export function ExploreGlobe({ kind, places, de }: { kind: "homes" | "people"; p
   /** Zoomed out from a city: the globe comes from close by, turned to it. */
   const [fromMap] = useState(() => arrivedFrom("globe") !== null);
   const stage = useRef<HTMLDivElement>(null);
-  const last = useRef<{ x: number; y: number } | null>(null);
+  const fingers = useRef(new Map<number, { x: number; y: number }>());
+  /** What the fingers have done since the first one went down. */
+  const move = useRef({ far: 0, moved: false, from: 1, apart: 0 });
   const turning = useRef(0);
   const [view, setView] = useState<View>(() => globeView() ?? { lat: 41, lng: 13.405 });
   const [sun, setSun] = useState<View>();
@@ -57,17 +59,124 @@ export function ExploreGlobe({ kind, places, de }: { kind: "homes" | "people"; p
   }, []);
   useEffect(() => { keepGlobeView(view); }, [view]);
 
-  const turn = (dx: number, dy: number) => {
+  const change = (next: (now: View) => View) => {
     cancelAnimationFrame(turning.current);
     setOpen(null);
-    setView(now => ({ lng: (now.lng + dx) % 360, lat: clamp(now.lat + dy, -85, 85) }));
+    setView(next);
   };
-  function drag(event: PointerEvent) {
-    if (!last.current) return;
-    const dx = event.clientX - last.current.x, dy = event.clientY - last.current.y;
-    last.current = { x: event.clientX, y: event.clientY };
-    turn(-dx * 115 / width, dy * 115 / width);
+  /** A point on the screen, measured from the globe's middle in parts of its width. */
+  const fromMiddle = (x: number, y: number) => {
+    const box = stage.current!.getBoundingClientRect();
+    return { x: (x - box.left) / box.width - .5, y: (y - box.top) / box.height - .5 };
+  };
+  const pair = () => {
+    const [a, b] = [...fingers.current.values()];
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, apart: Math.max(30, Math.hypot(a.x - b.x, a.y - b.y)) };
+  };
+
+  function press(event: PointerEvent<HTMLDivElement>) {
+    if (going || (event.target as HTMLElement).closest("[role=listbox]") || (event.pointerType === "mouse" && event.button !== 0)) return;
+    if (!fingers.current.size) move.current = { far: 0, moved: false, from: 1, apart: 0 };
+    if (fingers.current.size > 1) return;
+    fingers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (fingers.current.size === 2) Object.assign(move.current, { moved: true, from: view.zoom ?? 1, apart: pair().apart });
+    if (!(event.target as HTMLElement).closest("button")) setOpen(null);
   }
+  function drag(event: PointerEvent<HTMLDivElement>) {
+    const before = fingers.current.get(event.pointerId);
+    if (!before || going) return;
+    const now = { x: event.clientX, y: event.clientY };
+    const { current } = move;
+    current.far += Math.hypot(now.x - before.x, now.y - before.y);
+    // A tap on a pin trembles a little. Only a real move turns the globe.
+    if (!current.moved && current.far < 6) { fingers.current.set(event.pointerId, now); return; }
+    current.moved = true;
+    if (!event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.setPointerCapture(event.pointerId);
+    const was = fingers.current.size === 2 ? pair() : { ...before, apart: 0 };
+    fingers.current.set(event.pointerId, now);
+    const is = fingers.current.size === 2 ? pair() : { ...now, apart: 0 };
+    const x = (is.x - was.x) / width, y = (is.y - was.y) / width;
+    if (!is.apart) { change(view => turned(view, x, y)); return; }
+    const at = fromMiddle(is.x, is.y), wanted = current.from * is.apart / current.apart;
+    // Like the last pinch on the map leads out to the globe, one from close up leads into the map.
+    if (current.from >= closest / 2 && wanted > closest * 1.4) { enter(at); return; }
+    change(view => zoomed(turned(view, x, y), (view.zoom ?? 1) * is.apart / was.apart, at));
+  }
+  function lift(event: PointerEvent) {
+    fingers.current.delete(event.pointerId);
+  }
+
+  /** The place nearest to this point. Where several share a pin, the one with the most posts. */
+  function nearest(at = { x: 0, y: 0 }) {
+    const away = (group: Group) => Math.hypot(group.x - .5 - at.x, group.y - .5 - at.y);
+    const [first] = [...groups].sort((a, b) => away(a) - away(b));
+    return first ? first.places.reduce((most, place) => place.count > most.count ? place : most) : null;
+  }
+  function enter(at?: { x: number; y: number }) {
+    const place = nearest(at);
+    if (!place) return;
+    fingers.current.clear();
+    visit(place);
+  }
+
+  function glide(to: View, duration: number, then?: () => void) {
+    cancelAnimationFrame(turning.current);
+    const from = view, start = performance.now();
+    const delta = ((to.lng - from.lng + 540) % 360) - 180, zoom = from.zoom ?? 1;
+    const step = (now: number) => {
+      const t = Math.min(1, Math.max(0, (now - start) / duration)), eased = 1 - (1 - t) ** 3;
+      setView({ lat: from.lat + (to.lat - from.lat) * eased, lng: from.lng + delta * eased, zoom: zoom + ((to.zoom ?? 1) - zoom) * eased });
+      if (t < 1) turning.current = requestAnimationFrame(step);
+      else then?.();
+    };
+    turning.current = requestAnimationFrame(step);
+  }
+  /** One step closer or further, as with the map's own buttons. */
+  function zoomBy(way: 1 | -1) {
+    if (going) return;
+    if (way > 0 && atClosest(view)) { enter(); return; }
+    setOpen(null);
+    const zoom = 2 ** Math.min(Math.log2(closest), Math.max(0, Math.round(Math.log2(view.zoom ?? 1)) + way));
+    // Places nearby come along to the middle, otherwise steps could end in the sea.
+    const place = way > 0 ? nearest() : null;
+    const lng = place ? ((place.lng - view.lng + 540) % 360) - 180 : 0;
+    const to = place ? { lat: view.lat + (place.lat - view.lat) / 2, lng: view.lng + lng / 2, zoom } : { ...view, zoom };
+    if (calm()) setView(to);
+    else glide(to, 260);
+  }
+
+  // React's own wheel listener can't keep the page from scrolling.
+  const wheel = useRef<(event: WheelEvent) => void>(undefined);
+  const [pastLimit] = useState(wheelPastLimit);
+  const rolled = useRef({ at: 0, here: false });
+  useEffect(() => {
+    wheel.current = event => {
+      if (going || !ready) { event.preventDefault(); return; }
+      const out = event.deltaY > 0;
+      if (out && (view.zoom ?? 1) <= 1 && !event.ctrlKey) return;
+      event.preventDefault();
+      const at = fromMiddle(event.clientX, event.clientY);
+      if (pastLimit(event, atClosest(view))) { enter(at); return; }
+      const by = event.deltaY * (event.deltaMode ? 40 : event.ctrlKey ? 5 : 1);
+      change(now => zoomed(now, (now.zoom ?? 1) * 2 ** (-by / 450), at));
+    };
+  });
+  useEffect(() => {
+    const box = stage.current;
+    if (!box) return;
+    // Who scrolls the page and passes the globe on the way keeps scrolling.
+    const begin = (event: WheelEvent) => {
+      if (event.timeStamp - rolled.current.at > 250) rolled.current.here = event.target instanceof Node && box.contains(event.target);
+      rolled.current.at = event.timeStamp;
+    };
+    const roll = (event: WheelEvent) => {
+      if ((event.target as Element).closest("[role=listbox]")) return;
+      if (rolled.current.here || event.ctrlKey) wheel.current?.(event);
+    };
+    window.addEventListener("wheel", begin, { capture: true, passive: true });
+    box.addEventListener("wheel", roll, { passive: false });
+    return () => { window.removeEventListener("wheel", begin, true); box.removeEventListener("wheel", roll); };
+  }, [failed]);
 
   /** A city's homes can load while the pointer is on its pin. */
   const expect = (place: GlobePlace) => router.prefetch(place.href, { kind: "full" });
@@ -81,15 +190,7 @@ export function ExploreGlobe({ kind, places, de }: { kind: "homes" | "people"; p
     const leave = () => { leaveForMap(stage.current?.querySelector("canvas")); navigate(place.href); };
     if (calm()) { navigate(place.href); return; }
     setGoing(true);
-    const from = view, start = performance.now();
-    const delta = ((place.lng - from.lng + 540) % 360) - 180;
-    const step = (now: number) => {
-      const t = Math.min(1, Math.max(0, (now - start) / 320)), eased = 1 - (1 - t) ** 3;
-      setView({ lat: from.lat + (place.lat - from.lat) * eased, lng: from.lng + delta * eased });
-      if (t < 1) turning.current = requestAnimationFrame(step);
-      else leave();
-    };
-    turning.current = requestAnimationFrame(step);
+    glide({ ...view, lat: place.lat, lng: place.lng }, 320, leave);
   }
 
   // Places too close for a pin each share one.
@@ -107,19 +208,21 @@ export function ExploreGlobe({ kind, places, de }: { kind: "homes" | "people"; p
 
   return <div className={`${styles.frame} ${going ? crossing.leaving : ""} ${fromMap ? crossing.arrived : ""}`} data-kind={kind}>
     {!failed && <div ref={stage} role="region" tabIndex={0} className={styles.stage} data-going={going || undefined}
-      aria-label={de ? "Globus mit Pfeiltasten drehen" : "Globe. Use arrow keys to rotate."}
-      onPointerDown={event => {
-        if ((event.target as HTMLElement).closest("button, [role=listbox]") || (event.pointerType === "mouse" && event.button !== 0)) return;
-        setOpen(null);
-        last.current = { x: event.clientX, y: event.clientY };
-        event.currentTarget.setPointerCapture(event.pointerId);
+      aria-label={de ? "Globus mit Pfeiltasten drehen, mit Plus und Minus zoomen" : "Globe. Use arrow keys to rotate, plus and minus to zoom."}
+      onPointerDown={press} onPointerMove={drag} onPointerUp={lift} onPointerCancel={lift}
+      onClickCapture={event => {
+        // The end of a drag that began on a pin is no tap on it.
+        if (event.detail > 0 && move.current.moved) { event.preventDefault(); event.stopPropagation(); }
+        move.current.moved = false;
       }}
-      onPointerMove={drag} onPointerUp={() => { last.current = null; }} onPointerCancel={() => { last.current = null; }}
       onKeyDown={event => {
-        const by = { ArrowLeft: [-12, 0], ArrowRight: [12, 0], ArrowUp: [0, 10], ArrowDown: [0, -10] }[event.key];
-        if (!by || event.target !== stage.current) return;
+        if (event.target !== stage.current || event.metaKey || event.ctrlKey || event.altKey) return;
+        const by = { ArrowLeft: [.1, 0], ArrowRight: [-.1, 0], ArrowUp: [0, .08], ArrowDown: [0, -.08] }[event.key];
+        const way = { "+": 1, "=": 1, "-": -1 }[event.key] as 1 | -1 | undefined;
+        if (!by && !way) return;
         event.preventDefault();
-        turn(by[0], by[1]);
+        if (by) change(now => turned(now, by[0], by[1]));
+        else zoomBy(way!);
       }}>
       <GlobeCanvas view={view} sun={sun} night="refined" onFailure={fail} onReady={arrive} />
       {ready && !going && groups.map(group => {
@@ -143,6 +246,10 @@ export function ExploreGlobe({ kind, places, de }: { kind: "homes" | "people"; p
       })}
       {open && <ClusterMenu id="explore-globe-places" stage={stage} stageWidth={width} anchor={open} label={de ? "Reiseziele" : "Destinations"}
         options={open.places.map(place => place.label)} onClose={close} onSelect={index => visit(open.places[index])} />}
+      <div className={styles.zoom}>
+        <button type="button" aria-label={de ? "Heranzoomen" : "Zoom in"} title={de ? "Heranzoomen" : "Zoom in"} disabled={atClosest(view) && !nearest()} onClick={() => zoomBy(1)} />
+        <button type="button" aria-label={de ? "Herauszoomen" : "Zoom out"} title={de ? "Herauszoomen" : "Zoom out"} disabled={(view.zoom ?? 1) <= 1} onClick={() => zoomBy(-1)} />
+      </div>
     </div>}
     {failed ? <nav aria-label={de ? "Orte" : "Places"} className={styles.places}>
       {places.map(place => <ExploreLink key={place.href} href={place.href}>{place.label} <b>{place.count}</b></ExploreLink>)}

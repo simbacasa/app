@@ -22,7 +22,7 @@ import { homeTypeCopy } from "@/lib/home-type-copy";
 import { MANDATORY_COST_AMOUNT_REQUIRED, mandatoryCostDetails, NO_MANDATORY_COSTS, readUtilityStatus, utilityLabels, utilityStatuses, type UtilityStatus } from "@/lib/utilities";
 
 import { scrollPageToTop } from "@/lib/app-scroll";
-import { HOME_CAPACITY_REQUIRED, TOO_MANY_LISTINGS } from "@/lib/listing-rules";
+import { HOME_CAPACITY_REQUIRED, NEIGHBOURHOOD_REQUIRED, TOO_MANY_LISTINGS } from "@/lib/listing-rules";
 import { OFFER_TITLE_LIMIT, OFFER_TITLE_TOO_LONG, offerTitleExceedsLimit, offerTitleLength } from "@/lib/offer-title";
 import { publishingGateFailed, publishingStep, reportPublishingIssue, type PublishingGateResponse, type PublishingSteps } from "@/lib/publishing-steps";
 
@@ -38,7 +38,7 @@ import { ChoiceButtons } from "./choice-buttons";
 import { PropertyDetailsFields } from "./property-details-fields";
 import { amenityLabels, coverPosition, emptyPropertyDetails, type PropertyDetails } from "@/lib/property-details";
 import { AvailabilityEditor } from "./availability-editor";
-import { OfferNeighbourhood } from "./publishing-neighbourhoods";
+import { OfferNeighbourhood, otherNeighbourhood } from "./publishing-neighbourhoods";
 import { daysToBlocks, periodsOverlap, type DatedPeriod } from "@/lib/availability";
 import { PhotoCarousel } from "./photo-carousel";
 import { PhotoUploader } from "./photo-uploader";
@@ -113,6 +113,8 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
   const availableAreas = selectedCity ? areasFor(selectedCity.name, selectedCity.country) : [];
   /** The circle around the host's street. The street itself never leaves its field. */
   const [streetArea, setStreetArea] = useState<StreetArea | null>(existing?.streetArea ?? null);
+  /** Homes from before keep what they have until their city changes. */
+  const areaMissing = availableAreas.length > 0 && !useExistingCity && !availableAreas.includes(neighbourhood) && neighbourhood !== otherNeighbourhood;
   const publicLocation = selectedCity ? {
     city: selectedCity.name, country: selectedCity.country, providerId: selectedCity.providerId,
     neighbourhood: availableAreas.includes(neighbourhood) ? neighbourhood : null,
@@ -392,6 +394,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
       issue("offer-city", "Choose a city from the suggestions.");
       return;
     }
+    if (areaMissing) { issue("offer-neighbourhood", NEIGHBOURHOOD_REQUIRED); return; }
 
     if (photosBusy) { issue("publishing-photos", "Wait for your photos to finish uploading."); return; }
     if (!photoKeys.length) { issue("publishing-photo-requirement", OFFER_PHOTO_REQUIRED); return; }
@@ -604,6 +607,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
   const clarifications = ([
           !title.trim() && { label: "Give your home a title.", target: "title", step: 0 },
           !validLocation && { label: "Confirm the city.", target: "offer-city", step: 0 },
+          areaMissing && { label: NEIGHBOURHOOD_REQUIRED, target: "offer-neighbourhood", step: 0 },
           !maxGuests && { label: HOME_CAPACITY_REQUIRED, target: "publishing-capacity", step: 0 },
           (openEnded ? !openStart : !availabilityPeriods.length) && { label: "Choose the dates your home is available.", target: "publishing-availability", step: 0 },
           confirmDates && { label: CONFIRM_DRAFT_DATES, target: "publishing-confirm-dates", step: 0 },
@@ -765,14 +769,16 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
               setCountry(nextCountry);
             }} />
         </div>
-        {selectedCity && availableAreas.length > 0 && <OfferNeighbourhood
-          key={`${selectedCity.name}|${selectedCity.country}`}
-          options={availableAreas} value={availableAreas.includes(neighbourhood) ? neighbourhood : ""} de={de}
-          onChange={setNeighbourhood} />}
         {selectedCity && <StreetInput key={`street:${selectedCity.name}|${selectedCity.country}`} city={selectedCity}
           area={streetArea} onChange={setStreetArea}
-          neighbourhood={availableAreas.includes(neighbourhood) ? neighbourhood : ""} onNeighbourhood={setNeighbourhood} />}
-        {reviewExtraction && !selectedCity && neighbourhood && <p className="text-sm text-ink-muted">
+          neighbourhood={availableAreas.includes(neighbourhood) ? neighbourhood : ""} onNeighbourhood={setNeighbourhood} hasNeighbourhoods={availableAreas.length > 0} />}
+        {/* After the street, which usually answers it. */}
+        {selectedCity && availableAreas.length > 0 && <div data-validation-anchor>
+          {hint("offer-neighbourhood")}
+          <OfferNeighbourhood key={`${selectedCity.name}|${selectedCity.country}`} options={availableAreas} de={de} onChange={setNeighbourhood}
+            value={availableAreas.includes(neighbourhood) ? neighbourhood : areaMissing ? "" : otherNeighbourhood} />
+        </div>}
+        {reviewExtraction && !selectedCity && neighbourhood && neighbourhood !== otherNeighbourhood && <p className="text-sm text-ink-muted">
           {de ? `Vorgeschlagener Stadtteil: ${neighbourhood}. Bitte bestätige zuerst die Stadt.`
             : `Suggested neighbourhood: ${neighbourhood}. Confirm the city first.`}
         </p>}

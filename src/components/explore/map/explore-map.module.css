@@ -1,6 +1,5 @@
 /* Explore's map: our pins on a map in our colours. On computers the chosen card stands beside it, on phones it lies on it. */
-.split { position: relative; margin: 14px -1rem 0; }
-@media (min-width: 768px) { .split { margin-inline: 0; } }
+.split { position: relative; margin-top: 14px; }
 .frame {
   position: relative;
   border: 2px solid var(--color-petrol);
@@ -136,6 +135,10 @@ button.label::before, .label > button::before { content: ""; position: absolute;
   /* A swipe over the photo shows the next one. Only the homes are counted, so the card stays low. */
   .cards [data-photo-gallery] > :first-child > div { overscroll-behavior-x: contain; }
   .cards [data-photo-gallery] > :last-child { display: none; }
+  /* They say that there is more to swipe and take no room of their own. */
+  .cards [data-photo-dots] { display: flex; }
+  .cards [data-photo-dots] i { width: 7px; height: 7px; border: 1px solid var(--color-petrol); background: #fffdf8; }
+  .cards [data-photo-dots] i[data-on] { background: var(--color-petrol); box-shadow: 0 0 0 1px #fffdf8; }
   /* The window is the card's frame. */
   .cards article[data-discovery-card] { border: 0; background: none; box-shadow: none; padding: 0 !important; }
   .cards article::before { display: none; }

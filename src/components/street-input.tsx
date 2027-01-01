@@ -28,12 +28,14 @@ async function lookUp(city: City, question: object, signal?: AbortSignal) {
  * An optional street, so the map can show the right part of a neighbourhood. The form only ever
  * holds the circle around it: the street is never part of the post, its draft or what's saved.
  */
-export function StreetInput({ city, area, onChange, neighbourhood, onNeighbourhood }: {
+export function StreetInput({ city, area, onChange, neighbourhood, onNeighbourhood, hasNeighbourhoods }: {
   city: City;
   area: StreetArea | null;
   onChange: (area: StreetArea | null) => void;
   neighbourhood: string;
   onNeighbourhood: (name: string) => void;
+  /** We know this city's neighbourhoods, so its streets lead to one. */
+  hasNeighbourhoods: boolean;
 }) {
   const [text, setText] = useState("");
   const [query, setQuery] = useState("");
@@ -45,6 +47,15 @@ export function StreetInput({ city, area, onChange, neighbourhood, onNeighbourho
   const boxRef = useRef<HTMLDivElement>(null);
   const numberRequest = useRef<AbortController | null>(null);
   const numberTyped = useRef<string | null>(null);
+  /** The neighbourhood the street filled in. The house number knows better, the host knows best. */
+  const filledIn = useRef("");
+  const current = useRef(neighbourhood);
+  useEffect(() => { current.current = neighbourhood; }, [neighbourhood]);
+  function fillIn(names: string[]) {
+    if (names.length !== 1 || (current.current && current.current !== filledIn.current)) return;
+    filledIn.current = current.current = names[0];
+    onNeighbourhood(names[0]);
+  }
   const publicArea = useMemo(() => area && { ...area, neighbourhood: true, radiusM: STREET_AREA_RADIUS_M }, [area]);
 
   const { name: cityName, country, lat, lng } = city;
@@ -102,7 +113,7 @@ export function StreetInput({ city, area, onChange, neighbourhood, onNeighbourho
     setText(street.name);
     setPicked(street);
     onChange(street.area);
-    if (!neighbourhood && street.neighbourhoods.length === 1) onNeighbourhood(street.neighbourhoods[0]);
+    fillIn(street.neighbourhoods);
     numberTyped.current = typed;
     if (typed) void findNumber(street, typed);
   }
@@ -128,10 +139,14 @@ export function StreetInput({ city, area, onChange, neighbourhood, onNeighbourho
   async function findNumber(street: StreetSuggestion, number: string) {
     const controller = numberRequest.current = new AbortController();
     try {
-      const { area: found } = await lookUp(city, {
+      const { area: found, neighbourhoods } = await lookUp(city, {
         street: { name: street.name, lat: street.lat, lng: street.lng, places: street.places }, number,
-      }, controller.signal) as { area: StreetArea | null };
+      }, controller.signal) as { area: StreetArea | null; neighbourhoods: string[] };
       if (found && !controller.signal.aborted && !sameArea(found, street.area)) onChange(found);
+      if (!controller.signal.aborted && neighbourhoods.length === 1) {
+        setPicked({ ...street, neighbourhoods });
+        fillIn(neighbourhoods);
+      }
     } catch {
       // The street's own circle stays.
     }
@@ -190,7 +205,7 @@ export function StreetInput({ city, area, onChange, neighbourhood, onNeighbourho
           <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" className="underline">© OpenStreetMap</a>
         </p>
       </div>}
-      <p id="offer-street-hint" className="mt-1 text-xs text-ink-muted">Puts your home in the right part of town on the map. Your street is never shown or saved.</p>
+      <p id="offer-street-hint" className="mt-1 text-xs text-ink-muted">{hasNeighbourhoods ? "Finds your neighbourhood and the right part of the map." : "Puts your home in the right part of town on the map."} Your street is never shown or saved.</p>
       <div role="status" className="text-sm text-ink-muted">
         {status === "searching" && !open && <p className="mt-1">Looking for streets…</p>}
         {status === "failed" && <p className="mt-1">Street suggestions are taking a break. You can carry on without one.</p>}

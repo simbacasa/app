@@ -121,9 +121,9 @@ export async function lookupStreets(query: string, { neighbourhood, ...city }: C
   }) };
 }
 
-/** The circle for a home near this number, or none when the street has no such number. */
+/** The circle and neighbourhood for a home near this number, or none when the street has no such number. */
 export async function lookupStreetNumber(street: PickedStreet, number: string, city: City, hostId: string, signal?: AbortSignal):
-  Promise<{ ok: true; area: StreetArea | null } | LookupFailure> {
+  Promise<{ ok: true; area: StreetArea | null; neighbourhoods: string[] } | LookupFailure> {
   const lookup = await find("search", {
     housenumber: number, street: street.name, city: city.city,
     filter: `circle:${street.lng},${street.lat},8000|countrycode:${city.country.toLowerCase()}`,
@@ -133,8 +133,9 @@ export async function lookupStreetNumber(street: PickedStreet, number: string, c
   // Berlin has two streets called Weserstraße, 3 km apart: the number has to be on the one that was picked.
   const [home] = lookup.streets
     .filter(result => foundNumber(result) && digits(result.housenumber!) === digits(number) && sameName(result.street!, street.name))
-    .map(result => ({ point: pointOf(result), here: street.places.includes(placeOf(result) ?? ""), distance: sphericalDistanceM(street, pointOf(result)) }))
+    .map(result => ({ result, point: pointOf(result), here: street.places.includes(placeOf(result) ?? ""), distance: sphericalDistanceM(street, pointOf(result)) }))
     .filter(({ here, distance }) => here || distance < SAME_STREET_M)
     .sort((a, b) => Number(b.here) - Number(a.here) || a.distance - b.distance);
-  return { ok: true, area: home ? streetArea(home.point, hostId, { ...city, street: street.name }) : null };
+  return { ok: true, area: home ? streetArea(home.point, hostId, { ...city, street: street.name }) : null,
+    neighbourhoods: home ? neighbourhoodOf(city, [home.result], home.point) : [] };
 }

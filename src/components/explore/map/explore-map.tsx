@@ -119,13 +119,22 @@ export function ExploreMap({ kind, posts, place, scope, count, wide, globe, de }
       ? [{ ...pin, posts: others }, { ...open, key: `${pin.key}-open`, posts: [own] }] : [open];
   }), [pins, lit]);
 
+  /** What stands furthest west and east reaches over its point by half a row of photos. */
+  const sides = useMemo(() => {
+    const row = (way: 1 | -1) => {
+      const outer = placed.reduce<(typeof placed)[number] | null>((most, one) => !most || (one.spot.lng - most.spot.lng) * way > 0 ? one : most, null);
+      const beside = outer && areas > 1 ? placed.filter(({ spot }) => spot.name === outer.spot.name).length : 1;
+      return beside > 3 ? 0 : beside * (small[kind].width + 4) / 2 + 6;
+    };
+    return { left: Math.max(76, row(-1)), right: Math.max(80, row(1)) };
+  }, [placed, areas, kind]);
   /** Room for the labels and buttons, and on phones for the cards once they are up. On computers the card stands beside the map. */
   const padding = useCallback((withCards: boolean) => {
     const phone = !isWide();
     const bottom = withCards && phone ? (cards.current?.parentElement?.offsetHeight ?? 0) + 44 : 48;
     const room = (box.current?.offsetHeight ?? 600) - bottom;
-    return { top: room < 240 ? 48 : 76, left: 76, right: 80, bottom };
-  }, []);
+    return { top: room < 240 ? 48 : 76, ...sides, bottom };
+  }, [sides]);
   const fit = useCallback((target: MapLibreMap, points: { lat: number; lng: number }[], maxZoom: number, withCards: boolean, duration = 700) => {
     target.fitBounds(around(points),
       { padding: padding(withCards), maxZoom, duration: calm() ? 0 : duration });

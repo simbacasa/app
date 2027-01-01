@@ -1,5 +1,8 @@
 .frame { margin-top: 14px; }
 .stage { position: relative; width: min(100%, 560px, calc(100svh - 220px)); min-width: min(100%, 340px); aspect-ratio: 1; margin-inline: auto; cursor: grab; touch-action: pan-y; user-select: none; }
+/* On the round globe itself a finger turns it. Beside it, it scrolls the page. */
+.stage > canvas { border-radius: 50%; }
+.stage > canvas, .pin { touch-action: none; }
 .stage:active { cursor: grabbing; }
 .stage:focus-visible { outline: 2px dotted var(--color-petrol); outline-offset: 4px; }
 .stage > canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; filter: drop-shadow(3px 4px 0 #123e4226); transition: scale 2.5s cubic-bezier(.1, .6, .3, 1); }
@@ -23,3 +26,12 @@
 .hint { margin: 14px 0 24px; color: var(--color-ink-muted); text-align: center; }
 .places a { text-decoration: underline; text-underline-offset: .22em; }
 @media (prefers-reduced-motion: reduce) { .stage > canvas { transition: none; } }
+
+/* The same buttons in the same corner as on the map. Fingers zoom by themselves. */
+.zoom { position: absolute; z-index: 1; top: 10px; right: 0; display: grid; border: 2px solid var(--color-petrol); background: #faf6ef; box-shadow: 2px 2px #014e4c26; }
+.zoom button { width: 40px; height: 40px; background: center / 20px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10' shape-rendering='crispEdges'%3E%3Cpath fill='%23014e4c' d='M4 1h2v3h3v2H6v3H4V6H1V4h3z'/%3E%3C/svg%3E"); cursor: pointer; }
+.zoom button + button { border-top: 1px solid var(--color-petrol); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10' shape-rendering='crispEdges'%3E%3Cpath fill='%23014e4c' d='M1 4h8v2H1z'/%3E%3C/svg%3E"); }
+.zoom button:disabled { opacity: .35; cursor: default; }
+.zoom button:not(:disabled):hover { background-color: var(--color-petrol-tint); }
+.zoom button:focus-visible { outline: 2px solid var(--color-petrol); outline-offset: 2px; }
+@media (pointer: coarse) { .zoom { display: none; } }

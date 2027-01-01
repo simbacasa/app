@@ -56,6 +56,9 @@ export function PreferredNeighbourhoods({ options, selected, onChange, de }: {
   </div>;
 }
 
+/** A home in a part of the city we have no name for. Nothing is saved, as if the city had no neighbourhoods. */
+export const otherNeighbourhood = "other";
+
 export function OfferNeighbourhood({ options, value, onChange, de }: {
   options: readonly string[];
   value: string;
@@ -67,8 +70,9 @@ export function OfferNeighbourhood({ options, value, onChange, de }: {
     <label className="label" htmlFor="offer-neighbourhood">{label}</label>
     <RetroDropdown id="offer-neighbourhood" className="flex w-full" label={label} value={value}
       onChange={onChange} options={[
-        { value: "", label: de ? "Kein Stadtteil angegeben" : "No neighbourhood specified" },
+        { value: "", label: de ? "Wähle deinen Stadtteil" : "Choose your neighbourhood" },
         ...options.map(area => ({ value: area, label: area })),
+        { value: otherNeighbourhood, label: de ? "Meiner ist nicht dabei" : "Mine isn’t on the list" },
       ]} />
   </div>;
 }
