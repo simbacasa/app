@@ -3235,6 +3235,16 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
   .explore-paper article[data-discovery-card="offer"]:not([data-post] > *) .public-card-title { -webkit-line-clamp: 1; }
 }
 
+/* One square per photo below a card's picture, small to look at with room for a finger around it. */
+[data-photo-squares] { flex: none; align-self: stretch; width: calc(var(--squares) * 21px); overflow: hidden; }
+[data-photo-squares] > div { display: flex; height: 100%; translate: calc(var(--first) * -21px); transition: translate 220ms ease-out; }
+[data-photo-squares] button { display: grid; flex: none; place-items: center; width: 21px; height: 100%; -webkit-tap-highlight-color: transparent; }
+[data-photo-squares] button[data-away] { visibility: hidden; }
+[data-photo-squares] i { width: 9px; height: 9px; border: 1px solid var(--color-petrol); background: #fffdf8; }
+[data-photo-squares] button:hover i { background: var(--color-petrol-tint); }
+[data-photo-squares] button[aria-current] i { background: var(--color-petrol); }
+@media (prefers-reduced-motion: reduce) { [data-photo-squares] > div { transition: none; } }
+
 /* The whole card opens its post. Photos to swipe, other links and buttons lie on top and keep their own job. */
 [data-discovery-card][data-listing-group] a[data-listing-label]::after {
   content: "";

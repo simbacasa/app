@@ -132,18 +132,16 @@ button.label::before, .label > button::before { content: ""; position: absolute;
   .cards [data-photo-gallery] > :first-child > div { overscroll-behavior-x: contain; }
   .cards [data-photo-gallery] { position: relative; }
   .cards [data-photo-gallery] > :last-child { position: absolute; inset: var(--rim) var(--rim) auto; height: var(--photo); min-height: 0; pointer-events: none; }
-  .cards [data-photo-gallery] > :last-child > span { display: none; }
   .cards [data-photo-gallery] > :last-child > button { display: grid; place-items: center; width: 44px; height: 64px; padding: 0; background: none; pointer-events: auto; }
   .cards [data-photo-gallery] > :last-child > button:disabled { visibility: hidden; }
   .cards [data-photo-gallery] > :last-child > button > span { display: grid; place-items: center; width: 26px; height: 26px; padding-bottom: 3px; border: 1px solid var(--color-petrol); background: #fffdf8e6; }
   /* On iPhones a swipeable photo hides what lies on it, unless that has a layer of its own. */
   .cards [data-photo-gallery] > :first-child > div:first-child { position: relative; z-index: 0; }
   .cards [data-photo-gallery] > :last-child { z-index: 2; transform: translateZ(0); }
-  /* They say that there is more to swipe: in the white frame below the photo, where nothing can cover them. */
+  /* The squares sit in the white frame below the photo, where nothing can cover them. A finger also reaches them from just above. */
   .cards [data-photo-gallery] { --below: 15px; }
-  .cards [data-photo-dots] { display: flex; bottom: -11px; }
-  .cards [data-photo-dots] i { width: 7px; height: 7px; border: 1px solid var(--color-petrol); background: #fffdf8; }
-  .cards [data-photo-dots] i[data-on] { background: var(--color-petrol); box-shadow: 0 0 0 1px #fffdf8; }
+  .cards [data-photo-squares] { position: absolute; inset: auto 0 calc(-1 * var(--below)); height: 34px; margin-inline: auto; }
+  .cards [data-photo-squares] button { place-items: end center; padding-bottom: calc((var(--below) - 9px) / 2); }
   /* The window is the card's frame. */
   .cards article[data-discovery-card] { border: 0; background: none; box-shadow: none; padding: 0 !important; }
   .cards article::before { display: none; }

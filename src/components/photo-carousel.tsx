@@ -3,7 +3,7 @@
 import { PixelIcon } from "@/components/brand/v2/analog";
 
 import { PageLink } from "./v6/page-navigation-loading";
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { WindowTitleBar } from "./v6/window-title-bar";
 import { RetroDialog } from "./v6/retro-dialog";
 import { ListingPhotograph } from "./listing-photograph";
@@ -179,9 +179,6 @@ export function PhotoCarousel({
         {editorial && <span aria-hidden="true" className="pointer-events-none absolute right-2 bottom-2 grid size-8 place-items-center border border-petrol bg-paper text-petrol">
           <PixelIcon name="zoom-in" size={20} />
         </span>}
-        {compact && count > 1 && <span aria-hidden="true" data-photo-dots className="pointer-events-none absolute inset-x-0 bottom-1.5 hidden justify-center gap-1">
-          {urls.map((url, i) => <i key={`${i}-${url}`} data-on={i === index || undefined} />)}
-        </span>}
         {sharedAt != null && <DateStamp date={sharedAt} className="absolute right-3 bottom-3" />}
       </div>
 
@@ -190,7 +187,8 @@ export function PhotoCarousel({
       {compact && count > 1 && (
         <div className="flex items-center justify-between gap-1">
           <Arrow compact label={copy.previous} previous disabled={index === 0} onClick={() => show(index - 1)} />
-          <span aria-live="polite" className="retro action-meta text-ink-muted">{counter}</span>
+          <Squares count={count} index={index} label={copy.view} onChoose={show} />
+          <span aria-live="polite" className="sr-only">{copy.photo(index + 1, count)}</span>
           <Arrow compact label={copy.next} disabled={index === count - 1} onClick={() => show(index + 1)} />
         </div>
       )}
@@ -227,6 +225,26 @@ export function PhotoCarousel({
         </RetroDialog>
       )}
     </section>
+  );
+}
+
+/** So many squares show at once. With more photos the row moves along. */
+const squaresShown = 7;
+
+/** One square for every photo below a card's picture. A tap goes to that photo. The arrows and arrow keys do the same with a keyboard. */
+function Squares({ count, index, label, onChoose }: {
+  count: number; index: number; label: (index: number) => string; onChoose: (index: number) => void;
+}) {
+  const first = Math.max(0, Math.min(count - squaresShown, index - Math.floor(squaresShown / 2)));
+  return (
+    <div data-photo-squares style={{ "--squares": Math.min(count, squaresShown), "--first": first } as CSSProperties}>
+      <div>
+        {Array.from({ length: count }, (_, i) => (
+          <button key={i} type="button" tabIndex={-1} aria-label={label(i + 1)} aria-current={i === index ? "true" : undefined}
+            data-away={i < first || i >= first + squaresShown || undefined} onClick={() => onChoose(i)}><i /></button>
+        ))}
+      </div>
+    </div>
   );
 }
 
