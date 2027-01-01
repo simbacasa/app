@@ -29,6 +29,7 @@ import { PinLabel } from "./pin-label";
 import { animatePostcard, postcardEase, postcardFrame, postcardTiming, type ScreenPoint } from "./postcard-transition";
 import { fitDesktopGlobePreview, scrollToGlobePreview } from "./preview-scroll";
 import { ReviewIcon } from "./review-icons";
+import { cities as townsByCity, closestZoom, namesFrom, nameSides, pinRoom, turned, zoomed } from "@/components/explore/map/globe-zoom";
 
 import { TURN_TO_BERLIN } from "../homepage-story";
 import { pageScrollRegion } from "@/lib/app-scroll";
@@ -183,7 +184,15 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
   const preview = useRef<HTMLElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   const turn = useRef(0);
-  const pointers = useRef(new Map<number, {x: number; y: number}>());
+  const pointers = useRef(new Map<number, {x: number; y: number; onPin?: boolean}>());
+  /** The homepage's globe comes as close as it takes to tell the cities apart. */
+  const zoomable = Boolean(live) && !artwork;
+  const pinched = useRef(false);
+  const zoom = view.zoom ?? 1;
+  const closeUp = zoom > 1;
+  const closest = useMemo(() => zoomable ? closestZoom(townsByCity((live?.cities ?? []).flatMap(({ lat, lng, homes, searches, featured }) =>
+    homes || searches || featured ? [{ lat, lng, count: Number(homes) + Number(searches) }] : [])), stageWidth) : 1,
+  [zoomable, live?.cities, stageWidth]);
   const labels = { all: de ? "Alle" : "All", home: de ? "Zuhause" : "Homes", search: de ? "Suchende" : "People looking" };
 
   const cityTabLabels = { home: de ? "Wohnangebote" : "Home Offers", search: de ? "Wohnungssuchende" : "Home Seekers" };
@@ -236,7 +245,7 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
       turn.current = 0;
     } else {
       const centre = destination ?? overview;
-      animateView({ lat: centre.lat, lng: centre.lng }, 370);
+      animateView({ lat: centre.lat, lng: centre.lng, zoom: destination ? zoom : 1 }, 370);
     }
   }
 
@@ -250,7 +259,8 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
     function tick(now: number) {
       const progress = Math.min(1, (now - began) / duration);
       const eased = 1 - (1 - progress) ** 3;
-      setView({ lat: start.lat + (target.lat - start.lat) * eased, lng: start.lng + delta * eased });
+      setView({ lat: start.lat + (target.lat - start.lat) * eased, lng: start.lng + delta * eased,
+        zoom: (start.zoom ?? 1) + ((target.zoom ?? 1) - (start.zoom ?? 1)) * eased });
       turn.current = progress < 1 ? requestAnimationFrame(tick) : 0;
     }
     turn.current = requestAnimationFrame(tick);
@@ -273,12 +283,12 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
     return () => { observer.disconnect(); size.disconnect(); };
   }, []);
   useEffect(() => {
-    if (!inView || inBerlin || globeFailed || artwork || reduced || paused || destinationPaused || expansion || dragging || detail || markerInfo !== null || stageFocused) return;
+    if (!inView || inBerlin || closeUp || globeFailed || artwork || reduced || paused || destinationPaused || expansion || dragging || detail || markerInfo !== null || stageFocused) return;
     const interval = setInterval(() => {
       if (!document.hidden && !turn.current) setView(v => ({...v, lng: (v.lng + .17) % 360}));
     }, 55);
     return () => clearInterval(interval);
-  }, [inView, inBerlin, globeFailed, artwork, reduced, paused, destinationPaused, expansion, dragging, detail, markerInfo, stageFocused]);
+  }, [inView, inBerlin, closeUp, globeFailed, artwork, reduced, paused, destinationPaused, expansion, dragging, detail, markerInfo, stageFocused]);
 
   useEffect(() => {
     if (!inView || globeFailed || atmosphere === "original" || review?.utc !== undefined) return;
@@ -293,15 +303,74 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
   }, [inView, globeFailed, atmosphere, review?.utc]);
 
   function move(dx: number, dy: number) {
-    setView(v => ({ ...v, lng: (v.lng + dx) % 360, lat: clamp(v.lat + dy, -85, 85) }));
+    const near = view.zoom ?? 1;
+    setView(v => ({ ...v, lng: (v.lng + dx / near) % 360, lat: clamp(v.lat + dy / near, -85, 85) }));
   }
+  /** Zooms while the land at this point on the screen stays where it is. */
+  function zoomAt(by: number, x: number, y: number) {
+    const box = stage.current!.getBoundingClientRect();
+    const at = { x: (x - box.left) / box.width - .5, y: (y - box.top) / box.height - .5 };
+    cancelAnimationFrame(turn.current);
+    turn.current = 0;
+    setExpansion(undefined);
+    setMarkerInfo(null);
+    setView(now => zoomed(now, (now.zoom ?? 1) * by, closest, at));
+  }
+  /** One step closer or further, as on Explore. The nearest place comes along, and where several share a pin counts as nearer, because there's more to see. */
+  function zoomStep(way: 1 | -1) {
+    setExpansion(undefined);
+    setMarkerInfo(null);
+    const away = (group: (typeof markerGroups)[number]) => Math.hypot(group.x - .5, group.y - .5) / group.indices.length;
+    const nearest = way > 0 ? [...markerGroups].sort((a, b) => away(a) - away(b))[0] : undefined;
+    const city = nearest && cities[nearest.indices[0]];
+    animateView({
+      lat: city ? (view.lat + city.lat) / 2 : view.lat,
+      lng: city ? view.lng + (((city.lng - view.lng + 540) % 360) - 180) / 2 : view.lng,
+      zoom: clamp(zoom * 2 ** way, 1, closest),
+    }, 260);
+  }
+  const pair = () => {
+    const [a, b] = [...pointers.current.values()];
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, apart: Math.max(30, Math.hypot(a.x - b.x, a.y - b.y)) };
+  };
+  // One finger and the wheel scroll the page. Only two fingers, on a screen or a trackpad, belong to the globe.
+  const squeeze = useRef<(event: WheelEvent) => void>(undefined);
+  useEffect(() => { squeeze.current = event => zoomAt(2 ** (-event.deltaY * (event.deltaMode ? 40 : 5) / 450), event.clientX, event.clientY); });
+  useEffect(() => {
+    const box = stage.current;
+    if (!box || !zoomable) return;
+    const wheel = (event: WheelEvent) => {
+      if (!event.ctrlKey) return;
+      event.preventDefault();
+      squeeze.current?.(event);
+    };
+    const touch = (event: TouchEvent) => { if (event.touches.length > 1 && event.cancelable) event.preventDefault(); };
+    box.addEventListener("wheel", wheel, { passive: false });
+    box.addEventListener("touchstart", touch, { passive: false });
+    box.addEventListener("touchmove", touch, { passive: false });
+    return () => {
+      box.removeEventListener("wheel", wheel);
+      box.removeEventListener("touchstart", touch);
+      box.removeEventListener("touchmove", touch);
+    };
+  }, [zoomable]);
   function movePointer(e: PointerEvent<HTMLDivElement>) {
     const previous = pointers.current.get(e.pointerId);
     if (!previous) return;
-    if (pointers.current.size === 1) move(-(e.clientX - previous.x) * .47, (e.clientY - previous.y) * .4);
-    pointers.current.set(e.pointerId, {x:e.clientX, y:e.clientY});
+    const was = pointers.current.size === 2 ? pair() : undefined;
+    pointers.current.set(e.pointerId, {...previous, x:e.clientX, y:e.clientY});
+    if (was) {
+      const is = pair();
+      setView(now => turned(now, (is.x - was.x) / stageWidth, (is.y - was.y) / stageWidth));
+      zoomAt(is.apart / was.apart, is.x, is.y);
+    } else if (pointers.current.size === 1 && !previous.onPin) {
+      if (closeUp) setView(now => turned(now, (e.clientX - previous.x) / stageWidth, (e.clientY - previous.y) / stageWidth));
+      else move(-(e.clientX - previous.x) * .47, (e.clientY - previous.y) * .4);
+    }
   }
   function release(e: PointerEvent<HTMLDivElement>) {
+    // A finger that began on a pin goes on for the globe.
+    if (e.type === "lostpointercapture" && e.target !== e.currentTarget) return;
     pointers.current.delete(e.pointerId);
     if (!pointers.current.size) setDragging(false);
   }
@@ -359,12 +428,12 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
       group.y * stageWidth - (pixelPins && !group.dot ? pinSize / 2 : 0);
     for (const group of ordered) {
       const collision = () => placed.find(other =>
-        Math.hypot((group.x - other.x) * stageWidth, markerY(group) - markerY(other)) < (hitWidth(group) + hitWidth(other)) / 2);
+        Math.hypot((group.x - other.x) * stageWidth, markerY(group) - markerY(other)) < (closeUp ? pinRoom : (hitWidth(group) + hitWidth(other)) / 2));
       const center = cities[group.indices[0]];
       const region = Math.floor((center.lng + 180) / 55) + (center.lat < 0 ? 8 : 0);
       const full = fullByRegion.get(region) ?? 0;
       const priority = group.indices.includes(selectedCity ?? -1) || isBerlin(group);
-      group.dot = !priority && (full >= 2 || Boolean(collision()));
+      group.dot = !closeUp && !priority && (full >= 2 || Boolean(collision()));
       const nearby = collision();
       if (nearby) {
         // Keep the marker on an existing destination while retaining every
@@ -379,6 +448,9 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
     }
     markerGroups.splice(0, markerGroups.length, ...placed);
   }
+
+  const nameSideOf = zoom >= namesFrom ? nameSides(markerGroups.map(({ x, y, indices }) =>
+    ({ x, y, name: indices.length > 1 ? undefined : cities[indices[0]].name })), stageWidth) : [];
 
   function show(items: Activity[], indices: number[], origin: HTMLElement) {
     opener.current = origin;
@@ -437,7 +509,7 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
   const marketplaceLabel = (kind: "home" | "search") => de
     ? `Alle ${kind === "home" ? "Angebote" : "Gesuche"} in ${listingScopeTitle} ›`
     : `See all ${kind === "home" ? "homes" : "home seekers"} ${live?.area === "surroundings" ? `around ${place?.name}` : `in ${listingScopeTitle}`} ›`;
-  const rotationStopped = paused || inBerlin || destinationPaused || Boolean(expansion) || reduced || dragging || markerInfo !== null || stageFocused || !inView || globeFailed;
+  const rotationStopped = paused || inBerlin || closeUp || destinationPaused || Boolean(expansion) || reduced || dragging || markerInfo !== null || stageFocused || !inView || globeFailed;
   const panelOpen = discovery && Boolean(place);
   const nearbyLabel = de ? "Reiseziele" : "Destinations";
   const browseLabel = de ? "Wohin?" : "Where to?";
@@ -799,19 +871,31 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
       {discovery && heading}
       <section ref={globeSection} className={styles.globeSection} aria-label="NoticeGlobe">
         <div id={discovery ? "noticeglobe-map" : undefined} ref={stage} role={artwork ? undefined : "region"} className={styles.stage} data-dragging={dragging}
-          aria-label={de ? "Globus mit Pfeiltasten drehen" : "Globe. Use arrow keys to rotate."} tabIndex={artwork ? undefined : 0}
+          aria-label={zoomable ? (de ? "Globus mit Pfeiltasten drehen, mit Plus und Minus zoomen" : "Globe. Use arrow keys to rotate, plus and minus to zoom.") : de ? "Globus mit Pfeiltasten drehen" : "Globe. Use arrow keys to rotate."} tabIndex={artwork ? undefined : 0}
           onFocus={() => setStageFocused(true)}
           onBlur={event => {
             if (!event.currentTarget.contains(event.relatedTarget)) setStageFocused(false);
           }}
           onPointerDown={e => {
-            if (artwork || expansion || (e.target as HTMLElement).closest("button, #noticeglobe-cluster-destinations") || (e.pointerType === "mouse" && e.button !== 0)) return;
+            // A new first finger. One whose pin went away never says that it left.
+            if (e.isPrimary) { pointers.current.clear(); pinched.current = false; }
+            const button = (e.target as HTMLElement).closest("button");
+            const onPin = Boolean(zoomable && e.pointerType === "touch" && button?.dataset.pinCities);
+            if (artwork || expansion || (button && !onPin) || (e.target as HTMLElement).closest("#noticeglobe-cluster-destinations") || (e.pointerType === "mouse" && e.button !== 0) || pointers.current.size > 1) return;
+            pointers.current.set(e.pointerId,{x:e.clientX,y:e.clientY,onPin});
+            // One finger on a pin is a tap. With a second one it's a pinch, wherever they are.
+            if (onPin && pointers.current.size === 1) return;
             cancelAnimationFrame(turn.current);
             turn.current = 0;
-            e.currentTarget.setPointerCapture(e.pointerId);
-            pointers.current.set(e.pointerId,{x:e.clientX,y:e.clientY});
+            if (pointers.current.size > 1) pinched.current = true;
+            for (const id of pointers.current.keys()) e.currentTarget.setPointerCapture(id);
             setDragging(true);
           }} onPointerMove={movePointer} onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}
+          onClickCapture={e => {
+            if (!pinched.current) return;
+            pinched.current = false;
+            if (e.detail > 0) { e.preventDefault(); e.stopPropagation(); }
+          }}
           onKeyDown={e => {
             if (e.key === "Escape") {
               e.preventDefault();
@@ -820,6 +904,11 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
             }
             if (e.target !== stage.current || artwork || expansion) return;
             const key = e.key;
+            if (zoomable && !e.metaKey && !e.ctrlKey && !e.altKey && ["+", "=", "-"].includes(key)) {
+              e.preventDefault();
+              zoomStep(key === "-" ? -1 : 1);
+              return;
+            }
             if (!["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Home"].includes(key)) return;
             e.preventDefault();
             setPaused(true);
@@ -829,12 +918,13 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
           <GlobeCanvas view={view} palette={review?.palette} sun={sun} night={night} onFailure={handleGlobeFailure} onReady={handleGlobeReady} />
           {globeReady && sun && night !== "previous" && !globeFailed && <NightLights view={view} sun={sun} baseline={night === "baseline"}
             shimmering={!rotationStopped && !artwork && !panelOpen && !showDirectory && !detail} />}
-          {globeReady && atmosphere === "thread" && !globeFailed && <ShootingStar view={view}
+          {globeReady && atmosphere === "thread" && !closeUp && !globeFailed && <ShootingStar view={view}
             running={inView && !artwork && !reduced && !paused && !destinationPaused && !dragging
               && !panelOpen && !detail && !cluster && !expansion && markerInfo === null && !stageFocused && !showDirectory} />}
           {!globeReady && !globeFailed && <p role="status" className={styles.globeUnavailable}>{de ? "Globus wird geladen …" : "Loading the globe…"}</p>}
           {globeFailed && <p role="status" className={styles.globeUnavailable}>{de ? "Der Globus ist gerade nicht verfügbar." : "The globe is temporarily unavailable."}</p>}
-          {!artwork && globeReady && !globeFailed && markerGroups.map(group => {
+          {!artwork && globeReady && !globeFailed && markerGroups.map((group, at) => {
+            const nameSide = nameSideOf[at];
             const names = group.indices.map(i => cities[i].name).join(", ");
             const { homes, searches } = group;
             const clustered = group.indices.length > 1;
@@ -872,7 +962,8 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
                   trigger: event.currentTarget, destinations,
                 });
               }}>
-              {discovery && !expansion && markerInfo === markerKey && <PinLabel names={group.indices.map(i => cities[i].name)} de={de}
+              {nameSide && <span aria-hidden="true" className={styles.pinName} data-side={nameSide}>{names}</span>}
+              {discovery && !expansion && !nameSide && markerInfo === markerKey && <PinLabel names={group.indices.map(i => cities[i].name)} de={de}
                 x={group.x * stageWidth} stageWidth={stageWidth} below={group.y < .15 || anchorBelow} />}
               {group.dot ? <span className={styles.microCluster} data-cluster={clustered}>
                 {clustered && <MicroPin />}<MicroPin />
@@ -894,7 +985,10 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
               opener.current = expansion.trigger;
               revealDestination(expansion.destinations[index], expansion.trigger, true);
             }} />}
-
+          {zoomable && globeReady && !globeFailed && <div className={styles.zoom}>
+            <button type="button" aria-label={de ? "Heranzoomen" : "Zoom in"} title={de ? "Heranzoomen" : "Zoom in"} disabled={zoom > closest - .01} onClick={() => zoomStep(1)} />
+            <button type="button" aria-label={de ? "Herauszoomen" : "Zoom out"} title={de ? "Herauszoomen" : "Zoom out"} disabled={!closeUp} onClick={() => zoomStep(-1)} />
+          </div>}
         </div>
         {!artwork && <>
           {live?.restricted && !de && !place && <p className={styles.hint}>Give me a spin and pick a place.</p>}
@@ -902,7 +996,13 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
             <ReviewControl icon={rotationStopped ? "play" : "pause"}
               label={rotationStopped ? (de ? "Globus weiterdrehen" : "Resume globe") : (de ? "Globus anhalten" : "Pause globe")}
               disabled={reduced || globeFailed} pressed={paused || destinationPaused}
-              onClick={() => { setDestinationPaused(false); setInBerlin(false); setPaused(!rotationStopped); }} />
+              onClick={() => {
+                setDestinationPaused(false);
+                setInBerlin(false);
+                setPaused(!rotationStopped);
+                // Only the whole globe turns by itself.
+                if (closeUp) animateView({ lat: view.lat, lng: view.lng }, 370);
+              }} />
             <button type="button" ref={directoryButton} className={`v6-link font-retro ${styles.destinationToggle}`} aria-expanded={showDirectory}
               aria-controls={showDirectory ? "globe-destination" : undefined} onClick={event => {
                 if (showDirectory) { setShowDirectory(false); return; }

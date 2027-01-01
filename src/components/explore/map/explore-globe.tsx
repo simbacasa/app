@@ -11,13 +11,11 @@ import { ExploreLink, useExploreNavigate } from "../updates";
 import type { GlobePlace } from "@/lib/explore-map";
 import { WindowTitleBar } from "@/components/v6/window-title-bar";
 import { arrivedFrom, showWhole, endCrossing, globeView, keepGlobeView, leaveForMap, warmCity, warmMap } from "./crossing";
-import { cities, closestZoom, nearbyZoom, pinRoom, turned, zoomed } from "./globe-zoom";
+import { cities, closestZoom, namesFrom, nameSides, nearbyZoom, pinRoom, turned, zoomed } from "./globe-zoom";
 import crossing from "./crossing.module.css";
 import styles from "./explore-globe.module.css";
 
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-const sides = ["below", "above", "right", "left"] as const;
-type Side = typeof sides[number];
 type Group = { places: GlobePlace[]; cities: number; count: number; x: number; y: number };
 
 /** Explore's map before a place is chosen: our globe, with how many posts each place has. */
@@ -206,23 +204,9 @@ export function ExploreGlobe({ kind, places, de }: { kind: "homes" | "people"; p
     else groups.push({ places: [...city], cities: 1, count, x: point.x, y: point.y });
   }
   /** Closer up the names stand beside their pins, wherever they cover nothing. */
-  const named = new Map<Group, Side>();
-  const near = (view.zoom ?? 1) >= 1.9;
-  const taken = near ? groups.map(({ x, y }) => ({ left: x * width - 20, right: x * width + 14, top: y * width - 34, bottom: y * width + 2 })) : [];
-  if (near) groups.forEach((group, index) => {
-    if (group.cities > 1) return;
-    const x = group.x * width, y = group.y * width, half = group.places[0].name.length * 4 + 2;
-    const side = sides.find(side => {
-      const middle = x + (side === "right" ? half + 15 : side === "left" ? -half - 21 : 0);
-      const top = y + (side === "below" ? 4 : side === "above" ? -52 : -26);
-      const own = { left: middle - half, right: middle + half, top, bottom: top + 17 };
-      if (own.left < -12 || own.right > width + 12 || taken.some((other, at) => at !== index
-        && own.left < other.right && other.left < own.right && own.top < other.bottom && other.top < own.bottom)) return false;
-      taken.push(own);
-      return true;
-    });
-    if (side) named.set(group, side);
-  });
+  const named = new Map((view.zoom ?? 1) >= namesFrom
+    ? nameSides(groups.map(group => ({ ...group, name: group.cities > 1 ? undefined : group.places[0].name })), width).flatMap((side, index) => side ? [[groups[index], side] as const] : [])
+    : []);
   const pin = `/brand-lab/noticeglobe/pin-${kind === "homes" ? "home.png" : "search.png?v=approved-mane"}`;
   const noun = (count: number) => kind === "homes" ? (de ? (count === 1 ? "Angebot" : "Angebote") : (count === 1 ? "home" : "homes"))
     : (de ? (count === 1 ? "Gesuch" : "Gesuche") : (count === 1 ? "seeker" : "seekers"));

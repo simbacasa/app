@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { project, projectVisibleDestination } from "@/components/noticeglobe/projection";
-import { cities, closestZoom, nearbyZoom, pinRoom, turned, zoomed } from "./globe-zoom";
+import { cities, closestZoom, nameSides, nearbyZoom, pinRoom, turned, zoomed } from "./globe-zoom";
 
 const berlin = { lat: 52.52, lng: 13.405 };
 
@@ -22,6 +22,12 @@ describe("zooming in on the globe", () => {
   it("stays between the whole globe and its closest step", () => {
     expect(zoomed(berlin, .3, 6).zoom).toBe(1);
     expect(zoomed(berlin, 9, 6).zoom).toBe(6);
+  });
+  it("writes a name beside its pin only where it covers nothing", () => {
+    expect(nameSides([{ x: .5, y: .5, name: "Berlin" }, { x: .2, y: .5 }], 400)).toEqual(["below", undefined]);
+    const [hamburg, berlin] = nameSides([{ x: .5, y: .5, name: "Hamburg" }, { x: .5, y: .6, name: "Berlin" }], 400);
+    expect(hamburg).not.toBe("below");
+    expect(berlin).toBe("below");
   });
   it("hides places that left the round globe", () => {
     const view = { lat: 0, lng: 0 };

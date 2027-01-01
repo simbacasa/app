@@ -1689,3 +1689,19 @@ button.globeMarker:is(:hover, :active, :focus) {
   .cityWindow { --photo: clamp(56px, calc(var(--dialog-viewport-height, 100dvh) - 488px - var(--narrow, 0px)), 170px); }
   .cityWindow:has([data-discovery-card]) > .postcardBody > .cityArtworkFrame { display: none; }
 }
+
+/* Close up the names stand beside the pins, as on Explore's globe. */
+.pinName { position: absolute; top: calc(100% - 8px); left: 50%; translate: -50% 0; pointer-events: none; color: var(--color-petrol); font: 1.125rem/1 var(--font-retro); white-space: nowrap;
+  text-shadow: 0 0 2px #fbf3e1, 1px 1px #fbf3e1, -1px -1px #fbf3e1, 1px -1px #fbf3e1, -1px 1px #fbf3e1, 2px 0 #fbf3e1, -2px 0 #fbf3e1, 0 2px #fbf3e1, 0 -2px #fbf3e1; }
+.pinName[data-side="above"] { top: auto; bottom: calc(100% - 8px); }
+.pinName:is([data-side="right"], [data-side="left"]) { top: 12px; left: 38px; translate: none; }
+.pinName[data-side="left"] { right: 38px; left: auto; }
+
+/* Explore's two buttons. Fingers zoom by themselves. */
+.zoom { position: absolute; z-index: 1; top: 0; right: 0; display: grid; cursor: default; border: 2px solid var(--color-petrol); background: #faf6ef; box-shadow: 2px 2px #014e4c26; }
+.zoom button { width: 28px; height: 28px; background: center / 15px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10' shape-rendering='crispEdges'%3E%3Cpath fill='%23014e4c' d='M4 1h2v3h3v2H6v3H4V6H1V4h3z'/%3E%3C/svg%3E"); cursor: pointer; }
+.zoom button + button { border-top: 1px solid var(--color-petrol); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10' shape-rendering='crispEdges'%3E%3Cpath fill='%23014e4c' d='M1 4h8v2H1z'/%3E%3C/svg%3E"); }
+.zoom button:disabled { opacity: .35; cursor: default; }
+.zoom button:not(:disabled):hover { background-color: var(--color-petrol-tint); }
+.zoom button:focus-visible { outline: 2px solid var(--color-petrol); outline-offset: 2px; }
+@media (pointer: coarse) { .zoom { display: none; } }
