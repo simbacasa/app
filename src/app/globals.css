@@ -2850,7 +2850,7 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
 }
 /* With sorting in the row, narrow phones show the two views as icons. */
 @media (max-width: 389px) {
-  .explore-sort-small + .explore-view > a > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .explore-view:has(+ .explore-sort-small) > a > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 /* In the middle of the row, whatever stands beside it. */
 @media (min-width: 768px) { .explore-row { display: contents; } .explore-toolbar .explore-sort-small { display: none; } .explore-view { grid-area: publish / 1 / publish / -1; justify-self: center; } }
@@ -2931,10 +2931,11 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
   .explore-toolbar > :is(.explore-sort, .explore-swap, .explore-publish) { display: none; }
   .explore-toolbar .explore-filters > button[data-phone-active] { background: var(--color-petrol-tint); }
 
-  .explore-row { grid-area: row; display: flex; align-items: center; gap: 8px; }
-  .explore-view { flex: none; margin-left: auto; }
-  .explore-toolbar .explore-sort-small { flex: none; margin-left: auto; min-height: 40px; gap: 5px; border: 0; background: none; box-shadow: none; padding-inline: 4px; color: var(--color-petrol); font: 1.125rem/1.1 var(--font-retro); }
-  .explore-sort-small + .explore-view { margin-left: 0; }
+  /* The number on the left, the views in the middle, sorting on the right. */
+  .explore-row { grid-area: row; display: grid; grid-template-columns: minmax(max-content, 1fr) auto 1fr; align-items: center; gap: 6px; }
+  .explore-row:has(.explore-sort-small) { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+  .explore-row > :is(.explore-count, .explore-view) { grid-area: auto; }
+  .explore-toolbar .explore-sort-small { justify-self: end; min-height: 40px; gap: 5px; border: 0; background: none; box-shadow: none; padding-inline: 4px 0; color: var(--color-petrol); font: 1.125rem/1.1 var(--font-retro); }
   .explore-view > a { min-height: 38px; gap: 6px; padding-inline: 10px; }
 
   .explore-toolbar .explore-when button:first-child { gap: 4px; }
@@ -3114,6 +3115,33 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
   .explore-paper [data-seeker-contact] { margin-block-start: auto; }
   .explore-paper:has([data-seeker-contact]:not(:empty)) [data-seeker-contact] { display: block; min-height: 44px; }
   .explore-paper article[data-discovery-card="search"] > :first-child > span { max-width: 11.25rem; }
+}
+
+/* Dates on a single line (wide screens and the map): show as many periods as the card has room for. */
+[data-periods-fit]:where(:not([data-periods-fit~="full"])) { display: none; }
+[data-post] [data-card-dates] { container: dates-line / inline-size; }
+@media (min-width: 1024px) {
+  .explore-paper [data-card-dates] { container: dates-line / inline-size; }
+}
+@container dates-line (width < 280px) {
+  [data-periods-fit] { display: none; }
+  [data-periods-fit~="medium"] { display: inline; }
+}
+@container dates-line (width < 236px) {
+  [data-periods-fit] { display: none; }
+  [data-periods-fit~="small"] { display: inline; }
+}
+@container dates-line (width < 188px) {
+  [data-periods-fit] { display: none; }
+  [data-periods-fit~="tiny"] { display: inline; }
+}
+
+/* Beside the sticker on the map the periods go below each other instead. */
+[data-post] article[data-discovery-card="search"] [data-card-dates]:has([data-periods-fit]) { container: none; max-height: none; }
+[data-post] article[data-discovery-card="search"] :has(> [data-periods-fit]) ~ [data-card-date-note] { display: none; }
+
+@media (max-width: 359px) {
+  [data-post] article[data-discovery-card="search"] [data-periods-fit] span { white-space: normal; }
 }
 
 /* Three narrow columns on a tablet: these lines often need a second row. */

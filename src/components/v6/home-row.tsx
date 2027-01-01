@@ -14,7 +14,8 @@ import type { ResultHost } from "@/lib/search";
 import { ListingPhotograph } from "@/components/listing-photograph";
 import { ProfileSticker } from "@/components/profile-sticker";
 import type { ShowcaseHome } from "@/lib/showcase";
-import { rentalDateHint, rentalDateRange } from "@/lib/dates";
+import { rentalDateHint, shortDay } from "@/lib/dates";
+import { ShortPeriods } from "@/components/short-periods";
 import { photoUrl } from "@/lib/photos";
 import { PhotoCarousel } from "@/components/photo-carousel";
 import { cardPhotoAspect, cardPhotoFrame, polaroidGridCard } from "./polaroid";
@@ -51,12 +52,11 @@ export function HomeRow({ home, locale = "en", footer, href, match, homepageHost
     <ListingPhotograph src={photoUrl(photos[0], 800)} position={coverPosition(home.coverFraming)} alt="" locale={locale}
       className="block size-full object-cover" loading="lazy" />
   </div> : <IllustratedHomeOffer city={home.city} country={home.country} aspect={cardPhotoAspect} />;
-  const [next, ...later] = home.blocks;
+  const next = home.blocks[0];
   const tentative = next && home.tentativeDays.some(day => day >= next.startDay && day < next.endDay);
 
-  const moreDates = later.length > 0 ? `+${later.length} ${de ? "weitere" : "more"}` : null;
-  const dateNote = [moreDates, tentative ? (de ? "Teils nach Absprache" : "Some dates by agreement") : null].filter(Boolean).join(" · ") || null;
-  const shortNotes = [moreDates, tentative ? (de ? "teils nach Absprache" : "some on request") : null];
+  const dateNote = tentative ? (de ? "Teils nach Absprache" : "Some dates by agreement") : null;
+  const shortNotes = [tentative ? (de ? "teils nach Absprache" : "some on request") : null];
   const flatmates = home.roomType === "shared" ? home.flatmateCount : null;
 
   const media = photos.length > 0 && !homepage && !previewOnly ? (
@@ -105,19 +105,19 @@ export function HomeRow({ home, locale = "en", footer, href, match, homepageHost
           {homepage ? <>
             {home.openEndedStartDay != null && <p className="mt-1 flex items-start gap-1 text-sm text-petrol" data-card-slot="dates">
               <ListingInfoIcon name="dates" />
-              <span>{formatOpenEnded(home.openEndedStartDay, home.minNights, locale)}</span>
+              <span>{formatOpenEnded(home.openEndedStartDay, home.minNights, locale, shortDay)}</span>
             </p>}
             {next && <p className="mt-1 flex items-start gap-1 text-sm text-petrol" data-card-slot="dates">
               <ListingInfoIcon name="dates" />
-              <span title={rentalDateHint[locale]}><span className="sr-only">{rentalDateHint[locale]} </span>{rentalDateRange(next.startDay, next.endDay, locale)}
+              <span title={rentalDateHint[locale]}><span className="sr-only">{rentalDateHint[locale]} </span><ShortPeriods periods={home.blocks} locale={locale} />
                 {dateNote && <span className={discovery ? "block text-xs text-ink-muted" : undefined}>{discovery ? "" : " · "}{dateNote}</span>}
               </span>
             </p>}
           </> : <>
             {home.openEndedStartDay != null && <CardDates notes={[home.minNights ? listingDetailCopy[locale].nightsOrMore(home.minNights) : null, ...(next ? [] : shortNotes)]}>
-              {formatOpenEnded(home.openEndedStartDay, null, locale)}
+              {formatOpenEnded(home.openEndedStartDay, null, locale, shortDay)}
             </CardDates>}
-            {next && <CardDates hint={rentalDateHint[locale]} notes={shortNotes}>{rentalDateRange(next.startDay, next.endDay, locale)}</CardDates>}
+            {next && <CardDates hint={rentalDateHint[locale]} notes={shortNotes}><ShortPeriods fitted periods={home.blocks} locale={locale} /></CardDates>}
           </>}
           {homepage ? swap && <div className="mt-1"><HomeSwapIndicator locale={locale} /></div>
             : <div data-card-slot="swap">{swap && <HomeSwapIndicator locale={locale} />}</div>}

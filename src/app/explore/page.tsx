@@ -458,9 +458,9 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
           label={de ? "Nur Wohnungstausch" : "Home swaps only"} />}
         {!nothingPosted && <div className="explore-row">
           {!unavailable && <ResultCount tab={tab} {...found} fits={fits} locale={locale} inMap={Boolean(map) && Boolean(selectedCity)} />}
+          <ViewSwitch map={mapView} de={de} hrefs={{ list: href({ view: null }), map: href({ view: "map" }) }} />
           {/* Phones: order means nothing on a map, or with a single post. */}
           {canSortByFit && !mapView && found.count + found.close > 1 && sort(true)}
-          <ViewSwitch map={mapView} de={de} hrefs={{ list: href({ view: null }), map: href({ view: "map" }) }} />
         </div>}
         {!nothingPosted && <PublishingQuickStart key={publishKind} kind={publishKind} prefill={prefill} locale={locale} accent
           className="explore-publish min-h-11 gap-1 px-3">
