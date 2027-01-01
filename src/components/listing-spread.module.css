@@ -40,8 +40,7 @@
 .offerSidebar .terms > ul { grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); }
 /* Three parts with the same distance: rent, dates, the home. In each, the main
    lines share one size and everything else is a quiet line below. */
-.termsGroups > :not(h2) + * { margin-top: 1rem; }
-.termsGroups > :not(h2) + *:not([data-fit]) { border-top: 1px solid var(--color-line); padding-top: 1rem; }
+.termsGroups > :not(h2) + * { margin-top: 1.5rem; }
 .termsMain { color: var(--color-petrol); font-size: 1.125rem; font-weight: 600; line-height: 1.625rem; overflow-wrap: anywhere; }
 .termsNote { color: var(--color-ink-soft); font-size: .875rem; line-height: 1.5rem; overflow-wrap: anywhere; }
 .termsIcon { margin-top: .0625rem; }

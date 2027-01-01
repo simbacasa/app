@@ -227,7 +227,7 @@ export default async function RequestPage({ params, searchParams }: {
             </div>
 
           {match && (
-            <section data-fit className={styles.match} aria-labelledby="home-search-match">
+            <section className={styles.match} aria-labelledby="home-search-match">
               <h3 id="home-search-match" className="v6-h3 text-petrol">{de ? "Dein Zuhause und diese Suche" : "Your home and this search"}</h3>
               <p className="mt-2 text-sm text-ink-muted">
                 {de ? "Verglichen mit deinem Zuhause " : "Compared with your home "}
