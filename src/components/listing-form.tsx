@@ -36,7 +36,7 @@ import { clearPublishingDraft, readPublishingDraft, savePublishingDraft } from "
 import { useRouter, useSearchParams } from "next/navigation";
 import { ChoiceButtons } from "./choice-buttons";
 import { PropertyDetailsFields } from "./property-details-fields";
-import { amenityLabels, careLabels, coverPosition, emptyPropertyDetails, type PropertyDetails } from "@/lib/property-details";
+import { amenityLabels, careLines, coverPosition, emptyPropertyDetails, type PropertyDetails } from "@/lib/property-details";
 import { AvailabilityEditor } from "./availability-editor";
 import { OfferNeighbourhood } from "./publishing-neighbourhoods";
 import { daysToBlocks, periodsOverlap, type DatedPeriod } from "@/lib/availability";
@@ -677,7 +677,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
             { label: "Anmeldung", icon: "document", value: hasAnmeldung(country) && registration !== "unspecified" && addressRegistrationLabel(registration, locale) },
             { label: "Pets", icon: "paw", value: propertyDetails.petPolicy === "by_agreement" ? "By agreement"
               : propertyDetails.petPolicy === "not_allowed" ? "Not allowed" : petsAllowed || propertyDetails.petPolicy === "welcome" ? "Welcome" : null },
-            { label: "To look after", icon: "paw", value: propertyDetails.care?.map(care => careLabels[care]).join(" · ") },
+            { label: "To look after", icon: "paw", value: careLines(propertyDetails).map(({ text }) => text).join(" · ") },
             { label: "Home swap", icon: "swap", value: offerSwap && swapDestination.trim() },
           ]}>
             {summary.trim() && summary.trim() !== description.trim() && <p className="break-words text-sm font-medium">{summary}</p>}

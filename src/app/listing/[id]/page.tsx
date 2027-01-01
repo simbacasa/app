@@ -1,5 +1,5 @@
 import { datesToAgree } from "@/lib/open-ended-availability";
-import { careLabels } from "@/lib/property-details";
+import { careLines } from "@/lib/property-details";
 import { amenityFactIcons, ListingInfoIcon } from "@/components/listing-info-icon";
 import { joinSwapPlaces, splitSwapPlaces } from "@/lib/swap-places";
 import { PostUnavailable } from "@/components/post-unavailable";
@@ -157,7 +157,7 @@ export default async function ListingPage({ params, searchParams }: {
   } else if (listing.petsAllowed || details?.petPolicy === "welcome") {
     facts.push({ icon: "paw", text: copy.pets });
   }
-  for (const care of details?.care ?? []) facts.push({ icon: care === "plants" ? "garden" : "paw", text: careLabels[care] });
+  for (const { key, text } of careLines(details)) facts.push({ icon: key === "plants" ? "garden" : "paw", text });
   if (listing.flintaOnly) facts.push({ icon: "text-only", text: "FLINTA*" });
 
   if (details) {
