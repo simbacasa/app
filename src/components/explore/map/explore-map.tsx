@@ -2,17 +2,21 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal, flushSync } from "react-dom";
+import { useRouter } from "next/navigation";
 import type { GeoJSONSource, Map as MapLibreMap } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { PixelIcon } from "@/components/brand/v2/analog";
 import { ProfileSticker } from "@/components/profile-sticker";
 import { resultCount } from "../result-count";
+import { useExploreNavigate } from "../updates";
 import { WindowTitleBar } from "@/components/v6/window-title-bar";
 import { sphericalDistanceM } from "@/lib/search-distance";
 import { Notification } from "@/components/v6/notification";
 import { isCrowded, mapLabels, mapPins, type MapSpot } from "@/lib/explore-map";
 import type { StickerPreferences } from "@/lib/profile-sticker";
 import { circle, mapStyle } from "./map-style";
+import { arrivedFrom, cityLimit, endCrossing, leaveForGlobe, loadMap, zoomOutToGlobe } from "./crossing";
+import crossing from "./crossing.module.css";
 import styles from "./explore-map.module.css";
 
 export type MapPost = {
@@ -32,7 +36,7 @@ type Chosen = { area: string | null; post: number | null; from?: number | null }
 
 /** From here on every post has its own pin. */
 const closeUp = 11.9;
-/** Below this, with towns around it, the city itself is a single label. */
+/** Below this the city itself is a single label. */
 const farOut = 9.75;
 const sizes = { homes: { width: 94, height: 84 }, people: { width: 60, height: 64 }, prices: { width: 66, height: 32 } };
 /** A neighbourhood's only post with its name below, seen from further away. */
@@ -49,10 +53,14 @@ const onWidth = (changed: () => void) => {
 };
 const isWide = () => matchMedia(wideEnough).matches;
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+function around(points: { lat: number; lng: number }[]): [[number, number], [number, number]] {
+  const lats = points.map(point => point.lat), lngs = points.map(point => point.lng);
+  return [[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]];
+}
 /** The photo or sticker on a pin, or its price where photos don't fit. */
 const pictureOf = (pin?: Element | null) => (pin?.querySelector("img:not([class])") ?? pin?.firstElementChild)?.getBoundingClientRect() ?? null;
 
-export function ExploreMap({ kind, posts, place, scope, count, wide, de }: {
+export function ExploreMap({ kind, posts, place, scope, count, wide, globe, de }: {
   kind: "homes" | "people";
   posts: MapPost[];
   place: Place;
@@ -62,15 +70,25 @@ export function ExploreMap({ kind, posts, place, scope, count, wide, de }: {
   count: string;
   /** The towns around the city are on the map too. */
   wide: boolean;
+  /** Where zooming out leads in the end: the same filters, all over the world. */
+  globe: string;
   de: boolean;
 }) {
   const beside = useSyncExternalStore(onWidth, isWide, () => false);
+  const navigate = useExploreNavigate();
+  const router = useRouter();
   const box = useRef<HTMLDivElement>(null);
+  /** Someone picked this city on the globe, which stays in front until the map is there. */
+  const [fromGlobe] = useState(() => arrivedFrom("map"));
+  const [leaving, setLeaving] = useState(false);
+  const curtain = useRef<HTMLDivElement>(null);
   const cards = useRef<HTMLDivElement>(null);
   const layer = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<MapLibreMap | null>(null);
   const [failed, setFailed] = useState<"map" | "tiles" | null>(null);
   const [zoom, setZoom] = useState(10);
+  /** Where the whole city just fits. Further out its neighbourhoods would push each other out of town. */
+  const [opening, setOpening] = useState(farOut);
   const [chosen, setChosen] = useState<Chosen>({ area: null, post: null });
   const sheet = useRef<HTMLElement>(null);
   /** Only a swipe chooses another pin, not cards that move because of one. */
@@ -80,7 +98,7 @@ export function ExploreMap({ kind, posts, place, scope, count, wide, de }: {
   const byId = useMemo(() => new Map(posts.map(post => [post.id, post])), [posts]);
   const areas = new Set(placed.map(({ spot }) => spot.name)).size;
   const near = zoom >= closeUp || areas < 2;
-  const far = zoom < farOut && placed.some(({ spot }) => spot.outside);
+  const far = placed.some(({ spot }) => spot.outside) ? zoom < farOut : zoom < Math.min(10, opening - .3);
   const labels = useMemo(() => near || !map ? [] : mapLabels(far ? placed.map(({ id, spot }) => ({ id, spot: spot.outside ? spot : { ...place, kind: "town" as const } }))
     : placed, zoom, { height: 56, room: 24 }, { ...alone[kind], most: beside ? 12 : 6 }), [map, near, far, placed, place, zoom, kind, beside]);
   /** Where many homes lie close together only their prices fit. Closer up the photos come back. */
@@ -116,8 +134,7 @@ export function ExploreMap({ kind, posts, place, scope, count, wide, de }: {
     return { top: room < 240 ? 48 : 76, left: 76, right: 80, bottom };
   }, []);
   const fit = useCallback((target: MapLibreMap, points: { lat: number; lng: number }[], maxZoom: number, withCards: boolean, duration = 700) => {
-    const lats = points.map(point => point.lat), lngs = points.map(point => point.lng);
-    target.fitBounds([[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]],
+    target.fitBounds(around(points),
       { padding: padding(withCards), maxZoom, duration: calm() ? 0 : duration });
   }, [padding]);
 
@@ -126,12 +143,10 @@ export function ExploreMap({ kind, posts, place, scope, count, wide, de }: {
     let instance: MapLibreMap | undefined;
     let observer: ResizeObserver | undefined;
     (async () => {
-      const maplibre = await import("maplibre-gl");
+      const maplibre = await loadMap();
       if (cancelled || !box.current) return;
-      // Next's bundler breaks the library's own worker. See listings-map.tsx.
-      maplibre.setWorkerUrl("/vendor/maplibre-gl-worker.mjs");
       instance = new maplibre.Map({
-        container: box.current, style: mapStyle, center: [place.lng, place.lat], zoom: 8.5, minZoom: 6, maxZoom: 15.5,
+        container: box.current, style: mapStyle, center: [place.lng, place.lat], zoom: 10, minZoom: cityLimit, maxZoom: 15.5,
         attributionControl: false, dragRotate: false, pitchWithRotate: false, touchPitch: false,
       });
       instance.touchZoomRotate.disableRotation();
@@ -158,15 +173,23 @@ export function ExploreMap({ kind, posts, place, scope, count, wide, de }: {
     if (!map || framed.current === placeKey) return;
     const first = !framed.current;
     framed.current = placeKey;
-    const before = first ? left.get(location.search) : undefined;
+    const points = placed.length ? placed.map(({ spot }) => spot) : [place];
+    const closest = placed.length > 1 ? 12.5 : 11.5;
+    const whole = map.cameraForBounds(around(points), { padding: padding(false), maxZoom: closest });
+    // Surroundings or a region can need more room than a city.
+    map.setMinZoom(Math.min(cityLimit, whole?.zoom ?? cityLimit));
+    setOpening(whole?.zoom ?? farOut);
+    const before = first && !fromGlobe ? left.get(location.search) : undefined;
     if (before) {
       map.jumpTo({ center: before.center, zoom: before.zoom });
       setChosen({ area: before.area, post: before.post, from: before.from });
       return;
     }
     setChosen({ area: null, post: null });
-    fit(map, placed.length ? placed.map(({ spot }) => spot) : [place], placed.length > 1 ? 12.5 : 11.5, false, first ? 1100 : 900);
-  }, [map, placeKey, placed, place, fit]);
+    // The first time it only comes a little closer, so that no map has to load on the way.
+    if (first && whole?.zoom !== undefined) map.jumpTo({ center: whole.center, zoom: whole.zoom - (calm() ? 0 : .4) });
+    fit(map, points, closest, false, first ? 800 : 900);
+  }, [map, placeKey, placed, place, fit, padding, fromGlobe]);
   useEffect(() => {
     if (!map) return;
     const keep = () => { const { lng, lat } = map.getCenter(); left.set(location.search, { ...chosen, center: [lng, lat], zoom: map.getZoom() }); };
@@ -174,6 +197,47 @@ export function ExploreMap({ kind, posts, place, scope, count, wide, de }: {
     map.on("moveend", keep);
     return () => { map.off("moveend", keep); };
   }, [map, chosen]);
+
+  // The globe keeps coming closer until the map behind it is drawn, then it clears.
+  useLayoutEffect(() => {
+    endCrossing();
+    const front = curtain.current;
+    if (!fromGlobe || !front) return;
+    const { picture, box: was } = fromGlobe;
+    const now = front.getBoundingClientRect();
+    Object.assign(picture.style, { left: `${was.left - now.left}px`, top: `${was.top - now.top}px`, width: `${was.width}px`, height: `${was.height}px` });
+    front.replaceChildren(picture);
+    const middle = `${now.left + now.width / 2 - was.left - was.width / 2}px ${now.top + now.height / 2 - was.top - was.height / 2}px`;
+    picture.animate([{ translate: "0 0", scale: 1 }, { translate: middle, scale: 5 }], { duration: 2400, easing: "cubic-bezier(.2, .4, .6, 1)", fill: "forwards" });
+  }, [fromGlobe]);
+  useEffect(() => {
+    const front = curtain.current;
+    if (!fromGlobe || !front || (!map && !failed)) return;
+    const clear = () => { void front.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, easing: "ease-in", fill: "forwards" }).finished.then(() => { front.hidden = true; }, () => undefined); };
+    if (!map || failed) { clear(); return; }
+    const drawn = () => { if (map.getSource("map") && map.isSourceLoaded("map") && map.areTilesLoaded()) { map.off("render", drawn); clearTimeout(latest); clear(); } };
+    // A slow connection still gets its pins.
+    const latest = setTimeout(() => { map.off("render", drawn); clear(); }, 2500);
+    map.on("render", drawn);
+    return () => { map.off("render", drawn); clearTimeout(latest); };
+  }, [map, failed, fromGlobe]);
+
+  useEffect(() => {
+    if (!map) return;
+    let gone = false;
+    // The globe is ready by the time someone gets that far out.
+    const expect = () => { if (map.getZoom() < map.getMinZoom() + 1.5) { map.off("zoomend", expect); router.prefetch(globe, { kind: "full" }); } };
+    map.on("zoomend", expect);
+    const stop = zoomOutToGlobe(map, de ? { out: "Herauszoomen", globe: "Zum Globus" } : { out: "Zoom out", globe: "Zoom out to the globe" }, () => {
+      if (gone) return;
+      gone = true;
+      const { lat, lng } = map.getCenter();
+      leaveForGlobe({ lat, lng });
+      setLeaving(true);
+      navigate(globe);
+    });
+    return () => { map.off("zoomend", expect); stop(); };
+  }, [map, globe, de, navigate, router]);
 
   // Pins are ordinary buttons on top of the map. They follow it without React.
   useLayoutEffect(() => {
@@ -382,7 +446,7 @@ export function ExploreMap({ kind, posts, place, scope, count, wide, de }: {
     })}
   </div>;
 
-  return <><div className={styles.split} data-open={active ? true : undefined}><div className={styles.frame} data-kind={kind}>
+  return <><div className={`${styles.split} ${leaving ? crossing.leaving : ""} ${fromGlobe ? crossing.arrived : ""}`} data-open={active ? true : undefined}><div className={styles.frame} data-kind={kind}>
     <WindowTitleBar className={styles.bar} label={<p className={styles.place}>
       {open ? <button type="button" aria-label={de ? `Zurück zu ganz ${place.name}` : `Back to all of ${place.name}`} onClick={wholeCity}>{place.name}</button>
         : <span>{wide ? (de ? `${place.name} und Umgebung` : `${place.name} & surroundings`) : `${place.name}, ${place.country}`}</span>}
@@ -392,6 +456,7 @@ export function ExploreMap({ kind, posts, place, scope, count, wide, de }: {
       <div ref={box} className={styles.map} />
       {/* Inside the map's own canvas, so that a drag can also start on a pin. */}
       {map && createPortal(overlay, map.getCanvasContainer())}
+      {fromGlobe && <div ref={curtain} className={crossing.globe} aria-hidden="true" />}
       {failed === "map" && <p role="status" className={styles.unavailable}>{de ? "Die Karte ist auf diesem Gerät nicht verfügbar." : "The map isn’t available on this device."}</p>}
       {failed === "tiles" && <Notification tone="error" announce="polite" className={styles.noTiles}>
         {de ? "Der Kartenhintergrund konnte nicht geladen werden." : "The map background couldn’t load. The pins are still in the right places."}

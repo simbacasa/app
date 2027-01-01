@@ -2,14 +2,19 @@
 .stage { position: relative; width: min(100%, 560px, calc(100svh - 220px)); min-width: min(100%, 340px); aspect-ratio: 1; margin-inline: auto; cursor: grab; touch-action: pan-y; user-select: none; }
 .stage:active { cursor: grabbing; }
 .stage:focus-visible { outline: 2px dotted var(--color-petrol); outline-offset: 4px; }
-.stage > canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; filter: drop-shadow(3px 4px 0 #123e4226); transition: scale .8s cubic-bezier(.5, 0, .8, .4), opacity .8s ease-in; }
-.stage[data-going] > canvas { scale: 1.6; opacity: .25; }
+.stage > canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; filter: drop-shadow(3px 4px 0 #123e4226); transition: scale 2.5s cubic-bezier(.1, .6, .3, 1); }
+.stage[data-going] > canvas { scale: 1.5; }
 
 .spot { position: absolute; width: 0; height: 0; }
 .spot:hover { z-index: 2; }
 .pin { position: absolute; bottom: -4px; left: -22px; display: grid; place-items: end center; width: 44px; height: 44px; cursor: pointer; }
 .pin img { grid-area: 1 / 1; width: auto; height: 32px; image-rendering: pixelated; }
 .pin img:not(:nth-last-of-type(1)) { transform: translate(-6px, -4px); }
+/* At once, because people sweep over the pins to read them. A finger opens the place right away. */
+.pin .label { display: none; bottom: calc(100% - 8px); }
+.pin .label[data-below] { top: calc(100% + 3px); bottom: auto; }
+@media (hover: hover) { .pin:hover .label { display: block; } }
+.pin:focus-visible .label { display: block; }
 .places b { color: #7a6240; font: 1.125rem/1 var(--font-retro); }
 .pin:hover img { filter: brightness(1.08); }
 .pin:focus-visible { outline: 2px solid var(--color-petrol); }

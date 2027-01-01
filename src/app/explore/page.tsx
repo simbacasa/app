@@ -26,7 +26,7 @@ import { exploreRadius, insideExploreRadius } from "@/lib/explore-radius";
 import { citySurroundings, destinationLocations } from "@/lib/noticeglobe-scope";
 import { exploreDestination, noticeGlobeDestinations } from "@/lib/noticeglobe-destinations";
 import { noticeboardNeighbourhood, noticeboardScope } from "@/lib/noticeboard-search";
-import { searchesNeighbourhood } from "@/lib/explore-area";
+import { placeKeys, searchesNeighbourhood } from "@/lib/explore-area";
 import { postPrefillQuery } from "@/lib/post-prefill";
 import { PublishingQuickStart } from "@/components/publishing-quick-start";
 import { and, eq } from "drizzle-orm";
@@ -374,7 +374,10 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
     const centre = matchingDestination ?? (lat || lng ? { lat, lng } : spot);
     map = centre && <ExploreMap kind={tab} posts={posts} de={de} count={resultCount(tab, onMap.length, { fits, locale })} place={{ name: selectedCity, country: countryName(selectedCountry ?? "", locale), lat: centre.lat, lng: centre.lng }}
       scope={[scope.districts.join("|"), destination && (area ?? "all"), scalar("radiusKm")].join(";")}
-      wide={Boolean(destination && citySurroundings(destination) && area !== "city")} />;
+      wide={Boolean(destination && citySurroundings(destination) && area !== "city")}
+      globe={href({ ...Object.fromEntries(placeKeys.map(key => [key, null])), offer: null,
+        // Without the city a budget would count as euros.
+        ...(scalar("maxPrice") && !scalar("budgetCurrency") ? { budgetCurrency: currencyFor(selectedCountry ?? "") } : {}) })} />;
   }
 
   // Homes without a neighbourhood can't be picked by one, so say that they exist.

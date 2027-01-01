@@ -1,0 +1,6 @@
+/* Between the globe and a map nothing fades away: one grows out of the other. */
+:global([data-state] > .explore-results-body):has(.leaving) { opacity: 1; }
+:global([data-state] > .explore-results-body):has(.arrived) { animation: none; }
+
+.globe { position: absolute; z-index: 2; inset: 0; overflow: hidden; background: #f0e6d2; pointer-events: none; }
+.globe canvas { position: absolute; image-rendering: pixelated; }
