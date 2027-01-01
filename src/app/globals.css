@@ -3054,25 +3054,15 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
 .explore-results:focus { outline: none; }
 .explore-results-body { transition: opacity .15s; }
 [data-state="loading"] > .explore-results-body { opacity: .35; }
-.explore-updating {
-  position: sticky;
-  top: 12px;
-  z-index: 5;
-  height: 0;
-}
-.explore-updating > span {
-  position: absolute;
-  top: 8px;
-  left: 0;
-  border: 1px solid var(--color-petrol);
-  background: var(--special-butter);
-  padding: 6px 14px;
-  color: var(--color-petrol);
-  font: 1.125rem/1.1 var(--font-retro);
-}
-[data-state="loading"] p.explore-lit { visibility: hidden; }
+/* "Updating…" stands where the number was, and only if loading takes longer than a blink. */
+.explore-updating { color: var(--color-petrol); font: 1.25rem/1.1 var(--font-retro); }
+[data-state="loading"] > .explore-updating { animation: explore-wait .4s step-end; }
+[data-state="loading"] :is(.explore-lit, .explore-found) { visibility: hidden; animation: explore-stay .4s step-end; }
+@keyframes explore-wait { from { visibility: hidden; } }
+@keyframes explore-stay { from { visibility: visible; } }
 .explore-lit { width: fit-content; }
-.explore-count { grid-area: count; }
+.explore-count { grid-area: count; display: grid; align-items: center; }
+.explore-count > * { grid-area: 1 / 1; }
 .explore-found { width: fit-content; color: var(--color-petrol); font: 1.25rem/1.1 var(--font-retro); }
 [data-state="done"] .explore-found { animation: explore-lit 1.8s ease-out; }
 /* On phones only the number above the results lights up. */
