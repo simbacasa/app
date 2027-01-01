@@ -1,4 +1,5 @@
-import { ListingInfoIcon } from "@/components/listing-info-icon";
+import { TermsGroup } from "@/components/terms-group";
+import styles from "@/components/listing-spread.module.css";
 import { formatOpenEnded } from "@/lib/open-ended-availability";
 import { AvailabilityDialog } from "@/components/availability-dialog";
 import { availabilityOverview } from "@/lib/availability-overview";
@@ -20,21 +21,22 @@ export function AvailabilityCalendar({
   openEndedStartDay,
   minimumNights,
   locale = "en",
-  popup = false,
+  stayLength,
 }: {
   blocks: Block[];
   flexibleDays: number[];
   openEndedStartDay?: number | null;
   minimumNights?: number | null;
   locale?: ListingLocale;
-  popup?: boolean;
+  /** How long a stay can be, such as "At least 7 nights". */
+  stayLength?: string | null;
 }) {
   const copy = listingDetailCopy[locale];
   const today = todayInBerlin();
   const remaining = blocks.filter((block) => block.endDay > today);
   const { available, flexible, ranges, months } = availabilityOverview(remaining, flexibleDays);
   const open = openEndedStartDay != null;
-  if (!ranges.length && !open) return <p className="text-sm text-ink-muted">{copy.noDates}</p>;
+  if (!ranges.length && !open) return <TermsGroup icon="dates"><p className={styles.termsNote}>{copy.noDates}</p></TermsGroup>;
 
   const monthsToShow = open ? [...new Set([...months, fromDayNumber(Math.max(today, openEndedStartDay)).slice(0, 7)])].sort() : months;
   const grids = monthsToShow.map((key) => {
@@ -83,32 +85,28 @@ export function AvailabilityCalendar({
   </div>
   );
 
+  const [openFrom, ...openNotes] = open ? formatOpenEnded(openEndedStartDay, stayLength ? null : minimumNights, locale).split(" · ") : [];
+
   return (
-    <div>
-      <div className="flex items-start gap-2">
-        <ListingInfoIcon name="dates" />
-        <div className="min-w-0">
-          <p className="sr-only" id="listing-available-dates">{copy.available}{!open && ` · ${rentalDateHint[locale]}`}</p>
-          <ul className="space-y-0.5" aria-labelledby="listing-available-dates">
-            {open && <li className="text-[1.0625rem] font-semibold text-petrol">{formatOpenEnded(openEndedStartDay, minimumNights, locale)}</li>}
-            {remaining.map(({ startDay, endDay }) => {
-              const tentative = flexibleDays.some(day => day >= Math.max(startDay, today) && day < endDay);
-              return <li key={startDay} className="text-[1.0625rem] font-semibold text-petrol">
-                {rentalDateRange(startDay, endDay, locale)}
-                {tentative && <span className="block text-xs font-normal text-ink-muted">{locale === "de" ? "Teils nach Absprache" : "Some dates by agreement"}</span>}
-              </li>;
-            })}
-          </ul>
-        </div>
-      </div>
-      {popup ? <AvailabilityDialog title={copy.viewCalendar}>{calendar}</AvailabilityDialog> : <details className="group/calendar mt-0.5">
-        <summary className="v6-link min-h-11 w-fit cursor-pointer list-none py-3 text-sm [&::-webkit-details-marker]:hidden">
-          <span className="group-open/calendar:hidden">{copy.viewCalendar} ›</span>
-          <span className="hidden group-open/calendar:inline">{copy.hideCalendar}</span>
-        </summary>
-        {calendar}
-      </details>}
-    </div>
+    <TermsGroup icon="dates">
+      <p className="sr-only" id="listing-available-dates">{copy.available}{!open && ` · ${rentalDateHint[locale]}`}</p>
+      <ul aria-labelledby="listing-available-dates">
+        {open && <li>
+          <span className={`block ${styles.termsMain}`}>{openFrom}</span>
+          <span className={`block ${styles.termsNote}`}>{openNotes.join(" · ")}</span>
+        </li>}
+        {remaining.map(({ startDay, endDay }) => {
+          const tentative = flexibleDays.some(day => day >= Math.max(startDay, today) && day < endDay);
+          return <li key={startDay}>
+            <span className={`block ${styles.termsMain}`}>{rentalDateRange(startDay, endDay, locale)}</span>
+            {tentative && <span className={`block ${styles.termsNote}`}>{locale === "de" ? "Teils nach Absprache" : "Some dates by agreement"}</span>}
+          </li>;
+        })}
+      </ul>
+      {stayLength && <p className={`${styles.termsNote} mt-1.5`}>{stayLength}</p>}
+      {/* The link keeps its full tap height without leaving a bigger gap than the other parts. */}
+      <div className="-mb-2.5 -mt-0.5"><AvailabilityDialog title={copy.viewCalendar}>{calendar}</AvailabilityDialog></div>
+    </TermsGroup>
   );
 }
 

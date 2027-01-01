@@ -30,10 +30,10 @@ export function ListingOverview({ kind, facts, locale, children }: {
 /** Two columns. A detail too long for its half takes the whole row instead of a second line. */
 export function ListingFacts({ facts }: { facts: OverviewFact[] }) {
   return (
-    <ul role="list" className="flex flex-wrap gap-x-3 gap-y-2.5 text-sm">
+    <ul role="list" className="flex flex-wrap gap-x-3 gap-y-2 text-sm leading-6">
       {facts.map(({ icon, label, text }) => (
         <li key={label ?? text} className="flex min-w-[calc(50%-0.375rem)] max-w-full items-start gap-2">
-          {icon !== "text-only" && <span className="flex w-6 shrink-0 justify-center"><ListingFactIcon name={icon} /></span>}
+          {icon !== "text-only" && <span className="flex h-6 w-6 shrink-0 items-center justify-center"><ListingFactIcon name={icon} /></span>}
           <span className="min-w-0 [overflow-wrap:anywhere]">
             {label && <span className="sr-only">{label} </span>}
             {text}

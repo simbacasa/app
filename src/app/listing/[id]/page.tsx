@@ -18,7 +18,6 @@ import { countryName } from "@/lib/explore-locations";
 import { OfferExperiences } from "@/components/offer-experiences";
 import { completedExperienceCount, publishedExperiences } from "@/lib/home-sharing-experiences";
 import { Suspense } from "react";
-import { utilityLabels } from "@/lib/utilities";
 import { amenityLabels, coverPosition, retainedHomeFeatures, type HomeAmenity } from "@/lib/property-details";
 import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db";
@@ -39,11 +38,10 @@ import { getListing, type FullListing } from "@/lib/listings";
 import { currentUser, isMember } from "@/lib/session";
 import { photoUrl } from "@/lib/photos";
 import { PhotoCarousel } from "@/components/photo-carousel";
-import { listingDetailCopy, listingDetailRate, listingStayLength } from "@/lib/listing-detail-copy";
+import { listingDetailCopy, listingStayLength } from "@/lib/listing-detail-copy";
 import { ListingFacts, ListingStory, type OverviewFact } from "@/components/listing-overview";
-import { mandatoryCostDetails } from "@/lib/utilities";
 import { addressRegistrationLabel, addressRegistrationStatus } from "@/lib/address-registration";
-import { formatFixedStayPrice, formatMoney, quotedRates } from "@/lib/pricing";
+import { formatMoney } from "@/lib/pricing";
 import { AvailabilityCalendar } from "@/components/availability-calendar";
 import { OfferStickySidebar } from "@/components/offer-sticky-sidebar";
 import { ContactReveal } from "@/components/contact-reveal";
@@ -51,6 +49,8 @@ import { ReportButton } from "@/components/report-button";
 import { ListingMapPanel } from "@/components/listing-map-panel";
 import { ListingContactSection } from "@/components/listing-contact-section";
 import { contactAvailableSql } from "@/lib/contact";
+import { rentReceipt, type ReceiptRow } from "@/lib/rent-receipt";
+import { TermsGroup } from "@/components/terms-group";
 import { JumpLink } from "@/components/jump-link";
 import { offerPublicArea } from "@/lib/offer-public-area";
 import { withMyPostsOrigin } from "@/lib/my-posts-navigation";
@@ -134,7 +134,6 @@ export default async function ListingPage({ params, searchParams }: {
   }
 
   const showSwap = Boolean(member && (listing.swapDestination || (await swapListingIds([listing.id]).catch(() => new Set<number>())).has(listing.id)));
-  const rates = quotedRates(listing);
   const advertised = advertisedPrice(listing, listing.currency, locale, true);
   const copy = listingDetailCopy[locale];
   const homeType = copy.roomTypes[listing.roomType];
@@ -202,6 +201,10 @@ export default async function ListingPage({ params, searchParams }: {
     locale,
   };
 
+  const receipt = rentReceipt(listing, listing.currency, locale);
+  // Only a deposit, or nothing: a plain line is enough.
+  const hasRows = receipt.rows.length > 0 || receipt.apart.length > 1;
+
   const price = (
     <>
       {displayedRent && <div className="space-y-0.5">
@@ -209,39 +212,23 @@ export default async function ListingPage({ params, searchParams }: {
           const separator = fixed ? (de ? " insgesamt" : " total") : de ? " pro " : " per ";
           const boundary = rate.indexOf(separator);
           return <p className="flex flex-wrap items-baseline gap-x-1.5" key={rate}>
-            <strong className={`monetary-amount ${styles.priceList}`}>{boundary < 0 ? rate : rate.slice(0, boundary)}</strong>
+            <strong className={`monetary-amount ${styles.termsMain}`}>{boundary < 0 ? rate : rate.slice(0, boundary)}</strong>
             {boundary >= 0 && <span className="text-sm text-ink-soft">{rate.slice(boundary).trim()}</span>}
             {approximate[index] && <span className="text-sm text-ink-soft">({approximate[index]})</span>}
           </p>;
         })}
       </div>}
-      {fixed && !sameAvailability(fixed.startDay, fixed.endDay) && <p className="text-sm text-ink-soft">
+      {fixed && !sameAvailability(fixed.startDay, fixed.endDay) && <p className={styles.termsNote}>
         {de ? "Mietzeitraum" : "Rental period"}: {rentalDateRange(fixed.startDay, fixed.endDay, locale)}
       </p>}
-      {advertised.qualification && <p className="mt-1 text-sm text-ink-soft">{advertised.qualification}</p>}
-      {listing.pausedReason === "pricing_review" && <p className="text-sm text-ink-soft">Review the rent for the remaining dates before sharing this home again.</p>}
-      {(listing.recurringMandatoryCost || (listing.fixedStayPrice && listing.oneTimeMandatoryCostCents)) && <p className="mt-2 text-sm text-ink-soft">
-        {de ? "Miete" : "Rent"}: {listing.fixedStayPrice
-          ? formatFixedStayPrice(listing.fixedStayPrice, listing.currency, locale)
-          : rates.map(([period, cents]) => listingDetailRate(cents, period, listing.currency, locale)).join(" · ")}
-      </p>}
-      {(listing.utilityStatus !== null || listing.mandatoryCosts && !mandatoryCostDetails(listing.mandatoryCosts)) && <p className="mt-1 text-sm text-ink-soft">
-        {listing.utilityStatus !== null && (de ? {
-          included: "Nebenkosten inklusive.", partly_included: "Nebenkosten teilweise inklusive.", not_included: "Nebenkosten nicht inklusive.",
-        }[listing.utilityStatus] : `Utilities ${utilityLabels[listing.utilityStatus].toLowerCase()}.`)}
-        {listing.mandatoryCosts && !mandatoryCostDetails(listing.mandatoryCosts) && !listing.recurringMandatoryCost && !listing.oneTimeMandatoryCostCents
-          && (de ? " Keine verpflichtenden Zusatzkosten." : " No additional mandatory costs.")}
-      </p>}
-      {listing.recurringMandatoryCost && <p className="mt-1 text-sm text-ink-soft">
-        {de ? "Verpflichtende laufende Zusatzkosten" : "Mandatory recurring costs outside rent"}:{" "}
-        {listingDetailRate(listing.recurringMandatoryCost.cents, listing.recurringMandatoryCost.period, listing.currency, locale)}
-      </p>}
-      {listing.oneTimeMandatoryCostCents && <p className="mt-1 text-sm text-ink-soft">
-        {de ? "Einmalige verpflichtende Zusatzkosten" : "One-time mandatory charge"}: {formatMoney(listing.oneTimeMandatoryCostCents, listing.currency, true, locale)}
-      </p>}
-      {listing.mandatoryCosts && mandatoryCostDetails(listing.mandatoryCosts) && <p className="mt-1 break-words text-sm text-ink-soft">
-        {de ? "Verpflichtende Zusatzkosten" : "Mandatory costs outside rent"}: {listing.mandatoryCosts}
-      </p>}
+      {listing.pausedReason === "pricing_review" && <p className={styles.termsNote}>Review the rent for the remaining dates before sharing this home again.</p>}
+      {hasRows ? <>
+        <ReceiptRows rows={receipt.rows} />
+        <ReceiptRows rows={receipt.apart} />
+      </> : receipt.apart.map(({ label, amount }) => <p key={label} className={`monetary-amount ${styles.termsNote}`}>{label}: {amount}</p>)}
+      {receipt.notes.length > 0 && <div className={hasRows ? "mt-2" : undefined}>
+        {receipt.notes.map(note => <p key={note} className={styles.termsNote}>{note}</p>)}
+      </div>}
     </>
   );
 
@@ -316,21 +303,16 @@ export default async function ListingPage({ params, searchParams }: {
 
 
         <OfferStickySidebar className={styles.offerSidebar}>
-          <section aria-label={de ? "Miete und Verfügbarkeit" : "Price and availability"} className={`${styles.terms} min-w-0 space-y-3`}>
-            <div>
-              <h2 className="mb-1 flex items-center gap-1.5 v6-h3 text-petrol"><ListingInfoIcon name="money" />{de ? "Miete" : "Rent"}</h2>
+          <section aria-label={de ? "Miete und Verfügbarkeit" : "Price and availability"} className={`${styles.terms} ${styles.termsGroups} min-w-0`}>
+            <TermsGroup icon="money">
+              <h2 className="sr-only">{de ? "Miete" : "Rent"}</h2>
               {price}
-            </div>
-            {listing.depositCents > 0 && <p className="monetary-amount text-sm text-ink-soft">{de ? "Erstattungsfähige Kaution" : "Refundable deposit"}: {formatMoney(listing.depositCents, listing.currency, true, locale)}</p>}
-            {(listing.minNights !== null || listing.maxNights !== null) && <p className="text-sm text-ink-soft">
-              {listingStayLength(listing.minNights, listing.maxNights, locale)}
-            </p>}
-            <div className="border-t border-line pt-3 [&>div]:flex [&>div]:flex-wrap [&>div]:items-center [&>div]:justify-between [&>div]:gap-x-3">
-              <AvailabilityCalendar blocks={listing.blocks} openEndedStartDay={listing.openEndedStartDay} minimumNights={listing.minNights} flexibleDays={listing.flexibleDays} locale={locale} popup />
-            </div>
-            {(orderedFacts.length > 0 || hasSharedLiving) && <div className="border-t border-line pt-3">
+            </TermsGroup>
+            <AvailabilityCalendar blocks={listing.blocks} openEndedStartDay={listing.openEndedStartDay} minimumNights={listing.minNights} flexibleDays={listing.flexibleDays} locale={locale}
+              stayLength={listing.minNights !== null || listing.maxNights !== null ? listingStayLength(listing.minNights, listing.maxNights, locale) : null} />
+            {(orderedFacts.length > 0 || hasSharedLiving) && <div>
               {orderedFacts.length > 0 && <ListingFacts facts={orderedFacts} />}
-              {hasSharedLiving && <p className="mt-2 whitespace-pre-wrap break-words text-sm text-ink-soft">{details?.sharedLiving}</p>}
+              {hasSharedLiving && <p className="mt-2 whitespace-pre-wrap break-words pl-8 text-sm text-ink-soft">{details?.sharedLiving}</p>}
             </div>}
             {fit && <div className="bg-[#E3EEE7] p-3">
               <FitMeter percent={fit.fit.percent} unknown={fit.fit.unknown} against={fit.filters ? "filters" : "search"} locale={locale} />
@@ -382,6 +364,16 @@ export default async function ListingPage({ params, searchParams }: {
     </div>
     </div>
   );
+}
+
+/** What the price is made of: the cost on the left, its amount on the right. */
+function ReceiptRows({ rows }: { rows: ReceiptRow[] }) {
+  return rows.length > 0 && <dl className="mt-2">
+    {rows.map(({ label, amount }) => <div key={`${label} ${amount}`} className={`flex items-baseline justify-between gap-x-4 ${styles.termsNote}`}>
+      <dt className="min-w-0">{label}</dt>
+      <dd className="monetary-amount shrink-0 text-ink">{amount}</dd>
+    </div>)}
+  </dl>;
 }
 
 type PublicArea = ReturnType<typeof offerPublicArea>;

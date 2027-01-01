@@ -151,7 +151,7 @@ export function SavedCount() {
   if (!state) return null;
   const posts = new Set(state.saved);
   for (const [post, saved] of changes) if (saved) posts.add(post); else posts.delete(post);
-  return posts.size > 0 && <> {posts.size}</>;
+  return posts.size > 0 && <> <span data-saved-count>{posts.size}</span></>;
 }
 
 /** The list itself. A post that comes off it goes at once, so nobody has to reload. */

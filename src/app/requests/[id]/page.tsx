@@ -17,6 +17,7 @@ import { OpenEndedMatches } from "@/components/open-ended-matches";
 import { formatRequestedPeriods, requestPeriods } from "@/lib/request-periods";
 import { PreviewContactRow } from "@/components/member-contact-row";
 import type { User } from "@/db/schema";
+import { TermsGroup } from "@/components/terms-group";
 import { ListingFacts, ListingStory, type OverviewFact } from "@/components/listing-overview";
 import { listingDateRange, listingDetailCopy, listingDetailRate } from "@/lib/listing-detail-copy";
 import { MembershipEndedNotice } from "@/components/membership-ended-notice";
@@ -47,7 +48,6 @@ import { ListingCard, NearMissCard } from "@/components/listing-card";
 import { RequestActions } from "@/components/request-actions";
 import { RequestStatusBadge } from "@/components/request-status-badge";
 import { FitMeter, FitReasons } from "@/components/listing-card";
-import { ListingInfoIcon } from "@/components/listing-info-icon";
 import { bestPersonFit, type DetailFit } from "@/lib/detail-fit";
 import { criteriaForListing } from "@/lib/people-search";
 import { getListingsByHost } from "@/lib/listings";
@@ -131,27 +131,28 @@ export default async function RequestPage({ params, searchParams }: {
 
   const copy = listingDetailCopy[locale];
   const headline = title ?? copy.lookingIn(request.city);
-  const budget = request.maxBudgetCents !== null && request.budgetPeriod !== null
-    ? listingDetailRate(request.maxBudgetCents, request.budgetPeriod, request.currency, locale)
-    : null;
-  const dates = request.checkOut === null ? formatRequestedPeriods(request, locale) : request.flexibleDuration ? listingDateRange(request.checkIn, request.checkOut, locale) : periods.map(({ startDay, endDay }) => listingDateRange(startDay, endDay, locale)).join(" · ");
+  const [budgetAmount, budgetUnit] = request.maxBudgetCents !== null && request.budgetPeriod !== null
+    ? listingDetailRate(request.maxBudgetCents, request.budgetPeriod, request.currency, locale).split(/ \/ | (?=total$|insgesamt$)/) : [];
+  const budget = budgetAmount ? { amount: budgetAmount, unit: request.budgetPeriod === "total" ? budgetUnit : `${de ? "pro" : "per"} ${budgetUnit}` } : null;
+  const [openFrom, ...openNotes] = request.checkOut === null ? formatRequestedPeriods(request, locale).split(" · ") : [];
+  const dates = request.checkOut === null ? [openFrom]
+    : request.flexibleDuration ? [listingDateRange(request.checkIn, request.checkOut, locale)]
+    : periods.map(({ startDay, endDay }) => listingDateRange(startDay, endDay, locale));
+  const dateNotes = [
+    openNotes.length > 0 && openNotes.join(" · "),
+    request.flexibleDuration ? copy.stayOf(formatFlexibleDuration(request.flexibleDuration, locale)) : nights !== null && copy.nights(nights),
+    showMemberDetails && request.datesFlexible && !request.flexibleDuration && (request.checkOut === null
+      ? (de ? "Flexibler Einzug" : "Flexible move-in") : copy.flexibleDates),
+  ].filter(note => typeof note === "string");
   const preferredPlaces = showMemberDetails
     ? [...new Set([request.city, ...request.areas])].join(" · ")
     : request.city;
   const facts: OverviewFact[] = [
     { icon: "pin", label: copy.preferredLocation, text: preferredPlaces },
-    { icon: "calendar", label: copy.requestedDates, text: request.flexibleDuration || nights === null ? dates : `${dates} · ${copy.nights(nights)}` },
-    ...(request.flexibleDuration ? [{ icon: "calendar" as const, label: copy.desiredStay,
-      text: copy.stayOf(formatFlexibleDuration(request.flexibleDuration, locale)) }] : []),
     { icon: "people", label: de ? "Anzahl der Personen" : "Number of people", text: copy.people(request.guests) },
     { icon: "pixel-house", label: copy.homeType, text: copy.roomTypes[request.roomType] },
   ];
   if (showMemberDetails) {
-    if (request.datesFlexible && !request.flexibleDuration) {
-      facts.push({ icon: "calendar", text: request.checkOut === null
-        ? (de ? "Flexibler Einzug" : "Flexible move-in")
-        : copy.flexibleDates });
-    }
     if (request.withPets) facts.push({ icon: "paw", text: copy.withPets });
     if (request.needsAnmeldung) facts.push({ icon: "document", text: copy.needsRegistration });
     if (request.flintaOnly) facts.push({ icon: "text-only", text: "FLINTA*" });
@@ -201,13 +202,24 @@ export default async function RequestPage({ params, searchParams }: {
           </aside>
         )}
         <div className={`${styles.copy} min-w-0`}>
-          <section aria-labelledby="home-search-overview" className={`${styles.terms} min-w-0`}>
-            <h2 id="home-search-overview" className={budget ? "sr-only" : "v6-h2"}>{copy.overview}</h2>
-            {budget && <p className={`monetary-amount ${styles.seekerBudget}`}>
-              <span className="flex items-center gap-1.5 font-retro text-xl"><ListingInfoIcon name="money" />Budget</span>
-              {copy.upTo} {budget}
-            </p>}
-            <div className="mt-3">
+          <section aria-labelledby="home-search-overview" className={`${styles.terms} ${styles.termsGroups} min-w-0`}>
+            <h2 id="home-search-overview" className="sr-only">{copy.overview}</h2>
+            {budget && <TermsGroup icon="money">
+              <p className="flex flex-wrap items-baseline gap-x-1.5 text-sm text-ink-soft">
+                <span className="sr-only">{copy.budget}</span>
+                <span>{copy.upTo}</span>
+                <strong className={`monetary-amount ${styles.termsMain}`}>{budget.amount}</strong>
+                <span>{budget.unit}</span>
+              </p>
+            </TermsGroup>}
+            <TermsGroup icon="dates">
+              <p className="sr-only" id="home-search-dates">{copy.requestedDates}</p>
+              <ul aria-labelledby="home-search-dates">
+                {dates.map(range => <li key={range} className={styles.termsMain}>{range}</li>)}
+              </ul>
+              {dateNotes.map(note => <p key={note} className={styles.termsNote}>{note}</p>)}
+            </TermsGroup>
+            <div>
               <ListingFacts facts={facts} />
               {showMemberDetails && request.preferredAmenities?.length > 0 && (
                 <p className="mt-3 text-sm text-ink-muted">{de ? "Gewünschte Ausstattung" : "Amenities wanted"}: {request.preferredAmenities.map(key => amenityLabels[key]).join(" · ")}</p>
