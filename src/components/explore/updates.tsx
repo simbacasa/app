@@ -50,13 +50,15 @@ export function ExploreResults({ children, locale }: { children: ReactNode; loca
 }
 
 /** Computers: the same number as plain text, in the row above the results. Phones have it on the button below. */
-export function ResultCount({ tab, count, ...options }: {
+export function ResultCount({ tab, count, inMap = false, ...options }: {
   tab: "homes" | "people"; count: number;
+  /** The map says it in its title bar. */
+  inMap?: boolean;
 } & NonNullable<Parameters<typeof resultCount>[2]>) {
   const state = useContext(Updates)?.state;
   return (
-    <div data-state={state} className="explore-count max-md:hidden">
-      <p role="status" className="explore-lit font-semibold text-petrol-deep">{resultCount(tab, count, options)}</p>
+    <div data-state={state} className={`explore-count ${inMap ? "sr-only" : "max-md:hidden"}`}>
+      <p role="status" className="explore-lit font-retro text-xl text-petrol">{resultCount(tab, count, options)}</p>
     </div>
   );
 }

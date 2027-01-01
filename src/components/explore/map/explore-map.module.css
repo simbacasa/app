@@ -6,7 +6,7 @@
   background: #f3e8cd;
 }
 .frame { --halo: 0 0 2px #fbf3e1, 1px 1px #fbf3e1, -1px -1px #fbf3e1, 1px -1px #fbf3e1, -1px 1px #fbf3e1, 2px 0 #fbf3e1, -2px 0 #fbf3e1, 0 2px #fbf3e1, 0 -2px #fbf3e1; }
-.cards { --photo: clamp(132px, 25svh, 214px); }
+.cards { --photo: clamp(84px, 13svh, 120px); }
 
 /* The map is one of our windows. The title bar says where you are and leads back to the whole city. */
 .bar { height: 40px; }
@@ -14,8 +14,12 @@
 .place > :last-child { overflow: hidden; text-overflow: ellipsis; }
 .place i { font-style: normal; opacity: .7; }
 .place button { min-height: 40px; text-decoration: underline; text-underline-offset: .22em; cursor: pointer; }
-.away { display: grid; flex: none; place-items: center; width: 44px; height: 40px; margin-right: -10px; cursor: pointer; }
-@media (min-width: 1024px) { .away { display: none; } }
+.count { flex: none; font: 400 1.125rem/1 var(--font-retro); }
+@media (max-width: 359px) { .bar:has(.place button) .count { display: none; } }
+/* Below the map: nobody should think a pin is an address. */
+.note { margin-top: 12px; color: var(--color-ink-muted); font-size: .8125rem; line-height: 1.5; text-wrap: pretty; }
+.note button { position: relative; cursor: pointer; }
+.note button::after { content: ""; position: absolute; inset: -12px -10px; }
 
 .stage { position: relative; height: max(440px, calc(100svh - 190px)); overflow: hidden; }
 /* Ahead of the map library's own position, whichever stylesheet loads last. */
@@ -61,42 +65,39 @@
   background: #fffdf8;
   padding: 3px 3px 0;
   box-shadow: 1px 2px 3px #10262440;
-  transition: transform .15s;
 }
 .polaroid img { display: block; width: 100%; height: 54px; object-fit: cover; }
 .polaroid .noPhoto { padding: 8px 10px; background: #e6efee; object-fit: contain; image-rendering: pixelated; }
 .polaroid > span { display: block; overflow: hidden; padding: 3px 0 4px; color: var(--color-petrol); font-size: 12px; font-weight: 700; line-height: 1; text-align: center; white-space: nowrap; }
 .home[data-pile]::before { content: ""; position: absolute; inset: 0; border: 1px solid #014e4c; background: #fffdf8; rotate: 7deg; }
 .person > b { position: absolute; z-index: 2; top: -10px; right: -10px; min-width: 24px; padding: 4px 5px; border: 1px solid var(--color-petrol); background: #faf6ef; color: var(--color-petrol); font: 1.0625rem/1 var(--font-retro); text-align: center; }
-/* Many homes close together: only the price, and the photo for the chosen one. */
+/* Many homes close together: only the price. */
 .home[data-small] .polaroid { width: auto; min-width: 46px; padding: 0 6px; }
 .home[data-small] .polaroid > span { padding: 6px 0; }
 .home[data-small]::after { content: ""; position: absolute; inset: -8px -3px; }
 .home[data-small][data-pile]::before { rotate: 4deg; }
-.home[data-on] { z-index: 2; }
-.home[data-on] .polaroid { border-color: var(--color-petrol); background: var(--color-petrol); transform: scale(1.18); }
-.home[data-on] .polaroid > span { color: #faf6ef; }
-
 /* Home seekers keep their sticker. */
 .person { width: 54px; padding: 0; transition: none; }
-.sticker { display: block; width: 54px; max-width: none; transition: scale .15s; }
-.person[data-on] .sticker { scale: 1.25; filter: drop-shadow(0 0 0 #014e4c) drop-shadow(0 2px 3px #10262466); }
+.sticker { display: block; width: 54px; max-width: none; }
 
-/* Posts without a neighbourhood: a quiet line in the corner. */
-.flexible { position: absolute; z-index: 2; bottom: 4px; left: 10px; min-height: 40px; color: var(--color-petrol); font: 1.125rem/1 var(--font-retro); text-decoration: underline; text-underline-offset: .22em; cursor: pointer; text-shadow: var(--halo); }
+/* The post whose card is open. */
+.spot { padding: 0; animation: drop .3s cubic-bezier(.3, 1.5, .6, 1); }
+.spot img { display: block; width: auto; height: 36px; image-rendering: pixelated; }
+.spot::before { content: ""; position: absolute; inset: -6px -8px; }
+@keyframes drop { from { opacity: 0; translate: 0 -10px; } }
+
 .unavailable { position: absolute; inset: 0; display: grid; place-items: center; padding: 16px; color: var(--color-ink-muted); text-align: center; }
 .noTiles { position: absolute; z-index: 2; inset: 60px 12px auto; pointer-events: none; }
 
 .heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--color-petrol); font: 1.1875rem/1.1 var(--font-retro); }
 .heading h2 { font: inherit; }
-.heading button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding-inline: 8px; text-decoration: underline; text-underline-offset: .2em; }
+.heading button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding-inline: 13px; }
 
 /* Our cards, with a wide photo and shorter information. */
 .cards { position: relative; }
 .cards article[data-discovery-card] { height: 100%; }
 .cards article[data-discovery-card] :is([data-offer-footer], [data-seeker-contact], [data-card-slot="capacity"]),
 .cards article[data-discovery-card] [data-card-slot]:empty,
-.cards [data-photo-gallery] > :not(:first-child),
 .cards article[data-discovery-card="offer"] :is(figcaption, :global(.explore-single-photo-strip)) { display: none !important; }
 .cards article[data-discovery-card] [data-card-slot] { min-height: 0 !important; }
 .cards article[data-discovery-card] img[class*="object-contain"] { width: 18px; height: 18px; }
@@ -107,7 +108,7 @@
 .cards [data-offer-details] { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 12px; padding-top: 8px; font-size: .8125rem; }
 .cards [data-offer-details] > * { margin: 0; font-size: inherit; }
 .cards [data-offer-details] > :first-child { grid-column: 1 / -1; }
-.cards article[data-discovery-card="offer"] :global(.public-card-title) { -webkit-line-clamp: 1; min-height: 0; font-size: 1.0625rem; line-height: 1.3; }
+.cards article[data-discovery-card="offer"] :global(.public-card-title) { -webkit-line-clamp: 2; min-height: 0; font-size: 1.0625rem; line-height: 1.3; }
 /* Where and price share a line, then the kind of home, then the dates. */
 .cards [data-offer-details] > div:nth-child(2) { display: contents; }
 .cards [data-offer-details] > [data-card-slot="price"] { grid-area: 2 / 2; }
@@ -121,17 +122,33 @@
 .cards article[data-discovery-card="search"] > :first-child { grid-row: 1; padding: 0; }
 .cards article[data-discovery-card="search"] > [data-seeker-copy] { display: block; grid-area: 1 / 2; align-self: start; padding: 0; }
 .cards article[data-discovery-card="search"] [data-seeker-copy] > * { font-size: .8125rem; }
-.cards article[data-discovery-card="search"] [data-seeker-heading] { padding: 0; font-size: 1.0625rem; }
+.cards article[data-discovery-card="search"] [data-seeker-heading] { padding: 0 34px 0 0; font-size: 1.0625rem; }
 
-/* Phones: a tap on the map brings up the cards, which are swiped sideways. Another tap beside the pins puts them away. */
+/* Click through a home's photos, as on Explore's own cards. The arrows lie on the photo, so they take no room. */
+.cards [data-photo-gallery] { position: relative; }
+.cards [data-photo-gallery] > :first-child > div { overscroll-behavior-x: contain; }
+.cards [data-photo-gallery] > :last-child { position: absolute; z-index: 11; inset: 0; pointer-events: none; }
+.cards [data-photo-gallery] > :last-child > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.cards [data-photo-gallery] > :last-child > button { display: grid; place-items: center; background: none; pointer-events: auto; }
+.cards [data-photo-gallery] > :last-child > button:disabled { visibility: hidden; }
+.cards [data-photo-gallery] > :last-child > button > span { display: grid; place-items: center; width: 26px; height: 32px; background: #fbf4e4e6; }
+
+/* One card at a time in a small window, like the city window beside the globe. */
+.sheet { --card: min(342px, calc(100vw - 40px)); position: absolute; z-index: 3; border: 2px solid var(--color-petrol); background: #fbf4e4; box-shadow: 4px 4px #014e4c33; }
+.sheet:not([data-open]) { visibility: hidden; }
+.cards { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
+.cards::-webkit-scrollbar { display: none; }
+.cards > * { flex: none; width: 100%; padding: 10px; scroll-snap-align: center; }
+/* The window is the card's frame. */
+.cards article[data-discovery-card] { border: 0; background: none; box-shadow: none; padding: 0 !important; }
+.cards article::before { display: none; }
+.heading { min-height: 40px; padding-inline: 12px 2px; border-bottom: 1px solid var(--color-petrol); }
+.heading h2 { margin-right: auto; }
+
+/* Phones: in the middle below, low enough to leave the map its room. */
 @media (max-width: 1023px) {
-  .sheet { position: absolute; z-index: 3; right: 0; bottom: 0; left: 0; padding-bottom: 10px; pointer-events: none; transition: translate .28s cubic-bezier(.2, .75, .3, 1), visibility .28s; }
-  .sheet:not([data-open]) { visibility: hidden; translate: 0 100%; }
-  .frame:has(> .sheet[data-open]) .flexible { visibility: hidden; }
-  .heading { display: none; }
-  .cards { display: flex; gap: 10px; overflow-x: auto; padding: 12px 12px 0; scroll-padding-inline: 12px; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; pointer-events: auto; }
-  .cards::-webkit-scrollbar { display: none; }
-  .cards > * { flex: none; width: min(330px, calc(100vw - 48px)); scroll-snap-align: center; }
+  .sheet { bottom: 14px; left: calc((100% - var(--card)) / 2); width: var(--card); }
+  .cards article[data-discovery-card="search"] { grid-template-columns: 112px minmax(0, 1fr); }
   .stage :global(.maplibregl-ctrl-bottom-right) { top: 0; bottom: auto; }
 }
 
@@ -140,20 +157,14 @@
 @media (min-width: 1024px) {
   .stage { height: clamp(440px, calc(100svh - 236px), 780px); }
 
-  /* Computers: one card at a time over the right side of the map, like the city window beside the globe. */
-  .sheet { position: absolute; z-index: 3; top: 56px; right: 74px; width: 352px; border: 2px solid var(--color-petrol); background: #fbf4e4; box-shadow: 4px 4px #014e4c33; transition: opacity .18s, translate .28s cubic-bezier(.2, .75, .3, 1), visibility .28s; }
-  .sheet:not([data-open]) { visibility: hidden; opacity: 0; translate: 24px 0; }
-  .cards { --photo: 226px; display: flex; overflow: hidden; }
-  .cards > * { flex: none; width: 100%; padding: 12px; }
-  /* The window is the card's frame. */
-  .cards article[data-discovery-card] { border: 0; background: none; box-shadow: none; padding: 0 !important; }
-  .cards article::before { display: none; }
-  .heading { min-height: 46px; padding-inline: 14px 6px; border-bottom: 1px solid var(--color-petrol); background: #fbf4e4; }
-  .heading h2 { margin-right: auto; }
+  .sheet { top: 56px; right: 74px; width: 352px; }
+  .cards { --photo: 226px; }
+  .cards > * { padding: 12px; }
+  .heading { min-height: 46px; padding-inline: 14px 6px; }
 }
-.arrows { display: flex; gap: 4px; }
-.heading .arrows button { justify-content: center; width: 34px; min-height: 34px; padding: 0; border: 1px solid var(--color-petrol); background: #fbf4e4; font-size: 1.5rem; text-decoration: none; }
+.arrows { display: flex; gap: 6px; }
+.heading .arrows button { justify-content: center; width: 34px; min-height: 34px; padding: 0; border: 1px solid var(--color-petrol); background: #fbf4e4; font-size: 1.5rem; text-decoration: none; position: relative; }
+.heading .arrows button::after { content: ""; position: absolute; inset: -5px -3px; }
 .heading .arrows button:disabled { opacity: .35; }
 .heading .arrows button:not(:disabled):hover { background: var(--color-petrol-tint); }
-@media (max-width: 1023px) { .arrows { display: none; } }
-@media (prefers-reduced-motion: reduce) { .polaroid, .sticker, .sheet { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { .spot { animation: none; } }

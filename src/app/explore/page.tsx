@@ -57,6 +57,7 @@ import { currencyFor } from "@/lib/currency";
 import { ExploreBudgetFilter } from "@/components/explore/budget-filter";
 import { DetailedSearch } from "@/components/explore/detailed-search";
 import { ExploreGlobe } from "@/components/explore/map/explore-globe";
+import { resultCount } from "@/components/explore/result-count";
 import { ExploreMap } from "@/components/explore/map/explore-map";
 import { ViewSwitch } from "@/components/explore/map/view-switch";
 import { globePlaces, homePosts, searchPosts } from "@/components/explore/map/posts";
@@ -355,13 +356,14 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
     ? (raw.checkIn || raw.checkOut || raw.mine ? await HomesResults({ raw, empty: emptyResults, illustratedTail, locationNames, onCount, onCards }) : null)
     : await PeopleResults({ raw, viewer, searches, empty: emptyResults, illustratedTail, locationNames, onCount, onCards });
 
-  const onMap = mapView && !unavailable && !results ? detailed ?? cards.map(({ key, node }) => ({ key, card: node() })) : [];
   const visibleCards = results || unavailable || mapView ? [] : cards.slice(0, shown);
   if (tab === "homes") {
     const ids = visibleCards.map(card => card.key);
-    [hosts, galleries] = await Promise.all([hostsForListings(ids).catch(() => new Map()), homeGalleries(ids).catch(() => new Map())]);
+    const pictured = mapView && !unavailable && selectedCity ? cards.map(card => card.key) : ids;
+    [hosts, galleries] = await Promise.all([hostsForListings(ids).catch(() => new Map()), homeGalleries(pictured).catch(() => new Map())]);
   }
 
+  const onMap = mapView && !unavailable && !results ? detailed ?? cards.map(({ key, node }) => ({ key, card: node() })) : [];
   let map: React.ReactNode = null;
   if (onMap.length && !selectedCity) {
     const ids = new Set(onMap.map(card => card.key));
@@ -370,22 +372,18 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
     map = <ExploreGlobe kind={tab} de={de} places={globePlaces(posts, await noticeGlobeDestinations().catch(() => []),
       change => href({ continent: null, country: null, city: null, ...change }), locale)} />;
   } else if (onMap.length) {
-    const posts = tab === "homes" ? homePosts(onMap, homes, isNearby, locale)
+    const posts = tab === "homes" ? homePosts(onMap, homes, isNearby, locale, galleries)
       : searchPosts(onMap, searches, viewer, selectedAreas, isNearby, locale);
     const spot = posts.find(post => post.spots.length)?.spots[0];
     const [lat, lng] = [Number(scalar("boardLat")), Number(scalar("boardLng"))];
     const centre = matchingDestination ?? (lat || lng ? { lat, lng } : spot);
-    map = centre && <ExploreMap kind={tab} posts={posts} de={de} place={{ name: selectedCity, country: countryName(selectedCountry ?? "", locale), lat: centre.lat, lng: centre.lng }}
+    map = centre && <ExploreMap kind={tab} posts={posts} de={de} count={resultCount(tab, onMap.length, { fits, locale })} place={{ name: selectedCity, country: countryName(selectedCountry ?? "", locale), lat: centre.lat, lng: centre.lng }}
       scope={[scope.districts.join("|"), destination && (area ?? "all"), scalar("radiusKm")].join(";")}
       wide={Boolean(destination && citySurroundings(destination) && area !== "city")} />;
   }
 
   // Homes without a neighbourhood can't be picked by one, so say that they exist.
   const unnamedHomes = selectedAreas.size > 0 && homes.some(home => !home.own && !home.neighbourhood && cityMatches(home.city, home.country));
-  const resultPlace = selectedCity && scope.districts.length
-    ? scope.districts.length === 1 ? scope.districts[0]
-      : de ? `${scope.districts.length} Stadtteilen von ${selectedCity}` : `${scope.districts.length} ${selectedCity} neighbourhoods`
-    : selectedCity;
 
   // The empty page names what is missing and has its own post button, so the row above it goes.
   const nothingPosted = !unavailable && !noMatches && found.count === 0 && found.close === 0;
@@ -468,8 +466,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
           <span aria-hidden="true">+</span>{publishLabel}
         </PublishingQuickStart>}
         {!unavailable && !nothingPosted && <ShowResults tab={tab} {...found} locale={locale} />}
-        {!unavailable && found.count > 0 && <ResultCount tab={tab} count={found.count} fits={fits} locale={locale}
-          place={results ? undefined : resultPlace} around={radius !== null || area === "surroundings" || (!scope.districts.length && !area && destination !== undefined && citySurroundings(destination))} />}
+        {!unavailable && found.count > 0 && <ResultCount tab={tab} count={found.count} fits={fits} locale={locale} inMap={Boolean(map) && Boolean(selectedCity)} />}
       </div>
       <ExploreResults locale={locale}>
       {unnamedHomes && <p className="mt-4 text-sm text-ink-muted">

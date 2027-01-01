@@ -6,7 +6,9 @@ import type { GeoJSONSource, Map as MapLibreMap } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { PixelIcon } from "@/components/brand/v2/analog";
 import { ProfileSticker } from "@/components/profile-sticker";
+import { resultCount } from "../result-count";
 import { WindowTitleBar } from "@/components/v6/window-title-bar";
+import { sphericalDistanceM } from "@/lib/search-distance";
 import { Notification } from "@/components/v6/notification";
 import { isCrowded, mapLabels, mapPins, type MapSpot } from "@/lib/explore-map";
 import type { StickerPreferences } from "@/lib/profile-sticker";
@@ -25,7 +27,8 @@ export type MapPost = {
   card: ReactNode;
 };
 type Place = { name: string; country: string; lat: number; lng: number };
-type Chosen = { area: string | null; post: number | null };
+/** `from` is the post whose card was opened first. The others follow by distance. */
+type Chosen = { area: string | null; post: number | null; from?: number | null };
 
 /** From here on every post has its own pin. */
 const closeUp = 11.9;
@@ -37,12 +40,18 @@ const sizes = { homes: { width: 94, height: 84 }, people: { width: 60, height: 6
 /** Where someone left the map, so that coming back from a post shows the same piece of it. */
 const left = new Map<string, Chosen & { center: [number, number]; zoom: number }>();
 
-export function ExploreMap({ kind, posts, place, scope, wide, de }: {
+const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+/** The photo or sticker on a pin, or its price where photos don't fit. */
+const pictureOf = (pin?: Element | null) => (pin?.querySelector("img:not([class])") ?? pin?.firstElementChild)?.getBoundingClientRect() ?? null;
+
+export function ExploreMap({ kind, posts, place, scope, count, wide, de }: {
   kind: "homes" | "people";
   posts: MapPost[];
   place: Place;
   /** The neighbourhoods, distance or surroundings picked. Another choice moves the map. */
   scope: string;
+  /** How many posts were found, in words. */
+  count: string;
   /** The towns around the city are on the map too. */
   wide: boolean;
   de: boolean;
@@ -54,7 +63,7 @@ export function ExploreMap({ kind, posts, place, scope, wide, de }: {
   const [failed, setFailed] = useState<"map" | "tiles" | null>(null);
   const [zoom, setZoom] = useState(10);
   const [chosen, setChosen] = useState<Chosen>({ area: null, post: null });
-  const [hovered, setHovered] = useState<number | null>(null);
+  const sheet = useRef<HTMLElement>(null);
   /** Only a swipe chooses another pin, not cards that move because of one. */
   const swiping = useRef(false);
 
@@ -78,9 +87,16 @@ export function ExploreMap({ kind, posts, place, scope, wide, de }: {
     || (area === anywhere ? !post.spots.length : post.spots.some(spot => spot.name === area));
   // Filters can take the chosen neighbourhood or post away.
   const area = chosen.area !== null && posts.some(post => inArea(post, chosen.area)) ? chosen.area : null;
-  const shown = area === null ? posts : posts.filter(post => inArea(post, area));
+  /** The cards: the first one opened, then the nearest ones, so that nobody gets stuck in a neighbourhood with a single home. */
+  const shown = useMemo(() => {
+    const first = byId.get(chosen.from ?? -1);
+    if (!first) return posts;
+    const away = (post: MapPost) => post === first ? -1 : !first.spots.length ? post.spots.length
+      : Math.min(...post.spots.flatMap(spot => first.spots.map(other => sphericalDistanceM(spot, other))));
+    return posts.map(post => ({ post, distance: away(post) })).sort((a, b) => a.distance - b.distance || 0).map(({ post }) => post);
+  }, [posts, byId, chosen.from]);
   const active = shown.find(post => post.id === chosen.post) ?? null;
-  const lit = hovered ?? active?.id;
+  const lit = active?.id;
 
   /** Room for the labels and buttons, and on phones for the cards once they are up. */
   const padding = useCallback((withCards: boolean) => {
@@ -89,7 +105,6 @@ export function ExploreMap({ kind, posts, place, scope, wide, de }: {
     const room = (box.current?.offsetHeight ?? 600) - bottom;
     return { top: room < 240 ? 48 : 76, left: 76, right: withCards && !phone ? 440 : 80, bottom };
   }, []);
-  const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
   const fit = useCallback((target: MapLibreMap, points: { lat: number; lng: number }[], maxZoom: number, withCards: boolean, duration = 700) => {
     const lats = points.map(point => point.lat), lngs = points.map(point => point.lng);
     target.fitBounds([[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]],
@@ -136,8 +151,7 @@ export function ExploreMap({ kind, posts, place, scope, wide, de }: {
     const before = first ? left.get(location.search) : undefined;
     if (before) {
       map.jumpTo({ center: before.center, zoom: before.zoom });
-      setChosen({ area: before.area, post: before.post });
-      if (before.post !== null) requestAnimationFrame(() => requestAnimationFrame(() => showCard(before.post!)));
+      setChosen({ area: before.area, post: before.post, from: before.from });
       return;
     }
     setChosen({ area: null, post: null });
@@ -171,7 +185,40 @@ export function ExploreMap({ kind, posts, place, scope, wide, de }: {
     map.on("move", follow);
     map.on("resize", follow);
     return () => { map.off("move", follow); map.off("resize", follow); };
-  }, [map, labels, pins]);
+  }, [map, labels, pins, lit]);
+
+  // The small picture on the map grows into the card's, and shrinks back to its place.
+  const grown = useRef<{ id: number; area: string | null } | null>(null);
+  const tapped = useRef<{ box: DOMRect; photo?: string } | null>(null);
+  useLayoutEffect(() => {
+    const before = grown.current;
+    const from = tapped.current;
+    tapped.current = null;
+    grown.current = lit === undefined ? null : { id: lit, area };
+    const box = sheet.current;
+    const id = lit ?? before?.id;
+    if (!box || id === undefined || (lit !== undefined && before)) return;
+    if (lit !== undefined) showCard(lit, false);
+    else if (before?.area !== area) return;
+    const frame = cards.current?.querySelector(`[data-post="${id}"] article > :first-child`);
+    const picture = frame?.getBoundingClientRect();
+    // The big photo may still be loading. Until then the small one stands in for it.
+    const photo = frame?.querySelector("img");
+    if (from?.photo && photo && !photo.complete) photo.parentElement!.style.background = `url("${from.photo}") center / cover`;
+    const small = from?.box ?? (lit === undefined ? pictureOf(layer.current?.querySelector(`[data-posts~="${id}"]`)) : null);
+    if (calm() || !picture) return;
+    box.getAnimations().forEach(animation => animation.cancel());
+    const whole = box.getBoundingClientRect();
+    const scale = small ? small.width / picture.width : 1;
+    const start = small ? {
+      transform: `translate(${small.left - whole.left - scale * (picture.left - whole.left)}px, ${small.top - whole.top - scale * (picture.top - whole.top)}px) scale(${scale})`,
+      clipPath: `inset(${picture.top - whole.top}px ${whole.right - picture.right}px ${whole.bottom - picture.bottom}px ${picture.left - whole.left}px)`,
+    } : { transform: "translateY(24px)", clipPath: "inset(-16px)", opacity: 0 };
+    const end = { transform: "none", clipPath: "inset(-16px)", opacity: 1 };
+    const shown = { visibility: "visible", transformOrigin: "0 0" };
+    box.animate((lit === undefined ? [end, { opacity: 1, ...start }] : [{ opacity: 1, ...start }, end]).map(frame => ({ ...shown, ...frame })),
+      { duration: lit === undefined ? 240 : 340, easing: "cubic-bezier(.3, .7, .2, 1)" });
+  }, [lit, area]);
 
   // Where the chosen home or search is: 500 m around a street, otherwise the neighbourhood.
   useEffect(() => {
@@ -187,39 +234,49 @@ export function ExploreMap({ kind, posts, place, scope, wide, de }: {
     if (!map) return;
     // A tap beside the pins. The map hears taps on the pins too.
     const clear = ({ originalEvent }: { originalEvent: MouseEvent }) => {
-      if (!(originalEvent.target as Element).closest("button")) setChosen({ area: null, post: null });
+      if (!(originalEvent.target as Element).closest("button")) setChosen(now => ({ ...now, area: now.post === null ? null : now.area, post: null }));
+    };
+    // On phones the card makes room as soon as a finger moves the map. Moves the map makes by itself have no event.
+    const makeRoom = ({ originalEvent }: { originalEvent?: unknown }) => {
+      if (originalEvent && !matchMedia("(min-width: 1024px)").matches) setChosen(now => now.post === null ? now : { ...now, post: null });
     };
     map.on("click", clear);
-    return () => { map.off("click", clear); };
+    map.on("dragstart", makeRoom);
+    map.on("zoomstart", makeRoom);
+    return () => { map.off("click", clear); map.off("dragstart", makeRoom); map.off("zoomstart", makeRoom); };
   }, [map]);
 
-  function showCard(id?: number) {
+  function showCard(id: number, smooth = true) {
     const list = cards.current;
-    const card = id === undefined ? list?.firstElementChild : list?.querySelector(`[data-post="${id}"]`);
+    const card = list?.querySelector(`[data-post="${id}"]`);
     if (!list || !(card instanceof HTMLElement)) return;
     swiping.current = false;
-    list.scrollTo({ left: card.offsetLeft - parseFloat(getComputedStyle(list).paddingLeft), behavior: calm() ? "auto" : "smooth" });
+    list.scrollTo({ left: card.offsetLeft - parseFloat(getComputedStyle(list).paddingLeft), behavior: smooth && !calm() ? "smooth" : "instant" });
   }
   function choosePost(id: number, next: Partial<Chosen> = {}, scroll = true) {
-    setChosen({ area, ...next, post: id });
     const spots = byId.get(id)?.spots ?? [];
+    setChosen({ area: area === null || spots.some(spot => spot.name === area) ? area : spots[0]?.name ?? anywhere,
+      ...next, post: id, from: active ? chosen.from : id });
     if (map && spots.length) {
       const point = map.project([spots[0].lng, spots[0].lat]);
       const room = padding(true);
       const { clientWidth, clientHeight } = map.getContainer();
-      const visible = point.x > room.left && point.x < clientWidth - room.right && point.y > room.top && point.y < clientHeight - room.bottom;
+      // While the map still moves to the last one, nothing stays where it is now.
+      const visible = !map.isMoving() && point.x > room.left && point.x < clientWidth - room.right && point.y > room.top && point.y < clientHeight - room.bottom;
       if (spots.length > 1) fit(map, spots, 12.5, true);
       else if (!visible || !near) fit(map, spots, Math.max(map.getZoom(), 12.6), true, 600);
     }
-    if (scroll) requestAnimationFrame(() => showCard(id));
+    if (scroll && active) requestAnimationFrame(() => showCard(id));
   }
+  /** Closer to a neighbourhood. Its card only comes up by itself when there's nothing else to tap. */
   function chooseArea(name: string | null) {
-    setChosen({ area: name, post: null });
-    requestAnimationFrame(() => showCard());
-    if (map && whole) fit(map, [place], map.getZoom(), name !== null);
+    const inside = posts.filter(post => inArea(post, name));
+    const post = name !== null && (name === anywhere || inside.length === 1) ? inside[0]?.id ?? null : null;
+    setChosen({ area: name, post, from: post });
+    if (map && whole) fit(map, [place], map.getZoom(), post !== null);
     if (!map || name === anywhere) return;
     const spots = placed.filter(({ spot }) => name === null || spot.name === name).map(({ spot }) => spot);
-    if (spots.length) fit(map, spots, name === null ? 12.5 : 13.2, name !== null);
+    if (spots.length) fit(map, spots, name === null ? 12.5 : 13.2, post !== null);
   }
   function openCity() {
     setChosen({ area: null, post: null });
@@ -227,7 +284,10 @@ export function ExploreMap({ kind, posts, place, scope, wide, de }: {
     if (map) fit(map, inside.length ? inside : [place], 12.5, false);
   }
   /** Several posts on a pile: closer, or one after the other when they can't come apart. */
-  function openPile(ids: number[], spots: MapSpot[]) {
+  function openPile(ids: number[], spots: MapSpot[], pin: Element) {
+    if (ids.length === 1 && ids[0] === lit) { closeCard(); return; }
+    const box = pictureOf(pin);
+    tapped.current = box && { box, photo: pin.querySelector<HTMLImageElement>("img:not([class])")?.src };
     if (ids.length === 1) { choosePost(ids[0]); return; }
     const together = spots.every(spot => spot.lat === spots[0].lat && spot.lng === spots[0].lng);
     if (!together && map && map.getZoom() < 14.5) fit(map, spots, 15, active !== null || area !== null);
@@ -243,7 +303,7 @@ export function ExploreMap({ kind, posts, place, scope, wide, de }: {
     clearTimeout(settle.current);
     settle.current = setTimeout(() => {
       const list = cards.current;
-      if (!list || !swiping.current || list.scrollWidth <= list.clientWidth) return;
+      if (!list || !swiping.current || !grown.current || list.scrollWidth <= list.clientWidth) return;
       const middle = list.scrollLeft + list.clientWidth / 2;
       const card = [...list.children].filter(child => child instanceof HTMLElement)
         .sort((a, b) => Math.abs(a.offsetLeft + a.offsetWidth / 2 - middle) - Math.abs(b.offsetLeft + b.offsetWidth / 2 - middle))[0];
@@ -254,15 +314,22 @@ export function ExploreMap({ kind, posts, place, scope, wide, de }: {
 
   const noun = (count: number) => kind === "homes" ? (de ? (count === 1 ? "Angebot" : "Angebote") : (count === 1 ? "home" : "homes"))
     : (de ? (count === 1 ? "Gesuch" : "Gesuche") : (count === 1 ? "seeker" : "seekers"));
-  const flexibleLabel = kind === "people" ? (de ? "überall" : `happy anywhere in ${place.name}`) : (de ? "ohne Stadtteil" : `somewhere in ${place.name}`);
+  const one = flexible.length === 1;
+  const unplaced = kind === "homes"
+    ? (de ? (one ? "1 Wohnangebot nennt keinen Stadtteil." : `${flexible.length} Wohnangebote nennen keinen Stadtteil.`)
+      : (one ? "1 home doesn’t name its neighbourhood." : `${flexible.length} homes don’t name their neighbourhood.`))
+    : (de ? (one ? `1 Person ist überall in ${place.name} glücklich.` : `${flexible.length} Personen sind überall in ${place.name} glücklich.`)
+      : (one ? `1 person is happy anywhere in ${place.name}.` : `${flexible.length} people are happy anywhere in ${place.name}.`));
   const heading = area === null ? (wide ? (de ? `${place.name} und Umgebung` : `${place.name} & surroundings`) : place.name)
     : area === anywhere ? (kind === "people" ? (de ? `Überall in ${place.name}` : `Happy anywhere in ${place.name}`) : place.name) : area;
 
   /** The part of town the cards are from, after the city in the title bar. */
-  const part = area === anywhere ? (whole ? null : kind === "people" ? (de ? "Überall" : "Happy anywhere") : (de ? "Ohne Stadtteil" : "Somewhere in the city"))
+  const part = area === anywhere ? (whole ? null : kind === "people" ? (de ? "Überall" : "Happy anywhere") : (de ? "Ohne Stadtteil" : "No neighbourhood named"))
     : area ?? (active?.spots.length === 1 ? active.spots[0].name : null);
   const open = area !== null || active !== null;
-  const close = () => { if (area) chooseArea(null); else setChosen({ area: null, post: null }); };
+  const inThisPart = posts.filter(post => inArea(post, area)).length;
+  const closeCard = () => setChosen({ ...chosen, area, post: null });
+  const wholeCity = () => { if (area) chooseArea(null); else setChosen({ area: null, post: null }); };
 
   const pinSource = `/brand-lab/noticeglobe/pin-${kind === "homes" ? "home.png" : "search.png?v=approved-mane"}`;
   const overlay = map && <div ref={layer} className={styles.pins}>
@@ -273,41 +340,40 @@ export function ExploreMap({ kind, posts, place, scope, wide, de }: {
     </button>)}
     {pins.map(({ key, lat, lng, dx, dy, posts: pile }) => {
       const ids = [...new Set(pile.map(({ id }) => id))];
-      const top = byId.get(lit !== undefined && ids.includes(lit) ? lit : ids[0]);
+      const open = lit !== undefined && ids.includes(lit);
+      const top = byId.get(open ? lit : ids[0]);
       if (!top) return null;
-      return <button key={key} type="button" className={kind === "homes" ? styles.home : styles.person}
-        data-lat={lat} data-lng={lng} data-dx={dx} data-dy={dy} data-pile={ids.length > 1 || undefined} data-small={prices && top.id !== lit || undefined}
-        data-on={top.id === lit || undefined} data-quiet={area !== null && !pile.some(({ spot }) => spot.name === area) || undefined}
-        aria-pressed={top.id === active?.id} aria-label={ids.length > 1 ? `${ids.length} ${noun(ids.length)}` : [top.title, top.price].filter(Boolean).join(", ")}
-        onClick={() => openPile(ids, pile.map(({ spot }) => spot))}>
-        {kind === "homes" ? <span className={styles.polaroid}>
-          {prices && top.id !== lit ? null : top.photo ? <img src={top.photo} alt="" draggable={false} /> : <img className={styles.noPhoto} src="/brand-lab/noticeglobe/pin-home.png" alt="" draggable={false} />}
-          {ids.length > 1 && top.id !== lit ? <span>{ids.length} {noun(ids.length)}</span> : <span className="monetary-amount">{top.price}</span>}
+      return <button key={key} type="button" className={open ? styles.spot : kind === "homes" ? styles.home : styles.person} data-posts={ids.join(" ")}
+        data-lat={lat} data-lng={lng} data-dx={open ? 0 : dx} data-dy={open ? -18 : dy} data-pile={ids.length > 1 || undefined} data-small={prices || undefined}
+        data-on={open || undefined} data-quiet={area !== null && !pile.some(({ spot }) => spot.name === area) || undefined}
+        aria-pressed={open} aria-label={ids.length > 1 ? `${ids.length} ${noun(ids.length)}` : [top.title, top.price].filter(Boolean).join(", ")}
+        onClick={event => openPile(ids, pile.map(({ spot }) => spot), event.currentTarget)}>
+        {/* The card shows the picture now, so only our pin stays. */}
+        {open ? <img src={pinSource} alt="" draggable={false} /> : kind === "homes" ? <span className={styles.polaroid}>
+          {prices ? null : top.photo ? <img src={top.photo} alt="" draggable={false} /> : <img className={styles.noPhoto} src="/brand-lab/noticeglobe/pin-home.png" alt="" draggable={false} />}
+          {ids.length > 1 ? <span>{ids.length} {noun(ids.length)}</span> : <span className="monetary-amount">{top.price}</span>}
         </span> : top.person && <ProfileSticker size="compact" showName={false} {...top.person} preferences={top.person.sticker} className={styles.sticker} />}
-        {kind === "people" && ids.length > 1 && <b>{ids.length}</b>}
+        {kind === "people" && !open && ids.length > 1 && <b>{ids.length}</b>}
       </button>;
     })}
   </div>;
 
-  return <div className={styles.frame} data-kind={kind}>
+  return <><div className={styles.frame} data-kind={kind}>
     <WindowTitleBar className={styles.bar} label={<p className={styles.place}>
-      {open ? <button type="button" aria-label={de ? `Zurück zu ganz ${place.name}` : `Back to all of ${place.name}`} onClick={close}>{place.name}</button>
+      {open ? <button type="button" aria-label={de ? `Zurück zu ganz ${place.name}` : `Back to all of ${place.name}`} onClick={wholeCity}>{place.name}</button>
         : <span>{wide ? (de ? `${place.name} und Umgebung` : `${place.name} & surroundings`) : `${place.name}, ${place.country}`}</span>}
       {open && part && part !== place.name && <><i aria-hidden>›</i><span>{part}</span></>}
-    </p>} action={open && <button type="button" className={styles.away} aria-label={de ? "Schließen" : "Close"} onClick={close}><PixelIcon name="close" size={12} /></button>} />
+    </p>} action={<span className={styles.count}>{area === null ? count : resultCount(kind, inThisPart, { locale: de ? "de" : "en" })}</span>} />
     <section className={styles.stage} aria-label={de ? `Karte von ${place.name}` : `Map of ${place.name}`}>
       <div ref={box} className={styles.map} />
       {/* Inside the map's own canvas, so that a drag can also start on a pin. */}
       {map && createPortal(overlay, map.getCanvasContainer())}
-      {flexible.length > 0 && !whole && <button type="button" className={styles.flexible} aria-pressed={area === anywhere} onClick={() => chooseArea(anywhere)}>
-        {flexible.length} {flexibleLabel}
-      </button>}
       {failed === "map" && <p role="status" className={styles.unavailable}>{de ? "Die Karte ist auf diesem Gerät nicht verfügbar." : "The map isn’t available on this device."}</p>}
       {failed === "tiles" && <Notification tone="error" announce="polite" className={styles.noTiles}>
         {de ? "Der Kartenhintergrund konnte nicht geladen werden." : "The map background couldn’t load. The pins are still in the right places."}
       </Notification>}
     </section>
-    <section className={styles.sheet} aria-label={heading} data-open={open || undefined}>
+    <section className={styles.sheet} aria-label={heading} data-open={active ? true : undefined} ref={sheet}>
       <header className={styles.heading}>
         <h2>{shown.length > 1 ? `${index + 1} ${de ? "von" : "of"} ${shown.length}` : heading}</h2>
         {shown.length > 1 && <div className={styles.arrows}>
@@ -315,13 +381,18 @@ export function ExploreMap({ kind, posts, place, scope, wide, de }: {
           <button type="button" aria-label={de ? "Nächster Beitrag" : "Next post"} disabled={index === shown.length - 1} onClick={() => step(1)}>›</button>
         </div>}
         <button type="button" aria-label={de ? "Schließen" : "Close"}
-          onClick={close}><PixelIcon name="close" size={14} /></button>
+          onClick={closeCard}><PixelIcon name="close" size={14} /></button>
       </header>
       <div ref={cards} className={styles.cards} onScroll={swiped} onPointerDown={() => { swiping.current = true; }} onWheel={() => { swiping.current = true; }} tabIndex={-1}>
-        {shown.map(post => <div key={post.id} data-post={post.id} data-on={post.id === lit || undefined}
-          onMouseEnter={() => setHovered(post.id)} onMouseLeave={() => setHovered(null)}
-          onFocus={() => setHovered(post.id)} onBlur={() => setHovered(null)}>{post.card}</div>)}
+        {shown.map(post => <div key={post.id} data-post={post.id}>{post.card}</div>)}
       </div>
     </section>
-  </div>;
+  </div>
+  <p className={styles.note}>{kind === "homes" ? (de ? "Wohnungen zeigen wir nur ungefähr, nie an der genauen Adresse." : "Homes are shown in their rough area, never at the exact address.")
+    : (de ? "Menschen stehen dort, wo sie gern wohnen würden." : "People are shown in the areas they’d like to live in.")}
+    {flexible.length > 0 && !whole && <>{" "}{unplaced}{" "}
+      <button type="button" className="v6-link" onClick={() => { chooseArea(anywhere); box.current?.scrollIntoView({ block: "nearest", behavior: calm() ? "auto" : "smooth" }); }}>
+        {de ? "Ansehen" : one && kind === "homes" ? "See it" : "See them"}
+      </button></>}</p>
+  </>;
 }

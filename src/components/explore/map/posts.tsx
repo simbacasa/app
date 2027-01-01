@@ -17,7 +17,7 @@ type Searches = Awaited<ReturnType<typeof listMemberSearches>>;
 type Locale = "en" | "de";
 
 /** `outside`: towns around the chosen city keep their own name instead of a neighbourhood's. */
-export function homePosts(cards: Cards, homes: readonly ExploreHome[], outside: (place: { city: string; country: string }) => boolean, locale: Locale): MapPost[] {
+export function homePosts(cards: Cards, homes: readonly ExploreHome[], outside: (place: { city: string; country: string }) => boolean, locale: Locale, photos: ReadonlyMap<number, string[]>): MapPost[] {
   const byId = new Map(homes.map(home => [home.id, home]));
   return cards.flatMap(({ key, card }) => {
     const home = byId.get(key);
@@ -28,7 +28,7 @@ export function homePosts(cards: Cards, homes: readonly ExploreHome[], outside: 
       // Just the amount, so it fits below a small photo. The card says what it is for.
       price: advertisedPrice(home, home.currency, locale).text?.split(" / ")[0].replace(/ total$/, ""),
       photo: home.coverPhotoKey && photoUrl(home.coverPhotoKey, 400),
-      card: card ?? <HomeRow home={home} locale={locale} />,
+      card: card ?? <HomeRow home={{ ...home, photoKeys: photos.get(key) }} locale={locale} />,
     }];
   });
 }
