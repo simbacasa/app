@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { matchesHomePreferences, readHomePreferences, readHomeTypes } from "../explore-filters";
-import { careLines, emptyPropertyDetails } from "../property-details";
+import { emptyPropertyDetails } from "../property-details";
 
 describe("Explore filters", () => {
   it("accepts legacy single types and multiple supported types", () => {
@@ -55,10 +55,4 @@ it("takes any of the chosen animals, and asks for plants on top", () => {
   expect(matchesHomePreferences(home(["dog"]), wants("dog|plants"))).toBe(false);
   expect(matchesHomePreferences(home(["dog", "plants"]), wants("cat|dog|plants"))).toBe(true);
   expect(matchesHomePreferences(home([]), wants("lion"))).toBe(true);
-});
-
-it("names another animal in the host's words", () => {
-  const texts = (animal?: string) => careLines({ care: ["cat", "pet"], animal }).map(({ text }) => text);
-  expect(texts("Two rabbits")).toEqual(["Comes with a cat", "Comes with two rabbits"]);
-  expect(texts(" ")).toEqual(["Comes with a cat", "Comes with a pet"]);
 });

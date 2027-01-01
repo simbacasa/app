@@ -75,15 +75,9 @@ export function PropertyDetailsFields({ details, onChange, legacy, moreAnswers, 
         <div className="grid grid-cols-2 gap-2">
           {homeCare.map(key => (
             <SearchFilter key={key} label={careChoices[key]} checked={Boolean(details.care?.includes(key))}
-              onChange={checked => onChange({ ...details, care: homeCare.filter(item => item === key ? checked : details.care?.includes(item)),
-                ...(key === "pet" && !checked ? { animal: undefined } : {}) })} />
+              onChange={checked => onChange({ ...details, care: homeCare.filter(item => item === key ? checked : details.care?.includes(item)) })} />
           ))}
         </div>
-        {details.care?.includes("pet") && <label className="mt-3 block">
-          <span className="label">Which animal?</span>
-          <input className="field" maxLength={40} placeholder="Two rabbits" value={details.animal ?? ""}
-            onChange={event => onChange({ ...details, animal: event.target.value || undefined })} />
-        </label>}
       </fieldset>
       {children}
     </details>

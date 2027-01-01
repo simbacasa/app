@@ -1,4 +1,4 @@
-import { careLines } from "./property-details";
+import { careLabels } from "./property-details";
 import { peopleWithExpiredIdPhotos } from "./id-check";
 import { tellGuestAboutStay } from "./stay-news";
 import { escapeHtml, siteUrl } from "./message-links";
@@ -402,7 +402,7 @@ export async function listingPostText(listingId: number, db: Executor): Promise<
       : listing.petsAllowed && "Pets welcome",
     details?.smoking === "Allowed" ? "Smoking indoors allowed"
       : details?.smoking === "Not allowed" && "No smoking indoors",
-    ...careLines(details).map(({ text }) => escapeHtml(text)),
+    ...(details?.care ?? []).map(care => careLabels[care]),
   ]
     .filter(Boolean).join(" · ");
   return [

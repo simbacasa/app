@@ -29,14 +29,6 @@ export const homeCare = Object.keys(careLabels) as HomeCare[];
 /** The same as ticks, where the cat and the dog stand right beside it. */
 export const careChoices = { ...careLabels, pet: "Another animal" } as const;
 
-/** One line for each thing to look after, in the host's own words for another animal. */
-export function careLines(details: Pick<PropertyDetails, "care" | "animal"> | null | undefined) {
-  const animal = details?.animal?.trim();
-  return (details?.care ?? []).map(key => ({
-    key, text: key === "pet" && animal ? `Comes with ${animal[0].toLowerCase()}${animal.slice(1)}` : careLabels[key],
-  }));
-}
-
 export type CoverFraming = { x: number; y: number };
 
 const coverFramingSchema = z.object({ x: z.number().int().min(0).max(100), y: z.number().int().min(0).max(100) });
@@ -73,8 +65,6 @@ export const propertyDetailsSchema = z.object({
   registrationByArrangement: z.literal(true).optional(),
   petPolicy: z.enum(petPolicies).nullable().optional(),
   care: z.array(z.enum(["cat", "dog", "pet", "plants"])).max(4).optional(),
-  /** Which other animal, as the host writes it. */
-  animal: z.string().trim().max(40).optional(),
   floor: z.string().trim().max(40).nullable(),
   sharedLiving: z.string().trim().max(500).nullable(),
   amenities: z.array(z.enum([...retainedHomeFeatures, "accessibleEntrance"])).max(retainedHomeFeatures.length + 1),
