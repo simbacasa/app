@@ -33,6 +33,7 @@ export interface ShowcaseHome {
   coverFraming?: CoverFraming | null;
   fixedStayPrice?: typeof listings.$inferSelect.fixedStayPrice;
   pricePerNightCents: number;
+  swapOnly?: boolean;
   priceNightCents: number | null;
   priceWeekCents: number | null;
   blocks: Block[];
@@ -82,7 +83,7 @@ export async function recentHomes(limit = 6, ids?: number[], includeGallery = fa
     const rows = await db
       .select({
         id: listings.id, title: listings.title, summary: listings.summary, maxGuests: listings.maxGuests, address: listings.address, neighbourhood: listings.neighbourhood, city: listings.city, country: listings.country,
-        openEndedStartDay: listings.openEndedStartDay, minNights: listings.minNights, fixedStayCents: listings.fixedStayCents, fixedStayStartDay: listings.fixedStayStartDay, fixedStayEndDay: listings.fixedStayEndDay, pricePerNightCents: listings.pricePerNightCents, priceNightCents: listings.priceNightCents, priceWeekCents: listings.priceWeekCents, priceMonthCents: listings.priceMonthCents, mandatoryCosts: listings.mandatoryCosts, utilityStatus: listings.utilityStatus, utilitiesIncluded: listings.utilitiesIncluded, recurringMandatoryCost: listings.recurringMandatoryCost, oneTimeMandatoryCostCents: listings.oneTimeMandatoryCostCents,
+        openEndedStartDay: listings.openEndedStartDay, minNights: listings.minNights, fixedStayCents: listings.fixedStayCents, fixedStayStartDay: listings.fixedStayStartDay, fixedStayEndDay: listings.fixedStayEndDay, pricePerNightCents: listings.pricePerNightCents, swapOnly: listings.swapOnly, priceNightCents: listings.priceNightCents, priceWeekCents: listings.priceWeekCents, priceMonthCents: listings.priceMonthCents, mandatoryCosts: listings.mandatoryCosts, utilityStatus: listings.utilityStatus, utilitiesIncluded: listings.utilitiesIncluded, recurringMandatoryCost: listings.recurringMandatoryCost, oneTimeMandatoryCostCents: listings.oneTimeMandatoryCostCents,
         coverFraming: sql<CoverFraming | null>`${listings.propertyDetails}->'coverFraming'`, currency: listings.currency, roomType: listings.roomType, createdAt: listings.createdAt,
       })
       .from(listings).innerJoin(users, eq(listings.hostId, users.id))
@@ -104,7 +105,7 @@ export async function recentHomes(limit = 6, ids?: number[], includeGallery = fa
     const { blocks, tentative } = await overviewAvailability(visible.map(({ id }) => id));
     return visible.map((r) => ({
         id: r.id, city: r.city, country: r.country, title: r.title, summary: r.summary, maxGuests: r.maxGuests, area: areaOf(r.address, r.city, r.neighbourhood),
-        coverPhotoKey: galleries.get(r.id)?.[0] ?? null, coverFraming: r.coverFraming, photoKeys: galleries.get(r.id), pricePerNightCents: r.pricePerNightCents,
+        coverPhotoKey: galleries.get(r.id)?.[0] ?? null, coverFraming: r.coverFraming, photoKeys: galleries.get(r.id), pricePerNightCents: r.pricePerNightCents, swapOnly: r.swapOnly,
         fixedStayPrice: readFixedStayPrice(r), priceNightCents: r.priceNightCents, priceWeekCents: r.priceWeekCents,
         blocks: blocks.get(r.id) ?? [], openEndedStartDay: r.openEndedStartDay, minNights: r.minNights, tentativeDays: tentative.get(r.id) ?? [], priceMonthCents: r.priceMonthCents, mandatoryCosts: r.mandatoryCosts, utilityStatus: r.utilityStatus, utilitiesIncluded: r.utilitiesIncluded, recurringMandatoryCost: r.recurringMandatoryCost, oneTimeMandatoryCostCents: r.oneTimeMandatoryCostCents, currency: r.currency, roomType: r.roomType,
         createdAt: Number(r.createdAt),

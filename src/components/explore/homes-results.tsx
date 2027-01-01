@@ -71,7 +71,7 @@ export async function HomesResults({ raw, sortControl, empty, illustratedTail, l
     && !radius && !scope.city);
   const near = savedLocation && mine ? { lat: mine.cityLat, lng: mine.cityLng, radiusM: SEARCH_RADIUS_M } : radius;
   const scopedLocation = near && !scope.districts.length ? undefined : scope;
-  const filterKeys = ["maxPrice", "budgetUnit", "budgetCurrency", "roomType", "guests", "amenities",
+  const filterKeys = ["maxPrice", "budgetUnit", "budgetCurrency", "roomType", "guests", "amenities", "care",
     "pets", "anmeldung", "flintaOnly", "furnished", "smokeFree", "utilities", "swap"] as const;
   const hasOverrides = Boolean(mine && (!savedLocation || filterKeys.some(key => (raw[key] ?? null) !== savedQuery?.get(key))));
   const countryForBudget = scope.country || (typeof raw.country === "string" ? raw.country : null);
@@ -89,7 +89,7 @@ export async function HomesResults({ raw, sortControl, empty, illustratedTail, l
       filters: { scope: scopedLocation, near, roomType: null, roomTypes: readHomeTypes(typeof raw.roomType === "string" ? raw.roomType : null),
         guests: Number.isInteger(guests) && guests >= 1 && guests <= 20 ? guests : null, preferences: readHomePreferences(raw),
         pets: raw.pets === "1", anmeldung: raw.anmeldung === "1", flintaOnly: raw.flintaOnly === "1",
-        swapActiveSince: swapOnly ? todayInBerlin() : undefined } });
+        swapActiveSince: swapOnly ? todayInBerlin() : undefined, includeSwapOnly: swapOnly || mine.swapListingId !== null } });
   }
   if (!raw.checkIn && !raw.checkOut) return null;
   const prefill = postPrefillQuery({ ...raw, guests: undefined, city: raw.city ?? (scope.city || undefined) });
@@ -143,6 +143,7 @@ export async function HomesResults({ raw, sortControl, empty, illustratedTail, l
     near,
     excludeHostId: mine?.seekerId,
     swapOnly,
+    includeSwapOnly: mine ? mine.swapListingId !== null : budgetCents === null,
     includeGallery: Boolean(viewer && !viewer.isBanned),
   });
 
@@ -200,13 +201,13 @@ export async function HomesResults({ raw, sortControl, empty, illustratedTail, l
     const reasons = listing.near?.shortfalls.map(reason => explainShortfall(reason, listing.currency)) ?? [];
     if (budgetCents !== null && recurringCostsUnknown(listing)) reasons.push(unknownRecurringCostCopy[locale]);
     if (budgetUnknown && !recurringCostsUnknown(listing)) reasons.push(locale === "de" ? "Budgetvergleich ohne aktuelle Mietdaten oder Wechselkurse nicht möglich." : "A current rent quote and exchange rate are needed to compare this budget.");
-    if (listing.near && listing.currency !== budgetCurrency && budgetCents !== null) reasons.push(locale === "de" ? "Währungsumrechnung ist ungefähr." : "Currency conversion is approximate.");
+    if (listing.near && !listing.swapOnly && listing.currency !== budgetCurrency && budgetCents !== null) reasons.push(locale === "de" ? "Währungsumrechnung ist ungefähr." : "Currency conversion is approximate.");
     if (selectedStay) reasons.push(`Possible stay: ${formatRange(selectedStay.checkIn, selectedStay.checkOut, locale)}`);
     const confirmation = matchConfirmationReasons(listing.flexibleNights, q.guests !== null && listing.maxGuests === null, locale);
     const districtReason = neighbourhoodFitReason(listing.neighbourhoodFit, locale);
     if (districtReason) reasons.push(districtReason);
     reasons.push(...confirmation);
-    const label = bothWays.get(listing.id) ?? (swapIds.has(listing.id) ? (locale === "de" ? "Offen für Wohnungstausch" : "Open to a home swap") : null);
+    const label = bothWays.get(listing.id) ?? (swapIds.has(listing.id) && !listing.swapOnly ? (locale === "de" ? "Offen für Wohnungstausch" : "Open to a home swap") : null);
     return <HomeRow key={listing.id} home={{ ...listing, tentativeDays: [] }} locale={locale}
       href={`/listing/${listing.id}?${params}`} footer={contactRow(listing.id)}
       match={viewer && hosts.get(listing.id)?.id === viewer.id ? null : <MatchSummary against="search" locale={locale} fit={listing.near ? fitPercent(listing.near) : budgetUnknown || confirmation.length || districtReason ? 99 : 100} unknown={budgetUnknown || confirmation.length > 0 || listing.neighbourhoodFit === "unknown"}

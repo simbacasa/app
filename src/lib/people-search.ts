@@ -26,10 +26,12 @@ import { budgetPerNight, formatRate, quoteForStay, stayPricePerNight, totalBudge
 import { budgetPerNightCents, SEARCH_RADIUS_M, type HousingRequest } from "./requests";
 
 export type PeopleRequest = Pick<HousingRequest,
-  "checkIn" | "checkOut" | "guests" | "roomType" | "maxBudgetCents" | "budgetPeriod" | "currency" | "cityLat" | "cityLng"> & Partial<Pick<HousingRequest, "requestedPeriods" | "flexibleDuration" | "budgetStartDay" | "budgetEndDay" | "preferredAmenities" | "datesFlexible" | "openEndedMinimumNights" | "areas">> & AccommodationRequirements;
+  "checkIn" | "checkOut" | "guests" | "roomType" | "maxBudgetCents" | "budgetPeriod" | "currency" | "cityLat" | "cityLng"> & Partial<Pick<HousingRequest, "requestedPeriods" | "flexibleDuration" | "budgetStartDay" | "budgetEndDay" | "preferredAmenities" | "datesFlexible" | "openEndedMinimumNights" | "areas" | "swapListingId">> & AccommodationRequirements;
 
 export interface PeopleCriteria {
   asOfDay?: number;
+  /** The home is only there as a swap, so only searches that offer one fit. */
+  swapOnly?: boolean;
   district?: { city: string; neighbourhood?: string | null };
   openEndedStartDay?: number | null;
   flexibleDays?: number[];
@@ -99,6 +101,7 @@ export function matchPeople<R extends PeopleRequest>(requests: R[], c: PeopleCri
     if (c.roomTypes?.length && r.roomType !== "either" && !c.roomTypes.includes(r.roomType)) continue;
     if (c.roomType && r.roomType !== "either" && r.roomType !== c.roomType) continue;
 
+    if (c.swapOnly && r.swapListingId == null) continue;
     if (c.capabilities && !meetsAccommodationRequirements(c.capabilities, r)) continue;
     if (c.amenities && r.preferredAmenities?.some(key => !c.amenities?.includes(key))) continue;
     const comparesPrice = c.fixedStayPrice || c.prices || c.priceCents != null;
@@ -284,13 +287,12 @@ export function criteriaForListing(l: {
     checkOut: first ? first.endDay : null,
     guests: l.maxGuests,
     near: { lat: l.lat, lng: l.lng },
-    requireKnownBudget: true,
+    ...(l.swapOnly ? { swapOnly: true } : { requireKnownBudget: true, prices: l }),
     priceCents: rate ? rate[1] : null,
     pricePeriod: rate ? rate[0] : null,
     currency: l.currency,
     roomType: l.roomType,
     ...(l.propertyDetails !== undefined ? { amenities: l.propertyDetails?.amenities ?? [] } : {}),
-    prices: l,
     ...(l.anmeldung !== undefined || l.petsAllowed !== undefined || l.flintaOnly !== undefined
       ? { capabilities: { anmeldung: l.anmeldung, petsAllowed: l.petsAllowed, flintaOnly: l.flintaOnly } }
       : {}),

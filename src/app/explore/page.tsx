@@ -219,6 +219,8 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
     const exchangeRates = needsExchangeRates ? await exchangeRateSnapshot() : null;
     const budgetUnitForFilter = isPricePeriod(budgetUnit) ? budgetUnit : "night";
     const budgetMatch = (home: typeof homes[number]) => {
+      // No rent to compare. Someone who sets a budget means to pay, unless they ask for swaps.
+      if (home.swapOnly) return raw.swap === "1";
       if (length) {
         const amount = convertIndicative(price * 100, budgetCurrency, home.currency, exchangeRates, today);
         if (amount === undefined) return null;
@@ -299,7 +301,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
     tab === "homes" && raw.anmeldung === "1", tab === "homes" && raw.pets === "1",
     tab === "homes" && raw.flintaOnly === "1",
     tab === "homes" && preferences.furnished, tab === "homes" && preferences.utilities, tab === "homes" && preferences.smokeFree,
-  ].filter(Boolean).length + (tab === "homes" ? preferences.amenities.length : 0);
+  ].filter(Boolean).length + (tab === "homes" ? preferences.amenities.length + (preferences.care?.length ?? 0) : 0);
 
   const canSortByFit = dateSelected || (hasOwn && cards.some(card => card.fit() !== null));
   const sortByFit = byFit || (dateSelected && raw.sort !== "newest");

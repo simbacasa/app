@@ -4,7 +4,7 @@ import { availabilityBlocks, housingRequests, listingPhotos, listings, users } f
 import { advertisedPrice } from "./accommodation-cost";
 import { rentalDateRange, todayInBerlin } from "./dates";
 import { homeTypeCopy, publishedSearchHomeTypes } from "./home-type-copy";
-import { formatOpenEnded } from "./open-ended-availability";
+import { datesToAgreeCopy, formatOpenEnded } from "./open-ended-availability";
 import { liveOfferFilter, liveSearchFilter } from "./post-discovery";
 import type { Executor } from "./post-limits";
 import { formatRate, readFixedStayPrice } from "./pricing";
@@ -16,7 +16,7 @@ export type SharedPostKind = "offer" | "search";
 export type SharedPost = {
   city: string; country: string; version: number; framing?: CoverFraming | null;
   title: string; place: string; type: string; dates: string; duration: string | null;
-  price: string | null; qualification: string | null; people: string | null; swap: boolean; cover: string | null;
+  price: string | null; qualification: string | null; people: string | null; swap: boolean; swapOnly?: boolean; cover: string | null;
 };
 
 export function parseSharedPostKind(kind: string): SharedPostKind | null {
@@ -89,7 +89,7 @@ async function loadOfferPreview(id: number, audience: "public" | "search-alert",
     publicSharing: listings.allowPublicSharing, title: listings.title, city: listings.city, country: listings.country, neighbourhood: listings.neighbourhood,
     version: listings.updatedAt, framing: sql<CoverFraming | null>`${listings.propertyDetails}->'coverFraming'`,
     type: listings.roomType, guests: listings.maxGuests, swap: sql<boolean>`coalesce(${listings.swapDestination}, '') <> ''`,
-    open: listings.openEndedStartDay, min: listings.minNights, max: listings.maxNights,
+    swapOnly: listings.swapOnly, open: listings.openEndedStartDay, min: listings.minNights, max: listings.maxNights,
     currency: listings.currency, fixedStayCents: listings.fixedStayCents,
     fixedStayStartDay: listings.fixedStayStartDay, fixedStayEndDay: listings.fixedStayEndDay,
     priceNightCents: listings.priceNightCents, priceWeekCents: listings.priceWeekCents, priceMonthCents: listings.priceMonthCents,
@@ -108,11 +108,11 @@ async function loadOfferPreview(id: number, audience: "public" | "search-alert",
     city: offer.city, country: offer.country, version: offer.version, framing: offer.framing,
     title: offer.title, place: [offer.city, offer.neighbourhood && !looksLikeAddress(offer.neighbourhood) ? offer.neighbourhood : null].filter(Boolean).join(" · "),
     type: homeTypeCopy.en.options[offer.type],
-    dates: offer.open === null ? blocks.map(block => rentalDateRange(Math.max(block.start, today), block.end)).join(" · ") : formatOpenEnded(offer.open, null),
+    dates: offer.open === null ? blocks.map(block => rentalDateRange(Math.max(block.start, today), block.end)).join(" · ") : offer.swapOnly ? datesToAgreeCopy.en : formatOpenEnded(offer.open, null),
     duration: duration(offer.min, offer.max) ?? duration(availableNights, availableNights), price: price.text || null,
     qualification: price.qualification ? "The advertised price may not include all mandatory costs." : null,
     people: offer.guests ? `Up to ${offer.guests} ${offer.guests === 1 ? "person" : "people"}` : null,
-    publicSharing: offer.publicSharing, swap: offer.swap, cover: cover ? sharedPostCoverPath(id) : null,
+    publicSharing: offer.publicSharing, swap: offer.swap, swapOnly: offer.swapOnly, cover: cover ? sharedPostCoverPath(id) : null,
   };
 }
 

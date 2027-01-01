@@ -1,6 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import { housingRequests, listings, reports } from "@/db/schema";
-import { formatOpenEnded } from "./open-ended-availability";
+import { formatAdvertisedPrice } from "./accommodation-cost";
+import { datesToAgree, datesToAgreeCopy, formatOpenEnded } from "./open-ended-availability";
 import { formatRange } from "./dates";
 import { getListing } from "./listings";
 import { SuspendedPostError } from "./post-moderation-policy";
@@ -15,8 +16,8 @@ async function postCopy(tx: Tx, kind: PostKind, id: number) {
   if (kind === "offer") {
     const post = await getListing(id, tx);
     return post && [post.title, `${post.city}, ${post.country}`,
-      post.openEndedStartDay !== null ? formatOpenEnded(post.openEndedStartDay) : post.blocks.map(block => formatRange(block.startDay, block.endDay)).join(", "),
-      formatRate(post.pricePerNightCents, "night", post.currency), shorten(post.description)];
+      datesToAgree(post) ? datesToAgreeCopy.en : post.openEndedStartDay !== null ? formatOpenEnded(post.openEndedStartDay) : post.blocks.map(block => formatRange(block.startDay, block.endDay)).join(", "),
+      post.swapOnly ? formatAdvertisedPrice(post, post.currency) : formatRate(post.pricePerNightCents, "night", post.currency), shorten(post.description)];
   }
   const post = await getRequest(id, tx);
   return post && [`Home search in ${post.city}, ${post.country}`,

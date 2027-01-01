@@ -1,6 +1,6 @@
 import { TermsGroup } from "@/components/terms-group";
 import styles from "@/components/listing-spread.module.css";
-import { formatOpenEnded } from "@/lib/open-ended-availability";
+import { datesToAgreeCopy, formatOpenEnded } from "@/lib/open-ended-availability";
 import { AvailabilityDialog } from "@/components/availability-dialog";
 import { availabilityOverview } from "@/lib/availability-overview";
 import { AvailabilityMonths } from "@/components/availability-months";
@@ -22,6 +22,7 @@ export function AvailabilityCalendar({
   minimumNights,
   locale = "en",
   stayLength,
+  toAgree = false,
 }: {
   blocks: Block[];
   flexibleDays: number[];
@@ -30,7 +31,10 @@ export function AvailabilityCalendar({
   locale?: ListingLocale;
   /** How long a stay can be, such as "At least 7 nights". */
   stayLength?: string | null;
+  /** A swap whose dates the two sides agree. */
+  toAgree?: boolean;
 }) {
+  if (toAgree) return <TermsGroup icon="dates"><p className={styles.termsMain}>{datesToAgreeCopy[locale]}</p></TermsGroup>;
   const copy = listingDetailCopy[locale];
   const today = todayInBerlin();
   const remaining = blocks.filter((block) => block.endDay > today);

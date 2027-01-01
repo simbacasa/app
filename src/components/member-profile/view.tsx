@@ -11,7 +11,7 @@ import { legalLanguage, legalLanguageCookie } from "@/lib/legal-language";
 import { noticeGlobeApplicationAction } from "@/lib/noticeglobe-application";
 import { requireVerifiedMarketplace } from "@/lib/access";
 import { publishedSearchHomeTypes } from "@/lib/home-type-copy";
-import { formatOpenEnded } from "@/lib/open-ended-availability";
+import { datesToAgree, datesToAgreeCopy, formatOpenEnded } from "@/lib/open-ended-availability";
 import { formatFlexibleDuration } from "@/lib/flexible-search";
 import { requestPeriods } from "@/lib/request-periods";
 import { ShareOwnPost } from "@/components/post-sharing";
@@ -222,7 +222,7 @@ export async function MemberProfile({ id, lang, owner, next, editProfile }: {
                   periods={periods.filter((period) => period.listingId === place.id).map((period) => ({
                     startDay: Math.max(period.startDay, today), endDay: period.endDay,
                   }))}
-                  preferences={place.openEndedStartDay != null ? formatOpenEnded(place.openEndedStartDay, place.minNights, locale) : undefined}
+                  preferences={datesToAgree(place) ? datesToAgreeCopy[locale] : place.openEndedStartDay != null ? formatOpenEnded(place.openEndedStartDay, place.minNights, locale) : undefined}
                   price={formatAdvertisedPrice({ ...place, fixedStayPrice: fixed }, place.currency, locale) || null} locale={locale}
                   actions={ownActions("offer", place.id, place.title, place.city, place.isPublic)} />
               );

@@ -35,6 +35,8 @@ export interface SeekerWants {
   flexibleSearch?: boolean;
   preferredNeighbourhoods?: string[];
   browsingCriteria?: boolean;
+  /** They ask for swaps or offer one, so a home that is only there as a swap can fit. */
+  swaps?: boolean;
 }
 
 /** A search's dates, people and budget from a /search?… link; null if it has no dates. */
@@ -58,6 +60,8 @@ export function wantsFromSearchUrl(url: string | null): SeekerWants | null {
     budgetCurrency: /^[A-Z]{3}$/.test(p.get("budgetCurrency") ?? "") ? p.get("budgetCurrency")! : undefined,
     ...(p.get("flexible") === "1" ? { flexibleSearch: true } : {}),
     preferredNeighbourhoods: selectedDistricts(p.get("preferredNeighbourhoods")),
+    // The search they came from already decided whether to show such a home.
+    swaps: true,
     browsingCriteria: p.get("criteria") === "browse",
     budgetPeriod: unit === "total" || isPricePeriod(unit) ? unit : "night",
     roomTypes: readHomeTypes(p.get("roomType")),
@@ -76,7 +80,10 @@ export function homeFit(home: Prices & {
   openEndedStartDay?: number | null;
   flexibleDays?: number[]; tentativeDays?: number[];
   city?: string; neighbourhood?: string | null; blocks: Block[]; minNights: number | null; maxNights: number | null; maxGuests: number | null; currency: string; roomType?: "whole_flat" | "shared";
-} & AccommodationCapabilities & AccommodationCosts, w: SeekerWants, locale: "en" | "de" = "en"): DetailFit | null {
+} & AccommodationCapabilities & AccommodationCosts, wants: SeekerWants, locale: "en" | "de" = "en"): DetailFit | null {
+  if (home.swapOnly && !wants.swaps) return null;
+  // A swap has no rent to hold against a budget.
+  const w = home.swapOnly ? { ...wants, budgetCents: null, budgetCurrencyUnknown: false, totalBudgetNeedsReview: false } : wants;
   const nights = w.checkOut - w.checkIn;
   if (nights <= 0 || (home.maxGuests !== null && w.guests !== null && home.maxGuests < w.guests) || (home.minNights !== null && nights < home.minNights) ||
     (home.maxNights !== null && nights > home.maxNights)) return null;
@@ -174,7 +181,7 @@ export function wantsFromRequest(r: {
   maxBudgetCents: number | null; budgetPeriod: BudgetPeriod | null; currency: string;
   roomType?: SeekerWants["roomType"];
   cityLat?: number; cityLng?: number; preferredAmenities?: Amenity[];
-  budgetStartDay?: number | null; budgetEndDay?: number | null;
+  budgetStartDay?: number | null; budgetEndDay?: number | null; swapListingId?: number | null;
 } & AccommodationRequirements, home: { city: string; currency: string; lat?: number; lng?: number }, rates: RateSnapshot | null = null): SeekerWants | null {
   if (!withinSearchArea(r, home)) return null;
   if (r.checkOut === null) return null;
@@ -184,7 +191,7 @@ export function wantsFromRequest(r: {
   const converted = originalBudget == null ? originalBudget
     : convertIndicative(originalBudget, r.currency, home.currency, rates, todayInBerlin());
   return {
-    checkIn: r.checkIn, checkOut: r.checkOut, guests: r.guests,
+    checkIn: r.checkIn, checkOut: r.checkOut, guests: r.guests, swaps: r.swapListingId != null,
     roomType: r.roomType, requirements: r,
     preferences: { furnished: false, utilities: false, amenities: r.preferredAmenities ?? [] },
     budgetCents: converted ?? null,
@@ -212,7 +219,7 @@ export function bestHomeFit<R extends Parameters<typeof wantsFromRequest>[0]>(
 ): { fit: DetailFit; label: string } | null {
   let best: { fit: DetailFit; label: string } | null = null;
   for (const r of own) {
-    if (!withinSearchArea(r, home)) continue;
+    if (!withinSearchArea(r, home) || (home.swapOnly && r.swapListingId == null)) continue;
     const districtFit = neighbourhoodFit(r.areas, home.neighbourhood, home.city);
     const districtReason = neighbourhoodFitReason(districtFit, locale);
     if (r.checkOut === null) {

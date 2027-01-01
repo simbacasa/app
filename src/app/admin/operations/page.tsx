@@ -1,8 +1,9 @@
+import { swapOnlyCopy } from "@/lib/accommodation-cost";
 import Link from "next/link";
 import { getSql } from "@/db";
 import { hqPageAdmin, hqCanReadConcerns, hqCanWrite } from "@/lib/hq-session";
 import { formatDay, formatRange, todayInBerlin } from "@/lib/dates";
-import { formatOpenEnded } from "@/lib/open-ended-availability";
+import { datesToAgreeCopy, formatOpenEnded } from "@/lib/open-ended-availability";
 import { hqActionLabel, hqNoticeLabel, hqPostKeyLabel, hqReasonLabel, hqStatusLabel } from "@/lib/hq-labels";
 import { freePostingText } from "@/lib/launch-copy";
 import { postModerationHistory } from "@/lib/post-moderation";
@@ -94,7 +95,7 @@ export default async function HqOperationsPage({ searchParams }: { searchParams:
       SELECT title, description, summary, city, neighbourhood, status, host_id FROM listings WHERE id=${offerId}
     ` : [];
     const rows = await db`
-      WITH matching AS (SELECT l.id, l.title, l.city, l.neighbourhood, l.currency, l.price_night_cents, l.price_week_cents,
+      WITH matching AS (SELECT l.id, l.title, l.city, l.neighbourhood, l.currency, l.swap_only, l.price_night_cents, l.price_week_cents,
              l.price_month_cents, l.fixed_stay_cents, l.fair_rent_pledged_at, l.created_at, l.availability_confirmed_at,
              l.open_ended_start_day, l.min_nights, l.host_id, u.name AS host, p.state AS telegram,
              EXISTS (SELECT 1 FROM reports r WHERE r.listing_id=l.id AND r.status='open') AS reported,
@@ -123,9 +124,9 @@ export default async function HqOperationsPage({ searchParams }: { searchParams:
         <Link key="offer" className="v6-link" href={listUrl(section, { offer: String(row.id) })}>{row.title}</Link>,
         <div key="host"><Link className="v6-link" href={memberUrl(row.host_id)}>{row.host ?? "No name"}</Link><div>{[row.city, row.neighbourhood].filter(Boolean).join(" · ")}</div></div>,
         <div key="rates">{[[row.price_night_cents,"night"],[row.price_week_cents,"week"],[row.price_month_cents,"month"],[row.fixed_stay_cents,"stay"]]
-          .filter(([amount]) => amount != null).map(([amount, unit]) => `${money(Number(amount), row.currency)} / ${unit}`).join(" · ")}
+          .filter(([amount]) => amount != null).map(([amount, unit]) => `${money(Number(amount), row.currency)} / ${unit}`).join(" · ") || (row.swap_only && swapOnlyCopy.en)}
           <div>{[...row.starts.map((start: number, i: number) => formatRange(start, row.ends[i])),
-            ...(row.open_ended_start_day === null ? [] : [formatOpenEnded(row.open_ended_start_day, row.min_nights)])].join(" · ") || "No dates"}</div></div>,
+            ...(row.open_ended_start_day === null ? [] : [row.swap_only ? datesToAgreeCopy.en : formatOpenEnded(row.open_ended_start_day, row.min_nights)])].join(" · ") || "No dates"}</div></div>,
         <div key="status"><span className="font-medium">{hqStatusLabel(row.status)}</span>
           {row.reported && <div><Link className="v6-link" href={`/admin?view=reports&offer=${row.id}`}>Reported</Link></div>}
           <TelegramState state={row.telegram} />{row.fair_rent_pledged_at && <div>Fair Rent Pledge</div>}</div>,

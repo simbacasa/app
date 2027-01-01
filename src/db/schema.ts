@@ -221,6 +221,8 @@ export const listings = pgTable("listings", {
   /** Short description, up to 160 characters, shown to everyone including visitors. See src/lib/visibility.ts. */
   summary: text("summary"),
   swapDestination: text("swap_destination"),
+  /** Only as a swap: no rent and no costs. Without dates, the start is the day it was posted and the two sides agree the rest. */
+  swapOnly: boolean("swap_only").notNull().default(false),
 
   // Geocoded once at save time, then never again. Anywhere in the world.
   address: text("address").notNull(),
@@ -335,14 +337,17 @@ export const listings = pgTable("listings", {
     AND (${t.priceMonthCents} IS NULL OR ${t.priceMonthCents} >= 0)
     AND ${t.pricePerNightCents} >= 0 AND ${t.depositCents} >= 0`,
   ),
-  // A listing with no price at all is not an offer.
+  // A listing with no price at all is not an offer, unless it is only there as a swap.
   check(
     "ck_listings_pricing_model",
     sql`(
-      ${t.fixedStayPrice} IS NULL
+      ${t.swapOnly} AND ${t.swapDestination} IS NOT NULL AND ${t.fixedStayPrice} IS NULL
+      AND num_nonnulls(${t.priceNightCents}, ${t.priceWeekCents}, ${t.priceMonthCents}) = 0
+    ) OR (
+      NOT ${t.swapOnly} AND ${t.fixedStayPrice} IS NULL
       AND num_nonnulls(${t.priceNightCents}, ${t.priceWeekCents}, ${t.priceMonthCents}) > 0
     ) OR (
-      ${t.fixedStayPrice} IS NOT NULL
+      NOT ${t.swapOnly} AND ${t.fixedStayPrice} IS NOT NULL
       AND num_nonnulls(${t.priceNightCents}, ${t.priceWeekCents}, ${t.priceMonthCents}) = 0
       AND jsonb_typeof(${t.fixedStayPrice}) = 'object'
       AND (${t.fixedStayPrice} ?& ARRAY['cents', 'startDay', 'endDay'])

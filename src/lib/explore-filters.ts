@@ -1,5 +1,5 @@
 import { homeTypeCopy } from "@/lib/home-type-copy";
-import { retainedHomeFeatures, type PropertyDetails } from "./property-details";
+import { homeCare, retainedHomeFeatures, type HomeCare, type PropertyDetails } from "./property-details";
 
 export const homeTypes = {
   whole_flat: homeTypeCopy.en.options.whole_flat,
@@ -12,7 +12,7 @@ export type Amenity = typeof filterableAmenities[number];
 
 export const additionalFilterKeys = [
   "maxPrice", "budgetUnit", "guests", "roomType", "furnished",
-  "utilities", "smokeFree", "anmeldung", "pets", "flintaOnly", "amenities", "swap",
+  "utilities", "smokeFree", "anmeldung", "pets", "flintaOnly", "amenities", "care", "swap",
 ] as const;
 
 export function readHomeTypes(raw?: string | null): HomeType[] {
@@ -23,7 +23,11 @@ export function readAmenities(raw?: string | null): Amenity[] {
   return filterableAmenities.filter(key => raw?.split("|").includes(key));
 }
 
-export type HomePreferences = { furnished: boolean; utilities: boolean; smokeFree?: boolean; amenities: Amenity[] };
+export function readCare(raw?: string | null): HomeCare[] {
+  return homeCare.filter(key => raw?.split("|").includes(key));
+}
+
+export type HomePreferences = { furnished: boolean; utilities: boolean; smokeFree?: boolean; amenities: Amenity[]; care?: HomeCare[] };
 
 export function matchesHomePreferences(home: {
   propertyDetails: PropertyDetails | null;
@@ -32,14 +36,17 @@ export function matchesHomePreferences(home: {
   return (!preferences.furnished || home.propertyDetails?.furnishing === "Furnished")
     && (!preferences.smokeFree || home.propertyDetails?.smoking === "Not allowed")
     && (!preferences.utilities || home.utilitiesIncluded === true)
+    && (preferences.care ?? []).every(care => home.propertyDetails?.care?.includes(care))
     && preferences.amenities.every(amenity => home.propertyDetails?.amenities.includes(amenity));
 }
 
 export function readHomePreferences(raw: Record<string, unknown>): HomePreferences {
+  const care = readCare(typeof raw.care === "string" ? raw.care : null);
   return {
     furnished: raw.furnished === "1",
     utilities: raw.utilities === "1",
     ...(raw.smokeFree === "1" ? { smokeFree: true } : {}),
+    ...(care.length ? { care } : {}),
     amenities: readAmenities(typeof raw.amenities === "string" ? raw.amenities : null),
   };
 }

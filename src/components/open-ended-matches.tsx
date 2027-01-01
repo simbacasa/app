@@ -4,7 +4,7 @@ import Link from "next/link";
 import type { OnCards, OnCount } from "@/components/explore/homes-results";
 import { runOpenEndedSearch, type OpenEndedFilters } from "@/lib/search";
 import type { HousingRequest } from "@/lib/requests";
-import { formatOpenEnded } from "@/lib/open-ended-availability";
+import { datesToAgreeCopy, formatOpenEnded } from "@/lib/open-ended-availability";
 import { approximatePrices, formatAdvertisedPrice } from "@/lib/accommodation-cost";
 import { photoUrl } from "@/lib/photos";
 import { coverPosition } from "@/lib/property-details";
@@ -28,7 +28,7 @@ export async function OpenEndedMatches({ request, locale, filters, browsing = fa
           {home.cover && <img src={photoUrl(home.cover, 400)} alt="" style={{ objectPosition: coverPosition(home.coverFraming) }} className="aspect-[4/3] w-20 shrink-0 border-4 border-paper object-cover sm:w-28" />}
           <div className="min-w-0">
             <h3 className="public-card-title text-petrol">{home.title}</h3>
-            <p className="text-sm">{home.location} · {formatOpenEnded(home.startDay, home.minimumNights > 1 ? home.minimumNights : null, locale)}</p>
+            <p className="text-sm">{home.location} · {home.amounts.swapOnly ? datesToAgreeCopy[locale] : formatOpenEnded(home.startDay, home.minimumNights > 1 ? home.minimumNights : null, locale)}</p>
             <p className="text-sm font-medium">{formatAdvertisedPrice(home.amounts, home.currency, locale, true)}{home.searchCurrency && <span className="font-normal text-ink-muted"> ({approximatePrices(home.amounts, home.searchCurrency, locale, true).join(" · ")})</span>}</p>
             {neighbourhoodFitReason(home.neighbourhoodFit, locale) && <p className="text-sm text-ink-muted">{neighbourhoodFitReason(home.neighbourhoodFit, locale)}</p>}
             {home.capacityUnknown && <p className="text-sm text-ink-muted">{matchConfirmationReasons(0, true, locale)[0]}</p>}

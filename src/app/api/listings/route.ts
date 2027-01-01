@@ -66,7 +66,7 @@ export async function POST(request: Request) {
       );
     }
 
-    if (readUtilityStatus(parsed.data.utilityStatus, parsed.data.utilitiesIncluded) === null || !parsed.data.mandatoryCosts) {
+    if (!parsed.data.swapOnly && (readUtilityStatus(parsed.data.utilityStatus, parsed.data.utilitiesIncluded) === null || !parsed.data.mandatoryCosts)) {
       return Response.json({ error: "Confirm whether utilities are included and whether additional mandatory costs apply." }, { status: 400 });
     }
 

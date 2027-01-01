@@ -12,6 +12,7 @@ import type { Block } from "./matching";
 
 /** A published home for Explore: the noticeboard card plus what the fit meter needs. */
 export interface ExploreHome extends ShowcaseHome {
+  swapOnly: boolean;
   // Required, though optional on the card: a home without them would show and filter by rent alone.
   mandatoryCosts: typeof listings.$inferSelect.mandatoryCosts;
   utilityStatus: typeof listings.$inferSelect.utilityStatus;
@@ -54,7 +55,7 @@ export async function exploreHomes(viewerId?: string, filter = liveOfferFilter()
   const galleries = listingPhotoGroups(photos);
   return rows.map((r) => ({
     id: r.id, own: r.hostId === viewerId, title: r.title, neighbourhood: r.neighbourhood, summary: r.summary, area: areaOf(r.address, r.city, r.neighbourhood), coverPhotoKey: galleries.get(r.id)?.[0] ?? null,
-    fixedStayPrice: readFixedStayPrice(r), pricePerNightCents: r.pricePerNightCents, priceMonthCents: r.priceMonthCents, currency: r.currency,
+    fixedStayPrice: readFixedStayPrice(r), pricePerNightCents: r.pricePerNightCents, priceMonthCents: r.priceMonthCents, currency: r.currency, swapOnly: r.swapOnly,
     mandatoryCosts: r.mandatoryCosts, utilityStatus: r.utilityStatus, recurringMandatoryCost: r.recurringMandatoryCost, oneTimeMandatoryCostCents: r.oneTimeMandatoryCostCents,
     roomType: r.roomType, flatmateCount: r.flatmateCount, createdAt: Number(r.createdAt), city: r.city, country: r.country, ...areaPoint(r),
     propertyDetails: mergeTypedHomeFeatures(r.propertyDetails, r), utilitiesIncluded: utilitiesIncluded(r), anmeldung: r.anmeldung,

@@ -19,8 +19,8 @@ import { areasFor, hasAnmeldung } from "@/lib/areas";
 import { currencyFor, currencySymbol } from "@/lib/currency";
 import { isPricePeriod, suggestBudgetPeriod, type PricePeriod } from "@/lib/pricing";
 import type { PlaceSuggestion } from "@/lib/geo";
-import { additionalFilterKeys, filterableAmenities, homeTypes, readAmenities, readHomeTypes, type Amenity, type HomeType } from "@/lib/explore-filters";
-import { amenityLabels } from "@/lib/property-details";
+import { additionalFilterKeys, filterableAmenities, homeTypes, readAmenities, readCare, readHomeTypes, type Amenity, type HomeType } from "@/lib/explore-filters";
+import { amenityLabels, careLabels, homeCare } from "@/lib/property-details";
 import { PlaceInput, placeFromParams, placeToParams } from "./place-input";
 
 /**
@@ -81,6 +81,7 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch, 
   const [roomType, setRoomType] = useState(params.get("roomType") ?? "");
   const [types, setTypes] = useState(() => readHomeTypes(params.get("roomType")));
   const [amenities, setAmenities] = useState(() => readAmenities(params.get("amenities")));
+  const [care, setCare] = useState(() => readCare(params.get("care")));
   const [furnished, setFurnished] = useState(params.get("furnished") === "1");
   const [smokeFree, setSmokeFree] = useState(params.get("smokeFree") === "1");
   const [utilities, setUtilities] = useState(params.get("utilities") === "1");
@@ -90,7 +91,7 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch, 
   const [pets, setPets] = useState(params.get("pets") === "1");
   // Secondary filters start folded away everywhere; open only if one is on.
   const activeFilters =
-    [flintaOnly, anmeldung && hasAnmeldung(country), pets, canFilterSwaps && swapOnly, furnished, utilities, smokeFree, amenities.length > 0]
+    [flintaOnly, anmeldung && hasAnmeldung(country), pets, canFilterSwaps && swapOnly, furnished, utilities, smokeFree, amenities.length > 0, care.length > 0]
       .filter(Boolean).length;
   const [showFilters, setShowFilters] = useState(activeFilters > 0);
 
@@ -173,6 +174,7 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch, 
     if (filters && smokeFree) q.set("smokeFree", "1");
     if (filters && utilities) q.set("utilities", "1");
     if (filters && amenities.length) q.set("amenities", amenities.join("|"));
+    if (filters && care.length) q.set("care", care.join("|"));
     if (flintaOnly) q.set("flintaOnly", "1");
     if (anmeldung && hasAnmeldung(country)) q.set("anmeldung", "1");
     if (pets) q.set("pets", "1");
@@ -356,6 +358,10 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch, 
             <SearchFilter checked={pets} onChange={setPets} label="Pets allowed" />
             {canFilterSwaps && <SearchFilter checked={swapOnly} onChange={setSwapOnly} label="Swap possible" />}
             <SearchFilter checked={flintaOnly} onChange={setFlintaOnly} label="Only FLINTA housing" />
+            {homeCare.map(key => (
+              <SearchFilter key={key} label={careLabels[key]} checked={care.includes(key)}
+                onChange={checked => setCare(values => checked ? [...values, key] : values.filter(value => value !== key))} />
+            ))}
           </div>
           </fieldset>
           <details>

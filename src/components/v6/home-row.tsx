@@ -3,7 +3,7 @@ import { savedPostKey } from "@/lib/saved-post-key";
 import { ListingInfoIcon } from "@/components/listing-info-icon";
 import { CardDates } from "./card-dates";
 import { IllustratedHomeOffer } from "@/components/illustrated-home-offer";
-import { formatOpenEnded } from "@/lib/open-ended-availability";
+import { datesToAgree, datesToAgreeCopy, formatOpenEnded } from "@/lib/open-ended-availability";
 import { HomeSwapIndicator } from "@/components/home-swap-indicator";
 import { coverPosition } from "@/lib/property-details";
 import { listingDetailCopy } from "@/lib/listing-detail-copy";
@@ -105,7 +105,7 @@ export function HomeRow({ home, locale = "en", footer, href, match, homepageHost
           {homepage ? <>
             {home.openEndedStartDay != null && <p className="mt-1 flex items-start gap-1 text-sm text-petrol" data-card-slot="dates">
               <ListingInfoIcon name="dates" />
-              <span>{formatOpenEnded(home.openEndedStartDay, home.minNights, locale, shortDay)}</span>
+              <span>{datesToAgree(home) ? datesToAgreeCopy[locale] : formatOpenEnded(home.openEndedStartDay, home.minNights, locale, shortDay)}</span>
             </p>}
             {next && <p className="mt-1 flex items-start gap-1 text-sm text-petrol" data-card-slot="dates">
               <ListingInfoIcon name="dates" />
@@ -115,14 +115,14 @@ export function HomeRow({ home, locale = "en", footer, href, match, homepageHost
             </p>}
           </> : <>
             {home.openEndedStartDay != null && <CardDates notes={[home.minNights ? listingDetailCopy[locale].nightsOrMore(home.minNights) : null, ...(next ? [] : shortNotes)]}>
-              {formatOpenEnded(home.openEndedStartDay, null, locale, shortDay)}
+              {datesToAgree(home) ? datesToAgreeCopy[locale] : formatOpenEnded(home.openEndedStartDay, null, locale, shortDay)}
             </CardDates>}
             {next && <CardDates hint={rentalDateHint[locale]} notes={shortNotes}><ShortPeriods fitted periods={home.blocks} locale={locale} /></CardDates>}
           </>}
-          {homepage ? swap && <div className="mt-1"><HomeSwapIndicator locale={locale} /></div>
-            : <div data-card-slot="swap">{swap && <HomeSwapIndicator locale={locale} />}</div>}
+          {homepage ? swap && !home.swapOnly && <div className="mt-1"><HomeSwapIndicator locale={locale} /></div>
+            : <div data-card-slot="swap">{swap && !home.swapOnly && <HomeSwapIndicator locale={locale} />}</div>}
           {price.text && <p className="mt-1 flex items-start gap-1 text-sm font-semibold tabular-nums monetary-amount text-ink" data-card-slot="price">
-            <ListingInfoIcon name="money" />
+            <ListingInfoIcon name={home.swapOnly ? "swap" : "money"} />
             <span className="min-w-0">{price.text}{approximate && <span className="font-normal text-ink-muted"> ({approximate})</span>}</span>
           </p>}
           {/* Explore leaves cost notes to the post itself. */}

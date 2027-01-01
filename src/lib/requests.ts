@@ -65,6 +65,7 @@ export function requestHousingFilters(r: HousingRequest): Omit<SearchParams, "ch
     preferences: { furnished: false, utilities: false, amenities: r.preferredAmenities ?? [] },
     preferredNeighbourhoods: r.areas,
     pets: r.withPets,
+    includeSwapOnly: r.swapListingId !== null,
     bbox: null,
     // Around the city's centre: near enough to commute, across city limits.
     near: { lat: r.cityLat, lng: r.cityLng, radiusM: SEARCH_RADIUS_M },

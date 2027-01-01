@@ -5,7 +5,7 @@ import { ChoiceButtons } from "./choice-buttons";
 import { SearchFilter } from "@/components/v6/search-filter";
 import { AccordionSummary } from "@/components/v6/accordion-summary";
 
-import { amenityLabels, furnishingOptions, type PropertyDetails } from "@/lib/property-details";
+import { amenityLabels, careLabels, furnishingOptions, homeCare, type PropertyDetails } from "@/lib/property-details";
 
 import { filterableAmenities } from "@/lib/explore-filters";
 
@@ -25,7 +25,7 @@ export function PropertyDetailsFields({ details, onChange, legacy, moreAnswers, 
 
   return (
     <details>
-      <AccordionSummary count={details.amenities.length + Number(Boolean(details.furnishing)) + moreAnswers}>Home details</AccordionSummary>
+      <AccordionSummary count={details.amenities.length + (details.care?.length ?? 0) + Number(Boolean(details.furnishing)) + moreAnswers}>Home details</AccordionSummary>
       <div className="mt-2 grid gap-3 sm:grid-cols-2">
         {legacy && <>
         <label>
@@ -68,6 +68,15 @@ export function PropertyDetailsFields({ details, onChange, legacy, moreAnswers, 
                 {amenityLabels[amenity]}
               </label>
             ))}
+        </div>
+      </fieldset>
+      <fieldset className="mt-4">
+        <legend className="label">Anything to look after?</legend>
+        <div className="grid grid-cols-2 gap-2">
+          {homeCare.map(key => (
+            <SearchFilter key={key} label={careLabels[key]} checked={Boolean(details.care?.includes(key))}
+              onChange={checked => onChange({ ...details, care: homeCare.filter(item => item === key ? checked : details.care?.includes(item)) })} />
+          ))}
         </div>
       </fieldset>
       {children}

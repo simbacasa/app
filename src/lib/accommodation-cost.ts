@@ -5,6 +5,8 @@ import { mandatoryCostDetails, readUtilityStatus, type UtilityStatus } from "./u
 
 export type RecurringMandatoryCost = { cents: number; period: PricePeriod };
 export type AccommodationCosts = {
+  /** Offered only as a swap, so there is no rent and nothing to pay on top. */
+  swapOnly?: boolean;
   mandatoryCosts?: string | null;
   utilityStatus?: UtilityStatus | null;
   utilitiesIncluded?: boolean | null;
@@ -12,7 +14,10 @@ export type AccommodationCosts = {
   recurringMandatoryCost?: RecurringMandatoryCost | null;
 };
 
+export const swapOnlyCopy = { en: "Only as a swap", de: "Nur im Tausch" };
+
 export function recurringCostStatus(costs: AccommodationCosts) {
+  if (costs.swapOnly) return "none";
   if (costs.recurringMandatoryCost) return "known";
   if (costs.oneTimeMandatoryCostCents) {
     const utilities = readUtilityStatus(costs.utilityStatus, costs.utilitiesIncluded);
@@ -63,6 +68,7 @@ export function advertisedCostQualification(costs: AccommodationCosts, locale: "
 }
 
 export function advertisedPrice(offer: Prices & AccommodationCosts, currency: string, locale: "en" | "de" = "en", allRates = false) {
+  if (offer.swapOnly) return { text: swapOnlyCopy[locale], qualification: null };
   const qualification = advertisedCostQualification(offer, locale) ?? (!offer.fixedStayPrice && offer.oneTimeMandatoryCostCents
     ? locale === "de" ? "Einmalige Zusatzkosten fallen an." : "A one-time charge applies." : null);
   if (offer.fixedStayPrice) {

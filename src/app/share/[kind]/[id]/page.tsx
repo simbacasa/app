@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { swapOnlyCopy } from "@/lib/accommodation-cost";
 import { PostUnavailable } from "@/components/post-unavailable";
 import { RequestPostInvitation } from "@/components/request-post-invitation";
 import { sharingImagePath, sharingFormats, sharingSentence, sharingSky } from "@/lib/sharing-paths";
@@ -70,7 +71,7 @@ export default async function SharedPostPage({ params, searchParams }: Props) {
         </h1>
         <div className="space-y-1">
           <p className="text-lg">{post.dates}</p>
-          <p className="text-ink-muted">{[post.type, area, post.people, post.swap && "Open to a home swap"].filter(Boolean).join(" · ")}</p>
+          <p className="text-ink-muted">{[post.type, area, post.people, post.swapOnly ? swapOnlyCopy.en : post.swap && "Open to a home swap"].filter(Boolean).join(" · ")}</p>
         </div>
         <div className="space-y-3">
           {asked === "invited" ? <>

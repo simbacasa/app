@@ -91,6 +91,7 @@ export function listingSchemaForEdit(previousTitle?: string) {
       /** Shown to everyone, members or not. */
       summary: z.string().trim().max(160, "Keep the short description under 160 characters").transform(redactAddressLabelsAndCoordinates).optional(),
       swapDestination: z.string().trim().min(1, "Enter a swap destination").max(300, "Keep the swap destinations under 300 characters").transform(redactAddressLabelsAndCoordinates).nullable().optional(),
+      swapOnly: z.boolean().default(false),
       publicLocation: z.object({
         city: z.string().trim().min(1).max(100),
         country: z.string().regex(/^[A-Z]{2}$/),
@@ -150,14 +151,21 @@ export function listingSchemaForEdit(previousTitle?: string) {
       message: MANDATORY_COST_AMOUNT_REQUIRED,
       path: ["recurringMandatoryCost"],
     })
-    .transform(({ hasAdditionalMandatoryCosts, ...listing }) => ({
+    .refine((listing) => !listing.swapOnly || Boolean(listing.swapDestination), {
+      message: "Enter a city or area where you'd like to stay.", path: ["swapDestination"],
+    })
+    .transform(({ hasAdditionalMandatoryCosts, ...listing }) => listing.swapOnly ? {
+      // Nothing is paid for a swap, whatever the form still held.
+      ...listing, fixedStayCents: null, priceNightCents: null, priceWeekCents: null, priceMonthCents: null, depositCents: 0,
+      utilitiesIncluded: null, utilityStatus: null, mandatoryCosts: null, oneTimeMandatoryCostCents: null, recurringMandatoryCost: null,
+    } : {
       ...listing,
       oneTimeMandatoryCostCents: hasAdditionalMandatoryCosts === false ? null : listing.oneTimeMandatoryCostCents,
       recurringMandatoryCost: hasAdditionalMandatoryCosts === false ? null : listing.recurringMandatoryCost,
       mandatoryCosts: hasAdditionalMandatoryCosts === false
         ? readUtilityStatus(listing.utilityStatus, listing.utilitiesIncluded) === null ? null : NO_MANDATORY_COSTS
         : listing.mandatoryCosts,
-    }))
+    })
     .refine((listing) => (readUtilityStatus(listing.utilityStatus, listing.utilitiesIncluded) !== null) === Boolean(listing.mandatoryCosts), {
       message: "Confirm whether utilities are included and describe any mandatory costs.",
       path: ["mandatoryCosts"],
@@ -183,7 +191,7 @@ export function listingSchemaForEdit(previousTitle?: string) {
       path: ["maxNights"],
     })
     .refine(
-      (l) => l.fixedStayCents != null || l.priceNightCents !== null || l.priceWeekCents !== null || l.priceMonthCents !== null,
+      (l) => l.swapOnly || l.fixedStayCents != null || l.priceNightCents !== null || l.priceWeekCents !== null || l.priceMonthCents !== null,
       { message: "Give a price for at least one period", path: ["priceNightCents"] },
     )
     .refine((listing) => listing.fixedStayCents == null || (

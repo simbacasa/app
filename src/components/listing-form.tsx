@@ -5,7 +5,7 @@ import { draftHref } from "@/lib/account-draft-types";
 
 import { returnFromPostEditor } from "./post-edit-link";
 
-import { formatOpenEnded } from "@/lib/open-ended-availability";
+import { datesToAgreeCopy, formatOpenEnded } from "@/lib/open-ended-availability";
 import { advertisedPrice, recurringCostsUnknown } from "@/lib/accommodation-cost";
 import { addressRegistrationCopy, addressRegistrationLabel, addressRegistrationStatus, type RegistrationStatus } from "@/lib/address-registration";
 import { RetroDropdown } from "@/components/retro-dropdown";
@@ -36,7 +36,7 @@ import { clearPublishingDraft, readPublishingDraft, savePublishingDraft } from "
 import { useRouter, useSearchParams } from "next/navigation";
 import { ChoiceButtons } from "./choice-buttons";
 import { PropertyDetailsFields } from "./property-details-fields";
-import { amenityLabels, coverPosition, emptyPropertyDetails, type PropertyDetails } from "@/lib/property-details";
+import { amenityLabels, careLabels, coverPosition, emptyPropertyDetails, type PropertyDetails } from "@/lib/property-details";
 import { AvailabilityEditor } from "./availability-editor";
 import { OfferNeighbourhood } from "./publishing-neighbourhoods";
 import { daysToBlocks, periodsOverlap, type DatedPeriod } from "@/lib/availability";
@@ -50,7 +50,7 @@ import { readStreetArea, type StreetArea } from "@/lib/street-suggestions";
 import type { PlaceSuggestion } from "@/lib/geo";
 import { areasFor, hasAnmeldung } from "@/lib/areas";
 import { currencyFor, currencySymbol, namesOtherCurrency } from "@/lib/currency";
-import { fromDayNumber, toDayNumber } from "@/lib/dates";
+import { fromDayNumber, toDayNumber, todayInBerlin } from "@/lib/dates";
 import { usePublishingExtraction } from "./use-publishing-extraction";
 import { CONFIRM_DRAFT_DATES, ConfirmDraftDates } from "./confirm-draft-dates";
 import { AIPublishingInput, type ClarificationItem } from "./ai-publishing-input";
@@ -105,6 +105,8 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
   const [summary, setSummary] = useState(existing?.summary ?? "");
   const [offerSwap, setOfferSwap] = useState(Boolean(existing?.swapDestination));
   const [swapDestination, setSwapDestination] = useState(existing?.swapDestination ?? "");
+  const [onlySwap, setOnlySwap] = useState(existing?.swapOnly ?? false);
+  const swapOnly = offerSwap && onlySwap;
   const [addressCity, setAddressCity] = useState<PlaceSuggestion | null>(locationReview?.place ?? null);
   const [neighbourhood, setNeighbourhood] = useState(existing?.neighbourhood ?? locationReview?.neighbourhood ?? "");
   const [useExistingCity, setUseExistingCity] = useState(Boolean(existing));
@@ -162,9 +164,17 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
       : start?.from != null && start.until != null ? [{ start: fromDayNumber(start.from), end: fromDayNumber(start.until) }] : [],
   );
 
+  // A swap can leave the dates to the two sides. It is then open from the day it is posted.
+  const datesAgreed = swapOnly && openEnded;
+  const openFrom = datesAgreed ? fromDayNumber(existing?.swapOnly && existing.openEndedStartDay != null ? existing.openEndedStartDay : todayInBerlin()) : openStart;
+  function chooseOnlySwap(next: boolean) {
+    setOnlySwap(next);
+    if (next && !availabilityPeriods.length && !openStart) setOpenEnded(true);
+  }
+
   // The dates the member still has to confirm. Changing them counts as confirming.
   const [datesToConfirm, setDatesToConfirm] = useState<string | null>(null);
-  const confirmDates = datesToConfirm !== null && datesToConfirm === JSON.stringify(openEnded ? openStart : availabilityPeriods);
+  const confirmDates = !datesAgreed && datesToConfirm !== null && datesToConfirm === JSON.stringify(openEnded ? openStart : availabilityPeriods);
 
   const apply = usePublishingExtraction({
     title, description, location: [cityHint, neighbourhood, addressCity], rates: [fixedStay, priceNight, priceWeek, priceMonth],
@@ -303,6 +313,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
     if ("description" in values) setDescription(values.description as string);
     if ("summary" in values) setSummary(values.summary as string);
     if ("offerSwap" in values) setOfferSwap(values.offerSwap as typeof offerSwap);
+    if (typeof values.onlySwap === "boolean") setOnlySwap(values.onlySwap);
     if ("swapDestination" in values) setSwapDestination(values.swapDestination as typeof swapDestination);
     if ("addressCity" in values) setAddressCity(values.addressCity as typeof addressCity);
     if ("neighbourhood" in values) setNeighbourhood(values.neighbourhood as typeof neighbourhood);
@@ -355,7 +366,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
   function draftValues() {
     return {
       allowPublicSharing, personalHome, authorisedToRent, title, description, summary, sourceText,
-      offerSwap, swapDestination, addressCity, cityHint, neighbourhood, streetArea, fixedStay, priceNight, priceWeek,
+      offerSwap, onlySwap, swapDestination, addressCity, cityHint, neighbourhood, streetArea, fixedStay, priceNight, priceWeek,
       priceMonth, roomType, flatmateCount, maxGuests, flintaOnly, anmeldung, country, petsAllowed,
       propertyDetails, utilityStatus, hasAdditionalMandatoryCosts, mandatoryCosts, oneTimeCost,
       recurringCost, recurringCostPeriod, deposit, minNights, maxNights, showStayLimits, photoKeys,
@@ -400,7 +411,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
       issue("publishing-capacity", HOME_CAPACITY_REQUIRED);
       return;
     }
-    if (openEnded && !openStart) {
+    if (openEnded && !openFrom) {
       issue("open-start", "Choose when the home becomes available.");
       return;
     }
@@ -409,29 +420,30 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
       return;
     }
     if (confirmDates) { issue("publishing-confirm-dates", CONFIRM_DRAFT_DATES); return; }
-    if (utilityStatus === null && (!existing || hasAdditionalMandatoryCosts)) {
-      issue("publishing-utilities", "Confirm whether utilities are included.");
-      return;
-    }
-    if (hasAdditionalMandatoryCosts && !mandatoryCostDetails(mandatoryCosts)) {
-      issue("publishing-mandatory-costs", "Say what the additional mandatory costs are for.");
-      return;
-    }
-    if (hasAdditionalMandatoryCosts && !rateCents(recurringCost) && !rateCents(oneTimeCost)) {
-      issue("publishing-recurring-cost", MANDATORY_COST_AMOUNT_REQUIRED);
-      return;
-    }
-    if (fixedStay && (priceNight || priceWeek || priceMonth || availabilityPeriods.length !== 1)) {
-      issue("publishing-rates", "A fixed total applies to one continuous period. Choose nightly, weekly or monthly rent for separate periods.");
-      return;
-    }
-    if (!fixedStay && !priceNight && !priceWeek && !priceMonth) {
-      issue("publishing-rates", "Give a price for at least one period.");
-      return;
+    if (!swapOnly) {
+      if (utilityStatus === null && (!existing || hasAdditionalMandatoryCosts)) {
+        issue("publishing-utilities", "Confirm whether utilities are included.");
+        return;
+      }
+      if (hasAdditionalMandatoryCosts && !mandatoryCostDetails(mandatoryCosts)) {
+        issue("publishing-mandatory-costs", "Say what the additional mandatory costs are for.");
+        return;
+      }
+      if (hasAdditionalMandatoryCosts && !rateCents(recurringCost) && !rateCents(oneTimeCost)) {
+        issue("publishing-recurring-cost", MANDATORY_COST_AMOUNT_REQUIRED);
+        return;
+      }
+      if (fixedStay && (priceNight || priceWeek || priceMonth || availabilityPeriods.length !== 1)) {
+        issue("publishing-rates", "A fixed total applies to one continuous period. Choose nightly, weekly or monthly rent for separate periods.");
+        return;
+      }
+      if (!fixedStay && !priceNight && !priceWeek && !priceMonth) {
+        issue("publishing-rates", "Give a price for at least one period.");
+        return;
+      }
     }
 
-
-    if (showStayLimits) {
+    if (showStayLimits && !datesAgreed) {
       const validNights = (value: string) => !value || (/^\d+$/.test(value) && Number(value) >= 1 && Number.isSafeInteger(Number(value)) && Number(value) <= 2147483647);
       if (!validNights(minNights) || (!openEnded && !validNights(maxNights))) {
         issue(!validNights(minNights) ? "minNights" : "maxNights", "Enter a positive whole number of nights.");
@@ -504,6 +516,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
         description: description || undefined,
         summary: summary || undefined,
         swapDestination: offerSwap ? swapDestination.trim() : null,
+        swapOnly,
         publicLocation,
         fixedStayCents: fixedStay ? Math.round(Number(fixedStay) * 100) : null,
         priceNightCents: priceNight ? Math.round(Number(priceNight) * 100) : null,
@@ -517,16 +530,16 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
         petsAllowed,
         propertyDetails: publicDetails,
         utilityStatus,
-        hasAdditionalMandatoryCosts,
+        hasAdditionalMandatoryCosts: hasAdditionalMandatoryCosts && !swapOnly,
         mandatoryCosts: publicCosts,
         oneTimeMandatoryCostCents: hasAdditionalMandatoryCosts && oneTimeCost.trim() ? Math.round(Number(oneTimeCost) * 100) : null,
         recurringMandatoryCost: hasAdditionalMandatoryCosts && recurringCost.trim()
           ? { cents: Math.round(Number(recurringCost) * 100), period: recurringCostPeriod } : null,
         depositCents: Math.round(Number(deposit) * 100),
-        minNights: showStayLimits && minNights ? Number(minNights) : null,
+        minNights: showStayLimits && !datesAgreed && minNights ? Number(minNights) : null,
         maxNights: !openEnded && showStayLimits && maxNights ? Number(maxNights) : null,
         blocks: openEnded ? [] : availabilityPeriods,
-        openEndedStart: openEnded ? openStart : null,
+        openEndedStart: openEnded ? openFrom : null,
         flexibleDays: existing?.flexibleDays.map(fromDayNumber) ?? [],
         photoKeys,
       });
@@ -575,7 +588,10 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
     } catch { /* Wait for valid dates before showing a fixed-stay total. */ }
   }
   const recurringAmount = hasAdditionalMandatoryCosts ? rateCents(recurringCost) : null;
-  const previewAmounts = {
+  const previewAmounts = swapOnly ? {
+    swapOnly, priceNightCents: null, priceWeekCents: null, priceMonthCents: null,
+    utilityStatus: null, mandatoryCosts: null, oneTimeMandatoryCostCents: null, recurringMandatoryCost: null,
+  } : {
     priceNightCents: rateCents(priceNight), priceWeekCents: rateCents(priceWeek), priceMonthCents: rateCents(priceMonth),
     fixedStayPrice: fixedPreview, utilityStatus,
     mandatoryCosts: hasAdditionalMandatoryCosts ? mandatoryCosts : utilityStatus ? NO_MANDATORY_COSTS : null,
@@ -605,12 +621,12 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
           !title.trim() && { label: "Give your home a title.", target: "title", step: 0 },
           !validLocation && { label: "Confirm the city.", target: "offer-city", step: 0 },
           !maxGuests && { label: HOME_CAPACITY_REQUIRED, target: "publishing-capacity", step: 0 },
-          (openEnded ? !openStart : !availabilityPeriods.length) && { label: "Choose the dates your home is available.", target: "publishing-availability", step: 0 },
+          (openEnded ? !openFrom : !availabilityPeriods.length) && { label: "Choose the dates your home is available.", target: "publishing-availability", step: 0 },
           confirmDates && { label: CONFIRM_DRAFT_DATES, target: "publishing-confirm-dates", step: 0 },
-          ((!fixedStay && !priceNight && !priceWeek && !priceMonth) || Boolean(fixedStay && (priceNight || priceWeek || priceMonth || availabilityPeriods.length !== 1))) && { label: "Enter the rent and how often it applies.", target: "publishing-rates", step: 0 },
-          utilityStatus === null && { label: "Confirm whether utilities are included.", target: "publishing-utilities", step: 0 },
-          hasAdditionalMandatoryCosts && !mandatoryCostDetails(mandatoryCosts) && { label: "Say what the additional mandatory costs are for.", target: "publishing-mandatory-costs", step: 0 },
-          hasAdditionalMandatoryCosts && !rateCents(recurringCost) && !rateCents(oneTimeCost) && { label: MANDATORY_COST_AMOUNT_REQUIRED, target: "publishing-recurring-cost", step: 0 },
+          !swapOnly && ((!fixedStay && !priceNight && !priceWeek && !priceMonth) || Boolean(fixedStay && (priceNight || priceWeek || priceMonth || availabilityPeriods.length !== 1))) && { label: "Enter the rent and how often it applies.", target: "publishing-rates", step: 0 },
+          !swapOnly && utilityStatus === null && { label: "Confirm whether utilities are included.", target: "publishing-utilities", step: 0 },
+          !swapOnly && hasAdditionalMandatoryCosts && !mandatoryCostDetails(mandatoryCosts) && { label: "Say what the additional mandatory costs are for.", target: "publishing-mandatory-costs", step: 0 },
+          !swapOnly && hasAdditionalMandatoryCosts && !rateCents(recurringCost) && !rateCents(oneTimeCost) && { label: MANDATORY_COST_AMOUNT_REQUIRED, target: "publishing-recurring-cost", step: 0 },
         ] satisfies (false | ClarificationItem)[]).filter((item) => item !== false);
   function hint(target: string) {
     const issue = reviewExtraction && clarifications.find(item => item.target === target);
@@ -621,7 +637,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
   const petChoice = propertyDetails.petPolicy === undefined && petsAllowed ? "welcome" : propertyDetails.petPolicy;
 
   return (
-    <form data-publishing-editor aria-busy={saving || photosBusy} data-edit-state={existing ? JSON.stringify([allowPublicSharing, currency, title, description, summary, swapDestination, offerSwap, addressCity, neighbourhood, streetArea, roomType, flatmateCount, maxGuests, fixedStay, priceNight, priceWeek, priceMonth, utilityStatus, hasAdditionalMandatoryCosts, mandatoryCosts, oneTimeCost, recurringCost, recurringCostPeriod, deposit, minNights, maxNights, availabilityPeriods, openEnded, openStart, propertyDetails, flintaOnly, anmeldung, petsAllowed, photoKeys]) : undefined} id={formId} noValidate={Boolean(wizard)} onSubmit={submit} suppressHydrationWarning>
+    <form data-publishing-editor aria-busy={saving || photosBusy} data-edit-state={existing ? JSON.stringify([allowPublicSharing, currency, title, description, summary, swapDestination, offerSwap, onlySwap, addressCity, neighbourhood, streetArea, roomType, flatmateCount, maxGuests, fixedStay, priceNight, priceWeek, priceMonth, utilityStatus, hasAdditionalMandatoryCosts, mandatoryCosts, oneTimeCost, recurringCost, recurringCostPeriod, deposit, minNights, maxNights, availabilityPeriods, openEnded, openStart, propertyDetails, flintaOnly, anmeldung, petsAllowed, photoKeys]) : undefined} id={formId} noValidate={Boolean(wizard)} onSubmit={submit} suppressHydrationWarning>
       {flow && (preview ? (
         <>
           {!wizard && <StepBar step={3} back={() => showStep(false)} />}
@@ -629,25 +645,25 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
             <PhotoCarousel variant="card" coverPosition={coverPosition(propertyDetails.coverFraming)}
               urls={photoKeys.map(key => photoUrl(key, 800))} listingTitle={title.trim()} />
           ) : null} price={<>
-            <p className="v6-h2 flex items-start gap-1.5 monetary-amount text-petrol"><ListingInfoIcon name="money" className="mt-0.5" />{previewPrice.text}</p>
+            <p className="v6-h2 flex items-start gap-1.5 monetary-amount text-petrol"><ListingInfoIcon name={swapOnly ? "swap" : "money"} className="mt-0.5" />{previewPrice.text}</p>
             {previewPrice.qualification && <p className="text-sm text-ink-muted">{previewPrice.qualification}</p>}
             {reviewMember && <ReviewSticker member={reviewMember} mini />}
           </>} facts={[
             { label: "Location", icon: "pin", value: selectedCity ? [publicLocation?.neighbourhood, selectedCity.name,
               !publicLocation?.neighbourhood && countryName(selectedCity.country, locale)].filter(Boolean).join(", ") : cityHint },
             { label: homeTypeCopy.en.label, icon: "house", value: homeTypeCopy[locale].options[roomType] },
-            { label: "Availability", icon: "calendar", value: openEnded ? formatOpenEnded(toDayNumber(openStart), showStayLimits ? Number(minNights) || null : null, locale) : availabilityPeriods.map(b => rentalDateRange(toDayNumber(b.start), toDayNumber(b.end), locale)).join(" · ") },
+            { label: "Availability", icon: "calendar", value: datesAgreed ? datesToAgreeCopy[locale] : openEnded ? formatOpenEnded(toDayNumber(openStart), showStayLimits ? Number(minNights) || null : null, locale) : availabilityPeriods.map(b => rentalDateRange(toDayNumber(b.start), toDayNumber(b.end), locale)).join(" · ") },
             { label: "Guests", icon: "capacity", value: maxGuests ? `Suitable for up to ${maxGuests} ${String(maxGuests) === "1" ? "person" : "people"}` : null },
             { label: "Length of stay", icon: "calendar", value: !openEnded && (minNights || maxNights) ? stayLengthLabel(Number(minNights) || null, Number(maxNights) || null) : null },
             { label: "Rent before additional costs", icon: "costs", value: previewAmounts.recurringMandatoryCost
               ? quotedRates(previewAmounts).map(([period, cents]) => formatRate(cents, period, currency, locale)).join(" · ") : null },
-            { label: "Utilities", icon: "utilities", value: utilityStatus && utilityLabels[utilityStatus] },
+            { label: "Utilities", icon: "utilities", value: !swapOnly && utilityStatus && utilityLabels[utilityStatus] },
             { label: "Mandatory recurring costs", icon: "costs", value: previewAmounts.recurringMandatoryCost && formatRate(
               previewAmounts.recurringMandatoryCost.cents, previewAmounts.recurringMandatoryCost.period, currency, locale) },
             { label: "Mandatory one-time costs", icon: "costs", value: previewAmounts.oneTimeMandatoryCostCents
               ? formatRate(previewAmounts.oneTimeMandatoryCostCents, "total", currency, locale, true) : null },
-            { label: "Additional cost details", icon: "document", value: hasAdditionalMandatoryCosts ? mandatoryCosts.trim() : null },
-            { label: "Refundable deposit", icon: "costs", value: rateCents(deposit) ? formatMoney(rateCents(deposit)!, currency, true, locale) : null },
+            { label: "Additional cost details", icon: "document", value: !swapOnly && hasAdditionalMandatoryCosts ? mandatoryCosts.trim() : null },
+            { label: "Refundable deposit", icon: "costs", value: !swapOnly && rateCents(deposit) ? formatMoney(rateCents(deposit)!, currency, true, locale) : null },
             { label: "Floor area", icon: "floor-plan", value: propertyDetails.sizeSqm != null && `${propertyDetails.sizeSqm} m²` },
             { label: "Bedrooms", icon: "bedrooms", value: propertyDetails.bedrooms?.toString() },
             { label: "Furnishing", icon: "armchair", value: propertyDetails.furnishing },
@@ -661,6 +677,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
             { label: "Anmeldung", icon: "document", value: hasAnmeldung(country) && registration !== "unspecified" && addressRegistrationLabel(registration, locale) },
             { label: "Pets", icon: "paw", value: propertyDetails.petPolicy === "by_agreement" ? "By agreement"
               : propertyDetails.petPolicy === "not_allowed" ? "Not allowed" : petsAllowed || propertyDetails.petPolicy === "welcome" ? "Welcome" : null },
+            { label: "To look after", icon: "paw", value: propertyDetails.care?.map(care => careLabels[care]).join(" · ") },
             { label: "Home swap", icon: "swap", value: offerSwap && swapDestination.trim() },
           ]}>
             {summary.trim() && summary.trim() !== description.trim() && <p className="break-words text-sm font-medium">{summary}</p>}
@@ -826,26 +843,30 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
             <label className="label" htmlFor="swap-destination">{de ? "Wo würdest du gerne wohnen?" : "Where would you like to stay?"}</label>
             <SwapPlaces key={String(draftRestored)} id="swap-destination" value={swapDestination} onChange={setSwapDestination} de={de} />
           </div>
+          <label className="flex min-h-11 items-center gap-2 text-sm">
+            <input type="checkbox" checked={onlySwap} onChange={event => chooseOnlySwap(event.target.checked)} />
+            Only as a swap, not for rent
+          </label>
         </SwapQuestion>
       </Section>
 
       <Section title="Availability">
         <ChoiceButtons label="Availability" value={openEnded ? "open" : "fixed"}
-          options={[{ value: "fixed", label: "Fixed dates" }, { value: "open", label: "No end date" }]}
+          options={[{ value: "fixed", label: "Fixed dates" }, { value: "open", label: swapOnly ? "Agree on dates" : "No end date" }]}
           onChange={next => {
             setOpenEnded(next === "open");
-            if (next === "open") {
+            if (!swapOnly && next === "open") {
               setFixedStay("");
               if (!openStart) setOpenStart(availabilityPeriods[0]?.start ?? "");
             }
           }} />
         <div id="publishing-availability">{hint("publishing-availability")}
           {confirmDates && <ConfirmDraftDates onConfirm={() => setDatesToConfirm(null)} />}
-          {openEnded ? <label className="label block">Available from
+          {datesAgreed ? <p className="text-sm text-ink-muted">You and the other member find dates that suit you both.</p> : openEnded ? <label className="label block">Available from
             <input id="open-start" type="date" className="field" required value={openStart} onChange={event => setOpenStart(event.target.value)} />
           </label> : <AvailabilityEditor periods={availabilityPeriods} onChange={setAvailabilityPeriods} existing={Boolean(existing)} de={de} />}
         </div>
-        <fieldset>
+        {!datesAgreed && <fieldset>
           <label className="flex min-h-11 items-center gap-2 text-sm">
             <input type="checkbox" checked={showStayLimits} onChange={event => {
               setShowStayLimits(event.target.checked);
@@ -875,10 +896,10 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
               </div>}
             </div>
           </>}
-        </fieldset>
+        </fieldset>}
       </Section>
 
-      <Section title={de ? "Miete und Kosten" : "Rent and costs"}>
+      {!swapOnly && <Section title={de ? "Miete und Kosten" : "Rent and costs"}>
         {currencyReview && <p role="status" className="text-sm text-ink-muted">The location changed the currency to {currency}. Enter your rent, deposit and any additional costs again.</p>}
         {existing?.pausedReason === "pricing_review" && <RetroError title="Review your price">
           Your available dates changed. Enter a total for the remaining continuous period,
@@ -964,7 +985,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
                  value={deposit === "0" ? "" : deposit} onChange={(e) => setDeposit(e.target.value || "0")} />
           <span className="absolute bottom-3 right-3 text-sm text-ink-faint">{symbol}</span>
         </div>
-      </Section>
+      </Section>}
 
       <PropertyDetailsFields details={propertyDetails} onChange={setPropertyDetails} legacy={Boolean(existing)}
         moreAnswers={[hasAnmeldung(country) && registration !== "unspecified", petChoice, propertyDetails.smoking].filter(Boolean).length}>

@@ -49,6 +49,7 @@ interface ListingRow {
   price_week_cents: number | null;
   price_month_cents: number | null;
   price_per_night_cents: number;
+  swap_only: boolean;
   room_type: "whole_flat" | "shared";
   flatmate_count: number | null;
   max_guests: number | null;
@@ -146,6 +147,7 @@ export async function runSearch(raw: SearchParams & { swapOnly?: boolean; includ
     ...raw,
     checkIn: Math.max(raw.checkIn, today),
     swapActiveSince: raw.swapOnly ? today : undefined,
+    includeSwapOnly: raw.swapOnly || raw.includeSwapOnly,
   };
   if (params.checkOut <= params.checkIn) {
     return { exact: [], nearMisses: [], checkIn: params.checkIn, checkOut: params.checkOut };
@@ -194,6 +196,7 @@ export async function runSearch(raw: SearchParams & { swapOnly?: boolean; includ
     priceWeekCents: row.price_week_cents,
     priceMonthCents: row.price_month_cents,
     pricePerNightCents: row.price_per_night_cents,
+    swapOnly: row.swap_only,
     currency: row.currency,
     mandatoryCosts: row.mandatory_costs,
     utilityStatus: row.utility_status,
@@ -252,7 +255,7 @@ export async function runSearch(raw: SearchParams & { swapOnly?: boolean; includ
     const nearMisses: SearchResults["nearMisses"] = [];
     const window = { startDay: params.checkIn, endDay: params.checkOut };
     for (const listing of exactAll) {
-      const convertedBudget = params.flexibleBudgetCents === undefined ? null
+      const convertedBudget = listing.swapOnly || params.flexibleBudgetCents === undefined ? null
         : params.budgetCurrency ? convertIndicative(params.flexibleBudgetCents, params.budgetCurrency, listing.currency, rates, today)
           : params.flexibleBudgetCents;
       let confirmed: ResultListing | undefined;
@@ -298,7 +301,7 @@ export async function runSearch(raw: SearchParams & { swapOnly?: boolean; includ
   }
   const budgetInListingCurrency = (listing: ResultListing) => {
     const amount = params.totalBudgetCents ?? budget;
-    if (amount === null) return null;
+    if (amount === null || listing.swapOnly) return null;
     return params.budgetCurrency
       ? convertIndicative(amount, params.budgetCurrency, listing.currency, rates, today)
       : amount;
@@ -412,7 +415,7 @@ export { parseBbox } from "./bbox";
 
 
 export type OpenEndedFilters = Partial<Pick<SearchParams,
-  "scope" | "near" | "roomType" | "roomTypes" | "guests" | "preferences" | "pets" | "anmeldung" | "flintaOnly" | "swapActiveSince">>;
+  "scope" | "near" | "roomType" | "roomTypes" | "guests" | "preferences" | "pets" | "anmeldung" | "flintaOnly" | "swapActiveSince" | "includeSwapOnly">>;
 
 export async function runOpenEndedSearch(request: HousingRequest, options: { listingId?: number; changedSince?: number; filters?: OpenEndedFilters } = {}, db?: Executor) {
   if (request.checkOut !== null) return [];
@@ -427,6 +430,7 @@ export async function runOpenEndedSearch(request: HousingRequest, options: { lis
     if (!request.datesFlexible && offer.open_ended_start_day! > Math.max(request.checkIn, todayInBerlin())) return [];
     if (offer.max_nights !== null) return [];
     const amounts = {
+      swapOnly: offer.swap_only,
       priceNightCents: offer.price_night_cents, priceWeekCents: offer.price_week_cents, priceMonthCents: offer.price_month_cents,
       mandatoryCosts: offer.mandatory_costs, utilityStatus: offer.utility_status, utilitiesIncluded: offer.utilities_included,
       recurringMandatoryCost: offer.recurring_mandatory_cost, oneTimeMandatoryCostCents: offer.one_time_mandatory_cost_cents,

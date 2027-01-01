@@ -1,9 +1,10 @@
+import { careLabels } from "./property-details";
 import { peopleWithExpiredIdPhotos } from "./id-check";
 import { tellGuestAboutStay } from "./stay-news";
 import { escapeHtml, siteUrl } from "./message-links";
 export { escapeHtml, siteUrl } from "./message-links";
-import { formatOpenEnded } from "./open-ended-availability";
-import { formatAdvertisedPrice } from "@/lib/accommodation-cost";
+import { datesToAgree, datesToAgreeCopy, formatOpenEnded } from "./open-ended-availability";
+import { formatAdvertisedPrice, swapOnlyCopy } from "@/lib/accommodation-cost";
 import { communityEmailLanguage } from "./transactional-email/language";
 import { emailCatalogue } from "./transactional-email/render";
 import { directMessagePayload, englishCommunityMessage, sendCommunityMessage, sendDirect } from "./telegram-direct";
@@ -386,7 +387,7 @@ export async function listingPostText(listingId: number, db: Executor): Promise<
   if (listing?.status !== "published") return null;
   const today = todayInBerlin();
   const blocks = listing.blocks.filter((block) => block.endDay > today);
-  const when = listing.openEndedStartDay !== null ? formatOpenEnded(listing.openEndedStartDay, listing.minNights) : blocks.length > 0
+  const when = datesToAgree(listing) ? null : listing.openEndedStartDay !== null ? formatOpenEnded(listing.openEndedStartDay, listing.minNights) : blocks.length > 0
     ? blocks.slice(0, 3).map((b) => formatRange(b.startDay, b.endDay)).join(", ") + (blocks.length > 3 ? ", …" : "")
     : null;
   const costs = listing.recurringMandatoryCost ? null : telegramMandatoryCosts(listing.mandatoryCosts);
@@ -401,19 +402,20 @@ export async function listingPostText(listingId: number, db: Executor): Promise<
       : listing.petsAllowed && "Pets welcome",
     details?.smoking === "Allowed" ? "Smoking indoors allowed"
       : details?.smoking === "Not allowed" && "No smoking indoors",
+    ...(details?.care ?? []).map(care => careLabels[care]),
   ]
     .filter(Boolean).join(" · ");
   return [
     `🏠 <b>${escapeHtml(listing.title)}</b>`,
     `${escapeHtml([listing.neighbourhood, listing.city].filter(Boolean).join(", "))} · ${ROOM[listing.roomType]}`,
-    escapeHtml(formatAdvertisedPrice(listing, listing.currency, "en", true)),
+    ...(listing.swapOnly ? [] : [escapeHtml(formatAdvertisedPrice(listing, listing.currency, "en", true))]),
     ...(listing.utilityStatus === "included" ? ["Utilities included in rent"] : []),
     ...(listing.utilityStatus === "partly_included" ? ["Utilities partly included in rent"] : []),
     ...(listing.utilityStatus === "not_included" ? ["Utilities separate from rent"] : []),
     ...(costs ? [escapeHtml(costs)] : []),
-    ...(when ? [`Free: ${escapeHtml(when)}`] : []),
+    ...(when ? [`Free: ${escapeHtml(when)}`] : datesToAgree(listing) ? [datesToAgreeCopy.en] : []),
     ...(tags ? [tags] : []),
-    ...(listing.swapDestination ? [`🔁 Swap possible: ${escapeHtml(listing.swapDestination)}`] : []),
+    ...(listing.swapDestination ? [`🔁 ${listing.swapOnly ? swapOnlyCopy.en : "Swap possible"}: ${escapeHtml(listing.swapDestination)}`] : []),
   ].join("\n");
 }
 

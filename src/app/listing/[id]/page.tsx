@@ -1,3 +1,5 @@
+import { datesToAgree } from "@/lib/open-ended-availability";
+import { careLabels } from "@/lib/property-details";
 import { amenityFactIcons, ListingInfoIcon } from "@/components/listing-info-icon";
 import { joinSwapPlaces, splitSwapPlaces } from "@/lib/swap-places";
 import { PostUnavailable } from "@/components/post-unavailable";
@@ -155,6 +157,7 @@ export default async function ListingPage({ params, searchParams }: {
   } else if (listing.petsAllowed || details?.petPolicy === "welcome") {
     facts.push({ icon: "paw", text: copy.pets });
   }
+  for (const care of details?.care ?? []) facts.push({ icon: care === "cat" ? "paw" : "garden", text: careLabels[care] });
   if (listing.flintaOnly) facts.push({ icon: "text-only", text: "FLINTA*" });
 
   if (details) {
@@ -218,6 +221,7 @@ export default async function ListingPage({ params, searchParams }: {
           </p>;
         })}
       </div>}
+      {listing.swapOnly && <p className={`${styles.termsNote} break-words`}>For a home in {listing.swapDestination}</p>}
       {fixed && !sameAvailability(fixed.startDay, fixed.endDay) && <p className={styles.termsNote}>
         {de ? "Mietzeitraum" : "Rental period"}: {rentalDateRange(fixed.startDay, fixed.endDay, locale)}
       </p>}
@@ -304,11 +308,11 @@ export default async function ListingPage({ params, searchParams }: {
 
         <OfferStickySidebar className={styles.offerSidebar}>
           <section aria-label={de ? "Miete und Verfügbarkeit" : "Price and availability"} className={`${styles.terms} ${styles.termsGroups} min-w-0`}>
-            <TermsGroup icon="money">
-              <h2 className="sr-only">{de ? "Miete" : "Rent"}</h2>
+            <TermsGroup icon={listing.swapOnly ? "swap" : "money"}>
+              <h2 className="sr-only">{listing.swapOnly ? de ? "Wohnungstausch" : "Home swap" : de ? "Miete" : "Rent"}</h2>
               {price}
             </TermsGroup>
-            <AvailabilityCalendar blocks={listing.blocks} openEndedStartDay={listing.openEndedStartDay} minimumNights={listing.minNights} flexibleDays={listing.flexibleDays} locale={locale}
+            <AvailabilityCalendar toAgree={datesToAgree(listing)} blocks={listing.blocks} openEndedStartDay={listing.openEndedStartDay} minimumNights={listing.minNights} flexibleDays={listing.flexibleDays} locale={locale}
               stayLength={listing.minNights !== null || listing.maxNights !== null ? listingStayLength(listing.minNights, listing.maxNights, locale) : null} />
             {(orderedFacts.length > 0 || hasSharedLiving) && <div>
               {orderedFacts.length > 0 && <ListingFacts facts={orderedFacts} />}
@@ -343,7 +347,7 @@ export default async function ListingPage({ params, searchParams }: {
                 {[distinctSummary, description && !summaryIncludesDescription ? listing.description : null].filter(Boolean).join("\n\n")}
               </ListingStory>
             )}
-            {showSwap && (
+            {showSwap && !listing.swapOnly && (
               <section aria-label={de ? "Wohnungstausch" : "Home swap"} className="mt-6">
                 <HomeSwapIndicator locale={locale} />
                 {listing.swapDestination && <p className="mt-1 break-words text-sm text-ink-soft">{de ? `Gesucht wird ein Zuhause in ${joinSwapPlaces(splitSwapPlaces(listing.swapDestination), "oder")}.` : `The host would like to stay in ${listing.swapDestination}.`}</p>}

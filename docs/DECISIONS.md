@@ -333,6 +333,16 @@ Telegram remains the sign-in and community communication channel. Ask for email 
 
 See [account email, declarations and analytics review](ACCOUNT_EMAIL_ANALYTICS_REVIEW.md) for the updated account email decision, implementation and launch checks.
 
+## Homes offered only as a swap (Boris, 1 Jan 2027)
+
+A member who only wants to swap needs no price. They say where they'd like to stay and either enter dates or leave them open. The
+post then says "Only as a swap" where the rent would be and "Dates to be agreed". These homes appear in Explore like any other, but
+a budget or a saved search for a rental leaves them out: they match when the other person asks for swaps or offers a home of their
+own. Nothing else about posts changes.
+
+"Comes with a cat" and "Plants to water" are optional notes on any home, with a filter in Explore. They are never a requirement and
+a home without them says nothing about it.
+
 ## Administration only on HQ (Ezequiel, 15 Dec 2026)
 
 Staff who can see ID photos must sign in with two-step verification. So all administration lives on HQ (`hq.simbacasa.com`): Google staff accounts with enforced two-step verification, roles and an audit log. The member site has no admin pages or endpoints any more. `/admin` and `/api/admin` answer 404 there, and a Telegram sign-in with the `is_admin` flag opens nothing. The flag now only decides who receives staff alerts on Telegram, and those alerts link to HQ. The password login stays for isolated local testing only. See [HQ production readiness](HQ_PRODUCTION_READINESS.md).

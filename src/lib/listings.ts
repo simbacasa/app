@@ -41,6 +41,7 @@ export interface FullListing {
   summary: string | null;
   correctionBaseline: Listing["correctionBaseline"];
   swapDestination: string | null;
+  swapOnly: boolean;
   address: string;
   cityId: number | null;
   cityProviderId?: string | null;
@@ -113,7 +114,7 @@ export async function getListing(id: number, db: Executor = getDb()): Promise<Fu
 
   return {
     id: l.id, hostId: l.hostId, title: l.title, description: l.description, summary: l.summary, correctionBaseline: l.correctionBaseline,
-    swapDestination: l.swapDestination, allowPublicSharing: l.allowPublicSharing,
+    swapDestination: l.swapDestination, swapOnly: l.swapOnly, allowPublicSharing: l.allowPublicSharing,
     address: l.address, cityId: l.cityId, cityProviderId, neighbourhood: l.neighbourhood, city: l.city, country: l.country, currency: l.currency, lat: l.lat, lng: l.lng,
     fixedStayPrice: l.pausedReason === "pricing_review" ? null : readFixedStayPrice(l),
     priceNightCents: l.priceNightCents, priceWeekCents: l.priceWeekCents,
@@ -209,6 +210,7 @@ export async function saveListing(
     description: input.description ?? null,
     summary: input.summary || null,
     swapDestination: input.swapDestination,
+    swapOnly: input.swapOnly,
     address: [place?.neighbourhood, geo.city].filter(Boolean).join(", "),
     privateAddress: null,
     cityId, neighbourhoodId, neighbourhood: place?.neighbourhood ?? null, locationIsCoarse: true,
@@ -269,7 +271,7 @@ export async function saveListing(
     const matchFields = [
       "status", "pausedReason", "roomType", "maxGuests", "minNights", "maxNights", "petsAllowed", "anmeldung", "flintaOnly",
       "priceNightCents", "priceWeekCents", "priceMonthCents", "mandatoryCosts", "utilityStatus", "utilitiesIncluded",
-      "recurringMandatoryCost", "oneTimeMandatoryCostCents", "fixedStayCents", "fixedStayStartDay", "fixedStayEndDay", "swapDestination",
+      "recurringMandatoryCost", "oneTimeMandatoryCostCents", "fixedStayCents", "fixedStayStartDay", "fixedStayEndDay", "swapDestination", "swapOnly",
     ] as const;
     const matchChanged = datesChanged || Boolean(stored && (
       (!geo.reuseStored && (values.city !== stored.city || values.country !== stored.country

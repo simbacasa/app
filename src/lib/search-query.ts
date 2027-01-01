@@ -48,6 +48,8 @@ export interface SearchParams {
   pets: boolean;
   /** If set, only include swap offers and searches still active on this day. */
   swapActiveSince?: number;
+  /** Homes offered only as a swap. Left out unless the seeker asks for swaps or offers one. */
+  includeSwapOnly?: boolean;
   scope?: { city: string; districts: string[]; country?: string; locationNames?: readonly string[] };
   /** Map viewport, when the seeker has panned to "search this area". */
   bbox: { south: number; north: number; west: number; east: number } | null;
@@ -64,7 +66,7 @@ const LISTING_COLUMNS = `
   l.id, l.host_id, l.title, l.description, l.address, l.neighbourhood, l.city, l.country, ${areaCoordinate("l.lat")} AS lat, ${areaCoordinate("l.lng")} AS lng,
   l.open_ended_start_day,
   CASE WHEN l.fixed_stay_cents IS NOT NULL THEN jsonb_build_object('cents', l.fixed_stay_cents, 'startDay', l.fixed_stay_start_day, 'endDay', l.fixed_stay_end_day) END AS fixed_stay_price, l.price_night_cents, l.price_week_cents, l.price_month_cents,
-  l.price_per_night_cents, l.currency, l.mandatory_costs, l.utility_status, l.utilities_included, l.recurring_mandatory_cost, l.one_time_mandatory_cost_cents,
+  l.price_per_night_cents, l.swap_only, l.currency, l.mandatory_costs, l.utility_status, l.utilities_included, l.recurring_mandatory_cost, l.one_time_mandatory_cost_cents,
   l.room_type, l.flatmate_count, l.max_guests,
   l.flinta_only, l.deposit_cents, l.anmeldung, l.pets_allowed, l.min_nights, l.max_nights,
   l.property_details->'coverFraming' AS cover_framing, l.status, l.created_at, l.updated_at, l.match_changed_at
@@ -103,6 +105,7 @@ function commonFilters(
   guests: number | null,
 ): string[] {
   const clauses: string[] = [liveOfferSql(q.bind(todayInBerlin()))];
+  if (!p.includeSwapOnly) clauses.push("NOT l.swap_only");
   if (p.excludeHostId) clauses.push(`l.host_id <> ${q.bind(p.excludeHostId)}`);
   if (p.candidateListingId !== undefined) clauses.push(`l.id = ${q.bind(p.candidateListingId)}`);
   if (p.matchChangedSince !== undefined) clauses.push(`l.match_changed_at >= ${q.bind(p.matchChangedSince)}`);
@@ -132,6 +135,7 @@ function commonFilters(
   if (p.preferences?.smokeFree) clauses.push("l.property_details->>'smoking' = 'Not allowed'");
   if (p.preferences?.furnished) clauses.push("l.furnishing = 'Furnished'");
   if (p.preferences?.utilities) clauses.push("coalesce(l.utility_status = 'included', l.utilities_included) IS TRUE");
+  if (p.preferences?.care?.length) clauses.push(`l.property_details->'care' @> ${q.bind(JSON.stringify(p.preferences.care))}::text::jsonb`);
   if (p.preferences?.amenities.length) {
     const columns = { wifi: "wifi", workspace: "workspace", elevator: "elevator", stepFreeEntrance: "step_free_entrance",
       balcony: "balcony", bathtub: "bathtub", washer: "washer", dishwasher: "dishwasher", terrace: "terrace", garden: "garden" };

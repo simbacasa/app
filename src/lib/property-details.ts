@@ -22,6 +22,11 @@ export const furnishingOptions = ["Furnished", "Partly furnished", "Unfurnished"
 export const indoorSmokingOptions = ["Allowed", "Not allowed"] as const;
 export const petPolicies = ["welcome", "by_agreement", "not_allowed"] as const;
 
+/** What a guest looks after while they stay. */
+export const careLabels = { cat: "Comes with a cat", plants: "Plants to water" } as const;
+export type HomeCare = keyof typeof careLabels;
+export const homeCare = Object.keys(careLabels) as HomeCare[];
+
 export type CoverFraming = { x: number; y: number };
 
 const coverFramingSchema = z.object({ x: z.number().int().min(0).max(100), y: z.number().int().min(0).max(100) });
@@ -57,6 +62,7 @@ export const propertyDetailsSchema = z.object({
   registrationPossible: z.boolean().nullable().optional(),
   registrationByArrangement: z.literal(true).optional(),
   petPolicy: z.enum(petPolicies).nullable().optional(),
+  care: z.array(z.enum(["cat", "plants"])).max(2).optional(),
   floor: z.string().trim().max(40).nullable(),
   sharedLiving: z.string().trim().max(500).nullable(),
   amenities: z.array(z.enum([...retainedHomeFeatures, "accessibleEntrance"])).max(retainedHomeFeatures.length + 1),

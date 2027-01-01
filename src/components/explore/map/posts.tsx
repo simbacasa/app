@@ -26,7 +26,7 @@ export function homePosts(cards: Cards, homes: readonly ExploreHome[], outside: 
     return [{
       id: key, title: home.title, spots: spot ? [outside(home) ? { ...spot, name: home.city, outside: true } : spot] : [],
       // Just the amount, so it fits below a small photo. The card says what it is for.
-      price: advertisedPrice(home, home.currency, locale).text?.split(" / ")[0].replace(/ total$/, ""),
+      price: home.swapOnly ? "Swap" : advertisedPrice(home, home.currency, locale).text?.split(" / ")[0].replace(/ total$/, ""),
       photo: home.coverPhotoKey && photoUrl(home.coverPhotoKey, 400),
       card: card ?? <HomeRow home={{ ...home, photoKeys: photos.get(key) }} locale={locale} />,
     }];

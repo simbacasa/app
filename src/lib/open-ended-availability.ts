@@ -13,6 +13,13 @@ export function formatOpenEnded(startDay: number, minimumNights?: number | null,
   return `${de ? "Ab" : "From"} ${date(startDay, locale)} · ${de ? "Ohne Enddatum" : "Open-ended"}${minimum}`;
 }
 
+/** A swap without dates: its start is only the day it was posted, so that day says nothing to others. */
+export function datesToAgree(home: { swapOnly?: boolean; openEndedStartDay?: number | null }) {
+  return Boolean(home.swapOnly) && home.openEndedStartDay != null;
+}
+
+export const datesToAgreeCopy = { en: "Dates to be agreed", de: "Termine nach Absprache" };
+
 /** Intersect unbounded availability with a real, finite query, never a stored substitute date. */
 export function availabilityThrough(blocks: Block[], openFrom: number | null | undefined, until: number) {
   return openFrom == null || openFrom >= until ? blocks : mergeBlocks([...blocks, { startDay: openFrom, endDay: until }]);
@@ -25,6 +32,7 @@ export function openEndedBudget(
   currency: string,
   rates: RateSnapshot | null,
 ): { fit: "fits" | "over" | "unknown"; share: number } {
+  if (offer.swapOnly) return { fit: "fits", share: 1 };
   const unknown = { fit: "unknown", share: 1 } as const;
   if (request.maxBudgetCents === null || !request.budgetPeriod || request.budgetPeriod === "total") return unknown;
   const converted = convertIndicative(request.maxBudgetCents, request.currency, currency, rates, todayInBerlin());

@@ -112,3 +112,18 @@ it("names what a match is compared with, and only calls it open when nothing is 
   expect(matchStatus(matchLevel(50, true), "search")).toBe("Almost fits your search");
   expect(matchStatus(matchLevel(99), "filters")).toBe("Almost fits your filters");
 });
+
+it("compares a home that is only there as a swap with searches that offer one, and leaves the budget out", () => {
+  const startDay = d("2030-01-01");
+  const search = { city: "Berlin", cityLat: 52.52, cityLng: 13.405, checkIn: startDay, checkOut: startDay + 10, guests: 1,
+    roomType: "either" as const, maxBudgetCents: 100, budgetPeriod: "month" as const, currency: "EUR", areas: [], swapListingId: null as number | null };
+  const swap = { ...home, title: "Swap", city: "Berlin", lat: 52.52, lng: 13.405, roomType: "whole_flat" as const, swapOnly: true,
+    priceNightCents: null, priceWeekCents: null, priceMonthCents: null, blocks: [], openEndedStartDay: startDay - 5, maxGuests: 2 };
+  expect(bestHomeFit(swap, [search])).toBeNull();
+  expect(bestPersonFit(search, [swap], criteriaForListing)).toBeNull();
+  const offering = { ...search, swapListingId: 7 };
+  expect(bestHomeFit(swap, [offering])!.fit).toMatchObject({ percent: 100, reasons: [] });
+  expect(bestPersonFit(offering, [swap], criteriaForListing)!.fit).toMatchObject({ percent: 100, reasons: [] });
+  expect(bestHomeFit(swap, [{ ...offering, checkOut: null, datesFlexible: false }] as never)!.fit.reasons)
+    .toEqual(["The dates could work. Agree the length of the stay with the host."]);
+});
