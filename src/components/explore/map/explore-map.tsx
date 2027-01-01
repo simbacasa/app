@@ -249,7 +249,7 @@ export function ExploreMap({ kind, posts, place, scope, wide, de }: {
     : (de ? (count === 1 ? "Gesuch" : "Gesuche") : (count === 1 ? "seeker" : "seekers"));
   const flexibleLabel = kind === "people" ? (de ? "überall" : `happy anywhere in ${place.name}`) : (de ? "ohne Stadtteil" : `somewhere in ${place.name}`);
   const heading = area === null ? (wide ? (de ? `${place.name} und Umgebung` : `${place.name} & surroundings`) : place.name)
-    : area === anywhere ? (kind === "people" ? (de ? `Überall in ${place.name}` : `Happy anywhere in ${place.name}`) : (de ? `Irgendwo in ${place.name}` : `Somewhere in ${place.name}`)) : area;
+    : area === anywhere ? (kind === "people" ? (de ? `Überall in ${place.name}` : `Happy anywhere in ${place.name}`) : place.name) : area;
 
   const pinSource = `/brand-lab/noticeglobe/pin-${kind === "homes" ? "home.png" : "search.png?v=approved-mane"}`;
   const overlay = map && <div ref={layer} className={styles.pins}>

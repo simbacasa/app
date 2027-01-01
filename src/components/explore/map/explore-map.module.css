@@ -120,7 +120,14 @@
   .sheet { position: absolute; z-index: 3; right: 0; bottom: 0; left: 0; padding-bottom: 10px; pointer-events: none; transition: translate .28s cubic-bezier(.2, .75, .3, 1), visibility .28s; }
   .sheet:not([data-open]) { visibility: hidden; translate: 0 100%; }
   .frame:has(> .sheet[data-open]) .flexible { visibility: hidden; }
-  .heading { width: fit-content; margin: 0 12px -2px; padding-left: 10px; border: 1px solid var(--color-petrol); background: #fbf4e4; pointer-events: auto; }
+  /* A small tab on the card, clear of its pin. */
+  .heading { position: relative; width: fit-content; max-width: min(158px, calc(50vw - 34px)); height: 32px; gap: 0; margin: 0 12px -12px; padding-left: 10px; background: #fbf4e4; box-shadow: 0 -1px 2px #10262426; font-size: 1.0625rem; pointer-events: auto; }
+  .heading h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  [data-kind="people"] .heading { max-width: calc(100vw - 48px); }
+  .heading h2 span { display: none; }
+  .heading > button { flex: none; justify-content: center; width: 30px; padding: 0; opacity: .7; }
+  .heading > button::after { content: ""; position: absolute; inset: -6px -8px -6px auto; width: 44px; }
+  .heading > button svg { width: 10px; }
   .cards { display: flex; gap: 10px; overflow-x: auto; padding: 12px 12px 0; scroll-padding-inline: 12px; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; pointer-events: auto; }
   .cards::-webkit-scrollbar { display: none; }
   .cards > * { flex: none; width: min(330px, calc(100vw - 48px)); scroll-snap-align: center; }
