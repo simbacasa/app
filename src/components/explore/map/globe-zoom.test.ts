@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { project, projectVisibleDestination } from "@/components/noticeglobe/projection";
-import { cities, closestZoom, pinRoom, turned, zoomed } from "./globe-zoom";
+import { cities, closestZoom, nearbyZoom, pinRoom, turned, zoomed } from "./globe-zoom";
 
 const berlin = { lat: 52.52, lng: 13.405 };
 
@@ -42,5 +42,17 @@ describe("zooming in on the globe", () => {
     expect(apart).toBeLessThan(pinRoom + 8);
     // Cities far apart need no more than a little closer.
     expect(closestZoom(cities([places[1], places[4]]), width)).toBe(2);
+  });
+  it("comes out of a city with the other cities around it in sight", () => {
+    const seen = (found: typeof places, closest: number) => {
+      const view = { ...berlin, zoom: nearbyZoom(cities(found), berlin, closest) };
+      return { zoom: view.zoom, names: found.filter(({ lat, lng }) => projectVisibleDestination(lat, lng, view)).map(({ name }) => name) };
+    };
+    expect(seen(places, 6).names).toEqual(["Potsdam", "Berlin", "Leipzig", "Hamburg"]);
+    // Further apart, it starts further out.
+    const far = seen([places[1], place("Lisbon", 38.72, -9.14), place("Athens", 37.98, 23.73)], 9);
+    expect(far.names).toEqual(["Berlin", "Lisbon", "Athens"]);
+    expect(far.zoom).toBeGreaterThan(2);
+    expect(seen([places[1]], 6).zoom).toBe(2);
   });
 });

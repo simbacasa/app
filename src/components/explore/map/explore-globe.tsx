@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { useRouter } from "next/navigation";
 import { GlobeCanvas } from "@/components/noticeglobe/noticeglobe";
 import { ClusterMenu } from "@/components/noticeglobe/cluster-menu";
@@ -11,7 +11,7 @@ import { ExploreLink, useExploreNavigate } from "../updates";
 import type { GlobePlace } from "@/lib/explore-map";
 import { WindowTitleBar } from "@/components/v6/window-title-bar";
 import { arrivedFrom, showWhole, endCrossing, globeView, keepGlobeView, leaveForMap, warmCity, warmMap } from "./crossing";
-import { cities, closestZoom, pinRoom, turned, zoomed } from "./globe-zoom";
+import { cities, closestZoom, nearbyZoom, pinRoom, turned, zoomed } from "./globe-zoom";
 import crossing from "./crossing.module.css";
 import styles from "./explore-globe.module.css";
 
@@ -66,6 +66,12 @@ export function ExploreGlobe({ kind, places, de }: { kind: "homes" | "people"; p
 
   const towns = useMemo(() => cities(places), [places]);
   const closest = useMemo(() => closestZoom(towns, width), [towns, width]);
+  // Out of a city one first sees the cities around it. The whole globe is the next step.
+  const landing = useRef(fromMap);
+  useLayoutEffect(() => {
+    if (landing.current) setView(now => ({ ...now, zoom: nearbyZoom(towns, now, closest) }));
+  }, [towns, closest]);
+  useEffect(() => { if (ready) landing.current = false; }, [ready]);
   const change = (next: (now: View) => View) => {
     cancelAnimationFrame(turning.current);
     setOpen(null);
@@ -142,7 +148,8 @@ export function ExploreGlobe({ kind, places, de }: { kind: "homes" | "people"; p
 
   // React's own wheel listener can't keep the page from scrolling.
   const wheel = useRef<(event: WheelEvent) => void>(undefined);
-  const rolled = useRef({ at: 0, here: false });
+  // The same roll or pinch that left the map must not rush on to the whole globe.
+  const rolled = useRef({ at: 0, here: false, rest: fromMap });
   useEffect(() => {
     wheel.current = event => {
       if (going || !ready) { event.preventDefault(); return; }
@@ -159,13 +166,15 @@ export function ExploreGlobe({ kind, places, de }: { kind: "homes" | "people"; p
     if (!box) return;
     // Who scrolls the page and passes the globe on the way keeps scrolling.
     const begin = (event: WheelEvent) => {
-      if (event.timeStamp - rolled.current.at > 250) rolled.current.here = event.target instanceof Node && box.contains(event.target);
+      if (event.timeStamp - rolled.current.at > 250) { rolled.current.rest = false; rolled.current.here = event.target instanceof Node && box.contains(event.target); }
       rolled.current.at = event.timeStamp;
     };
     const roll = (event: WheelEvent) => {
       if ((event.target as Element).closest("[role=listbox]")) return;
-      if (rolled.current.here || event.ctrlKey) wheel.current?.(event);
+      if (rolled.current.rest) event.preventDefault();
+      else if (rolled.current.here || event.ctrlKey) wheel.current?.(event);
     };
+    if (rolled.current.rest) rolled.current.at = performance.now();
     window.addEventListener("wheel", begin, { capture: true, passive: true });
     box.addEventListener("wheel", roll, { passive: false });
     return () => { window.removeEventListener("wheel", begin, true); box.removeEventListener("wheel", roll); };

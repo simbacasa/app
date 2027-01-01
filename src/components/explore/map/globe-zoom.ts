@@ -26,6 +26,13 @@ export function closestZoom(found: readonly GlobePlace[][], width: number) {
   } });
   return Math.min(10, zoom);
 }
+/** Between a city's map and the whole globe: close by, with the nearest other cities still in sight. */
+export function nearbyZoom(found: readonly GlobePlace[][], middle: { lat: number; lng: number }, closest: number) {
+  const others = found.map(([city]) => sphericalDistanceM(middle, city)).filter(away => away > townsM && away < 6_000_000).sort((a, b) => a - b);
+  if (!others.length) return Math.min(closest, 2);
+  const away = Math.sin(others[Math.min(2, others.length - 1)] / 6_371_000) * baseRadius / globeSize;
+  return Math.min(closest, Math.max(2, .36 / away));
+}
 
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
 const zoomOf = (view: View) => view.zoom ?? 1;

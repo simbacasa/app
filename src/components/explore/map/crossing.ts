@@ -9,7 +9,10 @@ let crossing: Crossing | null = null;
 /** What the globe showed last, or where the map was when it became the globe. */
 let view: View | undefined;
 
-export const globeView = () => view;
+/** Back in the browser leads to the globe as it was. Any other way out of a city, such as clearing the place, to the whole of it. */
+let wentBack = -Infinity;
+if (typeof window !== "undefined") window.addEventListener("popstate", () => { wentBack = performance.now(); });
+export const globeView = () => view && (performance.now() - wentBack < 3000 ? view : { lat: view.lat, lng: view.lng });
 export const keepGlobeView = (next: View) => { view = next; };
 
 export function leaveForMap(canvas: HTMLCanvasElement | null | undefined) {
