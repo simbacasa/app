@@ -7,7 +7,7 @@ export const listingDetailCopy = {
   en: {
     overview: "At a glance.", homeDetails: "Home details", searchCriteria: "Search criteria",
     available: "Available dates", noDates: "No dates posted yet.", viewCalendar: "View calendar",
-    hideCalendar: "Hide calendar", previousMonth: "Previous month", nextMonth: "Next month",
+    previousMonth: "Previous month", nextMonth: "Next month",
     maybe: "Maybe", maybeHint: "Availability is uncertain for this day",
     availableKey: "Available", maybeKey: "Maybe. Get in touch",
     flatmates: (count: number) => `Shared with ${count} ${count === 1 ? "other person" : "other people"}`,
@@ -33,7 +33,7 @@ export const listingDetailCopy = {
   de: {
     overview: "Auf einen Blick.", homeDetails: "Über die Unterkunft", searchCriteria: "Suchkriterien",
     available: "Verfügbare Zeiträume", noDates: "Noch keine Termine eingetragen.", viewCalendar: "Kalender anzeigen",
-    hideCalendar: "Kalender ausblenden", previousMonth: "Vorheriger Monat", nextMonth: "Nächster Monat",
+    previousMonth: "Vorheriger Monat", nextMonth: "Nächster Monat",
     maybe: "Vielleicht", maybeHint: "Dieser Tag steht noch nicht fest",
     availableKey: "Verfügbar", maybeKey: "Vielleicht. Frag bei der gastgebenden Person nach",
     flatmates: (count: number) => `Geteilt mit ${count} ${count === 1 ? "weiteren Person" : "weiteren Personen"}`,

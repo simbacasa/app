@@ -38,6 +38,13 @@
 .terms, .member { padding: clamp(.85rem, 1.8vw, 1.5rem); }
 .terms { background: #faf6eb; }
 .offerSidebar .terms > ul { grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); }
+/* Three parts with the same distance: rent, dates, the home. In each, the main
+   lines share one size and everything else is a quiet line below. */
+.termsGroups > * + * { margin-top: 1rem; }
+.termsGroups > * + *:not([data-fit]) { border-top: 1px solid var(--color-line); padding-top: 1rem; }
+.termsMain { color: var(--color-petrol); font-size: 1.125rem; font-weight: 600; line-height: 1.625rem; overflow-wrap: anywhere; }
+.termsNote { color: var(--color-ink-soft); font-size: .875rem; line-height: 1.5rem; overflow-wrap: anywhere; }
+.termsIcon { margin-top: .0625rem; }
 /* Warm behind the person, so the teal button and the green "fits" box stand out. */
 .member { background: #f5ddc4; }
 .portrait { rotate: 2deg; }
@@ -46,16 +53,6 @@
 .offerPortrait { width: min(100%, 8.5rem); }
 .offerPortrait > * { margin-inline: auto; }
 .offerIdentity { display: flex; flex-direction: column; align-items: center; text-align: center; }
-
-.priceList {
-  display: flex;
-  flex-wrap: wrap;
-  gap: .35rem 1rem;
-  overflow-wrap: anywhere;
-  color: var(--color-petrol);
-  font: 600 clamp(1.25rem, 2.2vw, 1.65rem)/1.2 var(--font-display), Georgia, serif;
-  font-variant-numeric: lining-nums;
-}
 
 .article {
   display: grid;
