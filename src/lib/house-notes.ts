@@ -2,14 +2,14 @@ import { z } from "zod";
 
 /** What a host can write a note about. The title is a start and can be changed. */
 export const houseNoteKinds = {
-  arriving: { title: "Arriving", icon: "home-type", example: "Ring at Ayşe’s on the 2nd floor. She has the key.", paper: "plain" },
+  arriving: { title: "Arriving", icon: "key", example: "Ring at Ayşe’s on the 2nd floor. She has the key.", paper: "plain" },
   animals: { title: "Pets", icon: "paw", example: "Half a tin at 8 and at 7. Miso pretends that nobody fed him.", paper: "butter" },
-  plants: { title: "Plants", icon: "garden", example: "Once a week. The fern, twice.", paper: "blue" },
-  heating: { title: "Heating", icon: "utilities", example: "Turn the knob until it clicks.", paper: "peach" },
-  kitchen: { title: "Kitchen", icon: "dishwasher", example: "The left hob is the good one.", paper: "plain" },
-  bins: { title: "Bins", icon: "document", example: "Paper on Tuesday. The rest is in the courtyard.", paper: "plain" },
+  plants: { title: "Plants", icon: "plant", example: "Once a week. The fern, twice.", paper: "blue" },
+  heating: { title: "Heating", icon: "radiator", example: "Turn the knob until it clicks.", paper: "peach" },
+  kitchen: { title: "Kitchen", icon: "pot", example: "The left hob is the good one.", paper: "plain" },
+  bins: { title: "Bins", icon: "bin", example: "Paper on Tuesday. The rest is in the courtyard.", paper: "plain" },
   corner: { title: "Nearby", icon: "location", example: "Coffee at the kiosk downstairs. Sunset from the bridge.", paper: "butter" },
-  own: { title: "", icon: "preferences", example: "Anything else that helps.", paper: "blue" },
+  own: { title: "", icon: "document", example: "Anything else that helps.", paper: "blue" },
 } as const;
 export type HouseNoteKind = keyof typeof houseNoteKinds;
 export const houseNoteKindList = Object.keys(houseNoteKinds) as HouseNoteKind[];

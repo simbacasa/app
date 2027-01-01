@@ -158,7 +158,7 @@ export default async function ListingPage({ params, searchParams }: {
   } else if (listing.petsAllowed || details?.petPolicy === "welcome") {
     facts.push({ icon: "paw", text: copy.pets });
   }
-  for (const care of details?.care ?? []) facts.push({ icon: care === "plants" ? "garden" : "paw", text: careLabels[care] });
+  for (const care of details?.care ?? []) facts.push({ icon: care === "plants" ? "plant" : "paw", text: careLabels[care] });
   if (listing.flintaOnly) facts.push({ icon: "text-only", text: "FLINTA*" });
 
   if (details) {

@@ -22,7 +22,7 @@ export async function GET(_request: Request, context: Context) {
   try {
     const { member, id } = await open(context);
     const guide = id && await guestHouseGuide(id, member.id);
-    return guide ? await houseGuidePdfResponse(guide.notes, guide.host, guide.place) : answer(404);
+    return guide ? await houseGuidePdfResponse(guide.notes, guide.host) : answer(404);
   } catch (error) { return authErrorResponse(error) ?? failed(); }
 }
 

@@ -15,7 +15,7 @@ const ownHome = (listingId: number, hostId: string) =>
 /** The host's own home with its guide, or null. */
 export async function hostHouseGuide(listingId: number, hostId: string) {
   const [row] = await getDb().select({
-    title: listings.title, city: listings.city, neighbourhood: listings.neighbourhood, details: listings.propertyDetails, notes: houseGuides.notes,
+    title: listings.title, details: listings.propertyDetails, notes: houseGuides.notes,
   }).from(listings).leftJoin(houseGuides, eq(houseGuides.listingId, listings.id)).where(ownHome(listingId, hostId)).limit(1);
   return row ? { ...row, notes: row.notes ?? [] } : null;
 }
@@ -48,7 +48,7 @@ export async function stayHouseGuide(arrangement: string, experience: Experience
   if (!listingId || !experience.periods[0].guest_id) return null;
   const db = getDb();
   const [[home], [share]] = await Promise.all([
-    db.select({ notes: houseGuides.notes, neighbourhood: listings.neighbourhood, city: listings.city }).from(listings)
+    db.select({ notes: houseGuides.notes }).from(listings)
       .leftJoin(houseGuides, eq(houseGuides.listingId, listings.id))
       .where(and(eq(listings.id, listingId), ne(listings.status, "hidden"))).limit(1),
     db.select({ open: houseGuideShares.open, guestNote: houseGuideShares.guestNote }).from(houseGuideShares)
@@ -91,7 +91,7 @@ export async function guestHouseGuide(arrangement: string, guestId: string) {
   const experience = await experienceForParticipant(arrangement, guestId);
   if (!experience || experience.asHost) return null;
   const guide = await stayHouseGuide(arrangement, experience);
-  return guide?.readable ? { host: experience.other.name, notes: guide.home!.notes!, place: housePlace(guide.home!), started: guide.started, guestNote: guide.guestNote } : null;
+  return guide?.readable ? { host: experience.other.name, notes: guide.home!.notes!, started: guide.started, guestNote: guide.guestNote } : null;
 }
 
 /** Right after recording who is staying: what the host needs to share the guide. */
@@ -111,9 +111,6 @@ export async function leaveGuestNote(arrangement: string, guestId: string, text:
     .where(and(eq(houseGuideShares.arrangementId, arrangement), eq(houseGuideShares.guestId, guestId)));
   return guide.guestNote || !text ? "saved" : "left";
 }
-
-export const housePlace = ({ neighbourhood, city }: { neighbourhood: string | null; city: string }) =>
-  [neighbourhood, city].filter(Boolean).join(", ");
 
 /** The two people of a share, for the message about it. */
 export async function houseGuidePeople(arrangement: string) {

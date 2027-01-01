@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { hostHouseGuide, housePlace, saveHouseGuide } from "@/lib/house-guide";
+import { hostHouseGuide, saveHouseGuide } from "@/lib/house-guide";
 import { houseGuidePdfResponse } from "@/lib/house-guide-pdf";
 import { houseNotesSchema } from "@/lib/house-notes";
 import { awaitingMarketplaceAdmission } from "@/lib/onboarding-progress";
@@ -16,7 +16,7 @@ export async function GET(_request: Request, context: Context) {
     const id = await listingId(context);
     const home = id.success ? await hostHouseGuide(id.data, member.id) : null;
     if (!home?.notes.length) return new Response(null, { status: 404 });
-    return await houseGuidePdfResponse(home.notes, member.name?.trim().split(/\s+/)[0] || "your host", housePlace(home));
+    return await houseGuidePdfResponse(home.notes, member.name?.trim().split(/\s+/)[0] || "your host");
   } catch (error) {
     return authErrorResponse(error) ?? Response.json({ error: "We couldn’t make the PDF. Try again." }, { status: 500 });
   }

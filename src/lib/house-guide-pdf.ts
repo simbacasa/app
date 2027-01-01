@@ -13,9 +13,9 @@ const magnets = ["#e58b6b", "#fda52f", petrol];
 const printable = (text: string) => text.replace(/ ?[\p{Extended_Pictographic}\p{Regional_Indicator}\u{1F3FB}-\u{1F3FF}\uFE0F\u200D\u20E3]+/gu, "").trim();
 
 /** One A4 page for the real fridge, or more when there is a lot to say. */
-export function renderHouseGuide(written: HouseNote[], hostName: string, homePlace: string) {
+export function renderHouseGuide(written: HouseNote[], hostName: string) {
   const notes = written.map(note => ({ ...note, title: printable(noteTitle(note)), text: printable(note.text) }));
-  const [host, place] = [printable(hostName), printable(homePlace)];
+  const host = printable(hostName);
   const doc = new PDFDocument({ size: "A4", margin: 0, lang: "en", info: { Title: `House guide: ${host}’s home`, Author: "SimbaCasa" } });
   const chunks: Buffer[] = [];
   const buffer = new Promise<Buffer>((resolve, reject) => {
@@ -39,7 +39,7 @@ export function renderHouseGuide(written: HouseNote[], hostName: string, homePla
   }
   dress();
   font("title", 32, petrol).text("Make yourself at home.", margin, 108, { width });
-  font("note", 11, "#435d56").text(`House guide for ${host}’s home in ${place}`, margin, doc.y + 3, { width });
+  font("note", 11, "#435d56").text(`House guide for ${host}’s home`, margin, doc.y + 3, { width });
 
   const paper = (x: number, y: number, w: number, h: number, colour: string, index: number) => {
     doc.lineWidth(0.8).rect(x, y, w, h).fillAndStroke(colour, petrol);
@@ -74,8 +74,8 @@ export function renderHouseGuide(written: HouseNote[], hostName: string, homePla
   return buffer;
 }
 
-export async function houseGuidePdfResponse(notes: HouseNote[], host: string, place: string) {
-  return new Response(new Uint8Array(await renderHouseGuide(notes, host, place)), { headers: {
+export async function houseGuidePdfResponse(notes: HouseNote[], host: string) {
+  return new Response(new Uint8Array(await renderHouseGuide(notes, host)), { headers: {
     "Content-Type": "application/pdf", "Content-Disposition": `inline; filename="SimbaCasa-House-Guide.pdf"`, "Cache-Control": "private, no-store",
   } });
 }
