@@ -3,6 +3,7 @@ import { ExploreAllPlacesLink } from "./all-places-link";
 import type { ReactNode } from "react";
 import { MyPostsAnimation } from "@/app/my-posts/my-posts-animation";
 import { PublishingQuickStart } from "@/components/publishing-quick-start";
+import { explorePublishingCopy } from "@/lib/explore-copy";
 import { exploreHref } from "@/lib/explore-href";
 
 export function ExploreEmptyResults({ tab, city, locale, resetHref, prefill, illustration }: {
@@ -19,7 +20,13 @@ export function ExploreEmptyResults({ tab, city, locale, resetHref, prefill, ill
     <section className="mt-4 max-w-md space-y-3">
       <MyPostsAnimation kind="search" compact />
       <h2 className="explore-lit v6-h2 text-petrol">{de ? "Noch keine passenden Ergebnisse." : "Nothing matching your search just yet."}</h2>
-      <ExploreLink href={resetHref} className="btn btn-secondary">{de ? "Filter zurücksetzen" : "Reset filters"}</ExploreLink>
+      <div className="flex flex-wrap items-center gap-4">
+        <ExploreLink href={resetHref} className="btn btn-secondary">{de ? "Filter zurücksetzen" : "Reset filters"}</ExploreLink>
+        {/* Computers have this above the results. */}
+        <div className="ml-1 md:hidden"><PublishingQuickStart kind={homes ? "search" : "offer"} locale={locale} prefill={prefill} accent className="explore-publish min-h-11 gap-1 px-4">
+          <span aria-hidden="true">+</span>{explorePublishingCopy[locale][homes ? "search" : "offer"]}
+        </PublishingQuickStart></div>
+      </div>
     </section>
   );
 

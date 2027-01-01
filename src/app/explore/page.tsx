@@ -63,7 +63,7 @@ import { ExploreMap } from "@/components/explore/map/explore-map";
 import { ViewSwitch } from "@/components/explore/map/view-switch";
 import { globePlaces, homePosts, searchPosts } from "@/components/explore/map/posts";
 import { HomesResults, type OnCards, type OnCount } from "@/components/explore/homes-results";
-import { ExploreLink, ExploreResults, ExploreUpdates, ResultCount, ShowResults } from "@/components/explore/updates";
+import { ExploreLink, ExploreResults, ExploreUpdates, ResultCount } from "@/components/explore/updates";
 import { PeopleResults } from "@/components/explore/people-results";
 import { exploreHomes, homeGalleries, type ExploreHome } from "@/lib/explore";
 import { countryName, inPicked, readPicked } from "@/lib/explore-locations";
@@ -304,12 +304,8 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
 
   const canSortByFit = dateSelected || (hasOwn && cards.some(card => card.fit() !== null));
   const sortByFit = byFit || (dateSelected && raw.sort !== "newest");
-  const sortControl = (
-    <div className="explore-sort min-w-0">
-      <ExploreSort locale={locale} current={sortByFit ? "fit" : "newest"} newest={href({ sort: "newest", offer: null })}
-        fit={canSortByFit ? href({ sort: "fit" }) : undefined} />
-    </div>
-  );
+  const sort = (small = false) => <ExploreSort small={small} locale={locale} current={sortByFit ? "fit" : "newest"}
+    newest={href({ sort: "newest", offer: null })} fit={canSortByFit ? href({ sort: "fit" }) : undefined} />;
 
   const illustratedPlace = selectedCity ? illustratedDestination(selectedCity, selectedCountry) : null;
   const illustration = illustratedPlace && (
@@ -455,18 +451,22 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
             lengthNights={length ? stayLengthEnd(length.moveIn ?? today, length) - (length.moveIn ?? today) : 0} />
         </Suspense></div>
         <div className="explore-filters min-w-0"><DetailedSearch triggerClassName="explore-control justify-center gap-1" key={`${tab}-${raw.filters}`} tab={tab} label={copy.filters} locale={locale}
-          initialOpen={raw.filters === "open"} scopedCountry={selectedCountry} activeCount={filterCount} /></div>
-        {sortControl}
+          initialOpen={raw.filters === "open"} scopedCountry={selectedCountry} activeCount={filterCount}
+          phone={{ swaps: canFilterSwaps, activeCount: filterCount + (canFilterSwaps && raw.swap === "1" ? 1 : 0) }} /></div>
+        <div className="explore-sort min-w-0">{sort()}</div>
         {canFilterSwaps && <SwapToggle active={raw.swap === "1"}
           href={href({ swap: raw.swap === "1" ? null : "1", offer: null, n: null })}
           label={de ? "Nur Wohnungstausch" : "Home swaps only"} />}
-        {!nothingPosted && <ViewSwitch map={mapView} de={de} hrefs={{ list: href({ view: null }), map: href({ view: "map" }) }} />}
+        {!nothingPosted && <div className="explore-row">
+          {!unavailable && <ResultCount tab={tab} {...found} fits={fits} locale={locale} inMap={Boolean(map) && Boolean(selectedCity)} />}
+          {/* Phones: order means nothing on a map, or with a single post. */}
+          {canSortByFit && !mapView && found.count + found.close > 1 && sort(true)}
+          <ViewSwitch map={mapView} de={de} hrefs={{ list: href({ view: null }), map: href({ view: "map" }) }} />
+        </div>}
         {!nothingPosted && <PublishingQuickStart key={publishKind} kind={publishKind} prefill={prefill} locale={locale} accent
           className="explore-publish min-h-11 gap-1 px-3">
           <span aria-hidden="true">+</span>{publishLabel}
         </PublishingQuickStart>}
-        {!unavailable && !nothingPosted && <ShowResults tab={tab} {...found} locale={locale} />}
-        {!unavailable && found.count > 0 && <ResultCount tab={tab} count={found.count} fits={fits} locale={locale} inMap={Boolean(map) && Boolean(selectedCity)} />}
       </div>
       <ExploreResults locale={locale}>
       {unnamedHomes && <p className="mt-4 text-sm text-ink-muted">
