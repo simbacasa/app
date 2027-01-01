@@ -1,4 +1,4 @@
-import { areasFor, findArea } from "./areas";
+import { findArea } from "./areas";
 
 /** A place on Explore's map: a 500 m circle around a street, a neighbourhood or a whole town. Never an address. */
 export type MapSpot = { name: string; lat: number; lng: number; kind: "street" | "area" | "town"; outside?: boolean };
@@ -6,8 +6,8 @@ type Town = { city: string; country: string };
 type Home = Town & { neighbourhood: string | null; /** What the card says, such as "Neukölln, Berlin". */ area?: string; lat: number; lng: number; propertyDetails: { aroundStreet?: boolean } | null };
 type Search = Town & { areas: readonly string[]; cityLat: number; cityLng: number };
 
-/** Where a home goes on the map. Null when its city has neighbourhoods and the host didn't name one. */
-export function homeSpot(home: Home): MapSpot | null {
+/** Where a home goes on the map. Without a neighbourhood it stands at the middle of its town. */
+export function homeSpot(home: Home): MapSpot {
   const { lat, lng, city, country } = home;
   // Older homes only name their neighbourhood in the line on the card.
   const area = findArea(city, country, home.neighbourhood ?? home.area?.split(",")[0] ?? null);
@@ -15,15 +15,14 @@ export function homeSpot(home: Home): MapSpot | null {
   if (home.propertyDetails?.aroundStreet) return { name: name || city, lat, lng, kind: "street" };
   if (area) return { ...area, kind: "area" };
   if (name) return { name, lat, lng, kind: "area" };
-  return areasFor(city, country).length ? null : { name: city, lat, lng, kind: "town" };
+  return { name: city, lat, lng, kind: "town" };
 }
 
-/** Every neighbourhood someone is looking in. Empty when they are happy anywhere in a city that has neighbourhoods. */
+/** Every neighbourhood someone is looking in. Someone happy anywhere stands at the middle of the town. */
 export function searchSpots(search: Search): MapSpot[] {
   const areas = search.areas.flatMap(name => findArea(search.city, search.country, name) ?? []);
   if (areas.length) return areas.map(area => ({ ...area, kind: "area" }));
-  return areasFor(search.city, search.country).length ? []
-    : [{ name: search.city, lat: search.cityLat, lng: search.cityLng, kind: "town" }];
+  return [{ name: search.city, lat: search.cityLat, lng: search.cityLng, kind: "town" }];
 }
 
 export type Placed = { id: number; spot: MapSpot };

@@ -276,6 +276,8 @@ export async function addStagingSampleHomes(sql) {
     const [loft] = await tx`select listing_id from listing_photos where listing_id = ${LOFT.id} and r2_key like ${"%/" + LOFT.was + ".jpg"}`;
     if (loft) await replacePhotos(tx, LOFT.id, [LOFT.now]);
     await tx`update listings set title = 'Loft in the centre of Berlin' where id = ${LOFT.id} and title = 'Loft'`;
+    // Every home names its neighbourhood, so that none is left over on Explore's map.
+    await tx`update listings set neighbourhood = 'Mitte', address = 'Mitte, Berlin' where id = ${LOFT.id} and city = 'Berlin' and coalesce(neighbourhood, '') = ''`;
 
     // Boris: testers should see, quietly, which people are invented. Sentences only use the first word of a name.
     result.marked = (await tx`update users set name = trim(name) || ' (demo)' where id ~ '^(u|demo)_[a-z_]+$' and trim(name) <> '' and name not like '% (demo)' returning id`).length;

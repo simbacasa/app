@@ -10,18 +10,18 @@ describe("where posts go on Explore's map", () => {
     expect(homeSpot({ ...home, propertyDetails: { aroundStreet: true } })).toEqual({ name: "Kreuzberg", lat: 52.5, lng: 13.42, kind: "street" });
     expect(homeSpot(home)).toEqual({ name: "Kreuzberg", lat: 52.4976, lng: 13.4119, kind: "area" });
     expect(homeSpot({ ...home, neighbourhood: null, area: "Kreuzberg, Berlin" })).toMatchObject({ name: "Kreuzberg", kind: "area" });
-    expect(homeSpot({ ...home, neighbourhood: null, area: "Berlin" })).toBeNull();
+    expect(homeSpot({ ...home, neighbourhood: null, area: "Berlin" })).toMatchObject({ name: "Berlin", kind: "town" });
   });
 
-  it("gives homes without a neighbourhood a spot only in cities that have none", () => {
-    expect(homeSpot({ ...home, neighbourhood: null })).toBeNull();
+  it("puts homes without a neighbourhood at the middle of their town", () => {
+    expect(homeSpot({ ...home, neighbourhood: null })).toMatchObject({ name: "Berlin", lat: 52.5, lng: 13.42, kind: "town" });
     expect(homeSpot({ ...home, neighbourhood: null, city: "Potsdam", lat: 52.4, lng: 13.06 })).toMatchObject({ name: "Potsdam", kind: "town" });
   });
 
   it("puts a search in every neighbourhood it names", () => {
     const search = { city: "Berlin", country: "DE", cityLat: 52.52, cityLng: 13.405, areas: ["Mitte", "Neukölln"] };
     expect(searchSpots(search).map(spot => spot.name)).toEqual(["Mitte", "Neukölln"]);
-    expect(searchSpots({ ...search, areas: [] })).toEqual([]);
+    expect(searchSpots({ ...search, areas: [] })).toMatchObject([{ name: "Berlin", lat: 52.52, kind: "town" }]);
     expect(searchSpots({ ...search, areas: [], city: "Hamburg" })).toMatchObject([{ name: "Hamburg", kind: "town" }]);
   });
 });

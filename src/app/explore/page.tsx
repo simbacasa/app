@@ -355,7 +355,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
   if (tab === "homes") {
     const ids = visibleCards.map(card => card.key);
     const pictured = mapView && !unavailable && selectedCity ? cards.map(card => card.key) : ids;
-    [hosts, galleries] = await Promise.all([hostsForListings(ids).catch(() => new Map()), homeGalleries(pictured).catch(() => new Map())]);
+    [hosts, galleries] = await Promise.all([hostsForListings(pictured).catch(() => new Map()), homeGalleries(pictured).catch(() => new Map())]);
   }
 
   const onMap = mapView && !unavailable && !results ? detailed ?? cards.map(({ key, node }) => ({ key, card: node() })) : [];
