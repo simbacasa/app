@@ -115,7 +115,7 @@ export function SavedSign({ post }: { post: string }) {
   const state = useContext(Saved);
   useChanges();
   if (!state || state.list || !isSaved(post, state.saved.has(post))) return null;
-  return <span className={styles.sign}><span className="sr-only">Saved</span><FloppyDisk saved /></span>;
+  return <span className={styles.sign} data-saved-sign><span className="sr-only">Saved</span><FloppyDisk saved /></span>;
 }
 
 /** Keeps the disk on the first line of a title, also when the title needs more lines. The text size belongs on this box. */
