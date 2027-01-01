@@ -340,7 +340,7 @@ post then says "Only as a swap" where the rent would be and "Dates to be agreed"
 a budget or a saved search for a rental leaves them out: they match when the other person asks for swaps or offers a home of their
 own. Nothing else about posts changes.
 
-"Comes with a cat" and "Plants to water" are optional notes on any home, with a filter in Explore. They are never a requirement and
+A cat, a dog, another animal or plants to look after are optional notes on any home, with a filter in Explore. They are never a requirement and
 a home without them says nothing about it.
 
 ## Administration only on HQ (Ezequiel, 15 Dec 2026)

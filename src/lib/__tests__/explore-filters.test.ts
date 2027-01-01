@@ -46,3 +46,13 @@ describe("Explore filters", () => {
     expect(matchesHomePreferences({ ...unknown, utilitiesIncluded: true }, utilities)).toBe(true);
   });
 });
+
+it("takes any of the chosen animals, and asks for plants on top", () => {
+  const home = (care: ("cat" | "dog" | "pet" | "plants")[]) => ({ utilitiesIncluded: null, propertyDetails: { ...emptyPropertyDetails, care } });
+  const wants = (care: string) => readHomePreferences({ care });
+  expect(matchesHomePreferences(home(["dog"]), wants("cat|dog"))).toBe(true);
+  expect(matchesHomePreferences(home(["pet"]), wants("cat|dog"))).toBe(false);
+  expect(matchesHomePreferences(home(["dog"]), wants("dog|plants"))).toBe(false);
+  expect(matchesHomePreferences(home(["dog", "plants"]), wants("cat|dog|plants"))).toBe(true);
+  expect(matchesHomePreferences(home([]), wants("lion"))).toBe(true);
+});

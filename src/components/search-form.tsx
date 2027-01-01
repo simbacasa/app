@@ -20,7 +20,7 @@ import { currencyFor, currencySymbol } from "@/lib/currency";
 import { isPricePeriod, suggestBudgetPeriod, type PricePeriod } from "@/lib/pricing";
 import type { PlaceSuggestion } from "@/lib/geo";
 import { additionalFilterKeys, filterableAmenities, homeTypes, readAmenities, readCare, readHomeTypes, type Amenity, type HomeType } from "@/lib/explore-filters";
-import { amenityLabels, careLabels, homeCare } from "@/lib/property-details";
+import { amenityLabels, careChoices, homeCare } from "@/lib/property-details";
 import { PlaceInput, placeFromParams, placeToParams } from "./place-input";
 
 /**
@@ -359,7 +359,7 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch, 
             {canFilterSwaps && <SearchFilter checked={swapOnly} onChange={setSwapOnly} label="Swap possible" />}
             <SearchFilter checked={flintaOnly} onChange={setFlintaOnly} label="Only FLINTA housing" />
             {homeCare.map(key => (
-              <SearchFilter key={key} label={careLabels[key]} checked={care.includes(key)}
+              <SearchFilter key={key} label={careChoices[key]} checked={care.includes(key)}
                 onChange={checked => setCare(values => checked ? [...values, key] : values.filter(value => value !== key))} />
             ))}
           </div>

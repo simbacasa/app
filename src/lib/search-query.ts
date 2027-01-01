@@ -15,6 +15,7 @@ import { radiusBoundaryToleranceM } from "./search-distance";
  */
 
 import type { HomePreferences, HomeType } from "./explore-filters";
+import { careGroups } from "./explore-filters";
 import { noticeboardNeighbourhood } from "./noticeboard-search";
 import { liveOfferSql } from "./post-discovery";
 import { todayInBerlin } from "./dates";
@@ -135,7 +136,9 @@ function commonFilters(
   if (p.preferences?.smokeFree) clauses.push("l.property_details->>'smoking' = 'Not allowed'");
   if (p.preferences?.furnished) clauses.push("l.furnishing = 'Furnished'");
   if (p.preferences?.utilities) clauses.push("coalesce(l.utility_status = 'included', l.utilities_included) IS TRUE");
-  if (p.preferences?.care?.length) clauses.push(`l.property_details->'care' @> ${q.bind(JSON.stringify(p.preferences.care))}::text::jsonb`);
+  for (const group of careGroups(p.preferences?.care)) {
+    clauses.push(`(${group.map(care => `l.property_details->'care' @> ${q.bind(JSON.stringify([care]))}::text::jsonb`).join(" OR ")})`);
+  }
   if (p.preferences?.amenities.length) {
     const columns = { wifi: "wifi", workspace: "workspace", elevator: "elevator", stepFreeEntrance: "step_free_entrance",
       balcony: "balcony", bathtub: "bathtub", washer: "washer", dishwasher: "dishwasher", terrace: "terrace", garden: "garden" };

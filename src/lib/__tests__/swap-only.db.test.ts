@@ -74,6 +74,8 @@ describe.skipIf(!hasTestDatabase)("homes offered only as a swap", () => {
     const preferences = { furnished: false, utilities: false, amenities: [] };
     expect(await found({ swapOnly: true, preferences: { ...preferences, care: ["cat"] } })).toEqual([agreed]);
     expect(await found({ swapOnly: true, preferences: { ...preferences, care: ["cat", "plants"] } })).toEqual([]);
+    expect(await found({ swapOnly: true, preferences: { ...preferences, care: ["cat", "dog"] } })).toEqual([agreed]);
+    expect(await found({ swapOnly: true, preferences: { ...preferences, care: ["dog", "pet"] } })).toEqual([]);
   });
 
   it("says what it is in the group post and stays online without dates", async () => {
