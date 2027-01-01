@@ -29,6 +29,9 @@ export type MapPost = {
 };
 type Place = { name: string; country: string; lat: number; lng: number };
 /** `from` is the post whose card was opened first. The others follow by distance. */
+/** How far the shown area reaches around a home: a street, or the middle of its neighbourhood. */
+const areaM = (kind: string) => kind === "street" ? 500 : 900;
+
 type Chosen = { area: string | null; post: number | null; from?: number | null; back?: View | null };
 /** What the map showed before a card was opened. Gone as soon as someone moves the map themselves. */
 type View = { center: [number, number]; zoom: number; area: string | null };
@@ -250,11 +253,16 @@ export function ExploreMap({ kind, posts, place, scope, count, wide, globe, de }
     if (!map) return;
     const follow = () => {
       const { clientWidth: width, clientHeight: height } = map.getContainer();
+      const middle = layer.current?.querySelector<HTMLElement>("[data-around]");
+      const open = middle && map.project([Number(middle.dataset.lng), Number(middle.dataset.lat)]);
+      const reach = middle ? Number(middle.dataset.around) * 2 ** map.getZoom() / (78271.5 * Math.cos(Number(middle.dataset.lat) * Math.PI / 180)) : 0;
       for (const pin of layer.current?.children ?? []) {
         if (!(pin instanceof HTMLElement)) continue;
         const point = map.project([Number(pin.dataset.lng), Number(pin.dataset.lat)]);
         const [x, y] = [point.x + Number(pin.dataset.dx), point.y + Number(pin.dataset.dy)];
         pin.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
+        // Half a photo is about 46 by 38 px.
+        if (pin !== middle) pin.toggleAttribute("data-under", Boolean(open) && Math.hypot(Math.max(0, Math.abs(x - open!.x) - 46), Math.max(0, Math.abs(y - open!.y) - 38)) < reach);
         // Past the edge a pin is cut off, but it must not catch taps on the buttons around the map either.
         const past = Math.max(-x, x - width, -y, y - height);
         pin.style.pointerEvents = past > 0 ? "none" : "";
@@ -320,7 +328,7 @@ export function ExploreMap({ kind, posts, place, scope, count, wide, globe, de }
     if (!map) return;
     const draw = () => (map.getSource("around") as GeoJSONSource | undefined)?.setData({ type: "FeatureCollection",
       features: (active?.spots ?? []).filter(spot => spot.kind !== "town").map(spot => ({ type: "Feature", properties: {},
-        geometry: { type: "Polygon", coordinates: [circle(spot, spot.kind === "street" ? 500 : 900)] } })) });
+        geometry: { type: "Polygon", coordinates: [circle(spot, areaM(spot.kind))] } })) });
     if (map.getSource("around")) draw();
     else { map.once("styledata", draw); return () => { map.off("styledata", draw); }; }
   }, [map, active]);
@@ -478,11 +486,11 @@ export function ExploreMap({ kind, posts, place, scope, count, wide, globe, de }
       if (!top) return null;
       return <button key={key} type="button" className={open ? styles.spot : styles.home} data-posts={ids.join(" ")}
         data-lat={lat} data-lng={lng} data-dx={dx} data-dy={dy} data-pile={ids.length > 1 || undefined}
-        data-on={open || undefined} data-quiet={area !== null && !pile.some(({ spot }) => spot.name === area) || undefined}
+        data-around={open ? areaM(pile[0].spot.kind) : undefined} data-on={open || undefined} data-quiet={area !== null && !pile.some(({ spot }) => spot.name === area) || undefined}
         aria-pressed={open} aria-label={ids.length > 1 ? `${ids.length} ${noun(ids.length)}` : [top.title, top.price].filter(Boolean).join(", ")}
         onClick={event => openPile(ids, pile.map(({ spot }) => spot), event.currentTarget)}>
         {/* The card shows the picture now, so our pin marks the place. */}
-        {open ? <img src={pinSource} alt="" draggable={false} /> : picturePin(top, ids.length)}
+        {open ? <img src={pinSource} alt="" draggable={false} /> : <><img src={pinSource} alt="" draggable={false} />{picturePin(top, ids.length)}</>}
       </button>;
     })}
   </div>;

@@ -40,7 +40,13 @@
 .pins > * { position: absolute; top: 0; left: 0; pointer-events: auto; cursor: pointer; }
 .pins > :is(:hover, :focus-within) { z-index: 3; }
 .pins > [data-on] { z-index: 4; }
-.pins > button[data-quiet] { opacity: .45; }
+/* Other parts of town step back. The paper stays solid, so the map's own words don't shine through. */
+.pins > button[data-quiet] .polaroid { border-color: #014e4c70; box-shadow: none; }
+.pins > button[data-quiet] .polaroid > *, .pins > button[data-quiet] > img { opacity: .45; }
+/* Nothing covers the open home's area: photos that would are only a small pin for that time. */
+.home > img { display: none; width: auto; height: 24px; image-rendering: pixelated; }
+.home[data-under] > img { display: block; }
+.home[data-under] > .polaroid { display: none; }
 .pins button:focus-visible { outline: 2px solid var(--color-petrol); outline-offset: 3px; }
 
 /* Fingers zoom by themselves. */
@@ -187,16 +193,38 @@ button.label::before, .label > button::before { content: ""; position: absolute;
 @media (min-width: 1024px) {
   .stage { height: clamp(340px, calc(100svh - 236px), 780px); }
 
-  /* The card from Explore beside the map, with its place in the row above it. */
-  .split[data-open] { display: grid; grid-template-columns: minmax(0, 1fr) 352px; align-items: start; gap: 22px; }
-  .sheet { top: 0; right: 0; width: 352px; border: 0; background: none; box-shadow: none; }
-  .sheet[data-open] { position: relative; }
-  .cards > * { padding: 16px 2px 6px; }
-  .cards article[data-discovery-card] { height: 100%; }
-  /* In a low window the photo gives way, so the whole card stays in view. */
-  .cards article[data-discovery-card="offer"] [class*="aspect-[4/3]"] { aspect-ratio: auto; height: clamp(78px, calc(100svh - 542px), 250px); }
-  .heading { min-height: 42px; padding-inline: 4px 0; border: 0; }
+  /* The card stands beside the map in a window of its own. It looks the same in every window: the photo is always 4 to 3, as on the
+     cards in Explore. In a low window the card gets narrower, so that it ends where the map ends. */
+  .split { --beside: clamp(256px, calc((100svh - 428px) / .75 + 44px), 440px); }
+  .split[data-open] { display: grid; grid-template-columns: minmax(0, 1fr) var(--beside); align-items: start; gap: 22px; }
+  .sheet { top: 0; right: 0; width: var(--beside); }
+  .sheet[data-open] { position: relative; box-shadow: 5px 5px #00525338; }
+  .heading { height: 41px; padding-inline: 12px 4px; border-bottom: 2px solid var(--color-petrol); background: var(--color-petrol-tint); }
+  .heading .arrows button { width: 30px; min-height: 30px; }
+  .cards > * { position: relative; padding: 14px 12px 12px; }
+  .cards article[data-discovery-card] { height: 100%; padding: 0 !important; border: 0; background: none; box-shadow: none; }
+  .cards article::before { display: none; }
+  .cards [data-photo-gallery] > :last-child { min-height: 26px; }
+  .cards [data-photo-gallery] > :last-child > * { margin-block: -9px; }
+  .cards article[data-discovery-card] :is(figcaption, :global(.explore-single-photo-strip)) { height: 26px; }
+  .cards article[data-discovery-card="offer"] :global(.public-card-title) { -webkit-line-clamp: 1; min-height: 0; font-size: 1.125rem; line-height: 1.35; }
+  /* The title bar names the neighbourhood. The person stands beside the details. */
+  .cards [data-placed] [data-place] { display: none; }
+  .cards [data-offer-details] { padding-top: 6px; }
+  .cards [data-offer-details] > :not(:first-child), .cards [data-offer-details] [data-card-slot] { font-size: .8125rem; }
+  .cards [data-offer-details] > :not(:first-child):not(:empty) { margin-top: 2px; }
+  .cards [data-offer-details] img { width: 20px; height: 20px; }
+  .cards [data-offer-details] :is([data-card-slot="capacity"], [data-card-slot="dates"], [data-card-slot="swap"], [data-card-slot="price"]) { max-width: calc(100% - 64px); }
+  .cards [data-offer-details] [data-card-slot="type"] > :last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cards [data-offer-footer] { position: absolute; z-index: 2; right: 12px; bottom: 12px; margin: 0; padding: 0; }
+  .cards [data-offer-footer] [data-card-contact] > :first-child { zoom: .66; }
+  .cards [data-card-contact-action] { display: none; }
+  /* Home seekers: a big sticker with the disk on its top edge. */
+  .cards article[data-discovery-card="search"] > :first-child { padding: 0; }
+  .cards article[data-discovery-card="search"] > [data-card-disk] { right: calc(50% - 76px); }
 }
+/* Where map and card end almost together, they end together. */
+@media (min-width: 1024px) and (max-height: 840px) { .split[data-open] { align-items: stretch; } }
 .arrows { display: flex; gap: 6px; }
 /* The title bar names the town, so a search only names the neighbourhoods someone picked. */
 .cards[data-kind="people"] :is([data-place="city"], [data-city]) { display: none; }
