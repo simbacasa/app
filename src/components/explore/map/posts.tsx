@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { ProfileSticker } from "@/components/profile-sticker";
 import { HomeRow } from "@/components/v6/home-row";
 import { canSeeNames } from "@/lib/access";
 import { advertisedPrice } from "@/lib/accommodation-cost";
@@ -10,25 +11,31 @@ import type { GlobeDestination } from "@/lib/noticeglobe-destinations";
 import { noticeGlobeCityKey } from "@/lib/noticeglobe-featured";
 import { photoUrl } from "@/lib/photos";
 import type { listMemberSearches } from "@/lib/requests";
+import type { ResultHost } from "@/lib/search";
 import type { MapPost } from "./explore-map";
 
 type Cards = readonly { key: number; card: ReactNode }[];
 type Searches = Awaited<ReturnType<typeof listMemberSearches>>;
 type Locale = "en" | "de";
 
-/** `outside`: towns around the chosen city keep their own name instead of a neighbourhood's. */
-export function homePosts(cards: Cards, homes: readonly ExploreHome[], outside: (place: { city: string; country: string }) => boolean, locale: Locale, photos: ReadonlyMap<number, string[]>): MapPost[] {
+/** `hosts`: only for viewers who may see who posted what. `outside`: towns around the chosen city keep their own name instead of a neighbourhood's. */
+export function homePosts(cards: Cards, homes: readonly ExploreHome[], outside: (place: { city: string; country: string }) => boolean, locale: Locale, photos: ReadonlyMap<number, string[]>, hosts: ReadonlyMap<number, ResultHost>): MapPost[] {
   const byId = new Map(homes.map(home => [home.id, home]));
   return cards.flatMap(({ key, card }) => {
     const home = byId.get(key);
     if (!home) return [];
     const spot = homeSpot(home);
+    const host = hosts.get(key);
+    const name = host?.name?.trim();
     return [{
       id: key, title: home.title, spots: spot ? [outside(home) ? { ...spot, name: home.city, outside: true } : spot] : [],
       // Just the amount, so it fits below a small photo. The card says what it is for.
       price: advertisedPrice(home, home.currency, locale).text?.split(" / ")[0].replace(/ total$/, ""),
       photo: home.coverPhotoKey && photoUrl(home.coverPhotoKey, 400),
-      card: card ?? <HomeRow home={{ ...home, photoKeys: photos.get(key) }} locale={locale} />,
+      card: <>
+        {card ?? <HomeRow home={{ ...home, photoKeys: photos.get(key) }} locale={locale} />}
+        {name && <ProfileSticker size="compact" name={name} image={host?.image} preferences={host?.profileSticker} />}
+      </>,
     }];
   });
 }

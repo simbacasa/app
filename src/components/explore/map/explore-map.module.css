@@ -1,8 +1,9 @@
 /* Explore's map: our cards on one side, our pins on a map in our colours. */
 .frame {
   position: relative;
-  margin: 14px -1rem 0;
-  border-block: 2px solid var(--color-petrol);
+  margin-top: 14px;
+  border: 2px solid var(--color-petrol);
+  box-shadow: 4px 4px #00525338;
   background: #f3e8cd;
 }
 .frame { --halo: 0 0 2px #fbf3e1, 1px 1px #fbf3e1, -1px -1px #fbf3e1, 1px -1px #fbf3e1, -1px 1px #fbf3e1, 2px 0 #fbf3e1, -2px 0 #fbf3e1, 0 2px #fbf3e1, 0 -2px #fbf3e1; }
@@ -21,7 +22,8 @@
 .note button { position: relative; cursor: pointer; }
 .note button::after { content: ""; position: absolute; inset: -12px -10px; }
 
-.stage { position: relative; height: max(440px, calc(100svh - 190px)); overflow: hidden; }
+/* Low enough on phones that a strip of page stays free to scroll with a thumb. */
+.stage { position: relative; height: max(360px, calc(100svh - 196px)); overflow: hidden; }
 /* Ahead of the map library's own position, whichever stylesheet loads last. */
 .stage > .map { position: absolute; inset: 0; background: #f3e8cd; }
 
@@ -45,6 +47,8 @@
 
 /* Fingers zoom by themselves. */
 @media (pointer: coarse) { .map :global(.maplibregl-ctrl-group) { display: none; } }
+/* Narrow windows with a mouse: the map credit sits beside the zoom buttons, not on them. */
+@media (pointer: fine) and (max-width: 1023px) { .stage .map :global(.maplibregl-ctrl-bottom-right) { right: 52px; } }
 
 /* Zoomed out: how many are in each neighbourhood. */
 .label { display: grid; justify-items: center; gap: 1px; color: var(--color-petrol); font: 1.125rem/1 var(--font-retro); white-space: nowrap; }
@@ -105,16 +109,14 @@
 .cards article[data-discovery-card="offer"] { padding: 8px 8px 10px !important; }
 .cards article[data-discovery-card="offer"] > :first-child { padding: 0 !important; background: none; box-shadow: none; }
 .cards article[data-discovery-card="offer"] [class*="aspect-[4/3]"] { aspect-ratio: auto; height: var(--photo); }
-.cards [data-offer-details] { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 12px; padding-top: 8px; font-size: .8125rem; }
+.cards [data-offer-details] { display: grid; gap: 1px; padding-top: 8px; font-size: .8125rem; }
 .cards [data-offer-details] > * { margin: 0; font-size: inherit; }
-.cards [data-offer-details] > :first-child { grid-column: 1 / -1; }
 .cards article[data-discovery-card="offer"] :global(.public-card-title) { -webkit-line-clamp: 2; min-height: 0; font-size: 1.0625rem; line-height: 1.3; }
-/* Where and price share a line, then the kind of home, then the dates. */
-.cards [data-offer-details] > div:nth-child(2) { display: contents; }
-.cards [data-offer-details] > [data-card-slot="price"] { grid-area: 2 / 2; }
-.cards [data-offer-details] [data-card-slot="type"] { grid-area: 3 / 1 / auto / -1; }
-.cards [data-offer-details] [data-card-slot="type"] > :last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cards [data-offer-details] > :is([data-card-slot="dates"], [data-card-slot="swap"]) { grid-column: 1 / -1; }
+.cards [data-offer-details] [data-card-slot="type"] > :last-child { text-wrap: pretty; }
+/* Whose home it is: their small sticker beside the details. */
+.cards > * { position: relative; }
+.cards > * > [data-sticker-art] { position: absolute; z-index: 1; right: 10px; bottom: 12px; width: 62px; max-width: none; pointer-events: none; }
+.cards > :has(> [data-sticker-art]) [data-offer-details] > :not(:first-child) { padding-right: 70px; }
 .cards [data-card-dates] { max-height: 1lh; }
 
 /* Home seekers: a big sticker with their search beside it. */
@@ -131,10 +133,10 @@
 .cards [data-photo-gallery] > :last-child > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .cards [data-photo-gallery] > :last-child > button { display: grid; place-items: center; background: none; pointer-events: auto; }
 .cards [data-photo-gallery] > :last-child > button:disabled { visibility: hidden; }
-.cards [data-photo-gallery] > :last-child > button > span { display: grid; place-items: center; width: 26px; height: 32px; background: #fbf4e4e6; }
+.cards [data-photo-gallery] > :last-child > button > span { display: grid; place-items: center; width: 20px; height: 24px; background: #fbf4e4e6; font-size: 1rem; }
 
 /* One card at a time in a small window, like the city window beside the globe. */
-.sheet { --card: min(342px, calc(100vw - 40px)); position: absolute; z-index: 3; border: 2px solid var(--color-petrol); background: #fbf4e4; box-shadow: 4px 4px #014e4c33; }
+.sheet { --card: min(342px, calc(100vw - 54px)); position: absolute; z-index: 3; border: 2px solid var(--color-petrol); background: #fbf4e4; box-shadow: 4px 4px #014e4c33; }
 .sheet:not([data-open]) { visibility: hidden; }
 .cards { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
 .cards::-webkit-scrollbar { display: none; }
@@ -152,7 +154,7 @@
   .stage :global(.maplibregl-ctrl-bottom-right) { top: 0; bottom: auto; }
 }
 
-@media (min-width: 768px) { .frame { margin-inline: 0; border-inline: 2px solid var(--color-petrol); box-shadow: 5px 5px #00525338; } }
+@media (min-width: 768px) { .frame { box-shadow: 5px 5px #00525338; } }
 
 @media (min-width: 1024px) {
   .stage { height: clamp(440px, calc(100svh - 236px), 780px); }
