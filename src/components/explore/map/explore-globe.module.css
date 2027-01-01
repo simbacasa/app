@@ -1,5 +1,5 @@
 .frame { margin-top: 14px; }
-.stage { position: relative; width: min(100%, 560px, calc(100svh - 220px)); min-width: min(100%, 340px); aspect-ratio: 1; margin-inline: auto; cursor: grab; touch-action: pan-y; user-select: none; }
+.stage { position: relative; scroll-margin-block: 12px; width: min(100%, 560px, calc(100svh - 220px)); min-width: min(100%, 340px); aspect-ratio: 1; margin-inline: auto; cursor: grab; touch-action: pan-y; user-select: none; }
 /* On the round globe itself a finger turns it. Beside it, it scrolls the page. */
 .stage > canvas { border-radius: 50%; }
 .stage > canvas, .pin { touch-action: none; }
@@ -17,6 +17,11 @@
 .pin .label { display: none; bottom: calc(100% - 8px); }
 .pin .label[data-below] { top: calc(100% + 3px); bottom: auto; }
 @media (hover: hover) { .pin:hover .label { display: block; } }
+.name { position: absolute; top: calc(100% - 2px); left: 50%; translate: -50% 0; color: var(--color-petrol); font: 1.125rem/1 var(--font-retro); white-space: nowrap;
+  text-shadow: 0 0 2px #fbf3e1, 1px 1px #fbf3e1, -1px -1px #fbf3e1, 1px -1px #fbf3e1, -1px 1px #fbf3e1, 2px 0 #fbf3e1, -2px 0 #fbf3e1, 0 2px #fbf3e1, 0 -2px #fbf3e1; }
+.name[data-side="above"] { top: auto; bottom: calc(100% - 8px); }
+.name:is([data-side="right"], [data-side="left"]) { top: 14px; left: 38px; translate: none; }
+.name[data-side="left"] { right: 42px; left: auto; }
 .pin:focus-visible .label { display: block; }
 .places b { color: #7a6240; font: 1.125rem/1 var(--font-retro); }
 .pin:hover img { filter: brightness(1.08); }

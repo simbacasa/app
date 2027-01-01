@@ -30,6 +30,12 @@ export function arrivedFrom<To extends Crossing["to"]>(to: To): Extract<Crossing
 }
 export const endCrossing = () => { crossing = null; };
 
+/** Phones: the page glides until all of the map or globe stands above the bottom menu. */
+export function showWhole(element: HTMLElement | null) {
+  if (!element || matchMedia("(min-width: 1024px)").matches) return;
+  element.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+}
+
 /** The map's code, its worker and what every city's map needs, while people still look at the globe. */
 let warm: Promise<unknown> | undefined;
 let pieces: string | undefined;

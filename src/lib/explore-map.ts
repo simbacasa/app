@@ -135,3 +135,17 @@ export function mapPins(placed: readonly Placed[], zoom: number, size: { width: 
 }
 
 export type GlobePlace = { name: string; label: string; lat: number; lng: number; count: number; href: string };
+
+/** The pin of the open post stays free: whatever would cover it moves aside, the shorter way. */
+export function keepFree(pins: MapPin[], open: number | undefined, zoom: number, size: { width: number; height: number }): MapPin[] {
+  const own = pins.find(({ posts }) => posts.some(({ id }) => id === open));
+  if (!own) return pins;
+  const at = pixels(own, zoom), room = { x: size.width / 2 + 18, y: size.height / 2 + 20 };
+  return pins.map(pin => {
+    if (pin === own) return pin;
+    const { x, y } = pixels(pin, zoom), [across, down] = [x + pin.dx - at.x - own.dx, y + pin.dy - at.y - own.dy];
+    const [right, below] = [room.x - Math.abs(across), room.y - Math.abs(down)];
+    if (right <= 0 || below <= 0) return pin;
+    return right <= below ? { ...pin, dx: Math.round(pin.dx + (across < 0 ? -right : right)) } : { ...pin, dy: Math.round(pin.dy + (down < 0 ? -below : below)) };
+  });
+}

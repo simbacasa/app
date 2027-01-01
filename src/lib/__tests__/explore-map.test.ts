@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { homeSpot, mapLabels, mapPins, searchSpots, type Placed } from "../explore-map";
+import { homeSpot, mapLabels, keepFree, mapPins, searchSpots, type Placed } from "../explore-map";
 
 const home = { city: "Berlin", country: "DE", neighbourhood: "Kreuzberg", lat: 52.5, lng: 13.42, propertyDetails: null };
 const at = (id: number, lat: number, lng: number, name = "Kreuzberg"): Placed => ({ id, spot: { name, lat, lng, kind: "area" } });
@@ -65,4 +65,14 @@ describe("labels and pins", () => {
     expect(pins.map(pin => pin.posts.length)).toEqual([5]);
     expect(pins[0]).toMatchObject({ dx: 0, dy: 0 });
   });
+});
+
+it("moves photos away from the pin of the open home", () => {
+  const pin = (id: number, lng: number, open = false) => ({ key: String(id), lat: 52.52, lng, dx: 0, dy: open ? -18 : 0, posts: [{ id, spot: { name: "Mitte", lat: 52.52, lng, kind: "street" as const } }] });
+  const size = { width: 94, height: 84 };
+  const [open, near, away] = keepFree([pin(1, 13.4, true), pin(2, 13.405), pin(3, 13.6)], 1, 13, size);
+  expect(open).toMatchObject({ dx: 0, dy: -18 });
+  expect([near.dx, near.dy].filter(Boolean)).toHaveLength(1);
+  expect(away).toMatchObject({ dx: 0, dy: 0 });
+  expect(keepFree([near], undefined, 13, size)).toEqual([near]);
 });

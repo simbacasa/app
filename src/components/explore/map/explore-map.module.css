@@ -2,6 +2,7 @@
 .split { position: relative; margin-top: 14px; }
 .frame {
   position: relative;
+  scroll-margin-block: 12px 14px;
   border: 2px solid var(--color-petrol);
   box-shadow: 0 4px #00525338;
   background: #f3e8cd;
@@ -134,7 +135,12 @@ button.label::before, .label > button::before { content: ""; position: absolute;
   .cards article[data-discovery-card="search"] [data-seeker-heading] { padding: 0 34px 0 0; font-size: 1.0625rem; }
   /* A swipe over the photo shows the next one. Only the homes are counted, so the card stays low. */
   .cards [data-photo-gallery] > :first-child > div { overscroll-behavior-x: contain; }
-  .cards [data-photo-gallery] > :last-child { display: none; }
+  .cards [data-photo-gallery] { position: relative; }
+  .cards [data-photo-gallery] > :last-child { position: absolute; inset: var(--rim) var(--rim) auto; height: var(--photo); min-height: 0; pointer-events: none; }
+  .cards [data-photo-gallery] > :last-child > span { display: none; }
+  .cards [data-photo-gallery] > :last-child > button { display: grid; place-items: center; width: 44px; height: 64px; padding: 0; background: none; pointer-events: auto; }
+  .cards [data-photo-gallery] > :last-child > button:disabled { visibility: hidden; }
+  .cards [data-photo-gallery] > :last-child > button > span { display: grid; place-items: center; width: 26px; height: 26px; padding-bottom: 3px; border: 1px solid var(--color-petrol); background: #fffdf8e6; }
   /* They say that there is more to swipe and take no room of their own. */
   .cards [data-photo-dots] { display: flex; }
   .cards [data-photo-dots] i { width: 7px; height: 7px; border: 1px solid var(--color-petrol); background: #fffdf8; }

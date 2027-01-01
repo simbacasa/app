@@ -73,7 +73,14 @@ export function drawGlobe(ctx: CanvasRenderingContext2D, mask: Uint8ClampedArray
       const lon = Math.atan2(px, z * ct - py * st) / radians + view.lng;
       const u = Math.floor((((lon + 180) % 360 + 360) % 360) * 2);
       const v = Math.max(0, Math.min(359, Math.floor((90 - lat) * 2)));
-      const isLand = mask[(v * 720 + u) * 4] > 128;
+      let isLand = mask[(v * 720 + u) * 4] > 128;
+      if (zoom > 1.5) {
+        // Closer up one point of the land picture covers several of ours. In between them coasts run smoothly.
+        const mx = (((lon + 180) % 360 + 360) % 360) * 2 - .5, my = Math.max(0, Math.min(358.999, (90 - lat) * 2 - .5));
+        const x0 = Math.floor(mx), y0 = Math.floor(my), fx = mx - x0, fy = my - y0;
+        const land = (column: number, row: number) => mask[(row * 720 + (column + 720) % 720) * 4];
+        isLand = (land(x0, y0) * (1 - fx) + land(x0 + 1, y0) * fx) * (1 - fy) + (land(x0, y0 + 1) * (1 - fx) + land(x0 + 1, y0 + 1) * fx) * fy > 128;
+      }
       const coast = squared > .965;
       const grid = !isLand && (Math.abs(lat - Math.round(lat / 30) * 30) < line || Math.abs(lon - Math.round(lon / 30) * 30) < line);
       if (legacy) {

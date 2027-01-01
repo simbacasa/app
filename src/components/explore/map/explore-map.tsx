@@ -12,10 +12,10 @@ import { useExploreNavigate } from "../updates";
 import { WindowTitleBar } from "@/components/v6/window-title-bar";
 import { sphericalDistanceM } from "@/lib/search-distance";
 import { Notification } from "@/components/v6/notification";
-import { mapLabels, mapPins, type MapSpot } from "@/lib/explore-map";
+import { keepFree, mapLabels, mapPins, type MapSpot } from "@/lib/explore-map";
 import type { StickerPreferences } from "@/lib/profile-sticker";
 import { circle, districts, mapStyle } from "./map-style";
-import { arrivedFrom, cityLimit, endCrossing, leaveForGlobe, loadMap, zoomOutToGlobe } from "./crossing";
+import { arrivedFrom, cityLimit, endCrossing, leaveForGlobe, loadMap, showWhole, zoomOutToGlobe } from "./crossing";
 import crossing from "./crossing.module.css";
 import styles from "./explore-map.module.css";
 
@@ -71,6 +71,7 @@ export function ExploreMap({ kind, posts, place, scope, count, wide, globe, de }
   const navigate = useExploreNavigate();
   const router = useRouter();
   const box = useRef<HTMLDivElement>(null);
+  const frame = useRef<HTMLDivElement>(null);
   /** Someone picked this city on the globe, which stays in front until the map is there. */
   const [fromGlobe] = useState(() => arrivedFrom("map"));
   const [leaving, setLeaving] = useState(false);
@@ -110,14 +111,14 @@ export function ExploreMap({ kind, posts, place, scope, count, wide, globe, de }
   const active = shown.find(post => post.id === chosen.post) ?? null;
   const lit = active?.id;
   /** The open post leaves its pile or row, so that its pin stands where it belongs. At the very same point the pin stands for all. */
-  const standing = useMemo(() => pins.flatMap(pin => {
+  const standing = useMemo(() => keepFree(pins.flatMap(pin => {
     const own = pin.posts.find(({ id }) => id === lit);
     if (!own) return [pin];
     const others = pin.posts.filter(({ id }) => id !== lit);
     const open = { ...pin, lat: own.spot.lat, lng: own.spot.lng, dx: 0, dy: -18 };
     return others.some(({ spot }) => spot.lat !== own.spot.lat || spot.lng !== own.spot.lng)
       ? [{ ...pin, posts: others }, { ...open, key: `${pin.key}-open`, posts: [own] }] : [open];
-  }), [pins, lit]);
+  }), lit, zoom, sizes[kind]), [pins, lit, zoom, kind]);
 
   /** What stands furthest west and east reaches over its point by half a row of photos. */
   const sides = useMemo(() => {
@@ -188,6 +189,7 @@ export function ExploreMap({ kind, posts, place, scope, count, wide, globe, de }
       return;
     }
     setChosen({ area: null, post: null });
+    showWhole(frame.current);
     // The first time it only comes a little closer, so that no map has to load on the way.
     if (first && whole?.zoom !== undefined) map.jumpTo({ center: whole.center, zoom: whole.zoom - (calm() ? 0 : .4) });
     fit(map, points, closest, false, first ? 800 : 900);
@@ -354,6 +356,7 @@ export function ExploreMap({ kind, posts, place, scope, count, wide, globe, de }
     const spots = byId.get(id)?.spots ?? [];
     choose({ area: area === null || spots.some(spot => spot.name === area) ? area : spots[0]?.name ?? null,
       ...next, post: id, from: active ? chosen.from : id });
+    showWhole(frame.current);
     if (map && spots.length) {
       const point = map.project([spots[0].lng, spots[0].lat]);
       const room = padding(true);
@@ -468,7 +471,7 @@ export function ExploreMap({ kind, posts, place, scope, count, wide, globe, de }
     })}
   </div>;
 
-  return <><div className={`${styles.split} ${leaving ? crossing.leaving : ""} ${fromGlobe ? crossing.arrived : ""}`} data-open={active ? true : undefined}><div className={styles.frame} data-kind={kind}>
+  return <><div className={`${styles.split} ${leaving ? crossing.leaving : ""} ${fromGlobe ? crossing.arrived : ""}`} data-open={active ? true : undefined}><div ref={frame} className={styles.frame} data-kind={kind}>
     <WindowTitleBar className={styles.bar} label={<p className={styles.place}>
       {open ? <button type="button" aria-label={de ? `Zurück zu ganz ${place.name}` : `Back to all of ${place.name}`} onClick={wholeCity}>{place.name}</button>
         : <span>{wide ? (de ? `${place.name} und Umgebung` : `${place.name} & surroundings`) : `${place.name}, ${place.country}`}</span>}

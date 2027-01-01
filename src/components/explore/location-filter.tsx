@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useExploreNavigate } from "@/components/explore/updates";
+import { leaveForGlobe } from "@/components/explore/map/crossing";
 import { PlaceInput } from "@/components/place-input";
 import { RetroDropdown } from "@/components/retro-dropdown";
 import { areaKeys, placeKeys, neighbourhoodSummary, placeChoices, type FilterDestination } from "@/lib/explore-area";
@@ -149,6 +150,21 @@ export function LocationFilter({ city, country, cityLabel, destination, postsAro
     navigate(next, { replace: tapped !== null });
   }
 
+  function clearCity() {
+    const [lat, lng] = [Number(params.get("boardLat")), Number(params.get("boardLng"))];
+    const toGlobe = params.get("view") === "map";
+    // The map becomes the globe, as when zooming out.
+    if (toGlobe && (lat || lng)) leaveForGlobe({ lat, lng });
+    searchCity();
+    // On phones the keyboard would hide the globe, where a place is only a tap away.
+    if (toGlobe && matchMedia("(pointer: coarse)").matches) {
+      toggle(false);
+      input()?.blur();
+      return false;
+    }
+    toggle(true);
+  }
+
   const input = () => box.current?.querySelector("input");
   const hasChoices = picked === null && (neighbourhoods.length > 0 || choices.places.length > 0 || choices.distances.length > 0);
 
@@ -172,10 +188,12 @@ export function LocationFilter({ city, country, cityLabel, destination, postsAro
         onChange={place => {
           if (!place) return;
           searchCity(place);
+          // The map shows the neighbourhoods itself, so the questions wait for a tap.
+          if (params.get("view") === "map") toggle(false);
           // Phones: the keyboard makes room for the questions about this place.
           if (matchMedia("(pointer: coarse)").matches) input()?.blur();
         }}
-        onClear={scopeLabel ? () => { toggle(true); searchCity(); } : undefined} />
+        onClear={scopeLabel ? clearCity : undefined} />
     </div>
     {open && hasChoices && <div id={`${id}-location`} className="explore-location-panel" role="group" aria-label={label}>
       {neighbourhoods.length > 0 && <div className="explore-neighbourhoods">
