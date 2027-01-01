@@ -23,11 +23,9 @@ export const indoorSmokingOptions = ["Allowed", "Not allowed"] as const;
 export const petPolicies = ["welcome", "by_agreement", "not_allowed"] as const;
 
 /** What a guest looks after while they stay. */
-export const careLabels = { cat: "Comes with a cat", dog: "Comes with a dog", pet: "Comes with a pet", plants: "Plants to water" } as const;
+export const careLabels = { pet: "Comes with a pet", plants: "Plants to water" } as const;
 export type HomeCare = keyof typeof careLabels;
 export const homeCare = Object.keys(careLabels) as HomeCare[];
-/** The same as ticks, where the cat and the dog stand right beside it. */
-export const careChoices = { ...careLabels, pet: "Another animal" } as const;
 
 export type CoverFraming = { x: number; y: number };
 
@@ -64,7 +62,7 @@ export const propertyDetailsSchema = z.object({
   registrationPossible: z.boolean().nullable().optional(),
   registrationByArrangement: z.literal(true).optional(),
   petPolicy: z.enum(petPolicies).nullable().optional(),
-  care: z.array(z.enum(["cat", "dog", "pet", "plants"])).max(4).optional(),
+  care: z.array(z.enum(["pet", "plants"])).max(2).optional(),
   floor: z.string().trim().max(40).nullable(),
   sharedLiving: z.string().trim().max(500).nullable(),
   amenities: z.array(z.enum([...retainedHomeFeatures, "accessibleEntrance"])).max(retainedHomeFeatures.length + 1),

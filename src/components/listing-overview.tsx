@@ -33,7 +33,7 @@ export function ListingFacts({ facts }: { facts: OverviewFact[] }) {
     <ul role="list" className="flex flex-wrap gap-x-3 gap-y-2 text-sm leading-6">
       {facts.map(({ icon, label, text }) => (
         <li key={label ?? text} className="flex min-w-[calc(50%-0.375rem)] max-w-full items-start gap-2">
-          {icon !== "text-only" && <span className="flex h-6 w-6 shrink-0 items-center justify-center"><ListingFactIcon name={icon} /></span>}
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center">{icon !== "text-only" && <ListingFactIcon name={icon} />}</span>
           <span className="min-w-0 [overflow-wrap:anywhere]">
             {label && <span className="sr-only">{label} </span>}
             {text}

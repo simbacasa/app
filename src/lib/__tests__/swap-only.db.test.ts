@@ -23,7 +23,7 @@ const input = {
   priceNightCents: null, priceWeekCents: null, priceMonthCents: 90000, depositCents: 50000, utilityStatus: "not_included",
   hasAdditionalMandatoryCosts: false, roomType: "whole_flat", flatmateCount: null, maxGuests: 2, flintaOnly: false,
   minNights: null, maxNights: null, flexibleDays: [], photoKeys: [],
-  propertyDetails: { sizeSqm: null, bedrooms: null, furnishing: null, smoking: null, floor: null, sharedLiving: null, amenities: [], care: ["cat"] },
+  propertyDetails: { sizeSqm: null, bedrooms: null, furnishing: null, smoking: null, floor: null, sharedLiving: null, amenities: [], care: ["pet"] },
 };
 
 describe.skipIf(!hasTestDatabase)("homes offered only as a swap", () => {
@@ -72,10 +72,8 @@ describe.skipIf(!hasTestDatabase)("homes offered only as a swap", () => {
 
   it("finds homes with a cat", async () => {
     const preferences = { furnished: false, utilities: false, amenities: [] };
-    expect(await found({ swapOnly: true, preferences: { ...preferences, care: ["cat"] } })).toEqual([agreed]);
-    expect(await found({ swapOnly: true, preferences: { ...preferences, care: ["cat", "plants"] } })).toEqual([]);
-    expect(await found({ swapOnly: true, preferences: { ...preferences, care: ["cat", "dog"] } })).toEqual([agreed]);
-    expect(await found({ swapOnly: true, preferences: { ...preferences, care: ["dog", "pet"] } })).toEqual([]);
+    expect(await found({ swapOnly: true, preferences: { ...preferences, care: ["pet"] } })).toEqual([agreed]);
+    expect(await found({ swapOnly: true, preferences: { ...preferences, care: ["pet", "plants"] } })).toEqual([]);
   });
 
   it("says what it is in the group post and stays online without dates", async () => {

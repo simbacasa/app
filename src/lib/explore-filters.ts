@@ -27,11 +27,6 @@ export function readCare(raw?: string | null): HomeCare[] {
   return homeCare.filter(key => raw?.split("|").includes(key));
 }
 
-/** Any of the chosen animals will do, and plants come on top. */
-export function careGroups(care: HomeCare[] = []): HomeCare[][] {
-  return [care.filter(key => key !== "plants"), care.filter(key => key === "plants")].filter(group => group.length);
-}
-
 export type HomePreferences = { furnished: boolean; utilities: boolean; smokeFree?: boolean; amenities: Amenity[]; care?: HomeCare[] };
 
 export function matchesHomePreferences(home: {
@@ -41,7 +36,7 @@ export function matchesHomePreferences(home: {
   return (!preferences.furnished || home.propertyDetails?.furnishing === "Furnished")
     && (!preferences.smokeFree || home.propertyDetails?.smoking === "Not allowed")
     && (!preferences.utilities || home.utilitiesIncluded === true)
-    && careGroups(preferences.care).every(group => group.some(care => home.propertyDetails?.care?.includes(care)))
+    && (preferences.care ?? []).every(care => home.propertyDetails?.care?.includes(care))
     && preferences.amenities.every(amenity => home.propertyDetails?.amenities.includes(amenity));
 }
 

@@ -41,6 +41,8 @@
 /* Three parts with the same distance: rent, dates, the home. In each, the main
    lines share one size and everything else is a quiet line below. */
 .termsGroups > :not(h2) + * { margin-top: 1.5rem; }
+/* A home that is only free as a swap has no costs to set apart, so all its lines stand close together. */
+.termsClose > :not(h2) + * { margin-top: .625rem; }
 .termsMain { color: var(--color-petrol); font-size: 1.125rem; font-weight: 600; line-height: 1.625rem; overflow-wrap: anywhere; }
 .termsNote { color: var(--color-ink-soft); font-size: .875rem; line-height: 1.5rem; overflow-wrap: anywhere; }
 .termsIcon { margin-top: .0625rem; }

@@ -307,7 +307,7 @@ export default async function ListingPage({ params, searchParams }: {
 
 
         <OfferStickySidebar className={styles.offerSidebar}>
-          <section aria-label={de ? "Miete und Verfügbarkeit" : "Price and availability"} className={`${styles.terms} ${styles.termsGroups} min-w-0`}>
+          <section aria-label={de ? "Miete und Verfügbarkeit" : "Price and availability"} className={`${styles.terms} ${styles.termsGroups} ${listing.swapOnly && datesToAgree(listing) ? styles.termsClose : ""} min-w-0`}>
             <TermsGroup icon={listing.swapOnly ? "swap" : "money"}>
               <h2 className="sr-only">{listing.swapOnly ? de ? "Wohnungstausch" : "Home swap" : de ? "Miete" : "Rent"}</h2>
               {price}

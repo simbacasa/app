@@ -47,12 +47,11 @@ describe("Explore filters", () => {
   });
 });
 
-it("takes any of the chosen animals, and asks for plants on top", () => {
-  const home = (care: ("cat" | "dog" | "pet" | "plants")[]) => ({ utilitiesIncluded: null, propertyDetails: { ...emptyPropertyDetails, care } });
+it("asks for a pet and plants only when they are ticked", () => {
+  const home = (care: ("pet" | "plants")[]) => ({ utilitiesIncluded: null, propertyDetails: { ...emptyPropertyDetails, care } });
   const wants = (care: string) => readHomePreferences({ care });
-  expect(matchesHomePreferences(home(["dog"]), wants("cat|dog"))).toBe(true);
-  expect(matchesHomePreferences(home(["pet"]), wants("cat|dog"))).toBe(false);
-  expect(matchesHomePreferences(home(["dog"]), wants("dog|plants"))).toBe(false);
-  expect(matchesHomePreferences(home(["dog", "plants"]), wants("cat|dog|plants"))).toBe(true);
+  expect(matchesHomePreferences(home(["pet"]), wants("pet"))).toBe(true);
+  expect(matchesHomePreferences(home(["pet"]), wants("pet|plants"))).toBe(false);
+  expect(matchesHomePreferences(home(["pet", "plants"]), wants("pet|plants"))).toBe(true);
   expect(matchesHomePreferences(home([]), wants("lion"))).toBe(true);
 });
