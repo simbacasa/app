@@ -71,7 +71,6 @@ export function HomeRow({ home, locale = "en", footer, href, match, homepageHost
     </div>
   );
 
-  const disk = <CardDisk post={savedPostKey("offer", home.id)} />;
   return (
     <article data-discovery-card="offer" data-offer-sticker-placement={stickerPlacement} data-listing-group={!previewOnly || undefined} className={`${polaroidGridCard} relative !pb-2 sm:!pb-2`}>
       {discovery ? <div className="contents" data-postcard-property>
@@ -136,9 +135,10 @@ export function HomeRow({ home, locale = "en", footer, href, match, homepageHost
             : portrait}
         </div>}
       </div>
-      {discovery && footer && <div className="relative z-10 empty:hidden" data-postcard-tools>{footer}{disk}</div>}
+      {discovery && footer && <div className="relative z-10 empty:hidden" data-postcard-tools>{footer}</div>}
       {!homepage && <div className="relative z-10 mt-1 empty:mt-0" data-card-slot="match">{match}</div>}
-      {!homepage && footer && <div data-offer-footer className="relative mt-3 pb-2 pt-2">{footer}{disk}</div>}
+      {!homepage && footer && <div data-offer-footer className="mt-3 pb-2 pt-2">{footer}</div>}
+      <CardDisk post={savedPostKey("offer", home.id)} />
     </article>
   );
 }

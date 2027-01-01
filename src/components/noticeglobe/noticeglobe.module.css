@@ -878,9 +878,6 @@ button.globeMarker:is(:hover, :active, :focus) {
 
 .postcardCard [data-postcard-copy] > :first-child { padding-top: 0; }
 
-/* "Say hello" is centred on this card, so the sign follows it. */
-.postcardCard article[data-discovery-card="search"] [data-postcard-tools]:has(> [data-card-disk]) { padding-right: 0; }
-.postcardCard article[data-discovery-card="search"] [data-postcard-tools] > [data-card-disk] { right: auto; left: calc(100% + 14px); }
 .postcardCard :global(.public-card-title) {
   color: var(--color-petrol-deep);
   font-size: clamp(1.05rem, 3.8vw, 1.25rem);
