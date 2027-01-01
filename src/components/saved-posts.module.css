@@ -10,6 +10,7 @@
 
 /* On the top edge of the card like the pin, so it takes no room. */
 .onCard { position: absolute; z-index: 12; top: -9px; right: 12px; height: 22px; }
+.yours { padding-inline: 7px; border: 1px solid var(--color-petrol); background: #faf6ef; color: var(--color-petrol); font: 1.0625rem/20px var(--font-retro); }
 
 .disk[data-pop] svg { animation: drop .32s steps(5) both; }
 @keyframes drop {

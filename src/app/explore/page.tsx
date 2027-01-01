@@ -161,8 +161,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
   const searches = (loadedSearches ?? []).filter(({ request }) => insideExploreRadius(radius, request.cityLat, request.cityLng)
     && (!(canFilterSwaps && raw.swap === "1") || request.swapListingId != null));
   // Names are for approved members; everything else for anyone signed in.
-  const people = searches.filter(({ request }) => request.seekerId !== viewer?.id)
-    .sort((a, b) => b.request.createdAt - a.request.createdAt || b.request.id - a.request.id);
+  const people = searches.toSorted((a, b) => b.request.createdAt - a.request.createdAt || b.request.id - a.request.id);
   const destination = raw.boardDestination === "1" ? matchingDestination : undefined;
   const area = typeof raw.boardDestinationArea === "string" ? raw.boardDestinationArea : undefined;
   const scopedLocations = destination ? destinationLocations(destination, area) : undefined;
@@ -183,7 +182,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
   const isNearby = (place: { city: string; country: string }) =>
     Boolean(nearby?.has(place.city.toLowerCase())) && place.country === matchingDestination?.country;
   const postsAround = tab === "homes" ? (loadedHomes ?? []).some(isNearby)
-    : (loadedSearches ?? []).some(({ request }) => request.seekerId !== viewer.id && isNearby(request));
+    : (loadedSearches ?? []).some(({ request }) => isNearby(request));
   const places = tab === "homes" ? homes : people.map(({ request: r }) => r);
   const picked = readPicked(raw, places);
 
@@ -273,7 +272,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
       ? await exchangeRateSnapshot() : null;
     cards = people.filter((item) => inPicked(item.request, picked) && inPeopleScope(item)
       && (!length || searchRequestsStayLength(requestPeriods(item.request), length, today, item.request.flexibleDuration, item.request.checkOut === null ? { startDay: item.request.checkIn, minimumNights: item.request.openEndedMinimumNights, flexible: item.request.datesFlexible } : undefined))).map(({ request, member }) => {
-      const bestFit = once(() => bestPersonFit(request, offers, criteriaForListing, locale, seekerRates));
+      const bestFit = once(() => request.seekerId === viewer?.id ? null : bestPersonFit(request, offers, criteriaForListing, locale, seekerRates));
       return { key: request.id, fit: () => bestFit()?.fit.percent ?? null, node: () => { const best = bestFit(); return <PersonRow request={request} member={member} viewer={viewer} locale={locale}
         match={best && <MatchSummary against="home" editHref={best.fit.homeIncomplete ? postEditorHref(`/listing/${best.home.id}`, null, "detail", de) : null} fit={best.fit.percent} unknown={best.fit.unknown} reasons={best.fit.reasons} label={best.label} locale={locale} />} />; } };
     });

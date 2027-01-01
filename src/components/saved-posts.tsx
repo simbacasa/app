@@ -112,11 +112,12 @@ export function SaveButton({ post, card = false }: { post: string; card?: boolea
   </button>;
 }
 
-/** The disk on the top edge of a card. A sign is no button, so a tap on it opens the card like the rest. */
+/** The disk on the top edge of a card, or "Yours" on the member's own. A sign is no button, so a tap on it opens the card like the rest. */
 export function CardDisk({ post }: { post: string }) {
   const state = useContext(Saved);
   useChanges();
   if (!state || state.cards === "none") return null;
+  if (state.own.has(post)) return <span data-card-disk className={`${styles.onCard} ${styles.yours} pointer-events-none`}>Yours</span>;
   if (state.cards === "save") return <SaveButton card post={post} />;
   return isSaved(post, state.saved.has(post))
     ? <span data-card-disk className={`${styles.onCard} pointer-events-none`}><span className="sr-only">Saved</span><FloppyDisk saved /></span> : null;

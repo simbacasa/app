@@ -286,7 +286,7 @@ async function MemberNoticeGlobe({ viewer, invitation, inviteCode, locale, city,
     submittedAt: viewer?.memberStatus === "pending" ? viewer.joinRequestedAt?.getTime() : undefined,
   } : undefined;
   return <section className="landing-noticeboard">
-    <SavedPosts saved={list?.saved}><NoticeGlobe de={locale === "de"} live={{
+    <SavedPosts saved={list?.saved} own={list?.own}><NoticeGlobe de={locale === "de"} live={{
       cities: cities.map(({ latestHomeAt: _homeAt, latestSearchAt: _searchAt, homes, searches, canonicalCentre: _centre, ...place }) =>
         ({ ...place, homes: homes > 0, searches: searches > 0 })),
       selected: selected < 0 ? null : selected,
