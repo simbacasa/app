@@ -30,13 +30,32 @@ export function arrivedFrom<To extends Crossing["to"]>(to: To): Extract<Crossing
 }
 export const endCrossing = () => { crossing = null; };
 
-/** Phones: the page glides until all of the map or globe stands above the bottom menu. True when its end was out of sight. */
+/** The page glides until all of the map or globe stands above the bottom menu. True when its end was out of sight.
+    On computers it stops at the row with Cards and Map, unless the window is too low for that. */
 export function showWhole(element: HTMLElement | null) {
-  if (!element || matchMedia("(min-width: 1024px)").matches) return false;
-  const menu = document.querySelector(".app-taskbar")?.getBoundingClientRect().top ?? innerHeight;
-  const hidden = element.getBoundingClientRect().bottom > menu;
-  element.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
-  return hidden;
+  if (!element) return false;
+  const menu = document.querySelector<HTMLElement>(".app-taskbar");
+  const page = element.closest(".app-scroll");
+  // While the page opens, the menu comes a moment later and takes its room.
+  if (!menu?.offsetHeight && page) {
+    const height = page.clientHeight;
+    const size = new ResizeObserver(() => { if (page.clientHeight < height) { size.disconnect(); glide(element); } });
+    size.observe(page);
+    setTimeout(() => size.disconnect(), 4000);
+  }
+  return glide(element);
+}
+function glide(element: HTMLElement) {
+  const end = document.querySelector<HTMLElement>(".app-taskbar");
+  const menu = end?.offsetHeight ? end.getBoundingClientRect().top : innerHeight;
+  const { top, bottom } = element.getBoundingClientRect();
+  const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth";
+  const room = bottom + (parseFloat(getComputedStyle(element).scrollMarginBottom) || 0);
+  const row = matchMedia("(min-width: 1024px)").matches ? document.querySelector(".explore-view") : null;
+  const stop = row ? row.getBoundingClientRect().top - parseFloat(getComputedStyle(row).scrollMarginTop) : 0;
+  if (row && room - stop <= menu + 1) { if (top < 0 || room > menu) row.scrollIntoView({ block: "start", behavior }); }
+  else element.scrollIntoView({ block: "nearest", behavior });
+  return bottom > menu;
 }
 
 /** The map's code, its worker and what every city's map needs, while people still look at the globe. */

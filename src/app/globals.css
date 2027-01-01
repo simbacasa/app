@@ -2854,6 +2854,8 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
 }
 /* In the middle of the row, whatever stands beside it. */
 @media (min-width: 768px) { .explore-row { display: contents; } .explore-toolbar .explore-sort-small { display: none; } .explore-view { grid-area: publish / 1 / publish / -1; justify-self: center; } }
+/* The page stops at this row, with nothing cut in half above it. */
+@media (min-width: 1024px) { .explore-view { scroll-margin-top: 12px; } .explore-toolbar > .explore-swap { margin-bottom: 8px; } }
 .explore-view > a + a { border-left: 1px solid var(--color-petrol); }
 .explore-view > a:hover { background: #fff; }
 .explore-view > a[aria-current] { background: var(--color-petrol-tint); box-shadow: inset 1px 1px #fff, inset -2px -2px #014e4c24; text-decoration: underline; text-underline-offset: .21em; }

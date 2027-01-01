@@ -462,7 +462,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
           href={href({ swap: raw.swap === "1" ? null : "1", offer: null, n: null })}
           label={de ? "Nur Wohnungstausch" : "Home swaps only"} />}
         {!nothingPosted && <div className="explore-row">
-          {!unavailable && <ResultCount tab={tab} {...found} fits={fits} locale={locale} inMap={Boolean(map) && Boolean(selectedCity)} />}
+          {!unavailable && <ResultCount tab={tab} {...found} fits={fits} locale={locale} inMap={map ? (selectedCity ? "city" : "globe") : undefined} />}
           <ViewSwitch map={mapView} de={de} hrefs={{ list: href({ view: null }), map: href({ view: "map" }) }} />
           {!mapView && found.count + found.close > 0 && sort(true)}
         </div>}

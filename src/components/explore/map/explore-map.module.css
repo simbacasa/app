@@ -1,9 +1,8 @@
 /* Explore's map: our pins on a map in our colours. On computers the chosen card stands beside it, on phones it lies on it. */
-.split { position: relative; margin-top: 14px; }
+/* The page comes to it with room for the line below. */
+.split { position: relative; margin-top: 14px; scroll-margin-block: 12px 32px; }
 .frame {
   position: relative;
-  /* With room for the line below it. */
-  scroll-margin-block: 12px 32px;
   border: 2px solid var(--color-petrol);
   box-shadow: 0 4px #00525338;
   background: #f3e8cd;
@@ -31,11 +30,11 @@
 
 /* The map's own buttons, drawn like ours. */
 .map :global(.maplibregl-ctrl-group) { border: 2px solid var(--color-petrol); border-radius: 0; background: #faf6ef; box-shadow: 2px 2px #014e4c26; }
-.map :global(.maplibregl-ctrl-group button) { width: 40px; height: 40px; border-radius: 0; }
+.map :global(.maplibregl-ctrl-group button) { width: 28px; height: 28px; border-radius: 0; }
 .map :global(.maplibregl-ctrl-group button + button) { border-top: 1px solid var(--color-petrol); }
-.map :global(.maplibregl-ctrl-group .maplibregl-ctrl-icon) { background-size: 20px; background-position: center; background-repeat: no-repeat; }
-.map :global(.maplibregl-ctrl-zoom-in .maplibregl-ctrl-icon) { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10' shape-rendering='crispEdges'%3E%3Cpath fill='%23014e4c' d='M4 1h2v3h3v2H6v3H4V6H1V4h3z'/%3E%3C/svg%3E"); }
-.map :global(.maplibregl-ctrl-zoom-out .maplibregl-ctrl-icon) { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10' shape-rendering='crispEdges'%3E%3Cpath fill='%23014e4c' d='M1 4h8v2H1z'/%3E%3C/svg%3E"); }
+.map :global(.maplibregl-ctrl-group .maplibregl-ctrl-icon) { background-size: 15px; background-position: center; background-repeat: no-repeat; }
+.map :global(.maplibregl-ctrl-group button.maplibregl-ctrl-zoom-in .maplibregl-ctrl-icon) { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10' shape-rendering='crispEdges'%3E%3Cpath fill='%23014e4c' d='M4 1h2v3h3v2H6v3H4V6H1V4h3z'/%3E%3C/svg%3E"); }
+.map :global(.maplibregl-ctrl-group button.maplibregl-ctrl-zoom-out .maplibregl-ctrl-icon) { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10' shape-rendering='crispEdges'%3E%3Cpath fill='%23014e4c' d='M1 4h8v2H1z'/%3E%3C/svg%3E"); }
 
 .pins { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
 .pins > * { position: absolute; top: 0; left: 0; pointer-events: auto; cursor: pointer; }
@@ -186,7 +185,7 @@ button.label::before, .label > button::before { content: ""; position: absolute;
 @media (min-width: 768px) { .frame { box-shadow: 5px 5px #00525338; } .note { column-gap: 14px; } }
 
 @media (min-width: 1024px) {
-  .stage { height: clamp(440px, calc(100svh - 236px), 780px); }
+  .stage { height: clamp(340px, calc(100svh - 236px), 780px); }
 
   /* The card from Explore beside the map, with its place in the row above it. */
   .split[data-open] { display: grid; grid-template-columns: minmax(0, 1fr) 352px; align-items: start; gap: 22px; }
@@ -194,6 +193,8 @@ button.label::before, .label > button::before { content: ""; position: absolute;
   .sheet[data-open] { position: relative; }
   .cards > * { padding: 16px 2px 6px; }
   .cards article[data-discovery-card] { height: 100%; }
+  /* In a low window the photo gives way, so the whole card stays in view. */
+  .cards article[data-discovery-card="offer"] [class*="aspect-[4/3]"] { aspect-ratio: auto; height: clamp(78px, calc(100svh - 542px), 250px); }
   .heading { min-height: 42px; padding-inline: 4px 0; border: 0; }
 }
 .arrows { display: flex; gap: 6px; }

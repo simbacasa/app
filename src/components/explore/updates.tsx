@@ -52,18 +52,18 @@ export function ExploreResults({ children, locale }: { children: ReactNode; loca
  * How many posts the filters found, in the row above the results. Phones get
  * short words beside the view switch, also while loading and for no matches.
  */
-export function ResultCount({ tab, count, close, inMap = false, ...options }: {
+export function ResultCount({ tab, count, close, inMap, ...options }: {
   tab: "homes" | "people"; count: number;
   /** Posts that come close, for when nothing fits exactly. */
   close: number;
-  /** On computers the map says it in its title bar. */
-  inMap?: boolean;
+  /** The title bar of the map or globe says it. Below 1024 px the globe has none. */
+  inMap?: "city" | "globe";
 } & NonNullable<Parameters<typeof resultCount>[2]>) {
   const state = useContext(Updates)?.state;
   const { locale = "en" } = options;
   return (
     <div data-state={state} className="explore-count">
-      {count > 0 && <div className={`max-md:hidden ${inMap ? "md:sr-only" : ""}`}>
+      {count > 0 && <div className={`max-md:hidden ${inMap === "city" ? "md:sr-only" : inMap ? "lg:sr-only" : ""}`}>
         <p role="status" className="explore-lit font-retro text-xl text-petrol">{resultCount(tab, count, options)}</p>
       </div>}
       <p role="status" className="explore-found md:hidden">{state === "loading" ? updating[locale] : shortCount(tab, count, close, locale)}</p>

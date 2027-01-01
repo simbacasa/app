@@ -34,7 +34,7 @@ type Chosen = { area: string | null; post: number | null; from?: number | null; 
 type View = { center: [number, number]; zoom: number; area: string | null };
 
 /** From here on every post has its own pin. */
-const closeUp = 11.9;
+const closeUp = 12.55;
 /** Below this the city itself is a single label. */
 const farOut = 9.75;
 const size = { width: 94, height: 84 };
@@ -487,7 +487,7 @@ export function ExploreMap({ kind, posts, place, scope, count, wide, globe, de }
     })}
   </div>;
 
-  return <><div className={`${styles.split} ${leaving ? crossing.leaving : ""} ${fromGlobe ? crossing.arrived : ""}`} data-open={active ? true : undefined}><div ref={frame} className={styles.frame} data-kind={kind}>
+  return <><div className={`${styles.split} ${leaving ? crossing.leaving : ""} ${fromGlobe ? crossing.arrived : ""}`} data-open={active ? true : undefined} ref={frame}><div className={styles.frame} data-kind={kind}>
     <WindowTitleBar className={styles.bar} label={<p className={styles.place}>
       {open ? <button type="button" aria-label={de ? `Zurück zu ganz ${place.name}` : `Back to all of ${place.name}`} onClick={() => chooseArea(null)}>{place.name}</button>
         : <span>{wide ? (de ? `${place.name} und Umgebung` : `${place.name} & surroundings`) : `${place.name}, ${place.country}`}</span>}

@@ -1,5 +1,5 @@
 .frame { margin-top: 14px; }
-.stage { position: relative; scroll-margin-block: 12px; width: min(100%, 560px, calc(100svh - 220px)); min-width: min(100%, 340px); aspect-ratio: 1; margin-inline: auto; cursor: grab; touch-action: pan-y; user-select: none; }
+.stage { position: relative; scroll-margin-block: 12px 34px; width: min(100%, 560px, calc(100svh - 220px)); min-width: min(100%, 340px); aspect-ratio: 1; margin-inline: auto; cursor: grab; touch-action: pan-y; user-select: none; }
 /* On the round globe itself a finger turns it. Beside it, it scrolls the page. */
 .stage > canvas { border-radius: 50%; }
 .stage > canvas, .pin { touch-action: none; }
@@ -28,13 +28,25 @@
 .pin:focus-visible { outline: 2px solid var(--color-petrol); }
 
 .places { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 14px; margin-top: 14px; color: var(--color-petrol); font: 1.125rem/40px var(--font-retro); }
-.hint { margin: 14px 0 24px; color: var(--color-ink-muted); text-align: center; }
+/* As small as the line below the map. */
+.hint { margin: 10px 0 20px; color: var(--color-ink-muted); font-size: .6875rem; line-height: 1.3; text-align: center; }
 .places a { text-decoration: underline; text-underline-offset: .22em; }
 @media (prefers-reduced-motion: reduce) { .stage > canvas { transition: none; } }
 
+/* On computers the globe stands in the same window as a city's map, in the room between the row with Cards and Map and the bottom menu. */
+@media (min-width: 1024px) {
+  .frame { position: relative; height: calc(100svh - 169px); min-height: 384px; margin-top: 14px; border: 2px solid var(--color-petrol); box-shadow: 5px 5px #00525338; background: #f6eedb; }
+  .frame > .bar { display: flex !important; height: 40px; }
+  .total { font: 400 1.125rem/1 var(--font-retro); }
+  .stage { width: min(100%, 680px, calc(100svh - 264px)); min-width: 290px; margin: 34px auto 0; }
+  .hint { display: none; }
+  .frame:has(> .places) { height: auto; min-height: 0; padding-bottom: 14px; }
+}
+
 /* The same buttons in the same corner as on the map. Fingers zoom by themselves. */
-.zoom { position: absolute; z-index: 1; top: 10px; right: 0; display: grid; border: 2px solid var(--color-petrol); background: #faf6ef; box-shadow: 2px 2px #014e4c26; }
-.zoom button { width: 40px; height: 40px; background: center / 20px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10' shape-rendering='crispEdges'%3E%3Cpath fill='%23014e4c' d='M4 1h2v3h3v2H6v3H4V6H1V4h3z'/%3E%3C/svg%3E"); cursor: pointer; }
+.bar { display: none !important; }
+.zoom { position: absolute; z-index: 1; top: 50px; right: 10px; display: grid; border: 2px solid var(--color-petrol); background: #faf6ef; box-shadow: 2px 2px #014e4c26; }
+.zoom button { width: 28px; height: 28px; background: center / 15px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10' shape-rendering='crispEdges'%3E%3Cpath fill='%23014e4c' d='M4 1h2v3h3v2H6v3H4V6H1V4h3z'/%3E%3C/svg%3E"); cursor: pointer; }
 .zoom button + button { border-top: 1px solid var(--color-petrol); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10' shape-rendering='crispEdges'%3E%3Cpath fill='%23014e4c' d='M1 4h8v2H1z'/%3E%3C/svg%3E"); }
 .zoom button:disabled { opacity: .35; cursor: default; }
 .zoom button:not(:disabled):hover { background-color: var(--color-petrol-tint); }

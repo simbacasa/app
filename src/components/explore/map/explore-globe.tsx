@@ -9,6 +9,7 @@ import { subsolarPoint } from "@/components/noticeglobe/atmosphere";
 import { projectVisibleDestination, type View } from "@/components/noticeglobe/projection";
 import { ExploreLink, useExploreNavigate } from "../updates";
 import type { GlobePlace } from "@/lib/explore-map";
+import { WindowTitleBar } from "@/components/v6/window-title-bar";
 import { arrivedFrom, showWhole, endCrossing, globeView, keepGlobeView, leaveForMap, warmCity, warmMap } from "./crossing";
 import { cities, closestZoom, pinRoom, turned, zoomed } from "./globe-zoom";
 import crossing from "./crossing.module.css";
@@ -25,6 +26,7 @@ export function ExploreGlobe({ kind, places, de }: { kind: "homes" | "people"; p
   const router = useRouter();
   /** Zoomed out from a city: the globe comes from close by, turned to it. */
   const [fromMap] = useState(() => arrivedFrom("globe") !== null);
+  const frame = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const fingers = useRef(new Map<number, { x: number; y: number }>());
   /** What the fingers have done since the first one went down. */
@@ -60,7 +62,7 @@ export function ExploreGlobe({ kind, places, de }: { kind: "homes" | "people"; p
     return () => clearTimeout(timer);
   }, []);
   useEffect(() => { keepGlobeView(view); }, [view]);
-  useEffect(() => { if (ready) showWhole(stage.current); }, [ready]);
+  useEffect(() => { if (ready) showWhole(frame.current); }, [ready]);
 
   const towns = useMemo(() => cities(places), [places]);
   const closest = useMemo(() => closestZoom(towns, width), [towns, width]);
@@ -216,7 +218,11 @@ export function ExploreGlobe({ kind, places, de }: { kind: "homes" | "people"; p
   const noun = (count: number) => kind === "homes" ? (de ? (count === 1 ? "Angebot" : "Angebote") : (count === 1 ? "home" : "homes"))
     : (de ? (count === 1 ? "Gesuch" : "Gesuche") : (count === 1 ? "seeker" : "seekers"));
 
-  return <div className={`${styles.frame} ${going ? crossing.leaving : ""} ${fromMap ? crossing.arrived : ""}`} data-kind={kind}>
+  const total = places.reduce((sum, place) => sum + place.count, 0);
+  const hint = kind === "homes" ? (de ? "Wähle einen Ort und sieh seine Angebote" : "Pick a place to see its homes")
+    : (de ? "Wähle einen Ort und sieh, wer dort sucht" : "Pick a place to see who’s looking there");
+  return <div ref={frame} className={`${styles.frame} ${going ? crossing.leaving : ""} ${fromMap ? crossing.arrived : ""}`} data-kind={kind}>
+    <WindowTitleBar className={styles.bar} label={<p>{hint}</p>} action={<span className={styles.total}>{total} {noun(total)}</span>} />
     {!failed && <div ref={stage} role="region" tabIndex={0} className={styles.stage} data-going={going || undefined}
       aria-label={de ? "Globus mit Pfeiltasten drehen, mit Plus und Minus zoomen" : "Globe. Use arrow keys to rotate, plus and minus to zoom."}
       onPointerDown={press} onPointerMove={drag} onPointerUp={lift} onPointerCancel={lift}
@@ -257,14 +263,13 @@ export function ExploreGlobe({ kind, places, de }: { kind: "homes" | "people"; p
       })}
       {open && <ClusterMenu id="explore-globe-places" stage={stage} stageWidth={width} anchor={open} label={de ? "Reiseziele" : "Destinations"}
         options={open.places.map(place => place.label)} onClose={close} onSelect={index => visit(open.places[index])} />}
-      <div className={styles.zoom}>
-        <button type="button" aria-label={de ? "Heranzoomen" : "Zoom in"} title={de ? "Heranzoomen" : "Zoom in"} disabled={(view.zoom ?? 1) > closest - .01} onClick={() => zoomBy(1)} />
-        <button type="button" aria-label={de ? "Herauszoomen" : "Zoom out"} title={de ? "Herauszoomen" : "Zoom out"} disabled={(view.zoom ?? 1) <= 1} onClick={() => zoomBy(-1)} />
-      </div>
+    </div>}
+    {!failed && <div className={styles.zoom}>
+      <button type="button" aria-label={de ? "Heranzoomen" : "Zoom in"} title={de ? "Heranzoomen" : "Zoom in"} disabled={(view.zoom ?? 1) > closest - .01} onClick={() => zoomBy(1)} />
+      <button type="button" aria-label={de ? "Herauszoomen" : "Zoom out"} title={de ? "Herauszoomen" : "Zoom out"} disabled={(view.zoom ?? 1) <= 1} onClick={() => zoomBy(-1)} />
     </div>}
     {failed ? <nav aria-label={de ? "Orte" : "Places"} className={styles.places}>
       {places.map(place => <ExploreLink key={place.href} href={place.href}>{place.label} <b>{place.count}</b></ExploreLink>)}
-    </nav> : <p className={styles.hint}>{kind === "homes" ? (de ? "Wähle einen Ort und sieh seine Angebote." : "Pick a place to see its homes.")
-      : (de ? "Wähle einen Ort und sieh, wer dort sucht." : "Pick a place to see who’s looking there.")}</p>}
+    </nav> : <p className={styles.hint}>{hint}.</p>}
   </div>;
 }
