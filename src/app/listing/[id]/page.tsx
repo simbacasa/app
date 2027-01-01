@@ -329,7 +329,7 @@ export default async function ListingPage({ params, searchParams }: {
               {orderedFacts.length > 0 && <ListingFacts facts={orderedFacts} />}
               {hasSharedLiving && <p className="mt-2 whitespace-pre-wrap break-words pl-8 text-sm text-ink-soft">{details?.sharedLiving}</p>}
             </div>}
-            {fit && <div data-fit className="bg-[#E3EEE7] p-3">
+            {fit && <div className="bg-[#E3EEE7] p-3">
               <FitMeter percent={fit.fit.percent} unknown={fit.fit.unknown} against={fit.filters ? "filters" : "search"} locale={locale} />
               {match && !matchDatesAlreadyShown && <p className="mt-1 text-sm">
                 {de ? "Passende Daten" : "Matching dates"}: {rentalDateRange(match.checkIn, match.checkOut, locale)} · {nightLabel(match.checkOut - match.checkIn)}
