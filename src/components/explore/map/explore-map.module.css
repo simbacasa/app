@@ -20,8 +20,8 @@
 @media (max-width: 767px) { .count[data-whole] { display: none; } }
 @media (max-width: 359px) { .bar:has(.place button) .count { display: none; } }
 /* Below the map: nobody should think a pin is an address. */
-.note { margin-top: 12px; color: var(--color-ink-muted); font-size: .8125rem; line-height: 1.5; text-wrap: pretty; }
-.note button { position: relative; cursor: pointer; }
+.note { margin-top: 9px; color: var(--color-ink-muted); font-size: .6875rem; line-height: 1.3; }
+.note button { position: relative; text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
 .note button::after { content: ""; position: absolute; inset: -12px -10px; }
 
 /* Low enough on phones that a strip of page stays free to scroll with a thumb. */

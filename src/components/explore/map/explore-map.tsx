@@ -314,12 +314,9 @@ export function ExploreMap({ kind, posts, place, scope, count, wide, de }: {
 
   const noun = (count: number) => kind === "homes" ? (de ? (count === 1 ? "Angebot" : "Angebote") : (count === 1 ? "home" : "homes"))
     : (de ? (count === 1 ? "Gesuch" : "Gesuche") : (count === 1 ? "seeker" : "seekers"));
-  const one = flexible.length === 1;
   const unplaced = kind === "homes"
-    ? (de ? (one ? "1 Wohnangebot nennt keinen Stadtteil." : `${flexible.length} Wohnangebote nennen keinen Stadtteil.`)
-      : (one ? "1 home doesn’t name its neighbourhood." : `${flexible.length} homes don’t name their neighbourhood.`))
-    : (de ? (one ? `1 Person ist überall in ${place.name} glücklich.` : `${flexible.length} Personen sind überall in ${place.name} glücklich.`)
-      : (one ? `1 person is happy anywhere in ${place.name}.` : `${flexible.length} people are happy anywhere in ${place.name}.`));
+    ? (de ? `${flexible.length} ohne Stadtteil` : `${flexible.length} without a neighbourhood`)
+    : (de ? `${flexible.length} überall in ${place.name} glücklich` : `${flexible.length} happy anywhere in ${place.name}`);
   const heading = area === null ? (wide ? (de ? `${place.name} und Umgebung` : `${place.name} & surroundings`) : place.name)
     : area === anywhere ? (kind === "people" ? (de ? `Überall in ${place.name}` : `Happy anywhere in ${place.name}`) : place.name) : area;
 
@@ -388,11 +385,8 @@ export function ExploreMap({ kind, posts, place, scope, count, wide, de }: {
       </div>
     </section>
   </div>
-  <p className={styles.note}>{kind === "homes" ? (de ? "Wohnungen zeigen wir nur ungefähr, nie an der genauen Adresse." : "Homes are shown in their rough area, never at the exact address.")
-    : (de ? "Menschen stehen dort, wo sie gern wohnen würden." : "People are shown in the areas they’d like to live in.")}
-    {flexible.length > 0 && !whole && <>{" "}{unplaced}{" "}
-      <button type="button" className="v6-link" onClick={() => { chooseArea(anywhere); box.current?.scrollIntoView({ block: "nearest", behavior: calm() ? "auto" : "smooth" }); }}>
-        {de ? "Ansehen" : one && kind === "homes" ? "See it" : "See them"}
-      </button></>}</p>
+  <p className={styles.note}>{de ? "Gebiete sind ungefähr." : "Areas are approximate."}
+    {flexible.length > 0 && !whole && <>{" "}
+      <button type="button" onClick={() => { chooseArea(anywhere); box.current?.scrollIntoView({ block: "nearest", behavior: calm() ? "auto" : "smooth" }); }}>{unplaced}</button></>}</p>
   </>;
 }
