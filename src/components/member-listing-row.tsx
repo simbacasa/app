@@ -2,7 +2,7 @@ import { IllustratedHomeOffer } from "@/components/illustrated-home-offer";
 import Image from "next/image";
 import { ListingPhotograph } from "@/components/listing-photograph";
 import Link from "next/link";
-import { compactDateRange } from "@/lib/dates";
+import { ShortPeriods } from "./short-periods";
 import { photoUrl } from "@/lib/photos";
 import type { Block } from "@/lib/matching";
 import type { ReactNode } from "react";
@@ -23,9 +23,6 @@ export function MemberListingRow({ href, title, location, periods, price, prefer
   /** The owner's own buttons, outside the link to the post. */
   actions?: ReactNode;
 }) {
-  const first = periods[0];
-  const more = periods.length - 1;
-  const de = locale === "de";
   return (
     <li>
       <Link prefetch={false} href={href} data-artwork-link className="group/profile-post grid min-h-11 max-w-xl grid-cols-[clamp(3.75rem,21vw,6.5rem)_minmax(0,1fr)_auto] items-start gap-2.5 px-2 py-2 hover:bg-paper focus-visible:bg-paper sm:gap-3">
@@ -41,10 +38,9 @@ export function MemberListingRow({ href, title, location, periods, price, prefer
         <span className="min-w-0 [overflow-wrap:anywhere]">
           <span data-interaction-label className="display listing-preview-title text-lg leading-tight underline-offset-2 group-hover/profile-post:underline group-focus-visible/profile-post:underline">{title}</span>
           <span className="mt-0.5 block text-sm leading-snug text-ink-muted">{location}</span>
-          {first && (
+          {periods.length > 0 && (
             <span className="mt-0.5 block text-sm leading-snug text-petrol">
-              {compactDateRange(first.startDay, first.endDay, locale)}
-              {more > 0 && (de ? ` · +${more} weitere` : ` · +${more} more ${more === 1 ? "period" : "periods"}`)}
+              <ShortPeriods periods={periods} locale={locale} />
             </span>
           )}
           {preferences && <span className="mt-0.5 block text-xs text-ink-muted">{preferences}</span>}

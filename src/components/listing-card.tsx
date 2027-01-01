@@ -13,6 +13,7 @@ import { matchLevel, matchStatus, type MatchAgainst } from "@/lib/match-level";
 import { fitPercent, fitSegments, FIT_SEGMENTS } from "@/lib/fit-meter";
 import { stayLengthLabel } from "@/lib/listing-rules";
 import { compactDateRange } from "@/lib/dates";
+import { ShortPeriods } from "./short-periods";
 import { formatMoney } from "@/lib/pricing";
 import { photoUrl } from "@/lib/photos";
 import { ProfileSticker } from "./profile-sticker";
@@ -277,16 +278,13 @@ function Facts({ listing, swap = false, locale }: { listing: ResultListing; swap
 /** For a near miss: when the host is actually free, so the gap is concrete. */
 function HostFree({ listing, locale }: { listing: ResultListing; locale: "en" | "de" }) {
   if (listing.blocks.length === 0) return null;
-  const shown = listing.blocks.slice(0, 2);
-  const rest = listing.blocks.length - shown.length;
   const stay =
     listing.minNights || listing.maxNights
       ? ` · stays of ${stayLengthLabel(listing.minNights, listing.maxNights).toLowerCase()}`
       : "";
   return (
     <p className="mt-2.5 text-sm text-ink-soft">
-      {locale === "de" ? "Verfügbar" : "Available"} {shown.map((b) => compactDateRange(b.startDay, b.endDay, locale)).join(" · ")}
-      {rest > 0 && ` +${rest} more`}
+      {locale === "de" ? "Verfügbar" : "Available"} <ShortPeriods periods={listing.blocks} locale={locale} />
       <span className="text-ink-muted">{stay}</span>
     </p>
   );

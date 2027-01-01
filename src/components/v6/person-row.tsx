@@ -12,7 +12,7 @@ import { PageLink } from "./page-navigation-loading";
 import type { User } from "@/db/schema";
 import { canSeeNames } from "@/lib/access";
 import { formatFlexibleDuration } from "@/lib/flexible-search";
-import { compactDateRange } from "@/lib/dates";
+import { ShortPeriods } from "@/components/short-periods";
 import { formatMoney } from "@/lib/pricing";
 import { requestPeriods } from "@/lib/request-periods";
 import { type HousingRequest, type listMemberSearches } from "@/lib/requests";
@@ -39,13 +39,13 @@ export function PersonRow({ request, member, viewer, href, locale = "en", match,
   const identity = canSeeNames(viewer) ? member : null;
   const name = identity?.name?.trim() || (de ? "Ein Mitglied" : "A member");
   const where = [...request.areas, request.city].filter(Boolean).join(", ");
-  const [first, ...morePeriods] = requestPeriods(request);
+  const periods = requestPeriods(request);
   const unit = { night: "Nacht", week: "Woche", month: "Monat", total: "gesamt" };
   const budget = request.maxBudgetCents !== null && request.budgetPeriod
     ? `${formatMoney(request.maxBudgetCents, request.currency, request.budgetPeriod === "total", locale)}${request.budgetPeriod === "total" ? " " : " / "}${de ? unit[request.budgetPeriod] : request.budgetPeriod}`
     : null;
   const destination = href ?? `/requests/${request.id}${de ? "?lang=de" : ""}`;
-  const lengths = [first, ...morePeriods].filter(Boolean).map(period => period.endDay - period.startDay);
+  const lengths = periods.map(period => period.endDay - period.startDay);
   const shortest = Math.min(...lengths);
   const longest = Math.max(...lengths);
   const duration = shortest > 0 && longest > 0 && Number.isFinite(shortest)
@@ -54,14 +54,12 @@ export function PersonRow({ request, member, viewer, href, locale = "en", match,
   const secondaryDates = request.flexibleDuration
     ? `${de ? "Gewünschter Aufenthalt" : "Desired stay"}: ${formatFlexibleDuration(request.flexibleDuration, locale)}`
     : [
-    morePeriods.length > 0 ? `+${morePeriods.length} ${de ? (morePeriods.length === 1 ? "Alternative" : "Alternativen") : (morePeriods.length === 1 ? "alternative period" : "alternative periods")}` : null,
     duration,
     request.datesFlexible ? (de ? "Flexibler Einzug" : "Flexible move-in") : null,
   ].filter(Boolean).join(" · ");
   const shortNotes = request.flexibleDuration
     ? [`${de ? "für" : "for"} ${formatFlexibleDuration(request.flexibleDuration, locale)}`]
     : [
-      morePeriods.length > 0 && `+${morePeriods.length} ${de ? "weitere" : "more"}`,
       request.datesFlexible && (de ? "flexibel" : "flexible"),
       // The dates already say it, so the number of nights only shows where there is room.
       duration !== null && { text: duration, wideOnly: true },
@@ -93,9 +91,9 @@ export function PersonRow({ request, member, viewer, href, locale = "en", match,
             <ListingInfoIcon name="dates" />
             <span>{formatOpenEnded(request.checkIn, request.openEndedMinimumNights, locale)}</span>
           </p>}
-          {first && <p className="mt-1 flex items-start gap-1 text-sm text-petrol" data-card-slot="dates">
+          {periods.length > 0 && <p className="mt-1 flex items-start gap-1 text-sm text-petrol" data-card-slot="dates">
             <ListingInfoIcon name="dates" />
-            <span>{compactDateRange(first.startDay, first.endDay, locale)}
+            <span><ShortPeriods periods={periods} locale={locale} />
               {secondaryDates && <span className={discovery ? "block text-xs text-ink-muted" : undefined}>
                 {discovery ? "" : " · "}{secondaryDates}
               </span>}
@@ -105,7 +103,7 @@ export function PersonRow({ request, member, viewer, href, locale = "en", match,
           {request.checkOut === null && <CardDates notes={[request.openEndedMinimumNights ? listingDetailCopy[locale].nightsOrMore(request.openEndedMinimumNights) : null]}>
             {formatOpenEnded(request.checkIn, null, locale)}
           </CardDates>}
-          {first && <CardDates notes={shortNotes}>{compactDateRange(first.startDay, first.endDay, locale)}</CardDates>}
+          {periods.length > 0 && <CardDates notes={shortNotes}><ShortPeriods fitted periods={periods} locale={locale} /></CardDates>}
         </>}
         {homepage ? swap && <div className="mt-1">{swap}</div> : <div data-card-slot="swap">{swap}</div>}
         {budget ? <p className="mt-1 flex items-start gap-1 text-sm font-semibold monetary-amount text-ink" data-card-slot="budget">

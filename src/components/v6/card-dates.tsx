@@ -12,7 +12,7 @@ export function CardDates({ children, notes = [], hint }: {
 }) {
   return <p className="mt-1 flex items-start gap-1 text-sm text-petrol" data-card-slot="dates">
     <ListingInfoIcon name="dates" />
-    <span className="min-w-0 overflow-hidden" data-card-dates>
+    <span className="min-w-0 flex-1 overflow-hidden" data-card-dates>
       <span className="-ml-3 flex flex-wrap items-baseline">
         <span className="pl-3" title={hint}>{hint && <span className="sr-only">{hint} </span>}{children}</span>
         {notes.map(note => {

@@ -3134,6 +3134,25 @@ p.explore-show {
   .explore-paper article[data-discovery-card="search"] > :first-child > span { max-width: 11.25rem; }
 }
 
+/* Dates on a single line (wide screens and the map): show as many periods as the card has room for. */
+[data-periods-fit]:where(:not([data-periods-fit~="full"])) { display: none; }
+[data-post] [data-card-dates] { container: dates-line / inline-size; }
+@media (min-width: 1024px) {
+  .explore-paper [data-card-dates] { container: dates-line / inline-size; }
+}
+@container dates-line (width < 280px) {
+  [data-periods-fit] { display: none; }
+  [data-periods-fit~="medium"] { display: inline; }
+}
+@container dates-line (width < 236px) {
+  [data-periods-fit] { display: none; }
+  [data-periods-fit~="small"] { display: inline; }
+}
+@container dates-line (width < 188px) {
+  [data-periods-fit] { display: none; }
+  [data-periods-fit~="tiny"] { display: inline; }
+}
+
 /* Three narrow columns on a tablet: these lines often need a second row. */
 @media (min-width: 768px) and (max-width: 1023px) {
   .explore-paper [data-card-slot="type"],
