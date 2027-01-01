@@ -3193,6 +3193,46 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
   }
   .explore-paper article[data-discovery-card="search"] > :first-child { padding: 0; }
   .explore-paper [data-seeker-copy] { min-width: 0; overflow-wrap: anywhere; }
+
+  /*
+   * A home fits on the screen as a whole, below the row with the views and above the bottom menu.
+   * The photo takes what the row (61px) and the lines below it (316px) leave free, and shrinks
+   * further for a card with an extra line. The map has its own, smaller cards.
+   */
+  .explore-paper article[data-discovery-card="offer"]:not([data-post] > *) {
+    --extra: 0px;
+    --card-photo: clamp(140px, calc(100svh - var(--v6-nav-row) - env(safe-area-inset-bottom, 0px) - 61px - 316px - 8px - var(--extra)), 75vw);
+  }
+  .explore-paper article[data-discovery-card="offer"]:has(> [data-card-slot="match"]:not(:empty)) { --extra: 36px; }
+  .explore-paper article[data-discovery-card="offer"]:has([data-card-slot="swap"]:not(:empty)) { --extra: 26px; }
+  .explore-paper article[data-discovery-card="offer"]:has(> [data-card-slot="match"]:not(:empty)):has([data-card-slot="swap"]:not(:empty)) { --extra: 62px; }
+  .explore-paper article[data-discovery-card="offer"]:not([data-post] > *) :is([data-listing-artwork], [data-photo-gallery]) .aspect-\[4\/3\] { max-height: var(--card-photo); }
+  .explore-paper article:not([data-post] > *) [data-photo-gallery] > :last-child { min-height: 36px; }
+  .explore-paper article:not([data-post] > *) [data-photo-gallery] > :last-child > button { margin-block: -4px; }
+  .explore-paper article:not([data-post] > *) > [data-offer-footer] { margin-top: 2px; padding-block: 6px 0; }
+
+  /* Two columns: place and kind of home, people and price, then the dates with all the room they need. */
+  .explore-paper article:not([data-post] > *) [data-offer-details] {
+    display: grid;
+    grid-template-columns: fit-content(58%) minmax(0, 1fr);
+    align-items: center;
+    gap: 3px 14px;
+  }
+  .explore-paper article:not([data-post] > *) [data-offer-details] > * { grid-column: 1 / -1; margin-top: 0; }
+  .explore-paper article:not([data-post] > *) [data-offer-details] > div:nth-child(2) { display: contents; }
+  /* "Room in a home with 2 other people" gets a line of its own. */
+  .explore-paper article:not([data-post] > *) [data-offer-details] > div:nth-child(2):has([data-long]) > :not([data-card-slot="capacity"]),
+  .explore-paper article[data-illustrated-card] [data-offer-details] > div:nth-child(2) > :not([data-card-slot="capacity"]) { grid-column: 1 / -1; }
+  .explore-paper article[data-illustrated-card] figcaption { height: 36px; }
+  .explore-paper article:not([data-post] > *) [data-offer-details] [data-card-slot="capacity"] { grid-column: 1; }
+  .explore-paper article:not([data-post] > *) [data-offer-details] > [data-card-slot="price"] { grid-column: 2; }
+  .explore-paper article:not([data-post] > *) [data-offer-details] > [data-card-slot="dates"] { order: 1; }
+  .explore-paper article:not([data-post] > *) [data-offer-details] > [data-card-slot="swap"] { order: 2; }
+  .explore-paper article:not([data-post] > *) [data-offer-details] > [data-card-slot="swap"]:empty { display: none; }
+}
+/* Small phones: one line for the title, so the photo keeps its height. */
+@media (max-width: 767px) and (max-height: 600px) {
+  .explore-paper article[data-discovery-card="offer"]:not([data-post] > *) .public-card-title { -webkit-line-clamp: 1; }
 }
 
 /* The whole card opens its post. Photos to swipe, other links and buttons lie on top and keep their own job. */
