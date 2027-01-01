@@ -38,25 +38,28 @@
 .map :global(.maplibregl-ctrl-zoom-out .maplibregl-ctrl-icon) { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10' shape-rendering='crispEdges'%3E%3Cpath fill='%23014e4c' d='M1 4h8v2H1z'/%3E%3C/svg%3E"); }
 
 .pins { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
-.pins > button { position: absolute; top: 0; left: 0; pointer-events: auto; cursor: pointer; }
-.pins > button:is(:hover, :focus-visible) { z-index: 3; }
-.pins > button[data-on] { z-index: 4; }
+.pins > * { position: absolute; top: 0; left: 0; pointer-events: auto; cursor: pointer; }
+.pins > :is(:hover, :focus-within) { z-index: 3; }
+.pins > [data-on] { z-index: 4; }
 .pins > button[data-quiet] { opacity: .45; }
-.pins > button:focus-visible { outline: 2px solid var(--color-petrol); outline-offset: 3px; }
+.pins button:focus-visible { outline: 2px solid var(--color-petrol); outline-offset: 3px; }
 
 /* Fingers zoom by themselves. */
 @media (pointer: coarse) { .map :global(.maplibregl-ctrl-group) { display: none; } }
 
 /* Zoomed out: how many are in each neighbourhood. */
 .label { display: grid; justify-items: center; gap: 1px; color: var(--color-petrol); font: 1.125rem/1 var(--font-retro); white-space: nowrap; }
-.label::before { content: ""; position: absolute; inset: -6px -3px; }
+button.label::before, .label > button::before { content: ""; position: absolute; inset: -6px -3px; }
 .label b { margin-left: 4px; font-weight: 400; }
 .label > img { display: block; width: auto; height: 32px; image-rendering: pixelated; }
-.label > span:last-child { text-shadow: var(--halo); }
-.label[data-on] > span:last-child { padding: 2px 6px; background: var(--color-petrol); color: #faf6ef; text-shadow: none; }
+.name { text-shadow: var(--halo); }
+.label[data-on] .name { padding: 2px 6px; background: var(--color-petrol); color: #faf6ef; text-shadow: none; }
 
-/* A neighbourhood with a single post shows its photo or sticker right away. */
-.label[data-picture] { gap: 4px; }
+/* Wherever there is room the photos or stickers show right away, with the neighbourhood's name below. */
+.label[data-photos] { gap: 4px; }
+.label button { position: relative; padding: 0; font: inherit; cursor: pointer; }
+.row { display: flex; align-items: end; gap: 4px; }
+.row > img { display: block; width: auto; height: 32px; image-rendering: pixelated; }
 .label .polaroid { width: 76px; font-family: var(--font-sans); }
 .label .polaroid img { height: 46px; }
 .label .sticker { width: 48px; }
@@ -78,11 +81,6 @@
 .polaroid > span { display: block; overflow: hidden; padding: 3px 0 4px; color: var(--color-petrol); font-size: 12px; font-weight: 700; line-height: 1; text-align: center; white-space: nowrap; }
 .home[data-pile]::before { content: ""; position: absolute; inset: 0; border: 1px solid #014e4c; background: #fffdf8; rotate: 7deg; }
 .person > b { position: absolute; z-index: 2; top: -10px; right: -10px; min-width: 24px; padding: 4px 5px; border: 1px solid var(--color-petrol); background: #faf6ef; color: var(--color-petrol); font: 1.0625rem/1 var(--font-retro); text-align: center; }
-/* Many homes close together: only the price. */
-.home[data-small] .polaroid { width: auto; min-width: 46px; padding: 0 6px; }
-.home[data-small] .polaroid > span { padding: 6px 0; }
-.home[data-small]::after { content: ""; position: absolute; inset: -8px -3px; }
-.home[data-small][data-pile]::before { rotate: 4deg; }
 /* Home seekers keep their sticker. */
 .person { width: 54px; padding: 0; transition: none; }
 .sticker { display: block; width: 54px; max-width: none; }

@@ -455,14 +455,15 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
         <div className="explore-filters min-w-0"><DetailedSearch triggerClassName="explore-control justify-center gap-1" key={`${tab}-${raw.filters}`} tab={tab} label={copy.filters} locale={locale}
           initialOpen={raw.filters === "open"} scopedCountry={selectedCountry} activeCount={filterCount}
           phone={{ swaps: canFilterSwaps, activeCount: filterCount + (canFilterSwaps && raw.swap === "1" ? 1 : 0) }} /></div>
-        <div className="explore-sort min-w-0">{sort()}</div>
+        {/* Order means nothing on the map or the globe. Its place stays free, so nothing jumps. */}
+        <div className="explore-sort min-w-0">{!mapView && sort()}</div>
         {canFilterSwaps && <SwapToggle active={raw.swap === "1"}
           href={href({ swap: raw.swap === "1" ? null : "1", offer: null, n: null })}
           label={de ? "Nur Wohnungstausch" : "Home swaps only"} />}
         {!nothingPosted && <div className="explore-row">
           {!unavailable && <ResultCount tab={tab} {...found} fits={fits} locale={locale} inMap={Boolean(map) && Boolean(selectedCity)} />}
           <ViewSwitch map={mapView} de={de} hrefs={{ list: href({ view: null }), map: href({ view: "map" }) }} />
-          {/* Phones: order means nothing on a map, or with a single post. */}
+          {/* Phones: order means nothing with a single post either. */}
           {canSortByFit && !mapView && found.count + found.close > 1 && sort(true)}
         </div>}
         {!nothingPosted && <PublishingQuickStart key={publishKind} kind={publishKind} prefill={prefill} locale={locale} accent
