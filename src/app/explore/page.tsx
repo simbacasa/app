@@ -306,7 +306,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
   const canSortByFit = dateSelected || (hasOwn && cards.some(card => card.fit() !== null));
   const sortByFit = byFit || (dateSelected && raw.sort !== "newest");
   const sort = (small = false) => <ExploreSort small={small} locale={locale} current={sortByFit ? "fit" : "newest"}
-    newest={href({ sort: "newest", offer: null })} fit={canSortByFit ? href({ sort: "fit" }) : undefined} />;
+    newest={href({ sort: "newest", offer: null })} fit={canSortByFit || !results ? href({ sort: "fit" }) : undefined} />;
 
   const illustratedPlace = selectedCity ? illustratedDestination(selectedCity, selectedCountry) : null;
   const illustration = illustratedPlace && (
@@ -370,7 +370,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
       change => href({ continent: null, country: null, city: null, ...change }), locale)} />;
   } else if (onMap.length) {
     const posts = tab === "homes" ? homePosts(onMap, homes, isNearby, locale, galleries)
-      : searchPosts(onMap, searches, viewer, selectedAreas, isNearby, locale);
+      : searchPosts(onMap, searches, viewer, selectedCity, isNearby, locale);
     const spot = posts.find(post => post.spots.length)?.spots[0];
     const [lat, lng] = [Number(scalar("boardLat")), Number(scalar("boardLng"))];
     const centre = matchingDestination ?? (lat || lng ? { lat, lng } : spot);
@@ -390,10 +390,11 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
 
   const publishKind = tab === "homes" ? "search" : "offer";
   const publishLabel = copy[publishKind];
-  const noFitPost = byFit && !hasOwn && !results && cards.length > 0;
+  // Without an own post to compare with, "Best match" explains what it needs.
+  const noFitPost = byFit && !canSortByFit && !results && !mapView && cards.length > 0;
   const fitPrompt = noFitPost && (
     <section lang={locale} aria-labelledby="fit-publishing-title" className="mt-5 max-w-2xl border-2 border-petrol bg-[#FFFCF6] shadow-[4px_4px_0_var(--color-line-strong)]">
-      <WindowTitleBar label={<h2 id="fit-publishing-title">{tab === "homes" ? copy.searchTitle : copy.offerTitle}</h2>} />
+      <WindowTitleBar label={<h2 id="fit-publishing-title">{tab === "homes" ? copy.searchTitle : hasOwn ? copy.offer : copy.offerTitle}</h2>} />
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 py-4">
         <p className="max-w-md text-[0.9375rem] text-ink">
           {tab === "homes" ? copy.searchBody : copy.offerBody}
@@ -463,10 +464,9 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
           href={href({ swap: raw.swap === "1" ? null : "1", offer: null, n: null })}
           label={de ? "Nur Wohnungstausch" : "Home swaps only"} />}
         {!nothingPosted && <div className="explore-row">
-          {!unavailable && <ResultCount tab={tab} {...found} fits={fits} locale={locale} inMap={Boolean(map) && Boolean(selectedCity)} />}
+          {!unavailable && <ResultCount tab={tab} {...found} fits={fits} locale={locale} inMap={map ? (selectedCity ? "city" : "globe") : undefined} />}
           <ViewSwitch map={mapView} de={de} hrefs={{ list: href({ view: null }), map: href({ view: "map" }) }} />
-          {/* Phones: order means nothing with a single post either. */}
-          {canSortByFit && !mapView && found.count + found.close > 1 && sort(true)}
+          {!mapView && found.count + found.close > 0 && sort(true)}
         </div>}
         {!nothingPosted && <PublishingQuickStart key={publishKind} kind={publishKind} prefill={prefill} locale={locale} accent
           className="explore-publish min-h-11 gap-1 px-3">

@@ -102,7 +102,7 @@ function DaydreamLine({ icon, children, accent = false }: { icon: React.Componen
 function DaydreamPrice({ children }: { children: React.ReactNode }) {
   return <>
     <div data-card-slot="swap" />
-    <p data-daydream-price className="mt-1 flex min-w-0 items-start gap-1 text-sm font-semibold text-ink">
+    <p data-daydream-price data-card-slot="price" className="mt-1 flex min-w-0 items-start gap-1 text-sm font-semibold text-ink">
       <ListingInfoIcon name="money" /><span className="min-w-0">{children}</span>
     </p>
   </>;
@@ -148,14 +148,14 @@ export function ExploreDaydreamCard({ place, category, de }: { place: Place; cat
       </div>
       <figcaption className="flex h-11 items-center justify-center text-sm italic text-petrol">{lines.label}</figcaption>
     </figure>
-    <div className="min-w-0 pt-2">
+    <div className="min-w-0 pt-2" data-offer-details>
       <h4 className="public-card-title text-petrol-deep">{title}</h4>
       <div className="mt-1 flex flex-col gap-y-0.5">
         <DaydreamLine icon="location"><span className="whitespace-nowrap">{lines.place}</span></DaydreamLine>
         <DaydreamLine icon="armchair">{caption}</DaydreamLine>
         <DaydreamLine icon="capacity">{lines.room}</DaydreamLine>
       </div>
-      <div className="mt-1"><DaydreamLine icon="dates" accent>{lines.dates}</DaydreamLine></div>
+      <div className="mt-1" data-card-slot="dates"><DaydreamLine icon="dates" accent>{lines.dates}</DaydreamLine></div>
       <DaydreamPrice>{lines.price}</DaydreamPrice>
     </div>
     <div data-offer-footer className="mt-3 pb-2 pt-2">

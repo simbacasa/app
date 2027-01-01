@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { homeSpot, mapLabels, mapPins, searchSpots, type Placed } from "../explore-map";
+import { homeSpot, mapLabels, keepFree, mapPins, searchSpots, type Placed } from "../explore-map";
 
 const home = { city: "Berlin", country: "DE", neighbourhood: "Kreuzberg", lat: 52.5, lng: 13.42, propertyDetails: null };
 const at = (id: number, lat: number, lng: number, name = "Kreuzberg"): Placed => ({ id, spot: { name, lat, lng, kind: "area" } });
@@ -18,11 +18,12 @@ describe("where posts go on Explore's map", () => {
     expect(homeSpot({ ...home, neighbourhood: null, city: "Potsdam", lat: 52.4, lng: 13.06 })).toMatchObject({ name: "Potsdam", kind: "town" });
   });
 
-  it("puts a search in every neighbourhood it names", () => {
-    const search = { city: "Berlin", country: "DE", cityLat: 52.52, cityLng: 13.405, areas: ["Mitte", "Neukölln"] };
-    expect(searchSpots(search).map(spot => spot.name)).toEqual(["Mitte", "Neukölln"]);
-    expect(searchSpots({ ...search, areas: [] })).toMatchObject([{ name: "Berlin", lat: 52.52, kind: "town" }]);
-    expect(searchSpots({ ...search, areas: [], city: "Hamburg" })).toMatchObject([{ name: "Hamburg", kind: "town" }]);
+  it("gives everyone searching in a town the same pin", () => {
+    const search = { town: "Berlin", lat: 52.52, lng: 13.4, outside: false };
+    const spots = searchSpots([{ ...search, id: 1 }, { ...search, id: 2, lat: 52.5 }, { id: 3, town: "Potsdam", lat: 52.4, lng: 13.06, outside: true }]);
+    expect(spots.get(2)).toEqual({ name: "Berlin", lat: 52.52, lng: 13.4, kind: "town" });
+    expect(spots.get(2)).toBe(spots.get(1));
+    expect(spots.get(3)).toMatchObject({ name: "Potsdam", outside: true });
   });
 });
 
@@ -65,4 +66,14 @@ describe("labels and pins", () => {
     expect(pins.map(pin => pin.posts.length)).toEqual([5]);
     expect(pins[0]).toMatchObject({ dx: 0, dy: 0 });
   });
+});
+
+it("moves photos away from the pin of the open home", () => {
+  const pin = (id: number, lng: number, open = false) => ({ key: String(id), lat: 52.52, lng, dx: 0, dy: open ? -18 : 0, posts: [{ id, spot: { name: "Mitte", lat: 52.52, lng, kind: "street" as const } }] });
+  const size = { width: 94, height: 84 };
+  const [open, near, away] = keepFree([pin(1, 13.4, true), pin(2, 13.405), pin(3, 13.6)], 1, 13, size);
+  expect(open).toMatchObject({ dx: 0, dy: -18 });
+  expect([near.dx, near.dy].filter(Boolean)).toHaveLength(1);
+  expect(away).toMatchObject({ dx: 0, dy: 0 });
+  expect(keepFree([near], undefined, 13, size)).toEqual([near]);
 });

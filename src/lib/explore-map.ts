@@ -4,7 +4,6 @@ import { findArea } from "./areas";
 export type MapSpot = { name: string; lat: number; lng: number; kind: "street" | "area" | "town"; outside?: boolean };
 type Town = { city: string; country: string };
 type Home = Town & { neighbourhood: string | null; /** What the card says, such as "Neukölln, Berlin". */ area?: string; lat: number; lng: number; propertyDetails: { aroundStreet?: boolean } | null };
-type Search = Town & { areas: readonly string[]; cityLat: number; cityLng: number };
 
 /** Where a home goes on the map. Without a neighbourhood it stands at the middle of its town. */
 export function homeSpot(home: Home): MapSpot {
@@ -18,11 +17,14 @@ export function homeSpot(home: Home): MapSpot {
   return { name: city, lat, lng, kind: "town" };
 }
 
-/** Every neighbourhood someone is looking in. Someone happy anywhere stands at the middle of the town. */
-export function searchSpots(search: Search): MapSpot[] {
-  const areas = search.areas.flatMap(name => findArea(search.city, search.country, name) ?? []);
-  if (areas.length) return areas.map(area => ({ ...area, kind: "area" }));
-  return [{ name: search.city, lat: search.cityLat, lng: search.cityLng, kind: "town" }];
+/** Home seekers share one pin per town. The neighbourhoods they'd like are on their cards. */
+export function searchSpots(searches: readonly { id: number; town: string; lat: number; lng: number; outside: boolean }[]): Map<number, MapSpot> {
+  const towns = new Map<string, MapSpot>();
+  return new Map(searches.map(({ id, town, lat, lng, outside }) => {
+    const spot = towns.get(town) ?? { name: town, lat, lng, kind: "town" as const, ...(outside && { outside }) };
+    towns.set(town, spot);
+    return [id, spot];
+  }));
 }
 
 export type Placed = { id: number; spot: MapSpot };
@@ -135,3 +137,17 @@ export function mapPins(placed: readonly Placed[], zoom: number, size: { width: 
 }
 
 export type GlobePlace = { name: string; label: string; lat: number; lng: number; count: number; href: string };
+
+/** The pin of the open post stays free: whatever would cover it moves aside, the shorter way. */
+export function keepFree(pins: MapPin[], open: number | undefined, zoom: number, size: { width: number; height: number }): MapPin[] {
+  const own = pins.find(({ posts }) => posts.some(({ id }) => id === open));
+  if (!own) return pins;
+  const at = pixels(own, zoom), room = { x: size.width / 2 + 18, y: size.height / 2 + 20 };
+  return pins.map(pin => {
+    if (pin === own) return pin;
+    const { x, y } = pixels(pin, zoom), [across, down] = [x + pin.dx - at.x - own.dx, y + pin.dy - at.y - own.dy];
+    const [right, below] = [room.x - Math.abs(across), room.y - Math.abs(down)];
+    if (right <= 0 || below <= 0) return pin;
+    return right <= below ? { ...pin, dx: Math.round(pin.dx + (across < 0 ? -right : right)) } : { ...pin, dy: Math.round(pin.dy + (down < 0 ? -below : below)) };
+  });
+}

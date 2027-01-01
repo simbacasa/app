@@ -24,7 +24,8 @@ export function PlaceInput({
   freeText?: boolean;
   onTextChange?: (text: string) => void;
   onEdit?: () => void;
-  onClear?: () => void;
+  /** False leaves the field alone, so that a phone's keyboard stays down. */
+  onClear?: () => void | false;
   onSubmitText?: (text: string) => void;
   inputClassName?: string;
   place: PlaceSuggestion | null;
@@ -224,8 +225,7 @@ export function PlaceInput({
         setText("");
         setNotFound(false);
         onTextChange?.("");
-        clear();
-        boxRef.current?.querySelector("input")?.focus();
+        if (clear() !== false) boxRef.current?.querySelector("input")?.focus();
       }} className="absolute right-0 top-0 grid min-h-11 w-11 place-items-center text-xl text-petrol hover:bg-petrol-tint">×</button>}
       {searching && !open && !freeText && <p role="status" className="mt-1 text-sm text-ink-muted">Looking for cities…</p>}
       {lookupFailed && <p role="status" className="mt-1 text-sm text-ink-muted">City suggestions are temporarily unavailable. Please try again.</p>}

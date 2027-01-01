@@ -84,8 +84,8 @@ export function PersonRow({ request, member, viewer, href, locale = "en", match,
             {homepage && where && <span className="sr-only"> · {where}</span>}
           </PageLink>
         )}
-        {where && <p className="mt-1 flex min-w-0 items-center gap-1 text-sm text-ink-muted" title={where}>
-          <ListingInfoIcon name="location" /><span className="truncate">{where}</span>
+        {where && <p className="mt-1 flex min-w-0 items-center gap-1 text-sm text-ink-muted" data-place={request.areas.length ? "areas" : "city"} title={where}>
+          <ListingInfoIcon name="location" /><span className="truncate">{request.areas.join(", ")}<span data-city>{request.areas.length > 0 && ", "}{request.city}</span></span>
         </p>}
         {homepage ? <>
           {request.checkOut === null && <p className="mt-1 flex items-start gap-1 text-sm text-petrol" data-card-slot="dates">
