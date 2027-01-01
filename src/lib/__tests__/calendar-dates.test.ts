@@ -33,22 +33,22 @@ it("shows the move-out day for one-night and longer rental ranges", () => {
 });
 
 describe("several periods in short", () => {
-  const today = day("2027-01-01");
   const period = (start: string, end: string) => ({ startDay: day(start), endDay: day(end) });
   const winter = [period("2026-12-23", "2027-01-13"), period("2027-02-01", "2027-02-28")];
 
-  it("leaves out years that are clear", () => {
-    expect(shortPeriods(winter, "en", 40, today)).toEqual({ shown: ["23 Dec – 13 Jan", "1–28 Feb"], rest: 0 });
-    expect(shortPeriods(winter, "de", 40, today).shown[1]).toBe("1.–28. Feb.");
+  it("says the year once at the end", () => {
+    expect(shortPeriods(winter)).toEqual({ shown: ["23 Dec – 13 Jan", "1–28 Feb 2027"], rest: 0 });
+    expect(shortPeriods(winter, "de").shown[1]).toBe("1.–28. Feb. 2027");
   });
-  it("keeps every year once one could be misread", () => {
-    expect(shortPeriods([period("2027-02-01", "2027-02-05"), period("2028-02-01", "2028-02-05")], "en", 40, today).shown)
-      .toEqual(["1–5 Feb 2027", "1–5 Feb 2028"]);
+  it("says it again where the year changes", () => {
+    expect(shortPeriods([period("2026-12-01", "2026-12-05"), ...winter.slice(1)]).shown).toEqual(["1–5 Dec 2026", "1–28 Feb 2027"]);
+    expect(shortPeriods([period("2027-02-01", "2028-02-05"), period("2028-03-01", "2028-03-05")], "en", 60).shown)
+      .toEqual(["1 Feb 2027 – 5 Feb 2028", "1–5 Mar 2028"]);
   });
   it("counts what doesn't fit and leaves a single period as it was", () => {
     const many = [...winter, period("2027-03-03", "2027-04-02"), period("2027-05-03", "2027-06-02")];
-    expect(shortPeriods(many, "en", 30, today)).toEqual({ shown: ["23 Dec – 13 Jan", "1–28 Feb"], rest: 2 });
-    expect(shortPeriods(many, "en", 0, today)).toEqual({ shown: ["23 Dec – 13 Jan"], rest: 3 });
-    expect(shortPeriods(winter.slice(0, 1), "en", 40, today)).toEqual({ shown: ["23 Dec 2026 – 13 Jan 2027"], rest: 0 });
+    expect(shortPeriods(many, "en", 33)).toEqual({ shown: ["23 Dec – 13 Jan", "1–28 Feb 2027"], rest: 2 });
+    expect(shortPeriods(many, "en", 0)).toEqual({ shown: ["23 Dec – 13 Jan 2027"], rest: 3 });
+    expect(shortPeriods(winter.slice(0, 1))).toEqual({ shown: ["23 Dec 2026 – 13 Jan 2027"], rest: 0 });
   });
 });
