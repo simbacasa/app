@@ -64,7 +64,7 @@ export function HouseGuideEditor({ listingId, title, care, initial, back, stays 
   return <>
     <RetroDialog title="House guide" page writing lockScroll topAction keepsText wide busy={busy}
       onClose={() => changed ? setLeaving(true) : router.push(back)}
-      footer={<button type="button" className="btn btn-primary" disabled={busy || !changed} onClick={() => void save()}>{busy ? "Saving…" : "Save"}</button>}>
+      footer={<button type="button" className="btn btn-primary" disabled={busy || !changed} onClick={() => void save()}>{busy ? "Saving…" : justSaved && ready ? "Saved" : "Save"}</button>}>
       <div className="space-y-4">
         <div>
           <h1 className="v6-h2 text-petrol">What should your guest know?</h1>

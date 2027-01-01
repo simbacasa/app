@@ -90,7 +90,7 @@ export async function MemberProfile({ id, lang, owner, next, editProfile }: {
       id: listings.id, isPublic: listings.allowPublicSharing, title: listings.title, address: listings.address, neighbourhood: listings.neighbourhood, city: listings.city, country: listings.country,
       propertyDetails: listings.propertyDetails, currency: listings.currency, openEndedStartDay: listings.openEndedStartDay, minNights: listings.minNights, fixedStayCents: listings.fixedStayCents,
       fixedStayStartDay: listings.fixedStayStartDay, fixedStayEndDay: listings.fixedStayEndDay, priceNightCents: listings.priceNightCents,
-      priceWeekCents: listings.priceWeekCents, priceMonthCents: listings.priceMonthCents,
+      priceWeekCents: listings.priceWeekCents, priceMonthCents: listings.priceMonthCents, swapOnly: listings.swapOnly,
       mandatoryCosts: listings.mandatoryCosts, utilityStatus: listings.utilityStatus, utilitiesIncluded: listings.utilitiesIncluded,
       recurringMandatoryCost: listings.recurringMandatoryCost, oneTimeMandatoryCostCents: listings.oneTimeMandatoryCostCents,
     }).from(listings).innerJoin(users, eq(listings.hostId, users.id))
