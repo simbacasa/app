@@ -171,11 +171,11 @@ export function ExploreMap({ kind, posts, place, scope, wide, de }: {
   useEffect(() => {
     if (!map) return;
     const draw = () => (map.getSource("around") as GeoJSONSource | undefined)?.setData({ type: "FeatureCollection",
-      features: (active?.spots ?? []).filter(spot => spot.kind !== "town").map(spot => ({ type: "Feature", properties: { kind },
+      features: (active?.spots ?? []).filter(spot => spot.kind !== "town").map(spot => ({ type: "Feature", properties: {},
         geometry: { type: "Polygon", coordinates: [circle(spot, spot.kind === "street" ? 500 : 900)] } })) });
     if (map.getSource("around")) draw();
     else { map.once("styledata", draw); return () => { map.off("styledata", draw); }; }
-  }, [map, active, kind]);
+  }, [map, active]);
 
   useEffect(() => {
     if (!map) return;

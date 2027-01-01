@@ -40,8 +40,8 @@ export const mapStyle: StyleSpecification = {
     road("motorways", ["motorway", "trunk"], "#e9cf9c", 2.4, 7),
     { id: "houses", type: "fill", source: "map", "source-layer": "building", minzoom: 14.5, paint: { "fill-color": "#e2d3b6" } },
     { id: "around", type: "fill", source: "around", paint: {
-      "fill-color": ["match", ["get", "kind"], "homes", "#fdb94a", "#6fb3a6"], "fill-opacity": ["interpolate", ["linear"], ["zoom"], 13, 0.34, 15, 0.2] } },
-    { id: "around-edge", type: "line", source: "around", paint: { "line-color": ["match", ["get", "kind"], "homes", "#fdb94a", "#6fb3a6"], "line-width": 18, "line-blur": 18, "line-opacity": .4 } },
+      "fill-color": "#1b8a8a", "fill-opacity": ["interpolate", ["linear"], ["zoom"], 13, 0.27, 15, 0.16] } },
+    { id: "around-edge", type: "line", source: "around", paint: { "line-color": "#1b8a8a", "line-width": 18, "line-blur": 18, "line-opacity": .4 } },
     words("street-names", "transportation_name", 14, 11, { layout: { "symbol-placement": "line" } }),
     words("districts", "place", 12, 12, { filter: ["in", ["get", "class"], ["literal", ["suburb", "quarter", "neighbourhood"]]] }),
     words("towns", "place", 8, 13, { filter: ["in", ["get", "class"], ["literal", ["town", "village"]]] }),
