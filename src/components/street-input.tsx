@@ -44,6 +44,7 @@ export function StreetInput({ city, area, onChange, neighbourhood, onNeighbourho
   const [picked, setPicked] = useState<StreetSuggestion | null>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const numberRequest = useRef<AbortController | null>(null);
+  const numberTyped = useRef<string | null>(null);
   const publicArea = useMemo(() => area && { ...area, neighbourhood: true, radiusM: STREET_AREA_RADIUS_M }, [area]);
 
   const { name: cityName, country, lat, lng } = city;
@@ -102,7 +103,25 @@ export function StreetInput({ city, area, onChange, neighbourhood, onNeighbourho
     setPicked(street);
     onChange(street.area);
     if (!neighbourhood && street.neighbourhoods.length === 1) onNeighbourhood(street.neighbourhoods[0]);
+    numberTyped.current = typed;
     if (typed) void findNumber(street, typed);
+  }
+
+  /** A street through several neighbourhoods: the circle moves to the part in the host's own. */
+  async function settle(street: StreetSuggestion, name: string) {
+    onNeighbourhood(name);
+    numberRequest.current?.abort();
+    const controller = numberRequest.current = new AbortController();
+    try {
+      const { streets } = await lookUp({ ...city, neighbourhood: name }, { query: street.name }, controller.signal) as { streets: StreetSuggestion[] };
+      const part = streets.find(found => found.name === street.name && found.neighbourhoods.includes(name));
+      if (!part || controller.signal.aborted) return;
+      setPicked(part);
+      onChange(part.area);
+      if (numberTyped.current) void findNumber(part, numberTyped.current);
+    } catch {
+      // The circle stays on the part we had.
+    }
   }
 
   /** A number typed with the street brings the circle closer. Without one, or if it isn't known, the street is enough. */
@@ -176,6 +195,15 @@ export function StreetInput({ city, area, onChange, neighbourhood, onNeighbourho
         {status === "searching" && !open && <p className="mt-1">Looking for streets…</p>}
         {status === "failed" && <p className="mt-1">Street suggestions are taking a break. You can carry on without one.</p>}
         {status === "not-found" && <p className="mt-1">We couldn’t find that street in {cityName}. Check the spelling or leave it empty.</p>}
+      </div>
+    </div>}
+
+    {picked && !neighbourhood && picked.neighbourhoods.length > 1 && <div role="group" aria-labelledby="offer-street-areas"
+      className="border border-petrol bg-petrol-tint px-3 py-2 text-sm">
+      <p id="offer-street-areas">This street runs through a few neighbourhoods. Which one is yours?</p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        {picked.neighbourhoods.map(name => <button key={name} type="button" className="btn btn-secondary min-h-11"
+          onClick={() => void settle(picked, name)}>{name}</button>)}
       </div>
     </div>}
 
