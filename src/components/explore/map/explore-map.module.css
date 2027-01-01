@@ -93,7 +93,7 @@
 .cards article[data-discovery-card="offer"] [class*="aspect-[4/3]"] { aspect-ratio: auto; height: var(--photo); }
 .cards [data-offer-details] { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 12px; padding-top: 8px; font-size: .8125rem; }
 .cards [data-offer-details] > * { margin: 0; font-size: inherit; }
-.cards [data-offer-details] > div:first-child { grid-column: 1 / -1; padding-right: 8px; }
+.cards [data-offer-details] > :first-child { grid-column: 1 / -1; padding-right: 8px; }
 .cards article[data-discovery-card="offer"] :global(.public-card-title) { -webkit-line-clamp: 1; min-height: 0; font-size: 1.0625rem; line-height: 1.3; }
 /* Where and price share a line, then the kind of home, then the dates. */
 .cards [data-offer-details] > div:nth-child(2) { display: contents; }
