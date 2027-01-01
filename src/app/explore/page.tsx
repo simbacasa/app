@@ -505,7 +505,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
       )}
       </ExploreResults>
     </div>
-    {onboardingReady(viewer) && <WhosHome />}
+    {!mapView && onboardingReady(viewer) && <WhosHome />}
     </div>
     </SavedPosts>
     </ExploreUpdates>

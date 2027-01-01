@@ -2850,7 +2850,8 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
   color: var(--color-petrol);
   font: 1.125rem/1.1 var(--font-retro);
 }
-@media (min-width: 768px) { .explore-view { justify-self: end; } }
+/* In the middle of the row, whatever stands beside it. */
+@media (min-width: 768px) { .explore-view { grid-area: publish / 1 / publish / -1; justify-self: center; } }
 .explore-view > a + a { border-left: 1px solid var(--color-petrol); }
 .explore-view > a:hover { background: #fff; }
 .explore-view > a[aria-current] { background: var(--color-petrol-tint); box-shadow: inset 1px 1px #fff, inset -2px -2px #014e4c24; text-decoration: underline; text-underline-offset: .21em; }
