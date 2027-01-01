@@ -1,10 +1,12 @@
 .frame { margin-top: 14px; }
+/* Only computers show a window. Its hidden title bar would still give the globe a window's background. */
+@media (max-width: 1023px) { .frame { background: none !important; } }
 .stage { position: relative; scroll-margin-block: 12px 34px; width: min(100%, 560px, calc(100svh - 220px)); min-width: min(100%, 340px); aspect-ratio: 1; margin-inline: auto; cursor: grab; touch-action: pan-y; user-select: none; }
 /* On the round globe itself a finger turns it. Beside it, it scrolls the page. */
 .stage > canvas { border-radius: 50%; }
 .stage > canvas, .pin { touch-action: none; }
 .stage:active { cursor: grabbing; }
-.stage:focus-visible { outline: 2px dotted var(--color-petrol); outline-offset: 4px; }
+.stage:focus-visible { outline: 2px dotted var(--color-petrol); outline-offset: 0; }
 .stage > canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; filter: drop-shadow(3px 4px 0 #123e4226); transition: scale 2.5s cubic-bezier(.1, .6, .3, 1); }
 .stage[data-going] > canvas { scale: 1.5; }
 
@@ -29,7 +31,7 @@
 
 .places { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 14px; margin-top: 14px; color: var(--color-petrol); font: 1.125rem/40px var(--font-retro); }
 /* As small as the line below the map. */
-.hint { margin: 10px 0 20px; color: var(--color-ink-muted); font-size: .6875rem; line-height: 1.3; text-align: center; }
+.hint { margin: 2px 0 20px; color: var(--color-ink-muted); font-size: .6875rem; line-height: 1.3; text-align: center; }
 .places a { text-decoration: underline; text-underline-offset: .22em; }
 @media (prefers-reduced-motion: reduce) { .stage > canvas { transition: none; } }
 
