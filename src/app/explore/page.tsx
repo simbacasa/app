@@ -142,7 +142,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
 
   const radius = exploreRadius(raw);
   const requestedScope = noticeboardScope(raw);
-  const [loadedHomes, loadedSearches, matchingDestination, list] = await Promise.all([
+  const [loadedHomes, loadedSearches, matchingDestination, saved] = await Promise.all([
     tab === "homes" ? exploreHomes(viewer.id).catch(() => null) : [],
     tab === "people" ? listMemberSearches().catch(() => null) : [],
     requestedScope.city && requestedScope.country
@@ -385,7 +385,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
 
   return (
     <ExploreUpdates>
-    <SavedPosts saved={list?.saved} own={list?.own}>
+    <SavedPosts saved={saved ?? undefined}>
     <div className="explore-paper min-h-full">
     <div className="mx-auto max-w-6xl px-4 pb-10 md:px-5 lg:px-6">
       <BackLink href="/">{de ? "Zurück" : "Back"}</BackLink>

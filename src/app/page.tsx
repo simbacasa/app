@@ -221,7 +221,7 @@ async function MemberNoticeGlobe({ viewer, invitation, inviteCode, locale, city,
 }) {
   const restricted = !viewer || !onboardingReady(viewer);
   const de = locale === "de";
-  const [activeDestinations, list] = await Promise.all([
+  const [activeDestinations, saved] = await Promise.all([
     restricted ? [] : noticeGlobeDestinations().catch(() => null),
     restricted ? null : savedKeys(viewer.id).catch(() => null),
   ]);
@@ -286,7 +286,7 @@ async function MemberNoticeGlobe({ viewer, invitation, inviteCode, locale, city,
     submittedAt: viewer?.memberStatus === "pending" ? viewer.joinRequestedAt?.getTime() : undefined,
   } : undefined;
   return <section className="landing-noticeboard">
-    <SavedPosts saved={list?.saved} own={list?.own}><NoticeGlobe de={locale === "de"} live={{
+    <SavedPosts saved={saved ?? undefined}><NoticeGlobe de={locale === "de"} live={{
       cities: cities.map(({ latestHomeAt: _homeAt, latestSearchAt: _searchAt, homes, searches, canonicalCentre: _centre, ...place }) =>
         ({ ...place, homes: homes > 0, searches: searches > 0 })),
       selected: selected < 0 ? null : selected,

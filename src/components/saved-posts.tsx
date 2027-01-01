@@ -33,7 +33,7 @@ const isSaved = (post: string, loaded: boolean) => changes.get(post) ?? loaded;
 
 type Toast = { text: string; error?: boolean; undo?: string; list?: boolean };
 type State = {
-  saved: ReadonlySet<string>; own: ReadonlySet<string>; away: ReadonlySet<string>; list: boolean;
+  saved: ReadonlySet<string>; list: boolean;
   set: (post: string, saved: boolean) => Promise<void>;
 };
 
@@ -41,12 +41,13 @@ const Saved = createContext<State | null>(null);
 const none: string[] = [];
 
 /**
- * Cards inside get a floppy disk to save them. `own` posts don't, and an `away` post can't be put back once it is off the list.
- * On the saved `list` itself every card is saved, so it shows no disks.
+ * What the member saved, for the disk on a post's own page, the sign on cards, the number on Explore and the list.
+ * On the `list` itself every card is saved, so none has the sign.
+ * An `away` post can't be put back once it is off the list.
  * Without `saved` the list couldn't be read, so nothing can be saved and the page works as usual.
  */
-export function SavedPosts({ saved, own = none, away = none, list = false, children }: {
-  saved: string[] | undefined; own?: string[]; away?: string[]; list?: boolean; children: ReactNode;
+export function SavedPosts({ saved, away = none, list = false, children }: {
+  saved: string[] | undefined; away?: string[]; list?: boolean; children: ReactNode;
 }) {
   const [toast, setToast] = useState<Toast | null>(null);
   const busy = useRef(new Set<string>());
@@ -81,7 +82,7 @@ export function SavedPosts({ saved, own = none, away = none, list = false, child
     return () => clearTimeout(timer);
   }, [toast]);
 
-  const value = useMemo(() => saved ? { saved: new Set(saved), own: new Set(own), away: new Set(away), list, set } : null, [saved, own, away, list, set]);
+  const value = useMemo(() => saved ? { saved: new Set(saved), list, set } : null, [saved, list, set]);
   return <Saved value={value}>
     {children}
     {toast && createPortal(<div role={toast.error ? "alert" : "status"} className={styles.toast}>
@@ -92,12 +93,12 @@ export function SavedPosts({ saved, own = none, away = none, list = false, child
   </Saved>;
 }
 
-/** Only the disk, always beside a name. Shows nothing where posts can't be saved. */
+/** Only the disk, and only on a post's own page. Shows nothing where posts can't be saved. */
 export function SaveButton({ post }: { post: string }) {
   const state = useContext(Saved);
   useChanges();
   const [pop, setPop] = useState(false);
-  if (!state || state.list || state.own.has(post)) return null;
+  if (!state) return null;
   const saved = isSaved(post, state.saved.has(post));
   return <button type="button" aria-pressed={saved}
     aria-label={`${saved ? "Saved" : "Save"}: this ${post.startsWith("offer") ? "home" : "search"}`}
@@ -107,6 +108,14 @@ export function SaveButton({ post }: { post: string }) {
     onClick={() => { setPop(!saved); void state.set(post, !saved); }}>
     <FloppyDisk saved={saved} />
   </button>;
+}
+
+/** On a card: only tells the member that they already saved it. */
+export function SavedSign({ post }: { post: string }) {
+  const state = useContext(Saved);
+  useChanges();
+  if (!state || state.list || !isSaved(post, state.saved.has(post))) return null;
+  return <span className={styles.sign}><span className="sr-only">Saved</span><FloppyDisk saved /></span>;
 }
 
 /** Keeps the disk on the first line of a title, also when the title needs more lines. The text size belongs on this box. */

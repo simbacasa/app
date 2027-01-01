@@ -1,12 +1,15 @@
 .besideTitle { display: flex; align-items: flex-start; gap: 12px; }
 .besideTitle > :first-child { min-width: 0; }
-.besideTitle > span { position: relative; z-index: 10; display: block; flex: none; height: 1lh; }
+.besideTitle > span { position: relative; z-index: 10; pointer-events: none; display: block; flex: none; height: 1lh; }
 .besideTitle > span:empty { display: none; }
 
 /* Level with the middle of the small letters, at every title size. */
-.disk { position: relative; display: inline-block; vertical-align: middle; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.disk { position: relative; pointer-events: auto; display: inline-block; vertical-align: middle; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .disk::after { position: absolute; inset: -9px -13px -13px; content: ""; }
 .disk:focus-visible { outline: 2px solid var(--color-petrol); outline-offset: 3px; }
+
+/* A sign, no button: a tap on it opens the card like the rest. */
+.sign { display: inline-block; flex: none; margin-inline: auto 17px; vertical-align: middle; pointer-events: none; }
 
 .disk[data-pop] svg { animation: drop .32s steps(5) both; }
 @keyframes drop {

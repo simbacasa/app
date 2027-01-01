@@ -35,8 +35,8 @@ it.skipIf(!hasTestDatabase)("saves once, only live posts of other people, and on
   expect(await savePost(owner, "search", search)).toBe(false);
   expect(await savePost(member, "offer", 2_147_483_647)).toBe(false);
   expect(await savedCount(member)).toBe(2);
-  expect((await savedKeys(member)).saved).toEqual([`search-${search}`, `offer-${offer}`]);
-  expect(await savedKeys(owner)).toEqual({ saved: [], own: [`offer-${offer}`, `search-${search}`] });
+  expect(await savedKeys(member)).toEqual([`search-${search}`, `offer-${offer}`]);
+  expect(await savedKeys(owner)).toEqual([]);
   await unsavePost(other, readSavedPostKey(`offer-${offer}`)!);
   expect(await savedCount(member)).toBe(2);
   expect(await states()).toEqual({ offer: "live", search: "live" });
@@ -72,7 +72,7 @@ it.skipIf(!hasTestDatabase)("leaves a note to clear when a post is deleted and g
   await unsavePost(other, readSavedPostKey(removed.key)!);
   expect(await savedCount(member)).toBe(2);
   await unsavePost(member, readSavedPostKey(removed.key)!);
-  expect((await savedKeys(member)).saved).toEqual([`search-${search}`]);
+  expect(await savedKeys(member)).toEqual([`search-${search}`]);
   await db`delete from users where id=${member}`;
   expect(await savedCount(member)).toBe(0);
 });

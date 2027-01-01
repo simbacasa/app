@@ -15,18 +15,8 @@ const savedRows = (userId: string) => getDb()
   .select({ id: savedPosts.id, kind: savedPosts.kind, listingId: savedPosts.listingId, requestId: savedPosts.requestId })
   .from(savedPosts).where(eq(savedPosts.userId, userId)).orderBy(desc(savedPosts.savedAt), desc(savedPosts.id));
 
-/** What the ribbons need: the member's list, and their own posts, which get no ribbon. */
-export async function savedKeys(userId: string): Promise<{ saved: string[]; own: string[] }> {
-  const db = getDb();
-  const [rows, offers, searches] = await Promise.all([
-    savedRows(userId),
-    db.select({ id: listings.id }).from(listings).where(eq(listings.hostId, userId)),
-    db.select({ id: housingRequests.id }).from(housingRequests).where(eq(housingRequests.seekerId, userId)),
-  ]);
-  return {
-    saved: rows.map(keyOf),
-    own: [...offers.map(({ id }) => savedPostKey("offer", id)), ...searches.map(({ id }) => savedPostKey("search", id))],
-  };
+export async function savedKeys(userId: string): Promise<string[]> {
+  return (await savedRows(userId)).map(keyOf);
 }
 
 export async function savedCount(userId: string): Promise<number> {
