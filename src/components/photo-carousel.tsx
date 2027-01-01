@@ -51,6 +51,7 @@ export function PhotoCarousel({
   const track = useRef<HTMLDivElement>(null);
   const strip = useRef<HTMLDivElement>(null);
   const pointer = useRef<{ x: number; y: number; scrollLeft: number; moved: boolean } | null>(null);
+  const finger = useRef<{ x: number; y: number; scrollLeft: number } | null>(null);
   const copy = galleryCopy[locale];
   const compact = variant === "card";
   const longStrip = count > 8;
@@ -106,7 +107,7 @@ export function PhotoCarousel({
         />
       )}
       <div className={`relative min-w-0 ${polaroid && !compact ? cardPhotoFrame : ""}`}>
-        <div ref={track} aria-label={copy.title}
+        <div ref={track} aria-label={copy.title} data-photo-rail
              className={`no-scrollbar flex snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-y-auto ${expanded ? "bg-ink" : editorial ? "bg-[#eae2d4]" : "bg-[#EEE9DF]"}`}
              onScroll={(event) => {
                const rail = event.currentTarget;
@@ -114,6 +115,17 @@ export function PhotoCarousel({
                const next = Math.max(0, Math.min(count - 1, Math.round(rail.scrollLeft / rail.clientWidth)));
                setIndex(next);
                onPhotoChange?.(next);
+             }}
+             onTouchStart={({ touches: { 0: touch }, currentTarget }) => {
+               finger.current = { x: touch.clientX, y: touch.clientY, scrollLeft: currentTarget.scrollLeft };
+             }}
+             onTouchEnd={({ changedTouches: { 0: touch }, currentTarget }) => {
+               // Photos that didn't follow the finger by themselves still turn after a swipe.
+               const from = finger.current;
+               finger.current = null;
+               if (!from || Math.abs(currentTarget.scrollLeft - from.scrollLeft) > 1) return;
+               const across = touch.clientX - from.x;
+               if (Math.abs(across) > 40 && Math.abs(across) > 1.5 * Math.abs(touch.clientY - from.y)) show(index - Math.sign(across));
              }}
              onPointerDown={(event) => {
                if (event.button !== 0) return;

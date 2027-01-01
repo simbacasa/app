@@ -3208,7 +3208,7 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
 }
 [data-discovery-card][data-listing-group] :is(section, [data-offer-footer], [data-seeker-tools], [data-postcard-tools], [data-card-slot="match"]) { pointer-events: none; }
 /* In the white strip below the photos only the arrows, so the rest of it opens the post too. */
-[data-discovery-card][data-listing-group] section :is(a, button) { pointer-events: auto; }
+[data-discovery-card][data-listing-group] section :is(a, button, [data-photo-rail]) { pointer-events: auto; }
 [data-discovery-card][data-listing-group] :is([data-offer-footer], [data-seeker-tools], [data-postcard-tools], [data-card-slot="match"]) :is(a, button, summary, label, input, details[open], dialog) { pointer-events: auto; }
 
 /*

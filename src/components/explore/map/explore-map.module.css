@@ -18,8 +18,7 @@
 .place button { min-height: 40px; text-decoration: underline; text-underline-offset: .22em; cursor: pointer; }
 .count { flex: none; font: 400 1.125rem/1 var(--font-retro); }
 /* Phones say how many there are in the row right above. */
-@media (max-width: 767px) { .count[data-whole] { display: none; } }
-@media (max-width: 359px) { .bar:has(.place button) .count { display: none; } }
+@media (max-width: 767px) { .count { display: none; } }
 /* Below the map: nobody should think a pin is an address. */
 .note { display: flex; flex-wrap: wrap; gap: 1px 5px; margin-top: 9px; color: var(--color-ink-muted); font-size: .6875rem; line-height: 1.3; }
 .note .credit { font-size: .625rem; }
