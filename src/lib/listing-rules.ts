@@ -26,6 +26,7 @@ export const TOO_MANY_NEW_POSTS = `You’ve put up ${MAX_NEW_POSTS_A_DAY} posts 
 
 /** Home seekers need to know this first, so a home can't be saved without it. */
 export const HOME_CAPACITY_REQUIRED = "Choose how many people your home suits.";
+export const NEIGHBOURHOOD_REQUIRED = "Choose your neighbourhood.";
 
 /** Human-readable stay limits shared by cards, listings and the post preview. */
 export function stayLengthLabel(min: number | null, max: number | null): string {

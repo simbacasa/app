@@ -3,7 +3,8 @@ import type { GlobeNight } from "./atmosphere";
 export const radians = Math.PI / 180;
 export const globeSize = 216;
 export const baseRadius = 101;
-export type View = { lat: number; lng: number };
+/** `zoom` brings the land closer inside the same round globe. Without it the whole side of the earth shows. */
+export type View = { lat: number; lng: number; zoom?: number };
 
 export function project(lat: number, lng: number, view: View) {
   const phi = lat * radians;
@@ -19,7 +20,10 @@ export function project(lat: number, lng: number, view: View) {
 /** A pin is discoverable only while its geographic point is in front of the globe. */
 export function projectVisibleDestination(lat: number, lng: number, view: View) {
   const point = project(lat, lng, view);
-  return point.z > .035 ? point : undefined;
+  if (point.z <= .035) return undefined;
+  if (!view.zoom || view.zoom === 1) return point;
+  const x = (point.x - .5) * view.zoom, y = (point.y - .5) * view.zoom;
+  return Math.hypot(x, y) < baseRadius / globeSize * .97 ? { x: .5 + x, y: .5 + y, z: point.z } : undefined;
 }
 
 const palettes = {
@@ -46,6 +50,8 @@ export function drawGlobe(ctx: CanvasRenderingContext2D, mask: Uint8ClampedArray
   const tilt = view.lat * radians;
   const st = Math.sin(tilt), ct = Math.cos(tilt);
   const radius = baseRadius;
+  const zoom = view.zoom ?? 1;
+  const line = .24 / zoom;
   const data = frame.data;
   const oceanNight = nightStyle === "previous" ? [26, 24, 16] : [45, 37, 26];
   const landNight = nightStyle === "previous" ? [30, 25, 14] : [45, 34, 24];
@@ -56,26 +62,26 @@ export function drawGlobe(ctx: CanvasRenderingContext2D, mask: Uint8ClampedArray
   const sx = light ? (light.x - .5) * globeSize / radius : 0;
   const sy = light ? (.5 - light.y) * globeSize / radius : 0;
   for (let y = 0; y < globeSize; y++) {
-    const py = (globeSize / 2 - y - .5) / radius;
+    const down = (globeSize / 2 - y - .5) / radius, py = down / zoom;
     for (let x = 0; x < globeSize; x++) {
-      const px = (x + .5 - globeSize / 2) / radius;
+      const across = (x + .5 - globeSize / 2) / radius, px = across / zoom;
       const offset = (y * globeSize + x) * 4;
-      const squared = px * px + py * py;
+      const squared = across * across + down * down;
       if (squared > 1) { data[offset + 3] = 0; continue; }
-      const z = Math.sqrt(1 - squared);
+      const z = Math.sqrt(1 - px * px - py * py);
       const lat = Math.asin(py * ct + z * st) / radians;
       const lon = Math.atan2(px, z * ct - py * st) / radians + view.lng;
       const u = Math.floor((((lon + 180) % 360 + 360) % 360) * 2);
       const v = Math.max(0, Math.min(359, Math.floor((90 - lat) * 2)));
       const isLand = mask[(v * 720 + u) * 4] > 128;
       const coast = squared > .965;
-      const grid = !isLand && (Math.abs(lat - Math.round(lat / 30) * 30) < .24 || Math.abs(lon - Math.round(lon / 30) * 30) < .24);
+      const grid = !isLand && (Math.abs(lat - Math.round(lat / 30) * 30) < line || Math.abs(lon - Math.round(lon / 30) * 30) < line);
       if (legacy) {
-        const lighting = .47 * z - .29 * px + .23 * py + .34;
+        const lighting = .47 * z - .29 * across + .23 * down + .34;
         const level = Math.max(1, Math.min(4, Math.floor(lighting * 5 + ((x + y) % 2) * .28) - Number(grid)));
         data.set((isLand ? legacy.land : legacy.ocean)[coast ? 0 : level], offset);
       } else {
-        const rim = palette === "rim" && squared > .91 && px - py > -.25 ? 1 : 0;
+        const rim = palette === "rim" && squared > .91 && across - down > -.25 ? 1 : 0;
         data.set(coast ? flatColours.outline : (isLand ? flatColours.land : grid ? flatColours.grid : flatColours.ocean)[rim], offset);
       }
       if (light && !coast) {

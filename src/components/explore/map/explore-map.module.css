@@ -1,12 +1,12 @@
-/* Explore's map: our cards on one side, our pins on a map in our colours. */
+/* Explore's map: our pins on a map in our colours. On computers the chosen card stands beside it, on phones it lies on it. */
+.split { position: relative; margin-top: 14px; }
 .frame {
   position: relative;
-  margin: 14px -1rem 0;
-  border-block: 2px solid var(--color-petrol);
+  border: 2px solid var(--color-petrol);
+  box-shadow: 0 4px #00525338;
   background: #f3e8cd;
 }
 .frame { --halo: 0 0 2px #fbf3e1, 1px 1px #fbf3e1, -1px -1px #fbf3e1, 1px -1px #fbf3e1, -1px 1px #fbf3e1, 2px 0 #fbf3e1, -2px 0 #fbf3e1, 0 2px #fbf3e1, 0 -2px #fbf3e1; }
-.cards { --photo: clamp(84px, 13svh, 120px); }
 
 /* The map is one of our windows. The title bar says where you are and leads back to the whole city. */
 .bar { height: 40px; }
@@ -19,11 +19,12 @@
 @media (max-width: 767px) { .count[data-whole] { display: none; } }
 @media (max-width: 359px) { .bar:has(.place button) .count { display: none; } }
 /* Below the map: nobody should think a pin is an address. */
-.note { margin-top: 12px; color: var(--color-ink-muted); font-size: .8125rem; line-height: 1.5; text-wrap: pretty; }
-.note button { position: relative; cursor: pointer; }
-.note button::after { content: ""; position: absolute; inset: -12px -10px; }
+.note { display: flex; flex-wrap: wrap; gap: 1px 5px; margin-top: 9px; color: var(--color-ink-muted); font-size: .6875rem; line-height: 1.3; }
+.note .credit { font-size: .625rem; }
+.note .credit a:hover { text-decoration: underline; }
 
-.stage { position: relative; height: max(440px, calc(100svh - 190px)); overflow: hidden; }
+/* Low enough on phones that a strip of page stays free to scroll with a thumb. */
+.stage { position: relative; height: max(360px, calc(100svh - 196px)); overflow: hidden; }
 /* Ahead of the map library's own position, whichever stylesheet loads last. */
 .stage > .map { position: absolute; inset: 0; background: #f3e8cd; }
 
@@ -34,27 +35,33 @@
 .map :global(.maplibregl-ctrl-group .maplibregl-ctrl-icon) { background-size: 20px; background-position: center; background-repeat: no-repeat; }
 .map :global(.maplibregl-ctrl-zoom-in .maplibregl-ctrl-icon) { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10' shape-rendering='crispEdges'%3E%3Cpath fill='%23014e4c' d='M4 1h2v3h3v2H6v3H4V6H1V4h3z'/%3E%3C/svg%3E"); }
 .map :global(.maplibregl-ctrl-zoom-out .maplibregl-ctrl-icon) { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10' shape-rendering='crispEdges'%3E%3Cpath fill='%23014e4c' d='M1 4h8v2H1z'/%3E%3C/svg%3E"); }
-.map :global(.maplibregl-ctrl-attrib.maplibregl-compact) { border-radius: 0; }
-.map :global(.maplibregl-ctrl-attrib-button) { border: 1px solid var(--color-petrol); border-radius: 0; background: #faf6ef url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10' shape-rendering='crispEdges'%3E%3Cpath fill='%23014e4c' d='M4 1h2v2H4zM3 4h3v4h1v1H3V8h1V5H3z'/%3E%3C/svg%3E") center / 16px no-repeat; }
-.map :global(.maplibregl-ctrl-attrib) { background: #faf6efcc; color: var(--color-ink-muted); font-size: 11px; }
 
 .pins { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
-.pins > button { position: absolute; top: 0; left: 0; pointer-events: auto; cursor: pointer; }
-.pins > button:is(:hover, :focus-visible) { z-index: 3; }
-.pins > button[data-on] { z-index: 4; }
+.pins > * { position: absolute; top: 0; left: 0; pointer-events: auto; cursor: pointer; }
+.pins > :is(:hover, :focus-within) { z-index: 3; }
+.pins > [data-on] { z-index: 4; }
 .pins > button[data-quiet] { opacity: .45; }
-.pins > button:focus-visible { outline: 2px solid var(--color-petrol); outline-offset: 3px; }
+.pins button:focus-visible { outline: 2px solid var(--color-petrol); outline-offset: 3px; }
 
 /* Fingers zoom by themselves. */
 @media (pointer: coarse) { .map :global(.maplibregl-ctrl-group) { display: none; } }
 
 /* Zoomed out: how many are in each neighbourhood. */
 .label { display: grid; justify-items: center; gap: 1px; color: var(--color-petrol); font: 1.125rem/1 var(--font-retro); white-space: nowrap; }
-.label::before { content: ""; position: absolute; inset: -6px -3px; }
+button.label::before, .label > button::before { content: ""; position: absolute; inset: -6px -3px; }
 .label b { margin-left: 4px; font-weight: 400; }
-.label img { display: block; width: auto; height: 32px; image-rendering: pixelated; }
-.label span { text-shadow: var(--halo); }
-.label[data-on] span { padding: 2px 6px; background: var(--color-petrol); color: #faf6ef; text-shadow: none; }
+.label > img { display: block; width: auto; height: 32px; image-rendering: pixelated; }
+.name { text-shadow: var(--halo); }
+.label[data-on] .name { padding: 2px 6px; background: var(--color-petrol); color: #faf6ef; text-shadow: none; }
+
+/* Wherever there is room the photos or stickers show right away, with the neighbourhood's name below. */
+.label[data-photos] { gap: 4px; }
+.label button { position: relative; padding: 0; font: inherit; cursor: pointer; }
+.row { display: flex; align-items: end; gap: 4px; }
+.row > img { display: block; width: auto; height: 32px; image-rendering: pixelated; }
+.label .polaroid { width: 76px; font-family: var(--font-sans); }
+.label .polaroid img { height: 46px; }
+.label .sticker { width: 48px; }
 
 /* Zoomed in: a small polaroid for each home. */
 .home { padding: 0; }
@@ -73,11 +80,6 @@
 .polaroid > span { display: block; overflow: hidden; padding: 3px 0 4px; color: var(--color-petrol); font-size: 12px; font-weight: 700; line-height: 1; text-align: center; white-space: nowrap; }
 .home[data-pile]::before { content: ""; position: absolute; inset: 0; border: 1px solid #014e4c; background: #fffdf8; rotate: 7deg; }
 .person > b { position: absolute; z-index: 2; top: -10px; right: -10px; min-width: 24px; padding: 4px 5px; border: 1px solid var(--color-petrol); background: #faf6ef; color: var(--color-petrol); font: 1.0625rem/1 var(--font-retro); text-align: center; }
-/* Many homes close together: only the price. */
-.home[data-small] .polaroid { width: auto; min-width: 46px; padding: 0 6px; }
-.home[data-small] .polaroid > span { padding: 6px 0; }
-.home[data-small]::after { content: ""; position: absolute; inset: -8px -3px; }
-.home[data-small][data-pile]::before { rotate: 4deg; }
 /* Home seekers keep their sticker. */
 .person { width: 54px; padding: 0; transition: none; }
 .sticker { display: block; width: 54px; max-width: none; }
@@ -95,74 +97,94 @@
 .heading h2 { font: inherit; }
 .heading button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding-inline: 13px; }
 
-/* Our cards, with a wide photo and shorter information. */
-.cards { position: relative; }
-.cards article[data-discovery-card] { height: 100%; }
-.cards article[data-discovery-card] :is([data-offer-footer], [data-seeker-contact], [data-card-slot="capacity"]),
-.cards article[data-discovery-card] [data-card-slot]:empty,
-.cards article[data-discovery-card="offer"] :is(figcaption, :global(.explore-single-photo-strip)) { display: none !important; }
-.cards article[data-discovery-card] [data-card-slot] { min-height: 0 !important; }
-.cards article[data-discovery-card] img[class*="object-contain"] { width: 18px; height: 18px; }
-
-.cards article[data-discovery-card="offer"] { padding: 8px 8px 10px !important; }
-.cards article[data-discovery-card="offer"] > :first-child { padding: 0 !important; background: none; box-shadow: none; }
-.cards article[data-discovery-card="offer"] [class*="aspect-[4/3]"] { aspect-ratio: auto; height: var(--photo); }
-.cards [data-offer-details] { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 12px; padding-top: 8px; font-size: .8125rem; }
-.cards [data-offer-details] > * { margin: 0; font-size: inherit; }
-.cards [data-offer-details] > :first-child { grid-column: 1 / -1; }
-.cards article[data-discovery-card="offer"] :global(.public-card-title) { -webkit-line-clamp: 2; min-height: 0; font-size: 1.0625rem; line-height: 1.3; }
-/* Where and price share a line, then the kind of home, then the dates. */
-.cards [data-offer-details] > div:nth-child(2) { display: contents; }
-.cards [data-offer-details] > [data-card-slot="price"] { grid-area: 2 / 2; }
-.cards [data-offer-details] [data-card-slot="type"] { grid-area: 3 / 1 / auto / -1; }
-.cards [data-offer-details] [data-card-slot="type"] > :last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cards [data-offer-details] > :is([data-card-slot="dates"], [data-card-slot="swap"]) { grid-column: 1 / -1; }
-.cards [data-card-dates] { max-height: 1lh; }
-
-/* Home seekers: a big sticker with their search beside it. */
-.cards article[data-discovery-card="search"] { display: grid; grid-template-columns: 138px minmax(0, 1fr); align-items: start; column-gap: 12px; padding: 8px !important; }
-.cards article[data-discovery-card="search"] > :first-child { grid-row: 1; padding: 0; }
-.cards article[data-discovery-card="search"] > [data-seeker-copy] { display: block; grid-area: 1 / 2; align-self: start; padding: 0; }
-.cards article[data-discovery-card="search"] [data-seeker-copy] > * { font-size: .8125rem; }
-.cards article[data-discovery-card="search"] [data-seeker-heading] { padding: 0 34px 0 0; font-size: 1.0625rem; }
-
-/* Click through a home's photos, as on Explore's own cards. The arrows lie on the photo, so they take no room. */
-.cards [data-photo-gallery] { position: relative; }
-.cards [data-photo-gallery] > :first-child > div { overscroll-behavior-x: contain; }
-.cards [data-photo-gallery] > :last-child { position: absolute; z-index: 11; inset: 0; pointer-events: none; }
-.cards [data-photo-gallery] > :last-child > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.cards [data-photo-gallery] > :last-child > button { display: grid; place-items: center; background: none; pointer-events: auto; }
-.cards [data-photo-gallery] > :last-child > button:disabled { visibility: hidden; }
-.cards [data-photo-gallery] > :last-child > button > span { display: grid; place-items: center; width: 26px; height: 32px; background: #fbf4e4e6; }
-
 /* One card at a time in a small window, like the city window beside the globe. */
-.sheet { --card: min(342px, calc(100vw - 40px)); position: absolute; z-index: 3; border: 2px solid var(--color-petrol); background: #fbf4e4; box-shadow: 4px 4px #014e4c33; }
+.sheet { --card: min(342px, calc(100vw - 36px)); position: absolute; z-index: 3; border: 2px solid var(--color-petrol); background: #fbf4e4; box-shadow: 4px 4px #014e4c33; }
 .sheet:not([data-open]) { visibility: hidden; }
 .cards { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
 .cards::-webkit-scrollbar { display: none; }
 .cards > * { flex: none; width: 100%; padding: 10px; scroll-snap-align: center; }
-/* The window is the card's frame. */
-.cards article[data-discovery-card] { border: 0; background: none; box-shadow: none; padding: 0 !important; }
-.cards article::before { display: none; }
 .heading { min-height: 40px; padding-inline: 12px 2px; border-bottom: 1px solid var(--color-petrol); }
 .heading h2 { margin-right: auto; }
 
 /* Phones: in the middle below, low enough to leave the map its room. */
 @media (max-width: 1023px) {
   .sheet { bottom: 14px; left: calc((100% - var(--card)) / 2); width: var(--card); }
+  /* Our cards, with a wide photo and shorter information. */
+  .cards article[data-discovery-card] { height: 100%; }
+  .cards article[data-discovery-card] :is([data-offer-footer], [data-seeker-contact], [data-card-slot="capacity"]),
+  .cards article[data-discovery-card] [data-card-slot]:empty,
+  .cards article[data-discovery-card="offer"] :is(figcaption, :global(.explore-single-photo-strip)) { display: none !important; }
+  .cards article[data-discovery-card] [data-card-slot] { min-height: 0 !important; }
+  .cards article[data-discovery-card] img[class*="object-contain"] { width: 18px; height: 18px; }
+  .cards article[data-discovery-card="offer"] { padding: 8px 8px 10px !important; }
+  .cards article[data-discovery-card="offer"] > :first-child { padding: var(--rim) var(--rim) 0 !important; }
+  /* The thinnest Polaroid frame, closed below the photo too. A gallery with one photo brings its own edge. */
+  .cards article[data-discovery-card="offer"] > :first-child:not(section:not([data-photo-gallery]))::after { content: ""; display: block; height: calc(var(--rim) + 3px); }
+  .cards article[data-discovery-card="offer"] [class*="aspect-[4/3]"] { aspect-ratio: auto; height: var(--photo); }
+  .cards [data-offer-details] { display: grid; gap: 1px; padding-top: 8px; font-size: .8125rem; }
+  .cards [data-offer-details] > * { margin: 0; font-size: inherit; }
+  .cards article[data-discovery-card="offer"] :global(.public-card-title) { -webkit-line-clamp: 2; min-height: 0; font-size: 1.0625rem; line-height: 1.3; }
+  .cards [data-offer-details] [data-card-slot="type"] > :last-child { text-wrap: pretty; }
+  .cards [data-card-dates] { max-height: 1lh; }
+  /* Home seekers: a big sticker with their search beside it. */
+  .cards article[data-discovery-card="search"] { display: grid; grid-template-columns: 138px minmax(0, 1fr); align-items: start; column-gap: 12px; padding: 8px !important; }
+  .cards article[data-discovery-card="search"] > :first-child { grid-row: 1; padding: 0; }
+  .cards article[data-discovery-card="search"] > [data-seeker-copy] { display: block; grid-area: 1 / 2; align-self: start; padding: 0; }
+  .cards article[data-discovery-card="search"] [data-seeker-copy] > * { font-size: .8125rem; }
+  .cards article[data-discovery-card="search"] [data-seeker-heading] { padding: 0 34px 0 0; font-size: 1.0625rem; }
+  /* A swipe over the photo shows the next one. Only the homes are counted, so the card stays low. */
+  .cards [data-photo-gallery] > :first-child > div { overscroll-behavior-x: contain; }
+  .cards [data-photo-gallery] > :last-child { display: none; }
+  /* They say that there is more to swipe and take no room of their own. */
+  .cards [data-photo-dots] { display: flex; }
+  .cards [data-photo-dots] i { width: 7px; height: 7px; border: 1px solid var(--color-petrol); background: #fffdf8; }
+  .cards [data-photo-dots] i[data-on] { background: var(--color-petrol); box-shadow: 0 0 0 1px #fffdf8; }
+  /* The window is the card's frame. */
+  .cards article[data-discovery-card] { border: 0; background: none; box-shadow: none; padding: 0 !important; }
+  .cards article::before { display: none; }
   .cards article[data-discovery-card="search"] { grid-template-columns: 112px minmax(0, 1fr); }
-  .stage :global(.maplibregl-ctrl-bottom-right) { top: 0; bottom: auto; }
+  /* The photo comes first: a title and two small lines below it. */
+  .cards { --photo: clamp(88px, 17svh, 150px); --rim: 4px; }
+  .heading { min-height: 38px; }
+  .heading button { min-height: 38px; }
+  .cards article[data-discovery-card="offer"] :global(.public-card-title) { -webkit-line-clamp: 1; font-size: 1rem; }
+  /* Two columns, so the icons stand below each other: place and dates, kind of home and price. */
+  .cards [data-offer-details] { display: grid; grid-template-columns: fit-content(60%) minmax(0, 1fr); align-items: center; gap: 3px 14px; padding-top: 6px; font-size: .75rem; }
+  .cards [data-offer-details] > :is(:first-child, [data-card-slot="swap"]:not(:empty)) { grid-column: 1 / -1; }
+  .cards [data-offer-details] > [data-card-slot="swap"]:empty { display: none; }
+  .cards [data-offer-details] > [data-card-slot="dates"] { grid-column: 1; }
+  .cards [data-offer-details] > [data-card-slot="price"] { margin: 0; white-space: nowrap; }
+  .cards [data-offer-details]:has(> [data-card-slot="dates"]) > [data-card-slot="price"] { grid-column: 2; }
+  .cards [data-offer-details] > div:nth-child(2) { display: contents; }
+  .cards [data-offer-details] [data-card-slot="type"] { min-width: 0; }
+  .cards [data-offer-details] > [data-card-slot="dates"] { max-width: 100%; }
+  .cards article[data-discovery-card="offer"] [data-card-date-note] { display: none; }
+  /* As wide as its dates, so the price follows right behind. Two or three periods fit, the rest is a number. */
+  .cards article[data-discovery-card="offer"] [data-card-dates] { container: none; }
+  .cards article[data-discovery-card="offer"] [data-periods-fit] { display: none; }
+  .cards article[data-discovery-card="offer"] [data-periods-fit~="small"] { display: inline; }
+  .cards [data-offer-details] [data-card-slot="type"] > :last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cards > * { padding-bottom: 8px; }
 }
 
-@media (min-width: 768px) { .frame { margin-inline: 0; border-inline: 2px solid var(--color-petrol); box-shadow: 5px 5px #00525338; } }
+@media (max-width: 359px) {
+  .cards article[data-discovery-card="offer"] [data-periods-fit] { display: none; }
+  .cards article[data-discovery-card="offer"] [data-periods-fit~="tiny"] { display: inline; }
+  .cards [data-offer-details] { grid-template-columns: minmax(0, 1fr) 114px; column-gap: 6px; }
+}
+
+@media (min-width: 768px) { .frame { box-shadow: 5px 5px #00525338; } .note { column-gap: 14px; } }
 
 @media (min-width: 1024px) {
   .stage { height: clamp(440px, calc(100svh - 236px), 780px); }
 
-  .sheet { top: 56px; right: 74px; width: 352px; }
-  .cards { --photo: 226px; }
-  .cards > * { padding: 12px; }
-  .heading { min-height: 46px; padding-inline: 14px 6px; }
+  /* The card from Explore beside the map, with its place in the row above it. */
+  .split[data-open] { display: grid; grid-template-columns: minmax(0, 1fr) 352px; align-items: start; gap: 22px; }
+  .sheet { top: 0; right: 0; width: 352px; border: 0; background: none; box-shadow: none; }
+  .sheet[data-open] { position: relative; }
+  .cards > * { padding: 16px 2px 6px; }
+  .cards article[data-discovery-card] { height: 100%; }
+  .heading { min-height: 42px; padding-inline: 4px 0; border: 0; }
 }
 .arrows { display: flex; gap: 6px; }
 .heading .arrows button { justify-content: center; width: 34px; min-height: 34px; padding: 0; border: 1px solid var(--color-petrol); background: #fbf4e4; font-size: 1.5rem; text-decoration: none; position: relative; }

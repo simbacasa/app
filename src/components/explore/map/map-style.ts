@@ -21,6 +21,8 @@ const words = (id: string, source: string, minzoom: number, size: number, extra:
   paint: { "text-color": ink, "text-opacity": .62, "text-halo-color": "#f4ead6", "text-halo-width": 1.4, ...extra.paint },
 } as LayerSpecification);
 
+export const districts: ExpressionSpecification = ["in", ["get", "class"], ["literal", ["suburb", "quarter", "neighbourhood"]]];
+
 export const mapStyle: StyleSpecification = {
   version: 8,
   glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
@@ -43,7 +45,7 @@ export const mapStyle: StyleSpecification = {
       "fill-color": "#1b8a8a", "fill-opacity": ["interpolate", ["linear"], ["zoom"], 13, 0.27, 15, 0.16] } },
     { id: "around-edge", type: "line", source: "around", paint: { "line-color": "#1b8a8a", "line-width": 18, "line-blur": 18, "line-opacity": .4 } },
     words("street-names", "transportation_name", 14, 11, { layout: { "symbol-placement": "line" } }),
-    words("districts", "place", 12, 12, { filter: ["in", ["get", "class"], ["literal", ["suburb", "quarter", "neighbourhood"]]] }),
+    words("districts", "place", 12, 12, { filter: districts }),
     words("towns", "place", 8, 13, { filter: ["in", ["get", "class"], ["literal", ["town", "village"]]] }),
     words("cities", "place", 4, 15, { maxzoom: 9.75, filter: ["==", ["get", "class"], "city"] }),
   ],

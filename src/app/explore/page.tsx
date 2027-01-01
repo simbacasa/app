@@ -26,7 +26,7 @@ import { exploreRadius, insideExploreRadius } from "@/lib/explore-radius";
 import { citySurroundings, destinationLocations } from "@/lib/noticeglobe-scope";
 import { exploreDestination, noticeGlobeDestinations } from "@/lib/noticeglobe-destinations";
 import { noticeboardNeighbourhood, noticeboardScope } from "@/lib/noticeboard-search";
-import { searchesNeighbourhood } from "@/lib/explore-area";
+import { placeKeys, searchesNeighbourhood } from "@/lib/explore-area";
 import { postPrefillQuery } from "@/lib/post-prefill";
 import { PublishingQuickStart } from "@/components/publishing-quick-start";
 import { and, eq } from "drizzle-orm";
@@ -357,7 +357,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
   if (tab === "homes") {
     const ids = visibleCards.map(card => card.key);
     const pictured = mapView && !unavailable && selectedCity ? cards.map(card => card.key) : ids;
-    [hosts, galleries] = await Promise.all([hostsForListings(ids).catch(() => new Map()), homeGalleries(pictured).catch(() => new Map())]);
+    [hosts, galleries] = await Promise.all([hostsForListings(pictured).catch(() => new Map()), homeGalleries(pictured).catch(() => new Map())]);
   }
 
   const onMap = mapView && !unavailable && !results ? detailed ?? cards.map(({ key, node }) => ({ key, card: node() })) : [];
@@ -376,7 +376,10 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
     const centre = matchingDestination ?? (lat || lng ? { lat, lng } : spot);
     map = centre && <ExploreMap kind={tab} posts={posts} de={de} count={resultCount(tab, onMap.length, { fits, locale })} place={{ name: selectedCity, country: countryName(selectedCountry ?? "", locale), lat: centre.lat, lng: centre.lng }}
       scope={[scope.districts.join("|"), destination && (area ?? "all"), scalar("radiusKm")].join(";")}
-      wide={Boolean(destination && citySurroundings(destination) && area !== "city")} />;
+      wide={Boolean(destination && citySurroundings(destination) && area !== "city")}
+      globe={href({ ...Object.fromEntries(placeKeys.map(key => [key, null])), offer: null,
+        // Without the city a budget would count as euros.
+        ...(scalar("maxPrice") && !scalar("budgetCurrency") ? { budgetCurrency: currencyFor(selectedCountry ?? "") } : {}) })} />;
   }
 
   // Homes without a neighbourhood can't be picked by one, so say that they exist.
@@ -454,14 +457,15 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
         <div className="explore-filters min-w-0"><DetailedSearch triggerClassName="explore-control justify-center gap-1" key={`${tab}-${raw.filters}`} tab={tab} label={copy.filters} locale={locale}
           initialOpen={raw.filters === "open"} scopedCountry={selectedCountry} activeCount={filterCount}
           phone={{ swaps: canFilterSwaps, activeCount: filterCount + (canFilterSwaps && raw.swap === "1" ? 1 : 0) }} /></div>
-        <div className="explore-sort min-w-0">{sort()}</div>
+        {/* Order means nothing on the map or the globe. Its place stays free, so nothing jumps. */}
+        <div className="explore-sort min-w-0">{!mapView && sort()}</div>
         {canFilterSwaps && <SwapToggle active={raw.swap === "1"}
           href={href({ swap: raw.swap === "1" ? null : "1", offer: null, n: null })}
           label={de ? "Nur Wohnungstausch" : "Home swaps only"} />}
         {!nothingPosted && <div className="explore-row">
           {!unavailable && <ResultCount tab={tab} {...found} fits={fits} locale={locale} inMap={Boolean(map) && Boolean(selectedCity)} />}
           <ViewSwitch map={mapView} de={de} hrefs={{ list: href({ view: null }), map: href({ view: "map" }) }} />
-          {/* Phones: order means nothing on a map, or with a single post. */}
+          {/* Phones: order means nothing with a single post either. */}
           {canSortByFit && !mapView && found.count + found.close > 1 && sort(true)}
         </div>}
         {!nothingPosted && <PublishingQuickStart key={publishKind} kind={publishKind} prefill={prefill} locale={locale} accent

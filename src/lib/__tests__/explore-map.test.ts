@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { homeSpot, isCrowded, mapLabels, mapPins, searchSpots, type Placed } from "../explore-map";
+import { homeSpot, mapLabels, mapPins, searchSpots, type Placed } from "../explore-map";
 
 const home = { city: "Berlin", country: "DE", neighbourhood: "Kreuzberg", lat: 52.5, lng: 13.42, propertyDetails: null };
 const at = (id: number, lat: number, lng: number, name = "Kreuzberg"): Placed => ({ id, spot: { name, lat, lng, kind: "area" } });
@@ -10,18 +10,18 @@ describe("where posts go on Explore's map", () => {
     expect(homeSpot({ ...home, propertyDetails: { aroundStreet: true } })).toEqual({ name: "Kreuzberg", lat: 52.5, lng: 13.42, kind: "street" });
     expect(homeSpot(home)).toEqual({ name: "Kreuzberg", lat: 52.4976, lng: 13.4119, kind: "area" });
     expect(homeSpot({ ...home, neighbourhood: null, area: "Kreuzberg, Berlin" })).toMatchObject({ name: "Kreuzberg", kind: "area" });
-    expect(homeSpot({ ...home, neighbourhood: null, area: "Berlin" })).toBeNull();
+    expect(homeSpot({ ...home, neighbourhood: null, area: "Berlin" })).toMatchObject({ name: "Berlin", kind: "town" });
   });
 
-  it("gives homes without a neighbourhood a spot only in cities that have none", () => {
-    expect(homeSpot({ ...home, neighbourhood: null })).toBeNull();
+  it("puts homes without a neighbourhood at the middle of their town", () => {
+    expect(homeSpot({ ...home, neighbourhood: null })).toMatchObject({ name: "Berlin", lat: 52.5, lng: 13.42, kind: "town" });
     expect(homeSpot({ ...home, neighbourhood: null, city: "Potsdam", lat: 52.4, lng: 13.06 })).toMatchObject({ name: "Potsdam", kind: "town" });
   });
 
   it("puts a search in every neighbourhood it names", () => {
     const search = { city: "Berlin", country: "DE", cityLat: 52.52, cityLng: 13.405, areas: ["Mitte", "Neukölln"] };
     expect(searchSpots(search).map(spot => spot.name)).toEqual(["Mitte", "Neukölln"]);
-    expect(searchSpots({ ...search, areas: [] })).toEqual([]);
+    expect(searchSpots({ ...search, areas: [] })).toMatchObject([{ name: "Berlin", lat: 52.52, kind: "town" }]);
     expect(searchSpots({ ...search, areas: [], city: "Hamburg" })).toMatchObject([{ name: "Hamburg", kind: "town" }]);
   });
 });
@@ -33,23 +33,36 @@ describe("labels and pins", () => {
     expect(Math.abs(labels[0].dy - labels[1].dy)).toBeGreaterThan(30);
   });
 
-  it("sets posts at one point side by side and piles up what still overlaps", () => {
+  const sizes = [{ height: 56, room: 24 }, { width: 82, height: 94 }] as const;
+  const photos = (posts: Placed[], zoom: number) => mapLabels(posts, zoom, ...sizes).filter(label => label.photos).map(label => label.name).sort();
+
+  it("shows photos wherever they fit, and a pin only where they don't", () => {
+    const edge = [at(1, 52.5, 13.2, "Spandau"), at(2, 52.5, 13.2, "Spandau")];
+    const centre = [3, 4, 5, 6].map(id => at(id, 52.52, 13.4, "Mitte")).concat(at(7, 52.525, 13.405, "Wedding"));
+    expect(photos([...edge, ...centre], 11)).toEqual(["Spandau"]);
+    expect(photos([...edge, at(7, 52.525, 13.405, "Wedding")], 11)).toEqual(["Spandau", "Wedding"]);
+  });
+
+  it("doesn't let photos come and go while someone zooms", () => {
+    const posts = Array.from({ length: 40 }, (_, id) => at(id, 52.45 + (id % 23 * 7 % 13) * .01, 13.3 + (id % 23 * 5 % 17) * .012, `Area ${id % 23}`));
+    const steps = Array.from({ length: 24 }, (_, step) => new Set(photos(posts, 9 + step / 8)));
+    for (const name of new Set(posts.map(post => post.spot.name))) {
+      const changes = steps.filter((shown, step) => step > 0 && shown.has(name) !== steps[step - 1].has(name)).length;
+      expect(changes).toBeLessThanOrEqual(1);
+    }
+    expect(steps.at(-1)!.size).toBeGreaterThan(3);
+  });
+
+  it("sets a few posts side by side where they would cover each other", () => {
     expect(mapPins([at(1, 52.5, 13.4), at(2, 52.5, 13.4)], 13, size).map(pin => pin.dx)).toEqual([-30, 30]);
     const near = [at(1, 52.5, 13.4), at(2, 52.501, 13.4)];
-    expect(mapPins(near, 11, size).map(pin => pin.posts.length)).toEqual([2]);
-    expect(mapPins(near, 16, size)).toHaveLength(2);
+    expect(mapPins(near, 11, size).map(pin => pin.dx)).toEqual([-30, 30]);
+    expect(mapPins(near, 16, size).map(pin => [pin.lat, pin.dx])).toEqual([[52.5, 0], [52.501, 0]]);
   });
 
   it("makes one pile of more than four posts at the same point", () => {
     const pins = mapPins([1, 2, 3, 4, 5].map(id => at(id, 52.5, 13.4)), 15, size);
     expect(pins.map(pin => pin.posts.length)).toEqual([5]);
     expect(pins[0]).toMatchObject({ dx: 0, dy: 0 });
-  });
-
-  it("calls an area crowded only until the map is close enough", () => {
-    const many = [0, 1, 2, 3, 4].map(id => at(id, 52.5 + id * .001, 13.4));
-    expect(isCrowded(many, 12, size)).toBe(true);
-    expect(isCrowded(many, 16, size)).toBe(false);
-    expect(isCrowded([1, 2, 3, 4, 5].map(id => at(id, 52.5, 13.4)), 12, size)).toBe(false);
   });
 });

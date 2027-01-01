@@ -130,3 +130,11 @@ it("knows every neighbourhood a street runs through, and puts the circle in the 
     expect(lookup).toMatchObject({ ok: true, streets: [{ ...part, neighbourhoods: expect.arrayContaining(["Kreuzberg", "Neukölln"]) }] });
   }
 });
+
+it("knows the neighbourhood from the house number on a street through several", async () => {
+  const picked = { name: "Kottbusser Damm", lat: 52.495, lng: 13.422, places: ["Kreuzberg", "Neukölln"] };
+  answer(street("Kottbusser Damm", 52.489, 13.424, { housenumber: "90", result_type: "building", suburb: "Neukölln" }));
+  expect(await lookupStreetNumber(picked, "90", berlin, "host")).toMatchObject({ ok: true, neighbourhoods: ["Neukölln"] });
+  answer();
+  expect(await lookupStreetNumber(picked, "9999", berlin, "host")).toMatchObject({ area: null, neighbourhoods: [] });
+});

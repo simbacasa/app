@@ -25,6 +25,7 @@ import { IllustratedCard } from "./illustrated-card";
 import { ShootingStar } from "./shooting-star";
 import { nightLights, subsolarPoint, type GlobeAtmosphere, type GlobeNight } from "./atmosphere";
 import { ClusterMenu } from "./cluster-menu";
+import { PinLabel } from "./pin-label";
 import { animatePostcard, postcardEase, postcardFrame, postcardTiming, type ScreenPoint } from "./postcard-transition";
 import { fitDesktopGlobePreview, scrollToGlobePreview } from "./preview-scroll";
 import { ReviewIcon } from "./review-icons";
@@ -840,7 +841,6 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
             const label = clustered ? nearbyLabel : names;
             const selected = selectedCity !== null && group.indices.includes(selectedCity);
             const markerKey = [...group.indices].sort((a,b) => a-b).join("-");
-            const tooltipX = clamp(group.x * stageWidth, 76, Math.max(76, stageWidth - 76));
             const anchorBelow = markerGroups.some(other => other !== group &&
               Math.abs(other.x - group.x) * stageWidth < 42 && other.y < group.y &&
               (group.y - other.y) * stageWidth < 45);
@@ -872,8 +872,8 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
                   trigger: event.currentTarget, destinations,
                 });
               }}>
-              {discovery && !clustered && !expansion && markerInfo === markerKey && <span data-below={group.y < .15 || anchorBelow || undefined} className={styles.markerTooltip} aria-hidden="true"
-                style={{ "--tooltip-offset": `${tooltipX - group.x * stageWidth}px` } as CSSProperties}>{label}</span>}
+              {discovery && !expansion && markerInfo === markerKey && <PinLabel names={group.indices.map(i => cities[i].name)} de={de}
+                x={group.x * stageWidth} stageWidth={stageWidth} below={group.y < .15 || anchorBelow} />}
               {group.dot ? <span className={styles.microCluster} data-cluster={clustered}>
                 {clustered && <MicroPin />}<MicroPin />
               </span> : pixelPins ? <span data-pin-visual className={styles.pinStack} data-cluster={clustered}>

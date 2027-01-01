@@ -174,6 +174,9 @@ The street address and Telegram handles never show on a post, at any level.
 Hosts can name their street, if they like (Boris, 28 Dec 2026). The map then shows a circle
 of 500 m around it, never centred on the street itself. We don't ask for a house number. We save
 only the circle, never the street. Without a street, the map shows the neighbourhood or city.
+In cities whose neighbourhoods we know, a new home needs one, so that it has its place on the map
+(Boris, 1 Jan 2027). The street or its number fills it in, otherwise the host picks it. "Mine isn't on
+the list" is an answer too.
 
 ## Where posts go on Telegram (Ezequiel, 9 Dec 2026)
 
