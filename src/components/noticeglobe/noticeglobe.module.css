@@ -1689,8 +1689,8 @@ button.globeMarker:is(:hover, :active, :focus) {
 .pinName[data-side="left"] { right: 38px; left: auto; }
 
 /* Explore's two buttons. Fingers zoom by themselves. */
-.zoom { position: absolute; z-index: 1; top: 0; right: 0; display: grid; cursor: default; border: 2px solid var(--color-petrol); background: #faf6ef; box-shadow: 2px 2px #014e4c26; }
-.zoom button { width: 28px; height: 28px; background: center / 15px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10' shape-rendering='crispEdges'%3E%3Cpath fill='%23014e4c' d='M4 1h2v3h3v2H6v3H4V6H1V4h3z'/%3E%3C/svg%3E"); cursor: pointer; }
+.zoom { position: absolute; z-index: 1; top: 0; right: 0; display: grid; cursor: default; border: 1px solid var(--color-petrol); background: #faf6ef; }
+.zoom button { width: 24px; height: 24px; background: center / 10px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10' shape-rendering='crispEdges'%3E%3Cpath fill='%23014e4c' d='M4 1h2v3h3v2H6v3H4V6H1V4h3z'/%3E%3C/svg%3E"); cursor: pointer; }
 .zoom button + button { border-top: 1px solid var(--color-petrol); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10' shape-rendering='crispEdges'%3E%3Cpath fill='%23014e4c' d='M1 4h8v2H1z'/%3E%3C/svg%3E"); }
 .zoom button:disabled { opacity: .35; cursor: default; }
 .zoom button:not(:disabled):hover { background-color: var(--color-petrol-tint); }
@@ -1698,7 +1698,7 @@ button.globeMarker:is(:hover, :active, :focus) {
 /* On phones only the way back shows, once a tap on a shared pin has led closer. */
 @media (pointer: coarse) {
   .zoom:has(button:last-child:disabled), .zoom button:first-child { display: none; }
-  .zoom button:last-child { position: relative; border: 0; }
+  .zoom button:last-child { position: relative; width: 30px; height: 30px; border: 0; background-size: 15px; }
   .zoom button:last-child::after { content: ""; position: absolute; inset: -10px; }
 }
 
