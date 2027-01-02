@@ -508,6 +508,8 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
     }
   }
   if (de) cityLink.set("lang", "de");
+  // Explore's switch leads on to the cards. Without posts there's nothing to put on a map.
+  if (live && genuineCards.length) cityLink.set("view", "map");
   const marketplaceLabel = (kind: "home" | "search") => de
     ? `Alle ${kind === "home" ? "Angebote" : "Gesuche"} in ${listingScopeTitle} ›`
     : `See all ${kind === "home" ? "homes" : "home seekers"} ${live?.area === "surroundings" ? `around ${place?.name}` : `in ${listingScopeTitle}`} ›`;
@@ -843,8 +845,6 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
             <button type="button" aria-label={de ? "Nächster Beitrag" : "Next listing"}
               disabled={slide >= postcards.length - 1} onClick={() => setSlide(slide + 1)}><span aria-hidden="true">›</span></button>
           </div>}
-          {live && !live.restricted && <Link className={`v6-link font-retro ${styles.contextLink}`} href={`/explore?${cityLink}&view=map`}
-            aria-label={de ? `${place.name} auf der Karte` : `See ${place.name} on the map`}>{de ? "Karte" : "Map"} ›</Link>}
           {!live?.restricted && <div className={styles.contextLinks}>
             <span className={`v6-link font-retro ${styles.contextLink}`} aria-hidden="true">{marketplaceLabel(activeTab === "home" ? "search" : "home")}</span>
             <Link className={`v6-link font-retro ${styles.contextLink}`} href={`/explore?${cityLink}`}>{marketplaceLabel(activeTab)}</Link>
