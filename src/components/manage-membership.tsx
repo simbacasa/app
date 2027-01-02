@@ -8,7 +8,8 @@ import { useRouter } from "next/navigation";
 import { membershipCopy } from "@/lib/membership-copy";
 import { ANNUAL_CHANGE_CONSENT_VERSION, annualChangeConsent, billingDate, contribution, type MembershipLocale } from "@/lib/membership-contract";
 import { MembershipPicker } from "./membership-picker";
-import { membershipRowClass, membershipSummaryClass, RowChevron } from "./membership-row";
+import { membershipLinkClass } from "@/lib/membership-link-class";
+import { MembershipView, useMembershipViews } from "./membership-management";
 import { WindowTitleBar } from "./v6/window-title-bar";
 import { RetroError } from "./v6/retro-error";
 
@@ -20,6 +21,7 @@ export function ManageMembership({ interval = "month", locale, cents, paidCents,
   const copy = membershipCopy[locale];
   const de = locale === "de";
   const router = useRouter();
+  const views = useMembershipViews();
   const renewal = renewalAt ? billingDate(new Date(renewalAt), locale) : "";
   const [consentDate, setConsentDate] = useState<string | null>(null);
   const confirmed = Boolean(renewalAt && consentDate === renewalAt);
@@ -92,6 +94,7 @@ export function ManageMembership({ interval = "month", locale, cents, paidCents,
     if (busy || (kind === "amount" && interval === "year" && !confirmed)) return;
     if (preview) {
       setConsentDate(null);
+      views?.close();
       setStatus(de ? "Vorschau gespeichert. Es wurde keine Zahlung ausgelöst." : "Preview saved. No payment was made.");
       return;
     }
@@ -127,6 +130,7 @@ export function ManageMembership({ interval = "month", locale, cents, paidCents,
         const value = contribution(Math.round(amount * 100), locale);
         setStatus(de ? `Dein neuer Beitrag von ${value} gilt ab dem ${renewal}.`
           : `Your new contribution of ${value} applies from ${renewal}.`);
+        views?.close();
       }
       router.refresh();
     } catch {
@@ -136,16 +140,21 @@ export function ManageMembership({ interval = "month", locale, cents, paidCents,
     }
   }
 
+  const notices = (portalNotice || status || error) && <div className="space-y-2 py-2">
+      {portalNotice && (
+        <Notification tone="error" action={hasPaymentHistory && <button type="button" className="v6-link" onClick={() => views?.open("payments")}>{de ? "Zahlungsverlauf ansehen" : "View payment history"}</button>}>
+          {portalNotice}
+        </Notification>
+      )}
+      {status && <Notification tone="success">{status}</Notification>}
+      {error && <RetroError>{error}</RetroError>}
+    </div>;
+
   return (
-    <div>
-      {canReactivate && <button className="btn btn-primary mb-4 min-h-11" disabled={busy} onClick={() => act("reactivate")}>{copy.reactivate}</button>}
+    <div className="flex flex-col items-start">
+      {canReactivate && <button className="btn btn-primary mb-2 min-h-11" disabled={busy} onClick={() => act("reactivate")}>{copy.reactivate}</button>}
       {canAdjust && (
-        <details className="group">
-          <summary className={membershipSummaryClass}>
-            {de ? "Beitrag ändern" : "Change your contribution"}
-            <RowChevron opens />
-          </summary>
-          <div className="pb-5 pt-2">
+        <MembershipView name="contribution" label={de ? "Beitrag ändern" : "Change your contribution"}>
             <MembershipPicker compact fixedInterval={interval} locale={locale} initial={cents / 100} action={copy.update} onContinue={busy || (interval === "year" && !confirmed) ? undefined : (amount, nextInterval) => act("amount", amount, nextInterval)}
               onContributionChange={() => { setConsentDate(null); setStatus(""); setError(""); }}
               beforeAction={(amount) => <div className="mt-4 space-y-3 text-sm"><p>
@@ -160,12 +169,11 @@ export function ManageMembership({ interval = "month", locale, cents, paidCents,
                 </label>
               )}
               </div>} />
-          </div>
-        </details>
+            {notices}
+        </MembershipView>
       )}
-      <button type="button" className={membershipRowClass} disabled={busy} aria-expanded={preview ? previewOpen : undefined} onClick={openPaymentPortal}>
+      <button type="button" className={membershipLinkClass} disabled={busy} aria-expanded={preview ? previewOpen : undefined} onClick={openPaymentPortal}>
         {de ? "Zahlungsdaten verwalten" : "Manage payment method"}
-        <RowChevron />
       </button>
       {previewOpen && (
         <section className="mb-4 border border-petrol" aria-labelledby="sample-payment-title">
@@ -198,15 +206,7 @@ export function ManageMembership({ interval = "month", locale, cents, paidCents,
           </div>
         </section>
       )}
-      {(portalNotice || status || error) && <div className="space-y-2 pb-4 pt-1">
-        {portalNotice && (
-          <Notification tone="error" action={hasPaymentHistory && <a href="#payment-history">{de ? "Zahlungsverlauf ansehen" : "View payment history"}</a>}>
-            {portalNotice}
-          </Notification>
-        )}
-        {status && <Notification tone="success">{status}</Notification>}
-        {error && <RetroError>{error}</RetroError>}
-      </div>}
+      {views?.view !== "contribution" && notices}
     </div>
   );
 }

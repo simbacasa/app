@@ -9,7 +9,8 @@ import { membershipTaxNote } from "@/lib/membership-tax";
 import { hasDownloadableInvoice } from "@/lib/membership-invoice-records";
 import { ReturnToPublishingDraft } from "@/components/return-to-publishing-draft";
 import Link from "next/link";
-import { MembershipManagement } from "@/components/membership-management";
+import { membershipLinkClass } from "@/lib/membership-link-class";
+import { MembershipManagement, MembershipView } from "@/components/membership-management";
 import { declarationDetails } from "@/lib/membership-declaration-prefill";
 import { effectiveWithdrawalDeclarations, hasPendingWithdrawal } from "@/lib/membership-declaration";
 import { MembershipDeclarationLink } from "@/components/membership-declaration-link";
@@ -19,13 +20,12 @@ import { membershipCopy } from "@/lib/membership-copy";
 import { ManageMembership } from "@/components/manage-membership";
 import { personalMembership } from "@/lib/personal-membership";
 import { onboardingReady } from "@/lib/onboarding-progress";
-import { membershipRowClass, membershipSummaryClass, RowChevron } from "@/components/membership-row";
 import { LionSeal } from "@/components/v6/lion-seal";
 import type { ReactNode } from "react";
 import type { User } from "@/db/schema";
 import type { MembershipLocale } from "@/lib/membership-contract";
 
-export async function PersonalMembership({ user, billing, payments, locale, checkout, available = true, standalone = false, historyOnly = false, contributionLocked = false, launchPreview, footerLink }: {
+export async function PersonalMembership({ user, billing, payments, locale, checkout, available = true, standalone = false, historyOnly = false, contributionLocked = false, launchPreview, footerLink, top }: {
   user: User;
   billing: Awaited<ReturnType<typeof billingFor>>;
   payments: Awaited<ReturnType<typeof membershipHistory>>;
@@ -38,6 +38,8 @@ export async function PersonalMembership({ user, billing, payments, locale, chec
   historyOnly?: boolean;
   /** One more quiet link at the bottom. */
   footerLink?: ReactNode;
+  /** Shown above the page, but not above what its links open. */
+  top?: ReactNode;
 }) {
   const de = locale === "de";
   const taxNote = membershipTaxNote(locale);
@@ -85,6 +87,7 @@ export async function PersonalMembership({ user, billing, payments, locale, chec
   </footer> : termsLink;
   if (!available) return (
     <section className="space-y-2" lang={locale}>
+      {top}
       <Notification tone="error" announce="off">{de ? "Dein Beitrag konnte nicht geladen werden. Bitte versuche es erneut." : "We couldn’t load your contribution. Please try again."}</Notification>
       {standalone && footer}
     </section>
@@ -95,6 +98,7 @@ export async function PersonalMembership({ user, billing, payments, locale, chec
   return (
     <MembershipManagement languageAbove={standalone} details={declarationDetails(user, billing, payments, locale)} locale={locale}>
     <div className={communityOnly ? "space-y-2" : "space-y-3"} lang={locale}>
+      {top}
       {!historyOnly && <section className={communityOnly ? "space-y-2" : "space-y-3"}>
         {billingActive && billing && paidCents !== null ? (
           <>
@@ -183,21 +187,16 @@ export async function PersonalMembership({ user, billing, payments, locale, chec
       {(current || grace || checkout === "returned") && <ReturnToPublishingDraft german={de} ownerId={user.id}
         paid={Boolean(current?.source === "payment")} canResume={Boolean(current || grace)} checkoutReturned={checkout === "returned"} />}
       {/* Cancelling and withdrawing stay in plain sight, never inside something that opens, and apart from each other. German law asks for both. */}
-      <div className="border-b border-line-strong empty:hidden">
+      <div className={`flex flex-col items-start empty:hidden ${historyOnly ? "" : "border-y border-line-strong py-2"}`}>
         {!historyOnly && billingActive && billing && paidCents !== null && membershipPaymentsEnabled() && <ManageMembership interval={billing.billingInterval} locale={locale} cents={paidCents} paidCents={paidCents}
           renewalAt={renewalAt?.toISOString() ?? null}
           canReactivate={Boolean(!withdrawalPending && cancelAt && cancelAt > now && billing.status !== "unpaid" && (billing.customerId || billingPreview))}
           canAdjust={!withdrawalPending && !cancelAt && !failed && Boolean(expectedPaymentAt)} preview={billingPreview} hasPaymentHistory={paidHistory.length > 0} />}
-        {canDeclare && !cancelAt && <MembershipDeclarationLink de={de} className={membershipRowClass}>
+        {canDeclare && !cancelAt && <MembershipDeclarationLink de={de} className={membershipLinkClass}>
           {de ? "Mitgliedschaft kündigen" : "Cancel Membership"}
-          <RowChevron />
         </MembershipDeclarationLink>}
-        {(paidHistory.length > 0 || contract || (billingActive && billing)) && <details id="payment-history" className="group scroll-mt-6">
-          <summary className={membershipSummaryClass}>
-            {de ? "Zahlungen und Unterlagen" : "Payments and documents"}
-            <RowChevron opens />
-          </summary>
-          <div className="space-y-3 pb-4 pt-1">
+        {(paidHistory.length > 0 || contract || (billingActive && billing)) && <MembershipView name="payments" label={de ? "Zahlungen und Unterlagen" : "Payments and documents"}>
+          <div className="space-y-3">
           {billingActive && billing && <dl className="space-y-3">
             <MembershipFact label={de ? "Rechnungs-E-Mail" : "Billing email"} value={billing.email} />
             {billing.startsAt && <MembershipFact label={de ? "Zahlende Mitgliedschaft seit" : "Paid membership started"} value={billingDate(billing.startsAt, locale)} />}
@@ -243,10 +242,9 @@ export async function PersonalMembership({ user, billing, payments, locale, chec
           </a>}
           {billingActive && taxNote && <p className="text-sm text-ink-muted">{taxNote}</p>}
           </div>
-        </details>}
-        {canDeclare && <MembershipDeclarationLink withdraw de={de} className={`${membershipRowClass} !font-bold underline`}>
+        </MembershipView>}
+        {canDeclare && <MembershipDeclarationLink withdraw de={de} className={`${membershipLinkClass} !font-bold`}>
           {de ? "Vertrag widerrufen" : "Withdraw from Contract"}
-          <RowChevron />
         </MembershipDeclarationLink>}
       </div>
       {!historyOnly && footer}
