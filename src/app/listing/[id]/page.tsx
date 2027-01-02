@@ -276,8 +276,8 @@ export default async function ListingPage({ params, searchParams }: {
 
       <div className={styles.spread}>
         <header className={styles.offerHeader}>
-          <BesideTitle className={styles.headline} data-long-title={listing.title.length > 105 ? "extra" : listing.title.length > 70 ? "long" : undefined} button={save}>
-            <h1 id="listing-title">{keepTogether(listing.title)}</h1>
+          <BesideTitle className={styles.headline} data-long-word={/\p{L}{15}/u.test(listing.title) || undefined} data-long-title={listing.title.length > 105 ? "extra" : listing.title.length > 70 ? "long" : undefined} button={save}>
+            <h1 id="listing-title">{keepTogether(listing.title, 15)}</h1>
           </BesideTitle>
           <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-muted">
             <span className="inline-flex min-w-0 items-center gap-1.5"><ListingInfoIcon name="location" />

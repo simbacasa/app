@@ -96,7 +96,7 @@ export function SearchAlertFields({ id, options, value, onChange, onStatus, with
             target="_blank" rel="noopener noreferrer" onClick={() => setConnectingTelegram(true)}>
             {options.telegramLinked ? "Allow Telegram messages" : "Connect Telegram"}
           </a>
-          <span className="ml-1">Choose Allow messages in Telegram, then return here.</span>
+          <span className="block">Choose Allow messages in Telegram, then return here.</span>
         </p>}
       </fieldset>
       <p className="text-sm text-ink-muted">{SEARCH_ALERT_CONSENT}</p>

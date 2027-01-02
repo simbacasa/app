@@ -3341,6 +3341,11 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
   [data-postcard-copy] .public-card-title { -webkit-line-clamp: 3; }
 }
 
+/* Narrow phones: a home seeker's title ends with the city, so it gets a third line instead of "…". */
+@media (max-width: 767px) {
+  .explore-paper [data-seeker-heading].public-card-title { -webkit-line-clamp: 3; }
+}
+
 /* Podkova already draws lining figures in its default glyphs. */
 .monetary-amount { font-variant-numeric: lining-nums; }
 .monetary-amount.tabular-nums { font-variant-numeric: lining-nums tabular-nums; }

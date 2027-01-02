@@ -20,6 +20,8 @@
 
 .headline[data-long-title] { font-size: clamp(1.8rem, 2.45vw, 2.4rem); text-wrap: pretty; }
 .headline[data-long-title="extra"] { font-size: clamp(1.65rem, 2.2vw, 2.15rem); }
+/* Hohenschönhausen still fits on one line. */
+.headline[data-long-word] { font-size: min(2.15rem, 8.8vw); }
 
 
 .spread {
@@ -78,10 +80,11 @@
     column-gap: clamp(1.4rem, 3vw, 2.5rem);
   }
   .offerSidebar[data-can-stick] { position: sticky; top: 1rem; align-self: start; }
-  /* The column is narrow here, so size the title to it and keep names like Friedrichshain on one line. */
+  /* The column is narrow here, so size the title to it and keep names like Friedrichshain and Charlottenburg on one line. */
   .offerHeader { container-type: inline-size; padding-block-start: .55rem; }
-  .offerHeader .headline:not([data-long-title]) { font-size: min(clamp(2.15rem, 3.8vw, 3.5rem), 14cqi); }
-  .offerHeader .headline:not([data-long-title]):has(button) { font-size: min(clamp(2.15rem, 3.8vw, 3.5rem), calc((100cqi - 34px) * .14)); }
+  .offerHeader .headline:not([data-long-title]) { font-size: min(clamp(2.15rem, 3.8vw, 3.5rem), 12.8cqi); }
+  .offerHeader .headline:not([data-long-title]):has(button) { font-size: min(clamp(2.15rem, 3.8vw, 3.5rem), calc((100cqi - 34px) * .128)); }
+  .offerHeader .headline[data-long-word][data-long-word] { font-size: min(clamp(1.3rem, 2.8vw, 2.5rem), calc((100cqi - 34px) * .1)); }
 }
 
 .layout {

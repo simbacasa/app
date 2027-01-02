@@ -65,7 +65,7 @@ button.label::before, .label > button::before { content: ""; position: absolute;
 .label button { position: relative; padding: 0; font: inherit; cursor: pointer; }
 .row { display: flex; align-items: end; gap: 4px; }
 .row > img { display: block; width: auto; height: 32px; image-rendering: pixelated; }
-.label .polaroid { width: 76px; font-family: var(--font-sans); }
+.label .polaroid { min-width: 76px; font-family: var(--font-sans); }
 .label .polaroid img { height: 46px; }
 
 /* Zoomed in: a small polaroid for each home. */
@@ -74,13 +74,15 @@ button.label::before, .label > button::before { content: ""; position: absolute;
   position: relative;
   z-index: 1;
   display: block;
-  width: 88px;
+  /* A long price like "KES 3,800/night" makes the frame a little wider. */
+  width: max-content;
+  min-width: 88px;
   border: 1px solid #014e4c;
   background: #fffdf8;
   padding: 3px 3px 0;
   box-shadow: 1px 2px 3px #10262440;
 }
-.polaroid img { display: block; width: 100%; height: 54px; object-fit: cover; }
+.polaroid img { display: block; width: 0; min-width: 100%; height: 54px; object-fit: cover; }
 .polaroid .noPhoto { padding: 8px 10px; background: #e6efee; object-fit: contain; image-rendering: pixelated; }
 .polaroid > span { display: block; overflow: hidden; padding: 3px 0 4px; color: var(--color-petrol); font-size: 12px; font-weight: 700; line-height: 1; text-align: center; white-space: nowrap; }
 .home[data-pile]::before { content: ""; position: absolute; inset: 0; border: 1px solid #014e4c; background: #fffdf8; rotate: 7deg; }
