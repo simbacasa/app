@@ -137,7 +137,8 @@ button.label::before, .label > button::before { content: ""; position: absolute;
   .cards [data-photo-gallery] > :first-child > div { overscroll-behavior-x: contain; }
   .cards [data-photo-gallery] { position: relative; }
   .cards [data-photo-gallery] > :last-child { position: absolute; inset: var(--rim) var(--rim) auto; height: var(--photo); min-height: 0; pointer-events: none; }
-  .cards [data-photo-gallery] > :last-child > button { display: grid; place-items: center; width: 44px; height: 64px; padding: 0; background: none; pointer-events: auto; }
+  .cards [data-photo-gallery] > :last-child > button { display: grid; place-items: center start; width: 44px; height: 64px; padding: 0 3px; background: none; pointer-events: auto; }
+  .cards [data-photo-gallery] > :last-child > button:last-child { justify-items: end; }
   .cards [data-photo-gallery] > :last-child > button:disabled { visibility: hidden; }
   .cards [data-photo-gallery] > :last-child > button > span { display: grid; place-items: center; width: 26px; height: 26px; padding-bottom: 3px; border: 1px solid var(--color-petrol); background: #fffdf8e6; }
   /* On iPhones a swipeable photo hides what lies on it, unless that has a layer of its own. */

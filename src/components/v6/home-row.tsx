@@ -107,7 +107,7 @@ export function HomeRow({ home, locale = "en", footer, href, match, homepageHost
               {home.maxGuests != null && <><ListingInfoIcon name="capacity" /><span className="sr-only">{listingDetailCopy[locale].sleepsHint} </span>{listingDetailCopy[locale].sleeps(home.maxGuests)}</>}
             </span>}
           </div>
-          {homepage ? <>
+          {homepage && !discovery ? <>
             {home.openEndedStartDay != null && <p className="mt-1 flex items-start gap-1 text-sm text-petrol" data-card-slot="dates">
               <ListingInfoIcon name="dates" />
               <span>{formatOpenEnded(home.openEndedStartDay, home.minNights, locale, shortDay)}</span>
@@ -115,7 +115,7 @@ export function HomeRow({ home, locale = "en", footer, href, match, homepageHost
             {next && <p className="mt-1 flex items-start gap-1 text-sm text-petrol" data-card-slot="dates">
               <ListingInfoIcon name="dates" />
               <span title={rentalDateHint[locale]}><span className="sr-only">{rentalDateHint[locale]} </span><ShortPeriods periods={home.blocks} locale={locale} />
-                {dateNote && <span className={discovery ? "block text-xs text-ink-muted" : undefined}>{discovery ? "" : " · "}{dateNote}</span>}
+                {dateNote && <span> · {dateNote}</span>}
               </span>
             </p>}
           </> : <>
