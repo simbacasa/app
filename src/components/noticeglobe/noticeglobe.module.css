@@ -1515,11 +1515,8 @@ button.globeMarker:is(:hover, :active, :focus) {
     grid-template-areas: "photo photo" "copy copy" "host tools";
     grid-template-rows: auto auto 1fr;
   }
-  .postcardCard article[data-discovery-card="offer"] [data-postcard-media] :global(.aspect-\[4\/3\]) { aspect-ratio: 2; }
   .postcardCard article[data-discovery-card="search"]:not([data-illustrated-card]) { grid-template-areas: "sticker copy" "tools tools"; }
   .postcardCard article[data-discovery-card="search"] [data-postcard-tools] { justify-self: center; }
-  /* A person needs less room than a home, so each list gets its own height. */
-  .postcardSlide[data-inactive-category] { display: none; }
 
   .postcardCard[data-mobile-vertical] article[data-discovery-card="offer"] [data-postcard-media] {
     width: 100%;
@@ -1622,6 +1619,9 @@ button.globeMarker:is(:hover, :active, :focus) {
   display: grid;
 }
 
+/* A person needs less room than a home, so each list gets its own height. */
+.postcardSlide[data-inactive-category] { display: none; }
+
 /* Invisible slides keep the shared row sized to its longest loaded card. */
 .postcardSlide[inert] {
   visibility: hidden;
@@ -1643,50 +1643,43 @@ button.globeMarker:is(:hover, :active, :focus) {
 /* Never shows below the globe before the page knows that it's on a phone. */
 @media (max-width: 979px) { .postcardWindow.besideGlobe { display: none; } }
 
-/* The whole card fits a phone's screen without scrolling. Each home is as tall as the
-   tallest one, and its photo takes whatever its own text leaves free. */
+/* Photos are 4:3, as everywhere. The whole card fits a phone's screen without scrolling:
+   where the screen is low, the picture above makes room and the photo gets smaller, never flatter. */
 @media (max-width: 979px) {
   :global(dialog.member-window):has(.cityWindow) { max-height: none; }
   :global(.member-window-interior):has(.cityWindow) { max-height: calc(var(--dialog-viewport-height, 100dvh) - 1.5rem); }
-  .cityWindow {
-    --photo: clamp(56px, calc(var(--dialog-viewport-height, 100dvh) - 575px - var(--narrow, 0px)), 170px);
+  .cityWindow { --rest: 443px; }
+  .cityWindow:has(.destinationFilter) { --rest: 494px; }
+  .cityWindow .destinationFilter { margin-block: -6px -2px; }
+  .cityWindow article[data-discovery-card="offer"] [data-postcard-media] {
+    justify-self: center;
+    width: clamp(140px, calc((var(--dialog-viewport-height, 100dvh) - var(--rest) - var(--scene, 0px)) * 4 / 3 + 12px), 100%);
   }
   .cityWindow > .postcardBody { padding-bottom: 8px; }
 
-  .cityWindow article[data-discovery-card="offer"]:not([data-illustrated-card]) { grid-template-rows: 1fr auto auto; }
-  .cityWindow [data-postcard-photo] { display: grid; align-self: stretch; }
-  .cityWindow [data-postcard-photo] > a { display: grid; }
-  .cityWindow article[data-discovery-card="offer"] [data-postcard-photo] :global(.aspect-\[4\/3\]) { position: relative; aspect-ratio: auto; min-height: var(--photo); }
-  .cityWindow [data-postcard-photo] div > :is(img, span) { position: absolute; inset: 0; width: 100%; height: 100%; }
-
   /* The invented homes are laid out like the real ones: the drawing across the card, then the lion below the line. */
-  .cityWindow article[data-illustrated-card][data-discovery-card="offer"] { grid-template-rows: 1fr auto; align-content: stretch; align-items: stretch; min-height: calc(var(--photo) + 274px); }
+  .cityWindow article[data-illustrated-card][data-discovery-card="offer"] { grid-template-rows: auto 1fr; align-content: stretch; }
   .cityWindow article[data-illustrated-card] [data-postcard-media] { display: grid; padding: 6px 6px 10px; background: #faf6ef; box-shadow: 0 1px 3px #57452b23; }
-  .cityWindow article[data-illustrated-card][data-discovery-card="offer"] [data-postcard-media] > div { aspect-ratio: auto; min-height: var(--photo); }
   .cityWindow article[data-illustrated-card] [data-postcard-media] img { object-fit: cover; scale: 1.08; }
   .cityWindow article[data-illustrated-card][data-discovery-card="offer"] [data-postcard-copy] { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; align-items: center; }
   .cityWindow article[data-illustrated-card][data-discovery-card="offer"] [data-postcard-copy] > div:first-child { display: contents; }
   .cityWindow article[data-illustrated-card][data-discovery-card="offer"] :is(h4, h4 + p) { grid-column: 1 / -1; }
   .cityWindow article[data-illustrated-card][data-discovery-card="offer"] h4 + p { margin-bottom: 8px; padding-bottom: 12px; border-bottom: 1px dashed #cdbfa6; }
   .cityWindow article[data-illustrated-card][data-discovery-card="offer"] h4 + p + p { grid-area: 3 / 2; margin: 0; }
-  .cityWindow article[data-illustrated-card][data-discovery-card="offer"] [data-postcard-meta] { grid-area: 3 / 1; width: 4.625rem; margin: 0; }
+  .cityWindow article[data-illustrated-card][data-discovery-card="offer"] [data-postcard-meta] { grid-area: 3 / 1; width: 3.75rem; margin: 0; }
 
   /* Where nobody has posted yet, the invitation takes the place of the arrows. */
   .cityWindow .emptyPostcard { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 12px; margin-top: 6px; padding: 0; }
   .cityWindow .emptyPostcard p { display: none; }
 
-  /* Costs are explained on the post itself, and further dates stand beside the first ones. */
-  .cityWindow [data-card-slot="price"] + p { display: none; }
-  .cityWindow article[data-discovery-card="offer"] [data-card-slot="dates"] span > span:last-child:not(:first-child) { display: inline; }
-  .cityWindow article[data-discovery-card="offer"] [data-card-slot="dates"] span > span:last-child:not(:first-child)::before { content: " · "; }
+  .cityWindow article[data-discovery-card="offer"] [data-card-slot="dates"] :global(.block) { display: inline; }
+  .cityWindow article[data-discovery-card="offer"] [data-card-slot="dates"] :global(.block)::before { content: " · "; }
 
   .cityWindow article:has([data-postcard-tools]) [data-postcard-host] [data-sticker-size="compact"] { width: 3.75rem; }
   .cityWindow article[data-discovery-card="offer"] [data-postcard-tools] { min-height: 60px; }
 }
-@media (max-width: 359px) { .cityWindow { --narrow: 20px; } }
-/* On small phones the street makes room for the photo. */
-@media (max-width: 979px) and (max-height: 659px) {
-  .cityWindow { --photo: clamp(56px, calc(var(--dialog-viewport-height, 100dvh) - 488px - var(--narrow, 0px)), 170px); }
+@media (max-width: 979px) and (min-height: 800px) { .cityWindow { --scene: 100px; } }
+@media (max-width: 979px) and (max-height: 799px) {
   .cityWindow:has([data-discovery-card]) > .postcardBody > .cityArtworkFrame { display: none; }
 }
 
@@ -1706,6 +1699,16 @@ button.globeMarker:is(:hover, :active, :focus) {
 .zoom button:focus-visible { outline: 2px solid var(--color-petrol); outline-offset: 2px; }
 @media (pointer: coarse) { .zoom { display: none; } }
 
+/* Every home says the same in the same lines, so no card stands half empty because another one is longer. The post has the rest. */
+.postcardCard article[data-discovery-card="offer"]:not([data-illustrated-card]) :is([data-card-slot="price"] + p) { display: none; }
+.postcardCard [data-offer-details] > div:has(> [data-place]) { flex-wrap: nowrap; }
+.postcardCard [data-offer-details] [data-card-slot="type"] { flex: none; }
+.postcardCard [data-offer-details] [data-place] :global(.truncate) { overflow: hidden; white-space: nowrap; }
+.postcardCard [data-offer-details] [data-card-slot="dates"] > :last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 979px) { .postcardCard [data-offer-details] :global(.public-card-title) { -webkit-line-clamp: 1; } }
+@media (min-width: 980px) { .postcardCard article[data-discovery-card="offer"]:not([data-illustrated-card]) { grid-template-rows: auto auto; align-content: center; } }
+@media (min-width: 1200px) { .postcardCard article[data-discovery-card="offer"]:not([data-illustrated-card]) { grid-template-columns: minmax(0, 10fr) auto minmax(0, 7fr); } }
+
 /* Several photos turn with a swipe, as on the map's cards on Explore: small arrows on the photo, squares in the white frame below it. */
 .postcardCard [data-photo-gallery] { --below: 15px; position: relative; display: grid; grid-template-rows: 1fr; }
 .postcardCard [data-photo-gallery]::after { content: ""; height: var(--below); }
@@ -1718,7 +1721,3 @@ button.globeMarker:is(:hover, :active, :focus) {
 .postcardCard [data-photo-gallery] > :last-child > button > span { display: grid; place-items: center; width: 26px; height: 26px; padding-bottom: 3px; border: 1px solid var(--color-petrol); background: #fffdf8e6; }
 .postcardCard [data-photo-squares] { position: absolute; inset: auto 0 calc(-1 * var(--below)); height: 34px; margin-inline: auto; }
 .postcardCard [data-photo-squares] button { place-items: end center; padding-bottom: calc((var(--below) - 9px) / 2); }
-@media (max-width: 979px) {
-  .cityWindow [data-photo-rail] > a > :is(img, span) { position: absolute; inset: 0; width: 100%; height: 100%; }
-  .cityWindow article[data-discovery-card="offer"] [data-photo-gallery] :global(.aspect-\[4\/3\]) { min-height: calc(var(--photo) - 5px); }
-}
