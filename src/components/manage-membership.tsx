@@ -8,7 +8,7 @@ import { useRouter } from "next/navigation";
 import { membershipCopy } from "@/lib/membership-copy";
 import { ANNUAL_CHANGE_CONSENT_VERSION, annualChangeConsent, billingDate, contribution, type MembershipLocale } from "@/lib/membership-contract";
 import { MembershipPicker } from "./membership-picker";
-import { BackChevron } from "./v6/back-link";
+import { membershipRowClass, membershipSummaryClass, RowChevron } from "./membership-row";
 import { WindowTitleBar } from "./v6/window-title-bar";
 import { RetroError } from "./v6/retro-error";
 
@@ -137,20 +137,15 @@ export function ManageMembership({ interval = "month", locale, cents, paidCents,
   }
 
   return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap gap-2">
-        {canReactivate && <button className="btn btn-primary min-h-11" disabled={busy} onClick={() => act("reactivate")}>{copy.reactivate}</button>}
-        <button className="btn btn-secondary min-h-11" disabled={busy} aria-expanded={preview ? previewOpen : undefined} onClick={openPaymentPortal}>
-          {de ? "Zahlungsdaten verwalten" : "Manage payment method"}
-        </button>
-      </div>
+    <div>
+      {canReactivate && <button className="btn btn-primary mb-4 min-h-11" disabled={busy} onClick={() => act("reactivate")}>{copy.reactivate}</button>}
       {canAdjust && (
         <details className="group">
-          <summary className="btn btn-secondary !bg-[var(--special-seafoam)] flex w-full cursor-pointer list-none justify-between gap-3 [&::-webkit-details-marker]:hidden">
+          <summary className={membershipSummaryClass}>
             {de ? "Beitrag ändern" : "Change your contribution"}
-            <span className="shrink-0 -rotate-90 group-open:rotate-90"><BackChevron /></span>
+            <RowChevron opens />
           </summary>
-          <div className="mt-4">
+          <div className="pb-5 pt-2">
             <MembershipPicker compact fixedInterval={interval} locale={locale} initial={cents / 100} action={copy.update} onContinue={busy || (interval === "year" && !confirmed) ? undefined : (amount, nextInterval) => act("amount", amount, nextInterval)}
               onContributionChange={() => { setConsentDate(null); setStatus(""); setError(""); }}
               beforeAction={(amount) => <div className="mt-4 space-y-3 text-sm"><p>
@@ -168,8 +163,12 @@ export function ManageMembership({ interval = "month", locale, cents, paidCents,
           </div>
         </details>
       )}
+      <button type="button" className={membershipRowClass} disabled={busy} aria-expanded={preview ? previewOpen : undefined} onClick={openPaymentPortal}>
+        {de ? "Zahlungsdaten verwalten" : "Manage payment method"}
+        <RowChevron />
+      </button>
       {previewOpen && (
-        <section className="border border-petrol" aria-labelledby="sample-payment-title">
+        <section className="mb-4 border border-petrol" aria-labelledby="sample-payment-title">
           <WindowTitleBar label={<h2 id="sample-payment-title">Payment management demo</h2>} />
           <div className="space-y-4 px-4 py-4">
             <p className="text-sm text-ink-muted">Sample data only. Changes reset when you reload this page.</p>
@@ -199,13 +198,15 @@ export function ManageMembership({ interval = "month", locale, cents, paidCents,
           </div>
         </section>
       )}
-      {portalNotice && (
-        <Notification tone="error" action={hasPaymentHistory && <a href="#payment-history">{de ? "Zahlungsverlauf ansehen" : "View payment history"}</a>}>
-          {portalNotice}
-        </Notification>
-      )}
-      {status && <Notification tone="success">{status}</Notification>}
-      {error && <RetroError>{error}</RetroError>}
+      {(portalNotice || status || error) && <div className="space-y-2 pb-4 pt-1">
+        {portalNotice && (
+          <Notification tone="error" action={hasPaymentHistory && <a href="#payment-history">{de ? "Zahlungsverlauf ansehen" : "View payment history"}</a>}>
+            {portalNotice}
+          </Notification>
+        )}
+        {status && <Notification tone="success">{status}</Notification>}
+        {error && <RetroError>{error}</RetroError>}
+      </div>}
     </div>
   );
 }

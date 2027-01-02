@@ -19,11 +19,13 @@ import { membershipCopy } from "@/lib/membership-copy";
 import { ManageMembership } from "@/components/manage-membership";
 import { personalMembership } from "@/lib/personal-membership";
 import { onboardingReady } from "@/lib/onboarding-progress";
+import { membershipRowClass, membershipSummaryClass, RowChevron } from "@/components/membership-row";
 import { LionSeal } from "@/components/v6/lion-seal";
+import type { ReactNode } from "react";
 import type { User } from "@/db/schema";
 import type { MembershipLocale } from "@/lib/membership-contract";
 
-export async function PersonalMembership({ user, billing, payments, locale, checkout, available = true, standalone = false, historyOnly = false, contributionLocked = false, launchPreview }: {
+export async function PersonalMembership({ user, billing, payments, locale, checkout, available = true, standalone = false, historyOnly = false, contributionLocked = false, launchPreview, footerLink }: {
   user: User;
   billing: Awaited<ReturnType<typeof billingFor>>;
   payments: Awaited<ReturnType<typeof membershipHistory>>;
@@ -34,6 +36,8 @@ export async function PersonalMembership({ user, billing, payments, locale, chec
   launchPreview?: boolean;
   contributionLocked?: boolean;
   historyOnly?: boolean;
+  /** One more quiet link at the bottom. */
+  footerLink?: ReactNode;
 }) {
   const de = locale === "de";
   const taxNote = membershipTaxNote(locale);
@@ -72,11 +76,12 @@ export async function PersonalMembership({ user, billing, payments, locale, chec
     : null;
   const secondaryLinkClass = "v6-link inline-flex min-h-11 items-center text-sm";
   const termsLink = <Link href={de ? "/legal?lang=de#terms-membership" : "/legal?lang=en#terms-membership"} className={secondaryLinkClass}>
-    {de ? "Mitgliedschaft und Zahlungen" : "Membership and payment terms"}
+    {de ? "Bedingungen" : "Terms"}
   </Link>;
   const footer = standalone ? <footer className="flex flex-wrap items-center gap-x-5 gap-y-1">
     {termsLink}
     <ContactUs topic="account" context="membership" email={user.accountEmail} className={secondaryLinkClass} />
+    {footerLink}
   </footer> : termsLink;
   if (!available) return (
     <section className="space-y-2" lang={locale}>
@@ -86,6 +91,7 @@ export async function PersonalMembership({ user, billing, payments, locale, chec
   );
   const contract = membershipPaymentsEnabled() && !billingPreview && billing?.subscriptionId
     ? await readContractConfirmation(user.id, billing.subscriptionId).catch(() => null) : null;
+  const canDeclare = !historyOnly && (billingActive || current?.source === "payment") && billing?.status !== "withdrawn" && !withdrawalPending;
   return (
     <MembershipManagement languageAbove={standalone} details={declarationDetails(user, billing, payments, locale)} locale={locale}>
     <div className={communityOnly ? "space-y-2" : "space-y-3"} lang={locale}>
@@ -134,23 +140,6 @@ export async function PersonalMembership({ user, billing, payments, locale, chec
             {failed && billing.failedInvoiceId && !billingPreview && <a className="v6-link inline-flex min-h-11 items-center" href={`/api/membership/recover?${new URLSearchParams({ invoice: billing.failedInvoiceId, lang: locale })}`}>
               {de ? "Offene Rechnung bei Stripe öffnen" : "Open outstanding invoice on Stripe"}
             </a>}
-            {membershipPaymentsEnabled() && <ManageMembership interval={billing.billingInterval} locale={locale} cents={paidCents} paidCents={paidCents}
-              renewalAt={renewalAt?.toISOString() ?? null}
-              canReactivate={Boolean(!withdrawalPending && cancelAt && cancelAt > now && billing.status !== "unpaid" && (billing.customerId || billingPreview))}
-              canAdjust={!withdrawalPending && !cancelAt && !failed && Boolean(expectedPaymentAt)} preview={billingPreview} hasPaymentHistory={paidHistory.length > 0} />}
-            <details>
-              <summary className="v6-link min-h-11 cursor-pointer py-3">{de ? "Rechnungsdetails" : "Billing details"}</summary>
-              <dl className="space-y-2">
-                <MembershipFact label={de ? "Rechnungs-E-Mail" : "Billing email"} value={billing.email} />
-                {billing.startsAt && <MembershipFact label={de ? "Zahlende Mitgliedschaft seit" : "Paid membership started"} value={billingDate(billing.startsAt, locale)} />}
-                {scheduled && scheduled.subscriptionId === billing.subscriptionId && !scheduledForRenewal && !cancelAt && (
-                  <MembershipFact label={de ? "Geplanter Beitrag" : "Scheduled contribution"}
-                    value={`${contribution(scheduled.contributionCents, locale)} · ${billingDate(scheduled.effectiveAt, locale)}`} />
-                )}
-              </dl>
-              {taxNote && <p className="mt-2 text-sm text-ink-muted">{taxNote}</p>}
-            </details>
-
           </>
         ) : processing ? (
           <Notification action={<Link href={`/membership?lang=${locale}`}>{de ? "Mitgliedschaft ansehen" : "Check membership status"}</Link>}>
@@ -190,25 +179,36 @@ export async function PersonalMembership({ user, billing, payments, locale, chec
         ) : (
           <h2 className="v6-h2 text-petrol">{de ? "Einrichtung läuft" : "Setup in progress"}</h2>
         )}
-        {(billingActive || current?.source === "payment") && billing?.status !== "withdrawn" && !withdrawalPending && (
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-            {!cancelAt && <MembershipDeclarationLink de={de} className="v6-link inline-flex min-h-11 items-center text-sm">
-              {de ? "Mitgliedschaft kündigen" : "Cancel Membership"}
-            </MembershipDeclarationLink>}
-            <MembershipDeclarationLink withdraw de={de} className="v6-link inline-flex min-h-11 items-center text-sm font-semibold">
-              {de ? "Vertrag widerrufen" : "Withdraw from Contract"}
-            </MembershipDeclarationLink>
-          </div>
-        )}
       </section>}
       {(current || grace || checkout === "returned") && <ReturnToPublishingDraft german={de} ownerId={user.id}
         paid={Boolean(current?.source === "payment")} canResume={Boolean(current || grace)} checkoutReturned={checkout === "returned"} />}
-      {paidHistory.length > 0 && (
-        <details id="payment-history" className="scroll-mt-6">
-          <summary className="v6-link min-h-11 cursor-pointer py-3">{de ? "Zahlungsverlauf" : "Payment history"}</summary>
-          <ul className="divide-y divide-line">
+      {/* Cancelling and withdrawing stay in plain sight, never inside something that opens, and apart from each other. German law asks for both. */}
+      <div className="border-b border-line-strong empty:hidden">
+        {!historyOnly && billingActive && billing && paidCents !== null && membershipPaymentsEnabled() && <ManageMembership interval={billing.billingInterval} locale={locale} cents={paidCents} paidCents={paidCents}
+          renewalAt={renewalAt?.toISOString() ?? null}
+          canReactivate={Boolean(!withdrawalPending && cancelAt && cancelAt > now && billing.status !== "unpaid" && (billing.customerId || billingPreview))}
+          canAdjust={!withdrawalPending && !cancelAt && !failed && Boolean(expectedPaymentAt)} preview={billingPreview} hasPaymentHistory={paidHistory.length > 0} />}
+        {canDeclare && !cancelAt && <MembershipDeclarationLink de={de} className={membershipRowClass}>
+          {de ? "Mitgliedschaft kündigen" : "Cancel Membership"}
+          <RowChevron />
+        </MembershipDeclarationLink>}
+        {(paidHistory.length > 0 || contract || (billingActive && billing)) && <details id="payment-history" className="group scroll-mt-6">
+          <summary className={membershipSummaryClass}>
+            {de ? "Zahlungen und Unterlagen" : "Payments and documents"}
+            <RowChevron opens />
+          </summary>
+          <div className="space-y-3 pb-4 pt-1">
+          {billingActive && billing && <dl className="space-y-3">
+            <MembershipFact label={de ? "Rechnungs-E-Mail" : "Billing email"} value={billing.email} />
+            {billing.startsAt && <MembershipFact label={de ? "Zahlende Mitgliedschaft seit" : "Paid membership started"} value={billingDate(billing.startsAt, locale)} />}
+            {scheduled && scheduled.subscriptionId === billing.subscriptionId && !scheduledForRenewal && !cancelAt && (
+              <MembershipFact label={de ? "Geplanter Beitrag" : "Scheduled contribution"}
+                value={`${contribution(scheduled.contributionCents, locale)} · ${billingDate(scheduled.effectiveAt, locale)}`} />
+            )}
+          </dl>}
+          {paidHistory.length > 0 && <ul className="divide-y divide-line">
             {paidHistory.map((payment) => (
-              <li key={payment.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2 px-4 py-3 sm:px-6">
+              <li key={payment.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2 py-3">
                 <time dateTime={payment.createdAt.toISOString()} className="text-sm text-ink-muted">
                   {billingDate(payment.createdAt, locale)}
                 </time>
@@ -223,9 +223,9 @@ export async function PersonalMembership({ user, billing, payments, locale, chec
                 )}
               </li>
             ))}
-          </ul>
+          </ul>}
           {withdrawals.map(withdrawal => (
-            <p key={withdrawal.id} className="border-t border-line px-4 py-3 text-sm sm:px-6">
+            <p key={withdrawal.id} className="border-t border-line py-3 text-sm">
               <a className="v6-link" href={`/api/membership/declarations/${withdrawal.id}`}>
                 {de ? "Widerruf als PDF speichern" : "Download withdrawal declaration PDF"}
               </a>
@@ -233,16 +233,22 @@ export async function PersonalMembership({ user, billing, payments, locale, chec
             </p>
           ))}
           {billingContact && (
-            <p className="border-t border-line px-4 py-3 text-sm text-ink-muted sm:px-6">
+            <p className="border-t border-line py-3 text-sm text-ink-muted">
               Need an invoice with your personal or company billing details?{" "}
               <a className="v6-link" href={`mailto:${billingContact}`}>Contact us.</a>
             </p>
           )}
-        </details>
-      )}
-      {contract && <a className="v6-link inline-flex min-h-11 items-center text-sm" href="/api/membership/contract">
-        {de ? "Vertragsbestätigung speichern" : "Download contract confirmation"}
-      </a>}
+          {contract && <a className={secondaryLinkClass} href="/api/membership/contract">
+            {de ? "Vertragsbestätigung speichern" : "Download contract confirmation"}
+          </a>}
+          {billingActive && taxNote && <p className="text-sm text-ink-muted">{taxNote}</p>}
+          </div>
+        </details>}
+        {canDeclare && <MembershipDeclarationLink withdraw de={de} className={`${membershipRowClass} !font-bold underline`}>
+          {de ? "Vertrag widerrufen" : "Withdraw from Contract"}
+          <RowChevron />
+        </MembershipDeclarationLink>}
+      </div>
       {!historyOnly && footer}
     </div>
     </MembershipManagement>

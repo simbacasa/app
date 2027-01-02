@@ -132,10 +132,10 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
         <HistoryBack fallback="/profile">{de ? "Zurück" : "Back"}</HistoryBack>
         {endsAt && <Notification>{de ? "Veröffentlichen möglich bis" : "Publishing access until"} {formatDay(todayInBerlin(endsAt))}.</Notification>}
         <PersonalMembership user={viewer} billing={billing} payments={payments} available={available}
-          locale={locale} checkout={checkout} standalone contributionLocked={Boolean(endsAt)} />
-        {supportPreviewEnabled() && <Link href={`/profile/support?lang=${locale}&from=membership`} className="v6-link inline-flex min-h-11 items-center text-sm">
-          {de ? "SimbaCasa unterstützen" : "Support SimbaCasa"}
-        </Link>}
+          locale={locale} checkout={checkout} standalone contributionLocked={Boolean(endsAt)}
+          footerLink={supportPreviewEnabled() && <Link href={`/profile/support?lang=${locale}&from=membership`} className="v6-link inline-flex min-h-11 items-center text-sm">
+            {de ? "SimbaCasa unterstützen" : "Support SimbaCasa"}
+          </Link>} />
       </div>
     </div>;
   }
@@ -214,7 +214,7 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
         </Link>}
       </section>
 
-      {paidHistory.length > 0 && <div className="mt-4 border-t border-line pt-2">
+      {paidHistory.length > 0 && <div className="mt-6">
         <PersonalMembership user={viewer} billing={billing} payments={payments} locale={locale} historyOnly />
       </div>}
 
