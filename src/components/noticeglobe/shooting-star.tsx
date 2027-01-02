@@ -112,7 +112,7 @@ export function ShootingStar({ view, running, ref }: { view: View; running: bool
   return <canvas aria-hidden="true" ref={canvas} className={styles.thread} width={1} height={1} />;
 }
 
-/** The caught star: our lion rides in on a bigger one, picks it up with its wand and is off with the wish. `x` and `y` are shares of the globe's width. */
+/** The caught star: it grows, our lion pops up on it with a magic wand and is off with the wish. `x` and `y` are shares of the globe's width. */
 export function StarWish({ x, y, stageWidth, onDone }: { x: number; y: number; stageWidth: number; onDone: () => void }) {
   const frame = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -122,7 +122,7 @@ export function StarWish({ x, y, stageWidth, onDone }: { x: number; y: number; s
   useEffect(() => {
     const element = canvas.current, context = element?.getContext("2d");
     if (!element || !context || !frame.current) return;
-    // The lion comes from one edge of the page and leaves at the other, without making the page wider.
+    // The lion flies to the edge of the page, without making the page wider.
     const box = frame.current.getBoundingClientRect();
     const before = Math.max(0, Math.floor(box.left / wishPixel));
     const after = Math.max(0, Math.floor((document.documentElement.clientWidth - box.left) / wishPixel) - size);
@@ -138,7 +138,7 @@ export function StarWish({ x, y, stageWidth, onDone }: { x: number; y: number; s
     let request = requestAnimationFrame(function draw(now) {
       began.current ??= now;
       const time = (now - began.current) / 1000;
-      if (time >= wishTime.end) { onDone(); return; }
+      if (time >= wishTime.gone) { onDone(); return; }
       context.setTransform(1, 0, 0, 1, 0, 0);
       context.clearRect(0, 0, element.width, size);
       context.translate(before, 0);
