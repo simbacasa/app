@@ -62,11 +62,8 @@ export function PropertyDetailsFields({ details, onChange, legacy, moreAnswers, 
           ))}
           {legacy && (Object.keys(amenityLabels) as (keyof typeof amenityLabels)[])
             .filter(amenity => !filterableAmenities.some(key => key === amenity)).map((amenity) => (
-              <label key={amenity} className="flex min-h-11 items-center gap-2 text-sm">
-                <input type="checkbox" checked={details.amenities.includes(amenity)}
-                  onChange={(event) => setAmenity(amenity, event.target.checked)} />
-                {amenityLabels[amenity]}
-              </label>
+              <SearchFilter key={amenity} label={amenityLabels[amenity]} checked={details.amenities.includes(amenity)}
+                onChange={checked => setAmenity(amenity, checked)} />
             ))}
         </div>
       </fieldset>

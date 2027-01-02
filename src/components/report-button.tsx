@@ -3,6 +3,7 @@
 import { useId, useState, type FormEvent } from "react";
 import { RetroDialog } from "@/components/v6/retro-dialog";
 import { RetroError } from "@/components/v6/retro-error";
+import { SearchFilter } from "@/components/v6/search-filter";
 import { reportCategoriesByKind, reportCategoryLabel, type ReportCategory, type ReportKind } from "@/lib/report-categories";
 
 export function ReportButton(props: (
@@ -59,10 +60,8 @@ export function ReportButton(props: (
           <p className="text-sm">{review ? "Only our team reads your report. We may ask the person who wrote the review for their side, so they’ll know that you reported it." : de ? "Deine Meldung wird vertraulich geprüft." : "Your report will be reviewed confidentially."}</p>
           {kind !== "member" && kind !== "review" && <fieldset>
             <legend className="sr-only">{de ? "Grund der Meldung" : "Reporting reason"}</legend>
-            {reportCategoriesByKind[kind].map(value => <label key={value} className="flex min-h-9 cursor-pointer items-center gap-2 text-sm">
-              <input type="radio" name={name} value={value} required checked={category === value} onChange={() => setCategory(value)} />
-              {reportCategoryLabel(value, locale, kind)}
-            </label>)}
+            <div className="grid gap-2 sm:grid-cols-2">{reportCategoriesByKind[kind].map(value => <SearchFilter key={value} radioName={name} value={value} required
+              label={reportCategoryLabel(value, locale, kind)} checked={category === value} onChange={() => setCategory(value)} />)}</div>
           </fieldset>}
           <label className="block">
             <span className="label">{review ? "What’s wrong with it?" : de ? "Weitere Informationen" : "Additional information"}{" "}
@@ -71,10 +70,7 @@ export function ReportButton(props: (
             <textarea required={requiresDetails} maxLength={1000} rows={3} className="field resize-y"
               value={details} onChange={event => setDetails(event.target.value)} />
           </label>
-          {review && <label className="flex min-h-9 cursor-pointer items-center gap-2 text-sm">
-            <input type="checkbox" checked={stayDenied} onChange={event => setStayDenied(event.target.checked)} />
-            This stay never took place
-          </label>}
+          {review && <SearchFilter label="This stay never took place" checked={stayDenied} onChange={setStayDenied} />}
           {error && <RetroError>{de ? "Die Meldung konnte nicht gesendet werden. Bitte versuche es erneut." : "Couldn't send your report. Please try again."}</RetroError>}
           <button type="submit" className="btn btn-primary" disabled={busy || (!inWords && !category) || (requiresDetails && !details.trim())}>
             {de ? "Meldung senden" : "Submit report"}

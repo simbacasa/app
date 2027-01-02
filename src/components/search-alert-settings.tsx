@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { PixelIcon } from "@/components/brand/v2/analog";
 import { RetroDialog } from "@/components/v6/retro-dialog";
 import { reportPublishingIssue } from "@/lib/publishing-steps";
+import { SearchFilter } from "@/components/v6/search-filter";
 import { SEARCH_ALERT_CONSENT, selectedNotificationChannels, type MatchNotificationMode, type MatchNotificationTransport, type MatchNotificationSelection } from "@/lib/match-notification-preference";
 
 export type SearchAlertChoice = { mode: MatchNotificationMode | null; transport: MatchNotificationSelection | null };
@@ -77,21 +78,19 @@ export function SearchAlertFields({ id, options, value, onChange, onStatus, with
     {enabled && <>
       <fieldset id={`${id}-frequency`} data-validation-picker>
         <legend className="label">How often?</legend>
-        {([["daily", "Daily summary (suggested)"], ["instant", "As soon as a matching home appears"]] as const).map(([mode, label]) => (
-          <label key={mode} className="flex min-h-9 items-center gap-2 text-sm">
-            <input type="radio" name={`${id}-frequency`} checked={value.mode === mode}
-              onChange={() => onChange({ ...value, mode })} />
-            {label}
-          </label>
-        ))}
+        <div className="grid gap-2 sm:grid-cols-2">
+          {([["daily", "Daily summary (suggested)"], ["instant", "As soon as a matching home appears"]] as const).map(([mode, label]) =>
+            <SearchFilter key={mode} radioName={`${id}-frequency`} label={label} checked={value.mode === mode} onChange={() => onChange({ ...value, mode })} />)}
+        </div>
       </fieldset>
       <fieldset id={`${id}-channels`} data-validation-picker>
         <legend className="label">Via</legend>
-        {([["email", "Email"], ["telegram", "Telegram"]] as const).map(([transport, label]) => <label key={transport} className="flex min-h-9 items-center gap-2 text-sm">
-          <input type="checkbox" name={`${id}-delivery`} checked={channels.includes(transport)} disabled={!options[transport] && !channels.includes(transport)}
-            onChange={event => toggleChannel(transport, event.target.checked)} />
-          <span>{label}{!options[transport] && (transport === "email" ? " · Verify your account email first" : "")}</span>
-        </label>)}
+        <div className="grid gap-2 sm:grid-cols-2">
+          {([["email", "Email"], ["telegram", "Telegram"]] as const).map(([transport, label]) => <SearchFilter key={transport}
+            label={`${label}${!options[transport] && transport === "email" ? " · Verify your account email first" : ""}`}
+            checked={channels.includes(transport)} disabled={!options[transport] && !channels.includes(transport)}
+            onChange={checked => toggleChannel(transport, checked)} />)}
+        </div>
         {!options.telegram && <p className="text-sm text-ink-muted">
           <a className="v6-link action-text inline-flex min-h-11 items-center" href="/sign-in?next=%2Frequests%2Fnew&reconnect=telegram"
             target="_blank" rel="noopener noreferrer" onClick={() => setConnectingTelegram(true)}>

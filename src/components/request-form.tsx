@@ -514,7 +514,7 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
           <label className="label block">{datesFlexible ? "Earliest move-in date" : "Move-in date"}
             <input id="checkIn" type="date" className="field" required value={checkIn} onChange={event => setCheckIn(event.target.value)} />
           </label>
-          <Check checked={datesFlexible} onChange={setDatesFlexible} label="I can move in later" />
+          <SearchFilter checked={datesFlexible} onChange={setDatesFlexible} label="I can move in later" />
           <label className="label block">Minimum stay in nights (optional)
             <input id="open-minimum" type="number" min="1" max="2147483647" step="1" className="field" value={openMinimum} onChange={event => setOpenMinimum(event.target.value)} />
           </label>
@@ -555,7 +555,7 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
             }}>{de ? "Zeitraum entfernen" : "Remove period"}</button>
           </fieldset>
         ))}
-        <Check checked={datesFlexible} onChange={setDatesFlexible} label={de ? "Flexibler Einzug" : "My move-in date is flexible"} />
+        <SearchFilter checked={datesFlexible} onChange={setDatesFlexible} label={de ? "Flexibler Einzug" : "My move-in date is flexible"} />
         <button type="button" className="v6-link action-text min-h-11" disabled={!checkIn || !checkOut || invalidDates || extraPeriods.length >= 23}
           onClick={() => {
             setPeriodKeys([...extraPeriods.map((_, i) => periodKeys[i] ?? String(i)), crypto.randomUUID()]);
@@ -584,13 +584,13 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
           </div>
         </div>
 
-        <div className="space-y-3">
-          <Check checked={withPets} onChange={setWithPets} label="Coming with a pet" />
+        <div className="grid gap-2 sm:grid-cols-2">
+          <SearchFilter checked={withPets} onChange={setWithPets} label="Coming with a pet" />
           {/* Only once a city in Germany is picked: Anmeldung is German. */}
           {place?.country === "DE" && (
-            <Check checked={needsAnmeldung} onChange={setNeedsAnmeldung} label={de ? "Ich benötige eine Anmeldung" : "I need address registration"} />
+            <SearchFilter checked={needsAnmeldung} onChange={setNeedsAnmeldung} label={de ? "Ich benötige eine Anmeldung" : "I need address registration"} />
           )}
-          <Check checked={flintaOnly} onChange={setFlintaOnly} label="Only FLINTA housing" />
+          <SearchFilter checked={flintaOnly} onChange={setFlintaOnly} label="Only FLINTA housing" />
         </div>
 
         <SwapQuestion checked={offerSwap} onChange={setOfferSwap} de={de}>
@@ -701,19 +701,5 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
         </button>
       </div>}
     </form>
-  );
-}
-
-function Check({ checked, onChange, label, hint }:
-  { checked: boolean; onChange: (v: boolean) => void; label: string; hint?: string }) {
-  return (
-    <label className="flex items-start gap-2.5 cursor-pointer">
-      <input suppressHydrationWarning type="checkbox" className="mt-0.5" checked={checked}
-             onChange={(e) => onChange(e.target.checked)} />
-      <span className="text-sm">
-        <span className="font-medium">{label}</span>
-        {hint && <span className="block text-ink-soft text-xs mt-0.5">{hint}</span>}
-      </span>
-    </label>
   );
 }

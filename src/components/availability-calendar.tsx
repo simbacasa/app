@@ -1,5 +1,6 @@
 import { TermsGroup } from "@/components/terms-group";
 import styles from "@/components/listing-spread.module.css";
+import calendarStyles from "./availability-calendar.module.css";
 import { formatOpenEnded } from "@/lib/open-ended-availability";
 import { AvailabilityDialog } from "@/components/availability-dialog";
 import { availabilityOverview } from "@/lib/availability-overview";
@@ -49,38 +50,24 @@ export function AvailabilityCalendar({
     {open && <p className="mb-3 text-sm text-petrol">{formatOpenEnded(openEndedStartDay, minimumNights, locale)}</p>}
     <AvailabilityMonths locale={locale} months={grids.map((g) => (
         <div key={g.label}>
-          <p className="text-sm font-medium mb-2">{g.label}</p>
-          <div className="grid grid-cols-7 gap-y-1 text-center">
-            {g.weekdays.map((d, i) => (
-              <span key={i} className="text-xs text-ink-faint pb-1">{d}</span>
-            ))}
-            {g.days.map((day, i) =>
-              day === null ? (
-                <span key={i} />
-              ) : (
-                <span
-                  key={i}
-                  className={[
-                    "text-xs py-1",
-                    (available.has(day) || open && day >= Math.max(openEndedStartDay, today))
-                      ? flexible.has(day)
-                        ? "bg-flexible-soft text-flexible font-medium"
-                        : "bg-accent-soft text-accent-ink font-medium"
-                      : "text-ink-faint",
-                  ].join(" ")}
-                  title={flexible.has(day) ? copy.maybeHint : undefined}
-                >
-                  {new Date(fromDayNumber(day) + "T00:00:00Z").getUTCDate()}
-                </span>
-              ),
-            )}
+          <p className="v6-h3 mb-2 flex min-h-11 items-center text-petrol">{g.label}</p>
+          <div className={calendarStyles.days}>
+            {g.weekdays.map((d, i) => <span key={i} className={calendarStyles.weekday}>{d}</span>)}
+            {g.days.map((day, i) => {
+              if (day === null) return <span key={i} />;
+              const free = available.has(day) || open && day >= Math.max(openEndedStartDay, today);
+              const look = !free ? "" : flexible.has(day) ? calendarStyles.maybe : calendarStyles.free;
+              return <span key={i} className={`${calendarStyles.day} ${look}`} title={free && flexible.has(day) ? copy.maybeHint : undefined}>
+                {new Date(fromDayNumber(day) + "T00:00:00Z").getUTCDate()}
+              </span>;
+            })}
           </div>
         </div>
       ))} />
 
-    <div className="mt-5 flex flex-wrap gap-4 text-xs text-ink-faint">
-      <Key className="bg-accent-soft" label={copy.availableKey} />
-      {ranges.some(({ maybe }) => maybe) && <Key className="bg-flexible-soft" label={copy.maybeKey} />}
+    <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm">
+      <Key className={calendarStyles.free} label={copy.availableKey} />
+      {ranges.some(({ maybe }) => maybe) && <Key className={calendarStyles.maybe} label={copy.maybeKey} />}
     </div>
   </div>
   );
@@ -105,15 +92,15 @@ export function AvailabilityCalendar({
       </ul>
       {stayLength && <p className={`${styles.termsNote} mt-1.5`}>{stayLength}</p>}
       {/* The link keeps its full tap height without leaving a bigger gap than the other parts. */}
-      <div className="-mb-2.5 -mt-0.5"><AvailabilityDialog title={copy.viewCalendar}>{calendar}</AvailabilityDialog></div>
+      <div className="-mb-2.5 -mt-0.5"><AvailabilityDialog label={copy.viewCalendar} title={copy.calendarTitle} wide={grids.length > 1}>{calendar}</AvailabilityDialog></div>
     </TermsGroup>
   );
 }
 
 function Key({ className, label }: { className: string; label: string }) {
   return (
-    <span className="flex items-center gap-1.5">
-      <span className={`size-3 ${className}`} aria-hidden />
+    <span className="flex items-center gap-2">
+      <span className={`${calendarStyles.key} ${className}`} aria-hidden />
       {label}
     </span>
   );

@@ -16,6 +16,7 @@ import { RetroDialog } from "./v6/retro-dialog";
 import { FoundButton } from "./found-button";
 import { PauseButton } from "./pause-button";
 import { RetroError } from "./v6/retro-error";
+import { SearchFilter } from "./v6/search-filter";
 import { connectionCopy, type ConnectionLanguage } from "@/lib/connection-copy";
 
 import { trackLaunchEvent } from "@/lib/launch-analytics";
@@ -136,12 +137,10 @@ export function RequestActions({ id, share, from, management = false, status, da
             <p className="text-sm text-ink-soft">{flexible || openEnded ? "This will close your search." : copy.seekerBody}</p>
             {!flexible && !openEnded && <fieldset className="mt-3 space-y-3">
               <legend className="label">{copy.coveredDates}</legend>
-              <label className="flex min-h-11 items-center gap-2">
-                <input type="radio" checked={!partial} onChange={() => setPartial(false)} /> {copy.fullPeriod}
-              </label>
-              <label className="flex min-h-11 items-center gap-2">
-                <input type="radio" checked={partial} onChange={() => setPartial(true)} /> {copy.partialPeriod}
-              </label>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <SearchFilter radioName="covered-dates" label={copy.fullPeriod} checked={!partial} onChange={() => setPartial(false)} />
+                <SearchFilter radioName="covered-dates" label={copy.partialPeriod} checked={partial} onChange={() => setPartial(true)} />
+              </div>
               {partial && <div className="grid grid-cols-2 gap-3">
                 <label className="min-w-0"><span className="label">Move in</span>
                   <input type="date" className="field" value={start} onInput={event => setStart(event.currentTarget.value)} />

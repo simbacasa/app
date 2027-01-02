@@ -36,7 +36,7 @@ export function PreferredNeighbourhoods({ options, selected, onChange, de }: {
           className="field" value={query} maxLength={60} onChange={event => setQuery(event.target.value)}
           onKeyDown={event => { if (event.key === "Enter") event.preventDefault(); }} />
         <div className="max-h-48 overflow-y-auto overscroll-contain">
-          <label className="flex min-h-9 items-center gap-2 text-sm">
+          <label className="flex min-h-9 items-center gap-2 px-1 text-sm">
             <input type="checkbox" checked={!selected.length} onChange={() => onChange([])} />{all}
           </label>
           {visible.map(name => <label key={name}

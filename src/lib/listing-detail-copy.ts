@@ -6,10 +6,10 @@ import { stayLengthLabel } from "@/lib/listing-rules";
 export const listingDetailCopy = {
   en: {
     overview: "At a glance.", homeDetails: "Home details", searchCriteria: "Search criteria",
-    available: "Available dates", noDates: "No dates posted yet.", viewCalendar: "View calendar",
+    available: "Available dates", noDates: "No dates posted yet.", viewCalendar: "View calendar", calendarTitle: "When it’s free",
     previousMonth: "Previous month", nextMonth: "Next month",
     maybe: "Maybe", maybeHint: "Availability is uncertain for this day",
-    availableKey: "Available", maybeKey: "Maybe. Get in touch",
+    availableKey: "Free", maybeKey: "Maybe, just ask",
     flatmates: (count: number) => `Shared with ${count} ${count === 1 ? "other person" : "other people"}`,
     roomWith: (count: number) => `Room in a home with ${count} ${count === 1 ? "other person" : "other people"}`,
     /** Beside the bed icon. `sleepsHint` completes it for screen readers. */
@@ -32,10 +32,10 @@ export const listingDetailCopy = {
   },
   de: {
     overview: "Auf einen Blick.", homeDetails: "Über die Unterkunft", searchCriteria: "Suchkriterien",
-    available: "Verfügbare Zeiträume", noDates: "Noch keine Termine eingetragen.", viewCalendar: "Kalender anzeigen",
+    available: "Verfügbare Zeiträume", noDates: "Noch keine Termine eingetragen.", viewCalendar: "Kalender anzeigen", calendarTitle: "Wann es frei ist",
     previousMonth: "Vorheriger Monat", nextMonth: "Nächster Monat",
     maybe: "Vielleicht", maybeHint: "Dieser Tag steht noch nicht fest",
-    availableKey: "Verfügbar", maybeKey: "Vielleicht. Frag bei der gastgebenden Person nach",
+    availableKey: "Frei", maybeKey: "Vielleicht. Frag bei der gastgebenden Person nach",
     flatmates: (count: number) => `Geteilt mit ${count} ${count === 1 ? "weiteren Person" : "weiteren Personen"}`,
     roomWith: (count: number) => `WG-Zimmer mit ${count} ${count === 1 ? "weiteren Person" : "weiteren Personen"}`,
     sleeps: (count: number) => `Bis zu ${count} ${count === 1 ? "Person" : "Personen"}`, sleepsHint: "Geeignet für:",

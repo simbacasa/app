@@ -11,6 +11,7 @@ import { ThanksScene } from "./home-scenes";
 import { ProfileSticker } from "./profile-sticker";
 import type { StickerPreferences } from "@/lib/profile-sticker";
 import { RetroDialog } from "./v6/retro-dialog";
+import { SearchFilter } from "@/components/v6/search-filter";
 import { RetroError } from "./v6/retro-error";
 import type { ExperienceReview } from "@/lib/home-sharing-experiences";
 import { rememberStayHappened, saidStayHappened } from "@/lib/stay-answer";
@@ -293,20 +294,15 @@ export function ExperienceWindow({ id, viewerId, profileHref, name, image, profi
           {draft.recommendation === "no" && <div className="space-y-3">
             <fieldset>
               <legend className="text-sm font-medium">Sorry to hear that. What went wrong?</legend>
-              {topicChoices.map(([topic, label]) => <label key={topic} className="flex min-h-11 items-center gap-2 text-sm">
-                <input type="checkbox" className="size-4 shrink-0 accent-petrol" checked={concern.topics.includes(topic)}
-                  onChange={event => updateConcern({ topics: topicChoices.map(([key]) => key).filter(key => key === topic ? event.target.checked : concern.topics.includes(key)) })} />
-                {label[asHost ? "host" : "guest"]}
-              </label>)}
+              <div className="mt-1 grid gap-2 sm:grid-cols-2">{topicChoices.map(([topic, label]) => <SearchFilter key={topic}
+                label={label[asHost ? "host" : "guest"]} checked={concern.topics.includes(topic)}
+                onChange={checked => updateConcern({ topics: topicChoices.map(([key]) => key).filter(key => key === topic ? checked : concern.topics.includes(key)) })} />)}</div>
             </fieldset>
             <label className="block"><span className="text-sm font-medium">What happened?</span>
               <textarea className="field mt-1" rows={3} maxLength={CONCERN_DETAILS_MAX} value={concern.details}
                 onChange={event => updateConcern({ details: event.target.value })} />
             </label>
-            <label className="flex min-h-11 items-center gap-2 text-sm">
-              <input type="checkbox" className="size-4 shrink-0 accent-petrol" checked={concern.contact}
-                onChange={event => updateConcern({ contact: event.target.checked })} />Please get in touch with me
-            </label>
+            <SearchFilter label="Please get in touch with me" checked={concern.contact} onChange={contact => updateConcern({ contact })} />
           </div>}
           {experienceQuestions[asHost ? "host" : "guest"].map((question, index) => <fieldset key={question}>
             <legend className="text-sm font-medium">{question}</legend>

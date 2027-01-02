@@ -54,11 +54,7 @@ export function OnboardingAction(props: ActionProps) {
           ) : (
             <label className="mt-3 flex min-h-11 cursor-pointer items-center gap-3 border border-petrol bg-background px-3 py-2 text-sm font-medium">
               <input type="checkbox" required checked={accepted} onChange={(e) => setAccepted(e.target.checked)}
-                     className="peer sr-only" />
-              <span aria-hidden="true"
-                    className="grid size-5 shrink-0 place-items-center border border-petrol bg-white text-transparent shadow-[inset_1px_1px_0_var(--color-line-strong)] peer-checked:bg-petrol peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-petrol">
-                ✓
-              </span>
+                     className="size-5" />
               I agree to the SimbaCasa House Rules.
             </label>
           )}

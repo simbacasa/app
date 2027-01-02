@@ -1,6 +1,7 @@
 "use client";
 
 import { PageLink as Link } from "@/components/v6/page-navigation-loading";
+import { SearchFilter } from "@/components/v6/search-filter";
 import { accountEmailUnavailableMessage } from "@/lib/account-email-copy";
 import { trackLaunchEvent } from "@/lib/launch-analytics";
 import { useEffect, useRef, useState } from "react";
@@ -168,12 +169,9 @@ export function JoinForm({ viewerId, code, continueHref, de = false, referred = 
           <p className="whitespace-pre-wrap break-words">{legacyAnswer}</p>
           <p>You can keep your previous answer or choose a new question.</p>
         </div>}
-        <div className="space-y-1">
-          {applicationQuestionKeys.map(key => <label key={key} className="flex min-h-11 cursor-pointer items-start gap-2 py-2">
-            <input type="radio" name="question" value={key} checked={question === key} required={!legacyAnswer}
-              className="mt-1 accent-petrol" onChange={() => updateAnswerDraft(key, answers)} />
-            <span>{applicationQuestions[key]}</span>
-          </label>)}
+        <div className="grid gap-2">
+          {applicationQuestionKeys.map(key => <SearchFilter key={key} sentence radioName="question" value={key} required={!legacyAnswer}
+            label={applicationQuestions[key]} checked={question === key} onChange={() => updateAnswerDraft(key, answers)} />)}
         </div>
         {question && <label className="block">
           <span className="label">Your answer</span>

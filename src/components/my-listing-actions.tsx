@@ -16,6 +16,7 @@ import { PostEditLink } from "./post-edit-link";
 import { postEditorHref } from "@/lib/my-posts-navigation";
 import { useRouter } from "next/navigation";
 import { useId, useState, type ReactNode } from "react";
+import { SearchFilter } from "@/components/v6/search-filter";
 import { KeysScene } from "./keys-scene";
 import { StayDateFields } from "./stay-date-fields";
 import { MemberPicker, type Candidate, type Choice } from "./member-picker";
@@ -181,14 +182,10 @@ function WhoIsStaying({ listingId, openEnded, fixedPrice, language, suggestedGue
       {openEnded ? <StayDateFields className="mt-2" value={{ startsOn, endsOn }} endOptional
         onChange={(next) => { setStartsOn(next.startsOn); setEndsOn(next.endsOn); }} /> : <fieldset className={choice ? "mt-3" : "mt-1"}>
         <legend className="label">{copy.coveredDates}</legend>
-          <label className="flex min-h-11 items-center gap-2">
-            <input type="radio" name={startId + "-coverage"} checked={coverage === "full"} onChange={() => setCoverage("full")} />
-            {copy.fullPeriod}
-          </label>
-        <label className="flex min-h-11 items-center gap-2">
-          <input type="radio" name={startId + "-coverage"} checked={coverage === "partial"} onChange={() => setCoverage("partial")} />
-          {copy.partialPeriod}
-        </label>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <SearchFilter radioName={startId + "-coverage"} label={copy.fullPeriod} checked={coverage === "full"} onChange={() => setCoverage("full")} />
+          <SearchFilter radioName={startId + "-coverage"} label={copy.partialPeriod} checked={coverage === "partial"} onChange={() => setCoverage("partial")} />
+        </div>
         <p className="mt-1 text-xs text-ink-muted">
           {copy.available} {openBlocks.map((block) => formatRange(block.startDay, block.endDay)).join(" · ")}
         </p>

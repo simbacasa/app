@@ -1,0 +1,7 @@
+.days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; text-align: center; font: 400 1.25rem/1 var(--font-retro); }
+.weekday { padding-bottom: 4px; color: var(--color-ink-muted); font-size: 1.0625rem; }
+.day { display: grid; min-height: 40px; place-items: center; border: 1px solid transparent; color: var(--color-ink-muted); }
+.free { border-color: var(--color-petrol); background: #a8cdc0; color: var(--color-petrol-deep); }
+/* Stripes as well as colour, so that nobody has to tell two pale colours apart. */
+.maybe { border: 1px dashed var(--color-petrol); background: repeating-linear-gradient(135deg, #f5dcc4 0 5px, #fbf1e2 5px 10px); color: var(--color-petrol-deep); }
+.key { display: inline-block; flex: none; width: 24px; height: 24px; }

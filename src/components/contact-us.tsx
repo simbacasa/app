@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { PixelScene } from "@/components/pixel-scene";
+import { RetroDropdown } from "@/components/retro-dropdown";
 import { RetroDialog } from "@/components/v6/retro-dialog";
 import { RetroError } from "@/components/v6/retro-error";
 import { botCheckToken } from "@/lib/bot-check-browser";
@@ -27,18 +28,19 @@ export function ContactUs({ email, topic = "general", context, label = "Contact 
   </>;
 }
 
-function ContactWindow({ email, topic, context, onClose }: {
+function ContactWindow({ email, topic: firstTopic, context, onClose }: {
   email?: string | null; topic: SupportTopic; context?: SupportContext; onClose: () => void;
 }) {
   const formId = useId();
-  const topicField = useRef<HTMLSelectElement>(null);
+  const topicId = useId();
+  const [topic, setTopic] = useState(firstTopic);
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
-      const field = topicField.current;
+      const field = document.getElementById(topicId);
       if (field && !field.closest("dialog")?.contains(document.activeElement)) field.focus({ preventScroll: true });
     });
     return () => cancelAnimationFrame(frame);
-  }, []);
+  }, [topicId]);
   const [id] = useState(() => crypto.randomUUID());
   const [replyEmail, setReplyEmail] = useState(email ?? "");
   useEffect(() => {
@@ -98,11 +100,11 @@ function ContactWindow({ email, topic, context, onClose }: {
         <h3 className="v6-h3 text-petrol">How can we help?</h3>
         <p className="text-sm text-ink-muted"><strong>Can’t sign in?</strong> Tell us what happened and we’ll help you sort it out. You can also cancel your membership or withdraw from your contract by writing to <a className="v6-link" href="mailto:hello@simbacasa.com">hello@simbacasa.com</a>.</p>
         <fieldset className="space-y-3" disabled={busy}>
-          <label className="block"><span className="label">Topic</span>
-            <select ref={topicField} className="field" name="topic" defaultValue={topic} required>
-              {supportTopicKeys.map(key => <option key={key} value={key}>{supportTopics[key]}</option>)}
-            </select>
-          </label>
+          <div><label className="label" htmlFor={topicId}>Topic</label>
+            <RetroDropdown id={topicId} className="flex w-full" label="Topic" value={topic} onChange={value => setTopic(value as SupportTopic)}
+              options={supportTopicKeys.map(key => ({ value: key, label: supportTopics[key] }))} />
+            <input type="hidden" name="topic" value={topic} />
+          </div>
           <label className="block"><span className="label">Your message</span>
             <textarea className="field resize-y" name="message" rows={3} maxLength={3000} required />
           </label>

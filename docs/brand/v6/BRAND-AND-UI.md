@@ -23,6 +23,8 @@ SimbaCasa uses the self-hosted Podkova, Inter and VT323 families in both English
 | Fields and dropdown values | Inter regular | `.field` and `RetroDropdown` use 16 px with 1.4 line height |
 | Body, descriptions, validation and contractual copy | Inter regular | Inherit the body role. Shared notices and validation use 14 px with 1.45 line height. Legal and contractual prose stays sans-serif. |
 
+Tick boxes and single choices: short ones are framed (`SearchFilter`, with `radioName` for one of several). Agreements and legal sentences stay plain text beside a tick box. Every tick box is drawn by us in `globals.css`, never by the browser.
+
 Podkova replaced Fraunces in January 2027. Don't bring Fraunces back in new work.
 
 - Use Podkova for headlines and subheadlines only. Inter stays for reading and VT323 for the pixel parts.

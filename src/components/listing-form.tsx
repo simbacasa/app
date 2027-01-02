@@ -13,6 +13,7 @@ import { RetroDropdown } from "@/components/retro-dropdown";
 import { trackLaunchEvent } from "@/lib/launch-analytics";
 
 import { AccordionSummary } from "@/components/v6/accordion-summary";
+import { SearchFilter } from "@/components/v6/search-filter";
 
 import { MyPostsLink } from "@/components/my-posts-back";
 import { withMyPostsOrigin } from "@/lib/my-posts-navigation";
@@ -852,13 +853,10 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
           </label> : <AvailabilityEditor periods={availabilityPeriods} onChange={setAvailabilityPeriods} existing={Boolean(existing)} de={de} />}
         </div>
         <fieldset>
-          <label className="flex min-h-11 items-center gap-2 text-sm">
-            <input type="checkbox" checked={showStayLimits} onChange={event => {
-              setShowStayLimits(event.target.checked);
-              if (!event.target.checked) { setMinNights(""); setMaxNights(""); }
-            }} />
-            {openEnded ? "Set a minimum stay" : "Set a minimum or maximum stay"}
-          </label>
+          <SearchFilter label={openEnded ? "Set a minimum stay" : "Set a minimum or maximum stay"} checked={showStayLimits} onChange={checked => {
+            setShowStayLimits(checked);
+            if (!checked) { setMinNights(""); setMaxNights(""); }
+          }} />
           {showStayLimits && <>
             <div className="mt-3 grid gap-2 min-[375px]:grid-cols-2 sm:gap-4">
               <div>
@@ -1018,10 +1016,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
       {(roomType === "shared" || flintaOnly) && <details>
         <AccordionSummary>Living together</AccordionSummary>
         <div className="space-y-3 pt-2">
-          {(roomType === "shared" || existing?.flintaOnly) && <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={flintaOnly} onChange={event => setFlintaOnly(event.target.checked)} />
-            FLINTA-only household
-          </label>}
+          {(roomType === "shared" || existing?.flintaOnly) && <SearchFilter label="FLINTA-only household" checked={flintaOnly} onChange={setFlintaOnly} />}
           {roomType === "shared" && <label className="block">
             <span className="label">What is it like to live with you?</span>
             <textarea className="field" rows={2} maxLength={500}
