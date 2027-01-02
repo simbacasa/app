@@ -92,8 +92,8 @@ export function HomeRow({ home, locale = "en", footer, href, match, homepageHost
       </div> : media}
       <div className={discovery ? "min-w-0 self-center" : "contents"} data-postcard-copy={discovery || undefined} data-offer-composition={discovery ? stickerPlacement : undefined}>
         <div className="min-w-0 pt-2" data-offer-details>
-          {previewOnly ? <p className="public-card-title line-clamp-2 text-petrol-deep">{home.title}</p> :
-            <PageLink prefetch={false} href={destination} data-listing-trigger data-listing-label className="public-card-title line-clamp-2 text-petrol-deep no-underline underline-offset-2">
+          {previewOnly ? <p className="public-card-title text-petrol-deep">{home.title}</p> :
+            <PageLink prefetch={false} href={destination} data-listing-trigger data-listing-label className="public-card-title text-petrol-deep no-underline underline-offset-2">
               {home.title}
             </PageLink>}
           <div className={`mt-1 flex min-w-0 gap-y-0.5 text-sm text-ink-muted ${homepage ? "flex-wrap items-center gap-x-3" : "flex-col"}`}>

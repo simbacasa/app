@@ -52,7 +52,6 @@ import { StayFeedbackForm } from "@/components/stay-feedback-form";
 import { Avatar } from "@/components/avatar";
 import { RequestActions } from "@/components/request-actions";
 import { formatRate } from "@/lib/pricing";
-import { keepTogether } from "@/lib/keep-together";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "My Posts · SimbaCasa" };
@@ -322,7 +321,7 @@ function ManagedPost({ kind, title, href, cover, city, country, position, status
         <Icon name={/paused/i.test(status) ? "pause" : attention ? "calendar" : status.startsWith("Active") ? "verified" : "room"} className="size-3.5" />{status}
       </p>
       <h3 className="v6-h3 listing-preview-title text-petrol">
-        {href ? <Link href={href} className="underline-offset-2 after:absolute after:inset-0 hover:underline">{keepTogether(title)}</Link> : keepTogether(title)}
+        {href ? <Link href={href} className="underline-offset-2 after:absolute after:inset-0 hover:underline">{title}</Link> : title}
       </h3>
       <p className="mt-1 text-sm text-ink-muted">{details.join(" · ")}</p>
       {price && <p className="mt-1 flex items-start gap-1.5 text-sm font-semibold monetary-amount text-petrol">

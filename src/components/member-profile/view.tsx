@@ -54,7 +54,6 @@ import { EditProfileTrigger, ProfileAccountActions } from "./controls";
 import { savedCount } from "@/lib/saved-posts";
 import { accountDraftKinds } from "@/lib/account-drafts";
 import styles from "./view.module.css";
-import { keepTogether } from "@/lib/keep-together";
 
 export async function MemberProfile({ id, lang, owner, next, editProfile }: {
   id: string; lang?: string; owner?: User; next?: string | null; editProfile?: boolean;
@@ -216,7 +215,7 @@ export async function MemberProfile({ id, lang, owner, next, editProfile }: {
               const fixed = readFixedStayPrice(place);
               return (
                 <MemberListingRow key={place.id} href={`/listing/${place.id}${localeQuery}`}
-                  title={keepTogether(place.title)} location={areaOf(place.address, place.city, place.neighbourhood)}
+                  title={place.title} location={areaOf(place.address, place.city, place.neighbourhood)}
                   city={place.city} country={place.country}
                   cover={photos.find((photo) => photo.listingId === place.id)?.key ?? null}
                   position={coverPosition(place.propertyDetails?.coverFraming)}

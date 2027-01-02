@@ -3326,24 +3326,22 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
   [data-artwork-link] [data-sticker-art] { translate: none !important; }
 }
 
-/* Listing previews keep the full title in the link for assistive technology. */
+/* The title of a home or search on a card: it fills its lines like text, two at most, then "…",
+   and leaves no single word on the last one.
+   Only headlines break where you would pause. The link keeps the full title for assistive technology. */
 .listing-preview-title,
-.explore-paper [data-discovery-card] .public-card-title,
-[data-postcard-copy] .public-card-title {
+.public-card-title {
   display: -webkit-box;
   overflow: hidden;
   overflow-wrap: anywhere;
+  text-wrap: pretty;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
 
-@media (max-width: 699px) {
-  [data-postcard-copy] .public-card-title { -webkit-line-clamp: 3; }
-}
-
-/* Narrow phones: a home seeker's title ends with the city, so it gets a third line instead of "…". */
+/* Beside the sticker there is less room, so a seeker's title is a little smaller on phones. */
 @media (max-width: 767px) {
-  .explore-paper [data-seeker-heading].public-card-title { -webkit-line-clamp: 3; }
+  .explore-paper [data-discovery-card="search"] [data-seeker-heading].public-card-title { font-size: 1.125rem; }
 }
 
 /* Podkova already draws lining figures in its default glyphs. */

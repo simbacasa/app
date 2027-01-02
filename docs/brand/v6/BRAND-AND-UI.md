@@ -45,6 +45,10 @@ Headlines and subheadlines break where you would pause when reading aloud: "Shar
 - Don't use a fixed `<br>` for this. It breaks in the wrong place on other screen sizes.
 - Check new headlines at 320, 360, 390 and 430 px.
 
+### Titles on cards
+
+The title of a home or search on a card has two lines at most, on phones and computers, then "…". Some small cards only have room for one. Titles on cards fill each line like text, without special breaks. Only a single short word is kept from standing alone on the last line (`text-wrap: pretty` in `public-card-title`, `listing-preview-title`). The pause rule above is for headlines, including the title on a post's own page, which always shows in full.
+
 ### Post category accents
 
 **Teal means action. Blue and apricot identify categories. Cream means neutral or unselected.**

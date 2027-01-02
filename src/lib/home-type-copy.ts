@@ -24,8 +24,12 @@ export const publishedSearchHomeTypes = {
   de: { ...homeTypeCopy.de.options, either: "Zimmer oder ganzes Zuhause" },
 } as const;
 
-/** What someone looks for and where, as the title of their card: "Entire home in Berlin". */
+/** What someone looks for and where, as the title of a search without one of its own: "Entire home in Berlin". */
 export function searchCardTitle(type: keyof typeof homeTypeCopy.en.options, city: string, locale: "en" | "de") {
-  const what = type === "shared" ? (locale === "de" ? "Zimmer" : "Room") : publishedSearchHomeTypes[locale][type];
+  // Short enough for the city to fit on a phone's card.
+  const what = {
+    en: { whole_flat: homeTypeCopy.en.options.whole_flat, shared: "Room", either: "Room or home" },
+    de: { whole_flat: homeTypeCopy.de.options.whole_flat, shared: "Zimmer", either: publishedSearchHomeTypes.de.either },
+  }[locale][type];
   return `${what} in ${city}`;
 }

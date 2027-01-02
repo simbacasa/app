@@ -19,7 +19,6 @@ import { photoUrl } from "@/lib/photos";
 import { ProfileSticker } from "./profile-sticker";
 import { PhotoCarousel } from "./photo-carousel";
 import { cardPhotoAspect, cardPhotoFrame } from "./v6/polaroid";
-import { keepTogether } from "@/lib/keep-together";
 
 interface Props {
   listing: ResultListing;
@@ -61,7 +60,7 @@ export function ListingCard({ listing, checkIn, checkOut, host, swap = false, bo
           <MatchingDates requested={{ checkIn, checkOut }} matching={{ checkIn, checkOut }} locale={locale} />
 
           <h3 className="mt-1.5 public-card-title group-hover/listing-link:underline group-focus-visible/listing-link:underline underline-offset-4">
-            {keepTogether(listing.title)}
+            {listing.title}
           </h3>
           <Area area={listing.area} />
 
@@ -108,7 +107,7 @@ export function NearMissCard({ listing, checkIn, checkOut, host, swap = false, b
           <FitReasons plain locale={locale} reasons={reasons.map((reason) => explainShortfall(reason, listing.currency, locale))} />
 
           <h3 className="mt-3 public-card-title group-hover/listing-link:underline group-focus-visible/listing-link:underline underline-offset-4">
-            {keepTogether(listing.title)}
+            {listing.title}
           </h3>
           <Area area={listing.area} />
 
