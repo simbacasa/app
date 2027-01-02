@@ -11,7 +11,7 @@ import { ExploreLink, useExploreNavigate } from "../updates";
 import type { GlobePlace } from "@/lib/explore-map";
 import { WindowTitleBar } from "@/components/v6/window-title-bar";
 import { arrivedFrom, showWhole, endCrossing, globeView, keepGlobeView, leaveForMap, warmCity, warmMap } from "./crossing";
-import { cities, closestZoom, namesFrom, nameSides, nearbyZoom, pinRoom, turned, zoomed } from "./globe-zoom";
+import { cities, closestZoom, groupView, namesFrom, nameSides, nearbyZoom, pinRoom, turned, zoomed } from "./globe-zoom";
 import crossing from "./crossing.module.css";
 import styles from "./explore-globe.module.css";
 
@@ -135,7 +135,8 @@ export function ExploreGlobe({ kind, places, de }: { kind: "homes" | "people"; p
   function zoomBy(way: 1 | -1) {
     if (going) return;
     setOpen(null);
-    const zoom = Math.min(closest, Math.max(1, (view.zoom ?? 1) * 2 ** way));
+    // Phones have no step in between: fingers do that.
+    const zoom = way < 0 && matchMedia("(pointer: coarse)").matches ? 1 : Math.min(closest, Math.max(1, (view.zoom ?? 1) * 2 ** way));
     // Places nearby come along to the middle, otherwise steps could end in the sea.
     const place = way > 0 ? nearestToMiddle() : null;
     const lng = place ? ((place.lng - view.lng + 540) % 360) - 180 : 0;
@@ -237,13 +238,18 @@ export function ExploreGlobe({ kind, places, de }: { kind: "homes" | "people"; p
       {ready && !going && groups.map(group => {
         const [first, ...others] = group.places;
         const key = first.href;
+        const nearer = group.cities > 1 ? groupView(group.places, places, view, closest, width) : undefined;
         const names = group.places.map(place => place.label).join(", ");
         return <div key={key} className={styles.spot} style={{ left: `${(group.x * 100).toFixed(3)}%`, top: `${(group.y * 100).toFixed(3)}%` }}>
           <button type="button" className={styles.pin} aria-label={`${names}, ${group.count} ${noun(group.count)}`}
-            aria-haspopup={others.length ? "listbox" : undefined} aria-expanded={others.length ? Boolean(open?.places.includes(first)) : undefined}
+            aria-haspopup={others.length && !nearer ? "listbox" : undefined} aria-expanded={others.length && !nearer ? Boolean(open?.places.includes(first)) : undefined}
             onPointerEnter={() => { if (!others.length) expect(first); }} onPointerDown={() => { if (!others.length) expect(first); }} onFocus={() => { if (!others.length) expect(first); }}
             onClick={event => {
               if (!others.length) visit(first);
+              else if (nearer) {
+                setOpen(null);
+                if (calm()) setView(nearer); else glide(nearer, 520);
+              }
               else if (open) setOpen(null);
               else setOpen({ places: [...group.places].sort((a, b) => a.label.localeCompare(b.label)), x: group.x, y: group.y, trigger: event.currentTarget });
             }}>

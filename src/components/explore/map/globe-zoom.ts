@@ -33,6 +33,23 @@ export function nearbyZoom(found: readonly Spot[][], middle: Spot, closest: numb
   const away = Math.sin(others[Math.min(2, others.length - 1)] / 6_371_000) * baseRadius / globeSize;
   return Math.min(closest, Math.max(2, .36 / away));
 }
+/** A tap on a shared pin: as close as its cities need for a pin and a name each, all of them in sight. Nothing if coming closer doesn't part them. */
+export function groupView(spots: readonly Spot[], all: readonly Spot[], now: View, closest: number, width: number): View | undefined {
+  const rad = Math.PI / 180, size = baseRadius / globeSize;
+  const sum = { x: 0, y: 0, z: 0 };
+  for (const { lat, lng } of spots) {
+    sum.x += Math.cos(lat * rad) * Math.cos(lng * rad);
+    sum.y += Math.cos(lat * rad) * Math.sin(lng * rad);
+    sum.z += Math.sin(lat * rad);
+  }
+  const middle = { lat: Math.atan2(sum.z, Math.hypot(sum.x, sum.y)) / rad, lng: Math.atan2(sum.y, sum.x) / rad };
+  if (spots.every(spot => sphericalDistanceM(spots[0], spot) < townsM)) return undefined;
+  // Their neighbours count too, otherwise a city would only change whom it shares with.
+  const gaps = spots.flatMap(a => all.map(b => sphericalDistanceM(a, b))).filter(gap => gap > townsM);
+  const edge = Math.max(...spots.map(spot => Math.sin(Math.min(1.5, sphericalDistanceM(middle, spot) / 6_371_000)))) * size;
+  const zoom = Math.min(closest, .36 / edge, Math.max(2, 1.5 * pinRoom / (Math.min(...gaps) / 6_371_000 * size * width)));
+  return zoom > zoomOf(now) * 1.1 ? { ...middle, zoom } : undefined;
+}
 
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
 const zoomOf = (view: View) => view.zoom ?? 1;

@@ -29,7 +29,7 @@ import { PinLabel } from "./pin-label";
 import { animatePostcard, postcardEase, postcardFrame, postcardTiming, type ScreenPoint } from "./postcard-transition";
 import { fitDesktopGlobePreview, scrollToGlobePreview } from "./preview-scroll";
 import { ReviewIcon } from "./review-icons";
-import { cities as townsByCity, closestZoom, namesFrom, nameSides, pinRoom, turned, zoomed } from "@/components/explore/map/globe-zoom";
+import { cities as townsByCity, closestZoom, groupView, namesFrom, nameSides, pinRoom, turned, zoomed } from "@/components/explore/map/globe-zoom";
 
 import { TURN_TO_BERLIN } from "../homepage-story";
 import { pageScrollRegion } from "@/lib/app-scroll";
@@ -190,8 +190,8 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
   const pinched = useRef(false);
   const zoom = view.zoom ?? 1;
   const closeUp = zoom > 1;
-  const closest = useMemo(() => zoomable ? closestZoom(townsByCity((live?.cities ?? []).flatMap(({ lat, lng, homes, searches, featured }) =>
-    homes || searches || featured ? [{ lat, lng, count: Number(homes) + Number(searches) }] : [])), stageWidth) : 1,
+  const closest = useMemo(() => zoomable ? closestZoom(townsByCity((live?.cities ?? []).map(({ lat, lng, homes, searches }) =>
+    ({ lat, lng, count: Number(homes) + Number(searches) }))), stageWidth) : 1,
   [zoomable, live?.cities, stageWidth]);
   const labels = { all: de ? "Alle" : "All", home: de ? "Zuhause" : "Homes", search: de ? "Suchende" : "People looking" };
 
@@ -249,10 +249,10 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
     }
   }
 
-  function animateView(target: View, duration: number) {
+  function animateView(target: View, duration: number, then?: () => void) {
     cancelAnimationFrame(turn.current);
     turn.current = 0;
-    if (reduced) { setView(target); return; }
+    if (reduced) { setView(target); if (then) requestAnimationFrame(then); return; }
     const start = view;
     const began = performance.now();
     const delta = ((target.lng - start.lng + 540) % 360) - 180;
@@ -262,6 +262,7 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
       setView({ lat: start.lat + (target.lat - start.lat) * eased, lng: start.lng + delta * eased,
         zoom: (start.zoom ?? 1) + ((target.zoom ?? 1) - (start.zoom ?? 1)) * eased });
       turn.current = progress < 1 ? requestAnimationFrame(tick) : 0;
+      if (progress === 1 && then) requestAnimationFrame(then);
     }
     turn.current = requestAnimationFrame(tick);
   }
@@ -326,7 +327,8 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
     animateView({
       lat: city ? (view.lat + city.lat) / 2 : view.lat,
       lng: city ? view.lng + (((city.lng - view.lng + 540) % 360) - 180) / 2 : view.lng,
-      zoom: clamp(zoom * 2 ** way, 1, closest),
+      // Phones have no step in between: fingers do that.
+      zoom: way < 0 && matchMedia("(pointer: coarse)").matches ? 1 : clamp(zoom * 2 ** way, 1, closest),
     }, 260);
   }
   const pair = () => {
@@ -930,6 +932,7 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
             const clustered = group.indices.length > 1;
             const label = clustered ? nearbyLabel : names;
             const selected = selectedCity !== null && group.indices.includes(selectedCity);
+            const nearer = clustered && zoomable ? groupView(group.indices.map(index => cities[index]), cities, view, closest, stageWidth) : undefined;
             const markerKey = [...group.indices].sort((a,b) => a-b).join("-");
             const anchorBelow = markerGroups.some(other => other !== group &&
               Math.abs(other.x - group.x) * stageWidth < 42 && other.y < group.y &&
@@ -943,8 +946,8 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
               style={{left:`${Number((group.x * 100).toFixed(4))}%`,top:`calc(${Number((group.y * 100).toFixed(4))}% - ${pixelPins && !group.dot ? pinSize / 2 : 0}px)`}}
               data-selected={selected} data-secondary={group.dot || undefined} data-destination={clustered ? undefined : principal.country + ":" + principal.name} aria-label={clustered && discovery ? `${label}: ${names}` : pixelPins && !clustered ? `${label} · ${activityLabel}` : label} aria-controls={expansion?.key === markerKey ? "noticeglobe-cluster-destinations" : discovery && !clustered && panelOpen ? "globe-discovery-panel" : undefined}
               aria-pressed={clustered ? undefined : selected}
-              aria-expanded={clustered && discovery ? expansion?.key === markerKey : undefined}
-              aria-haspopup={clustered && discovery ? "listbox" : undefined}
+              aria-expanded={clustered && discovery && !nearer ? expansion?.key === markerKey : undefined}
+              aria-haspopup={clustered && discovery && !nearer ? "listbox" : undefined}
               onMouseEnter={() => setMarkerInfo(markerKey)} onMouseLeave={event => { if (!event.currentTarget.matches(":focus-visible")) setMarkerInfo(null); }}
               onFocus={() => setMarkerInfo(markerKey)} onBlur={() => setMarkerInfo(null)}
               onClick={event => {
@@ -952,6 +955,14 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
                 opener.current = event.currentTarget;
                 if (!clustered) { selectCityFromPicker(group.indices[0], true); return; }
                 const destinations = group.indices.map(index => cities[index]).sort((a,b) => a.name.localeCompare(b.name) || a.country.localeCompare(b.country));
+                if (nearer) {
+                  const byKeyboard = event.detail === 0, [first] = destinations;
+                  setExpansion(undefined);
+                  setMarkerInfo(null);
+                  setShowDirectory(false);
+                  animateView(nearer, 520, () => { if (byKeyboard) markerFor(first)?.focus({ preventScroll: true }); });
+                  return;
+                }
                 if (expansion?.key === markerKey) { setExpansion(undefined); return; }
                 cancelAnimationFrame(turn.current);
                 turn.current = 0;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { project, projectVisibleDestination } from "@/components/noticeglobe/projection";
-import { cities, closestZoom, nameSides, nearbyZoom, pinRoom, turned, zoomed } from "./globe-zoom";
+import { cities, closestZoom, groupView, nameSides, nearbyZoom, pinRoom, turned, zoomed } from "./globe-zoom";
 
 const berlin = { lat: 52.52, lng: 13.405 };
 
@@ -48,6 +48,15 @@ describe("zooming in on the globe", () => {
     expect(apart).toBeLessThan(pinRoom + 8);
     // Cities far apart need no more than a little closer.
     expect(closestZoom(cities([places[1], places[4]]), width)).toBe(2);
+  });
+  it("parts a shared pin into one pin for each city", () => {
+    const width = 358, shared = [places[1], places[2], places[3]], closest = closestZoom(cities(places), width);
+    const view = groupView(shared, places, { lat: 41, lng: 13 }, closest, width)!;
+    const pins = shared.map(({ lat, lng }) => projectVisibleDestination(lat, lng, view)!);
+    pins.forEach((a, index) => pins.slice(index + 1).forEach(b => expect(Math.hypot(a.x - b.x, a.y - b.y) * width).toBeGreaterThan(pinRoom)));
+    // Nothing more to part: the towns around one city, or already as close as it gets.
+    expect(groupView(places.slice(0, 2), places, { lat: 41, lng: 13 }, closest, width)).toBeUndefined();
+    expect(groupView(shared, places, { ...view, zoom: closest }, closest, width)).toBeUndefined();
   });
   it("comes out of a city with the other cities around it in sight", () => {
     const seen = (found: typeof places, closest: number) => {
