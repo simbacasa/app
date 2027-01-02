@@ -3,7 +3,7 @@
 import { PixelIcon } from "@/components/brand/v2/analog";
 
 import { PageLink } from "./v6/page-navigation-loading";
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type TouchEvent } from "react";
 import { WindowTitleBar } from "./v6/window-title-bar";
 import { RetroDialog } from "./v6/retro-dialog";
 import { ListingPhotograph } from "./listing-photograph";
@@ -88,6 +88,21 @@ export function PhotoCarousel({
     rail.scrollTo({ left: target * rail.clientWidth, behavior: smooth && !reduceMotion ? "smooth" : "auto" });
   }
 
+  /** For the photos and for the arrows that lie on them. */
+  const swipe = {
+    onTouchStart({ touches: { 0: touch } }: TouchEvent) {
+      finger.current = { x: touch.clientX, y: touch.clientY, scrollLeft: track.current?.scrollLeft ?? 0 };
+    },
+    onTouchEnd({ changedTouches: { 0: touch } }: TouchEvent) {
+      // Photos that didn't follow the finger by themselves still turn after a swipe.
+      const from = finger.current;
+      finger.current = null;
+      if (!from || Math.abs((track.current?.scrollLeft ?? 0) - from.scrollLeft) > 1) return;
+      const across = touch.clientX - from.x;
+      if (Math.abs(across) > 40 && Math.abs(across) > 1.5 * Math.abs(touch.clientY - from.y)) show(index - Math.sign(across));
+    },
+  };
+
   function handleKeys(event: KeyboardEvent) {
     if (event.defaultPrevented || count < 2) return;
     const next = { ArrowLeft: index - 1, ArrowRight: index + 1, Home: 0, End: count - 1 }[event.key];
@@ -116,17 +131,7 @@ export function PhotoCarousel({
                setIndex(next);
                onPhotoChange?.(next);
              }}
-             onTouchStart={({ touches: { 0: touch }, currentTarget }) => {
-               finger.current = { x: touch.clientX, y: touch.clientY, scrollLeft: currentTarget.scrollLeft };
-             }}
-             onTouchEnd={({ changedTouches: { 0: touch }, currentTarget }) => {
-               // Photos that didn't follow the finger by themselves still turn after a swipe.
-               const from = finger.current;
-               finger.current = null;
-               if (!from || Math.abs(currentTarget.scrollLeft - from.scrollLeft) > 1) return;
-               const across = touch.clientX - from.x;
-               if (Math.abs(across) > 40 && Math.abs(across) > 1.5 * Math.abs(touch.clientY - from.y)) show(index - Math.sign(across));
-             }}
+             {...swipe}
              onPointerDown={(event) => {
                if (event.button !== 0) return;
                pointer.current = { x: event.clientX, y: event.clientY, scrollLeft: event.currentTarget.scrollLeft, moved: false };
@@ -185,7 +190,7 @@ export function PhotoCarousel({
       {compact && count === 1 && <div aria-hidden="true" className="explore-single-photo-strip" />}
 
       {compact && count > 1 && (
-        <div className="flex items-center justify-between gap-1">
+        <div {...swipe} className="flex items-center justify-between gap-1">
           <Arrow compact label={copy.previous} previous disabled={index === 0} onClick={() => show(index - 1)} />
           <Squares count={count} index={index} label={copy.view} onChoose={show} />
           <span aria-live="polite" className="sr-only">{copy.photo(index + 1, count)}</span>

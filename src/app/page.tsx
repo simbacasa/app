@@ -244,7 +244,7 @@ async function MemberNoticeGlobe({ viewer, invitation, inviteCode, locale, city,
     if (!names.length) return { home: [], search: [] };
     const limit = 12;
     const [homes, people] = await Promise.all([
-      recentHomes(limit, undefined, false, { name: canonical.name, names, country: canonical.country, requireAvailableData: true }),
+      recentHomes(limit, undefined, true, { name: canonical.name, names, country: canonical.country, requireAvailableData: true }),
       listMemberSearches({ location: "", names, country: canonical.country, limit }),
     ]);
     const hosts = !restricted && canSeeNames(viewer)
