@@ -1088,6 +1088,10 @@ button.globeMarker:is(:hover, :active, :focus) {
   min-width: 0;
 }
 
+/* City names to pick from look like the names on the globe. What people type stays in the reading font. */
+.destinationInput [role="listbox"] { font: 1.375rem/1.1 var(--font-retro); }
+.destinationInput [role="option"] { min-height: 44px; }
+
 .emptyPostcard {
   display: grid;
   justify-items: start;
@@ -1349,6 +1353,7 @@ button.globeMarker:is(:hover, :active, :focus) {
   touch-action: pan-y;
   scrollbar-width: none;
   scroll-snap-type: y mandatory;
+  font: 1.375rem/1.1 var(--font-retro);
 }
 
 .clusterOptions[role="listbox"] button {
