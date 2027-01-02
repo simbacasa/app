@@ -2,7 +2,7 @@ import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "reac
 import { nextJourney, threadPoints } from "./atmosphere";
 import type { View } from "./projection";
 import { starPixels } from "./star-sprite";
-import { bubble, drawWish, wishBubble, wishPixel, wishTime } from "./star-wish";
+import { bubble, drawWish, wishBubble, wishPixel, wishTimes } from "./star-wish";
 import styles from "./noticeglobe.module.css";
 
 export function ShootingStarSprite({ size }: { size: number }) {
@@ -122,13 +122,15 @@ export function StarWish({ x, y, stageWidth, onDone }: { x: number; y: number; s
   useEffect(() => {
     const element = canvas.current, context = element?.getContext("2d");
     if (!element || !context || !frame.current) return;
-    // The lion comes from beyond the globe, as far as the screen goes without making the page wider.
+    // The lion comes from one edge of the page and leaves at the other, without making the page wider.
     const box = frame.current.getBoundingClientRect();
-    const pad = Math.max(0, Math.floor(Math.min(100, box.left, document.documentElement.clientWidth - box.right) / wishPixel));
-    element.width = size + pad * 2;
+    const before = Math.max(0, Math.floor(box.left / wishPixel));
+    const after = Math.max(0, Math.floor((document.documentElement.clientWidth - box.left) / wishPixel) - size);
+    const pad = Math.max(before, after), wishTime = wishTimes(pad);
+    element.width = before + size + after;
     element.height = size;
     element.style.width = `${element.width * wishPixel}px`;
-    element.style.marginLeft = `${-pad * wishPixel}px`;
+    element.style.marginLeft = `${-before * wishPixel}px`;
     let lion: HTMLImageElement | undefined;
     const image = new Image();
     image.onload = () => { lion = image; };
@@ -137,8 +139,12 @@ export function StarWish({ x, y, stageWidth, onDone }: { x: number; y: number; s
       began.current ??= now;
       const time = (now - began.current) / 1000;
       if (time >= wishTime.end) { onDone(); return; }
+      context.setTransform(1, 0, 0, 1, 0, 0);
+      context.clearRect(0, 0, element.width, size);
+      context.translate(before, 0);
       drawWish(context, { x: x * size, y: y * size }, size, pad, time, lion);
-      setWords(time > wishTime.words && time < wishTime.leaves);
+      // The words never show without their bubble.
+      setWords(time > wishTime.words && time < wishTime.leaves - .05);
       request = requestAnimationFrame(draw);
     });
     return () => { cancelAnimationFrame(request); image.onload = null; };

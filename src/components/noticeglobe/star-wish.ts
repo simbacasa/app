@@ -1,8 +1,12 @@
 import { drawStarRider, rider } from "@/lib/star-rider";
 import { starPixels } from "./star-sprite";
 
-/** In seconds: the star is held, our lion rides in and picks it up with its wand, speaks, and carries the wish away. */
-export const wishTime = { enters: .2, arrives: 1.3, words: 1.5, leaves: 4.3, gone: 5.4, end: 5.7 };
+/** In seconds: the star is held, our lion rides in and picks it up with its wand, speaks, and carries the wish away. `pad` is the room between the globe and the edge of the page, in drawn pixels. */
+export function wishTimes(pad: number) {
+  // The further the edge of the page, the longer the way, a little faster all the same.
+  const way = 1.1 + Math.min(.8, pad / 400), arrives = .2 + way, leaves = arrives + 3, gone = leaves + way;
+  return { enters: .2, arrives, words: arrives + .2, leaves, gone, end: gone + .3 };
+}
 /** Screen pixels per drawn pixel, as in our other scenes. */
 export const wishPixel = 2;
 /** The speech bubble, in drawn pixels. */
@@ -22,8 +26,8 @@ export const riderRight = (from: Point, size: number) => from.x < size / 2;
 
 /** How far the lion, and the star once it's on the wand, are from where the star was caught. `pad` is the room beside the globe. */
 export function wishRide(from: Point, size: number, pad: number, time: number): Point {
-  const way = riderRight(from, size) ? -1 : 1;
-  // In across the globe in a curve, and off at the other edge, higher up.
+  const way = riderRight(from, size) ? -1 : 1, wishTime = wishTimes(pad);
+  // In from the edge of the page in a curve, and off at the other edge, higher up.
   const toCome = (1 - share(time, wishTime.enters, wishTime.arrives)) ** 2.4, go = share(time, wishTime.leaves, wishTime.gone) ** 2.2;
   const before = way < 0 ? size + pad - from.x + 24 : from.x + pad + 24;
   const ahead = (way < 0 ? from.x : size - from.x) + pad + 66;
@@ -94,12 +98,9 @@ function drawTrail(context: CanvasRenderingContext2D, from: Point, size: number,
 }
 
 export function drawWish(context: CanvasRenderingContext2D, from: Point, size: number, pad: number, time: number, lion?: HTMLImageElement) {
-  context.setTransform(1, 0, 0, 1, 0, 0);
-  context.clearRect(0, 0, size + pad * 2, size);
-  context.translate(pad, 0);
   context.globalAlpha = 1;
-  const right = riderRight(from, size), ride = wishRide(from, size, pad, time), way = right ? 1 : -1;
-  const spell = share(time, 1.9, 3.7), swing = spell > 0 && spell < 1 ? Math.sin(spell * Math.PI * 4) * 3 : 0;
+  const wishTime = wishTimes(pad), right = riderRight(from, size), ride = wishRide(from, size, pad, time), way = right ? 1 : -1;
+  const spell = share(time, wishTime.words + .4, wishTime.words + 2.2), swing = spell > 0 && spell < 1 ? Math.sin(spell * Math.PI * 4) * 3 : 0;
   const held = time < wishTime.arrives;
   const star = held ? { x: from.x, y: from.y + Math.sin(time * 3) * 1.2 } : { x: from.x + ride.x + way * swing, y: from.y + ride.y };
   if (lion && time > wishTime.enters && time < wishTime.gone) {
@@ -125,7 +126,7 @@ export function drawWish(context: CanvasRenderingContext2D, from: Point, size: n
   }
   // What the wand shakes out while it swings.
   if (spell > 0 && time < wishTime.leaves + .2) for (let index = 0; index < 9; index++) {
-    const age = (time - 1.9 - index * .22) / .8;
+    const age = (time - wishTime.words - .4 - index * .22) / .8;
     if (age <= 0 || age >= 1) continue;
     glint(context, from.x + (index * 7 % 13 - 6) * (.5 + age), from.y + 5 + age * 20, age < .6 ? 1 : 0);
   }
