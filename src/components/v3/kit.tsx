@@ -135,8 +135,8 @@ export function GoldSeal({ size = 150, className = "", tilt = -8, lines = ["Simb
           className={`inline-block ${className}`} style={{ width: size, transform: `rotate(${tilt}deg)`, filter: "drop-shadow(0 3px 4px rgb(16 38 36 / 0.25))" }}>
       <svg viewBox="0 0 100 100" className="block w-full">
         <polygon points={pts} fill="var(--color-gold)" strokeLinejoin="round" stroke="var(--color-gold)" strokeWidth="2.5" />
-        <text x="50" y="41" textAnchor="middle" fontFamily="var(--font-fraunces)" fontWeight="800" fontSize="15.5" fill="var(--color-petrol)" letterSpacing="-0.3">{lines[0]}</text>
-        <text x="50" y="58" textAnchor="middle" fontFamily="var(--font-fraunces)" fontWeight="800" fontSize="15.5" fill="var(--color-petrol)" letterSpacing="-0.3">{lines[1]}</text>
+        <text x="50" y="41" textAnchor="middle" fontFamily="var(--font-display)" fontWeight="800" fontSize="15.5" fill="var(--color-petrol)" letterSpacing="-0.3">{lines[0]}</text>
+        <text x="50" y="58" textAnchor="middle" fontFamily="var(--font-display)" fontWeight="800" fontSize="15.5" fill="var(--color-petrol)" letterSpacing="-0.3">{lines[1]}</text>
         <path d="M40 67 l7 7 l13 -14" fill="none" stroke="var(--color-petrol)" strokeWidth="4.2" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
     </span>

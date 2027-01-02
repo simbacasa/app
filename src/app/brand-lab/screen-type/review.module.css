@@ -3,12 +3,12 @@
   margin-inline: auto;
   padding: 24px 12px;
 }
-.review > h1 { font-family: var(--font-fraunces), serif; font-size: 2rem; }
+.review > h1 { font-family: var(--font-display), serif; font-size: 2rem; }
 .controls { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; margin-block: 12px; }
 .controls a { text-decoration: underline; }
 .section { margin-block: 24px; }
 .section > header { margin-block-end: 10px; }
-.section > header > h2 { font-family: var(--font-fraunces), serif; font-size: 1.4rem; }
+.section > header > h2 { font-family: var(--font-display), serif; font-size: 1.4rem; }
 .section > header > p { font-size: .875rem; }
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 16px; }
 .column { display: grid; grid-template-rows: auto 1fr; min-width: 0; }

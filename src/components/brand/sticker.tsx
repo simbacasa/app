@@ -16,7 +16,7 @@ import type { CSSProperties } from "react";
 
 export type StickerKind = "simba-verified" | "first-pride" | "fair" | "home" | "beginning";
 
-const DISPLAY = "var(--font-fraunces), Georgia, serif";
+const DISPLAY = "var(--font-display), Georgia, serif";
 const SANS = "var(--font-inter), system-ui, sans-serif";
 const RETRO = "var(--font-vt323), monospace";
 const PETROL = "#014E4C", GOLD = "#FDA52F", OFF = "#FAF6EF", INK = "#102624", GOLD_TINT = "#FFF1DC";

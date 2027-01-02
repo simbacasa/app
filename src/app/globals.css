@@ -53,9 +53,9 @@
   --color-flinta-soft: #F5EEF7;
 
   /* ── Typography ──────────────────────────────────────────────────── */
-  /* Inter for reading and forms, Fraunces for headings, VT323 for chrome and actions. */
+  /* Inter for reading and forms, Podkova for headings, VT323 for chrome and actions. */
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-display: var(--font-fraunces), ui-serif, Georgia, serif;
+  --font-display: var(--font-podkova-extended), var(--font-podkova), ui-serif, Georgia, serif;
   --font-retro: var(--font-vt323), ui-monospace, "SFMono-Regular", monospace;
 
   /* Responsive scale: mobile → desktop, fluid between. */
@@ -306,7 +306,7 @@
     letter-spacing: -0.02em;
     overflow-wrap: anywhere;
   }
-  /* Fraunces' wonky italic: the one place the voice leans in. */
+  /* A slanted headline: the one place the voice leans in. */
   .display em, .display-italic {
     font-style: italic;
     font-variation-settings: "SOFT" 100, "WONK" 1;

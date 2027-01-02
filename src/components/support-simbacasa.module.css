@@ -33,9 +33,9 @@
 
 .page { width: min(100%, 540px); margin-inline: auto; padding: 16px 14px 48px; color: var(--color-petrol); }
 .scene { margin: 4px 0 20px; }
-.heading { margin: 0 0 10px; font: 400 clamp(2rem, 6vw, 2.5rem)/1.12 var(--font-fraunces), Georgia, serif; outline: none; }
+.heading { margin: 0 0 10px; font: 400 clamp(2rem, 6vw, 2.5rem)/1.12 var(--font-display), Georgia, serif; outline: none; }
 .intro { margin-bottom: 26px; color: var(--color-ink-muted); font-size: 15px; line-height: 1.6; }
-.legend { margin-bottom: 10px; font: 400 1.375rem/1.2 var(--font-fraunces), Georgia, serif; }
+.legend { margin-bottom: 10px; font: 400 1.375rem/1.2 var(--font-display), Georgia, serif; }
 .amounts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 
 .amountOption {
@@ -59,7 +59,7 @@
 .primary { min-height: 46px; margin-top: 24px; }
 .secondary { display: flex; width: fit-content; min-height: 44px; margin-top: 6px; align-items: center; text-decoration: underline; text-underline-offset: 3px; }
 .summary { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 14px 0; border-block: 1px solid #00525335; overflow-wrap: anywhere; }
-.summary strong, .thanksAmount { font: 400 30px/1.2 var(--font-fraunces), Georgia, serif; overflow-wrap: anywhere; }
+.summary strong, .thanksAmount { font: 400 30px/1.2 var(--font-display), Georgia, serif; overflow-wrap: anywhere; }
 .thanksAmount { margin-bottom: 5px; }
 .lion { width: 150px; height: 150px; margin: -8px auto 10px; }
 .lionArtwork { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
