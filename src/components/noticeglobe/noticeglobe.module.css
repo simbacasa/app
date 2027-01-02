@@ -593,15 +593,7 @@
   margin-block: 0 10px;
 }
 
-.discoveryTools {
-  display: grid;
-  grid-template-columns: minmax(44px, 1fr) auto minmax(44px, 1fr);
-  justify-content: center;
-  align-items: center;
-  gap: 0 12px;
-  margin: 0 0 14px;
-  font-size: .9rem;
-}
+.discoveryTools { margin: 2px 0 16px; }
 
 .marketplaceLinks {
   display: grid;
@@ -1018,62 +1010,28 @@ button.globeMarker:is(:hover, :active, :focus) {
   clip-path: polygon(0 0, 100% 0, 100% 40%, 72% 40%, 72% 80%, 57% 80%, 57% 100%, 43% 100%, 43% 80%, 28% 80%, 28% 40%, 0 40%);
 }
 
-.discoveryTools > .rotationButton {
-  grid-column: 1;
-  justify-self: end;
-  display: inline-grid;
-  place-items: center;
-  padding: 0;
-  color: var(--member-ink, #013836);
-  background: var(--member-cream, #f5ecdd);
-  border: 1px solid var(--member-edge, #005253);
-  min-width: 44px;
-  min-height: 44px;
-  box-shadow: inset 1px 1px #fff9;
+/* One slim bar: every field the same height, in one frame. */
+.globeBar {
+  display: flex;
+  width: max-content;
+  max-width: 100%;
+  margin-inline: auto;
+  border: 1px solid var(--color-petrol);
+  background: #faf6ef;
+  color: var(--color-petrol);
 }
-
-.rotationButton svg {
-  width: 14px;
-  height: 14px;
-}
-
-.discoveryTools > .rotationButton:hover:not(:disabled) {
-  background: var(--member-interaction, #a8cdc0);
-}
-
-.discoveryTools > .rotationButton:active:not(:disabled) {
-  box-shadow: inset 2px 2px #00525340;
-}
-
-.rotationButton:disabled {
-  opacity: .55;
-}
-
-.destinationToggle {
-  min-height: 44px;
-}
-
-@media (max-width: 639px) {
-  .destinationToggle {
-    min-width: 64px;
-    padding-inline: 8px;
-    font-size: 1.05rem;
-  }
-}
-
-:global(.landing-page[data-public-home]) .discoveryTools { grid-template-columns: 1fr auto auto 1fr; }
-:global(.landing-page[data-public-home]) .discoveryTools > .rotationButton { grid-column: 2; }
-
-:global(.landing-page[data-public-home]) .destinationToggle {
-  min-width: 72px;
-  padding-inline: 8px 0;
-  font-size: clamp(1.0625rem, 1.5vw, 1.25rem);
-  text-underline-offset: 0.22em;
-}
+.globeBar > * { position: relative; display: flex; align-items: center; justify-content: center; min-height: 40px; cursor: pointer; }
+.globeBar > * + * { border-left: 1px solid var(--color-petrol); }
+.globeBar > ::after { content: ""; position: absolute; inset: -3px 0; }
+.globeBar > :hover:not(:disabled), .globeBar > [aria-expanded="true"] { background: var(--color-petrol-tint); }
+.globeBar > :focus-visible { outline: 2px solid var(--color-petrol); outline-offset: 2px; z-index: 1; }
+.globeBar svg { width: 12px; height: 12px; }
+.rotationButton { width: 44px; }
+.rotationButton:disabled { cursor: default; }
+.rotationButton:disabled svg { opacity: .4; }
+.destinationToggle { gap: 8px; padding-inline: 16px; font: 1.25rem/1 var(--font-retro); }
 
 .destinationInput {
-  grid-column: 1 / -1;
-  justify-self: center;
   width: min(100%, 340px);
   max-width: 340px;
   min-width: 0;
@@ -1687,26 +1645,6 @@ button.globeMarker:is(:hover, :active, :focus) {
 .pinName[data-side="above"] { top: auto; bottom: calc(100% - 8px); }
 .pinName:is([data-side="right"], [data-side="left"]) { top: 12px; left: 38px; translate: none; }
 .pinName[data-side="left"] { right: 38px; left: auto; }
-
-/* Minus and plus stand in the row below the globe, without a frame. Fingers zoom by themselves. */
-.zoom { display: flex; }
-.zoom button { width: 30px; height: 44px; background: center / 10px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10' shape-rendering='crispEdges'%3E%3Cpath fill='%23014e4c' d='M1 4h8v2H1z'/%3E%3C/svg%3E"); cursor: pointer; }
-.zoom button + button { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10' shape-rendering='crispEdges'%3E%3Cpath fill='%23014e4c' d='M4 1h2v3h3v2H6v3H4V6H1V4h3z'/%3E%3C/svg%3E"); }
-.zoom button:disabled { opacity: .35; cursor: default; }
-.zoom button:not(:disabled):hover { background-size: 15px; }
-.zoom button:focus-visible { outline: 2px solid var(--color-petrol); outline-offset: -2px; }
-.discoveryTools.discoveryTools:has(.zoom) { grid-template-columns: minmax(0, 1fr) auto auto auto minmax(0, 1fr); gap: 0 6px; }
-.discoveryTools:has(.zoom) > .rotationButton { grid-column: 2; }
-.discoveryTools > .zoom { grid-column: 3; }
-.discoveryTools:has(.zoom) > .destinationToggle { grid-column: 4; }
-/* On phones only the way back shows, once a tap on a shared pin has led closer. Nothing else in the row moves. */
-@media (pointer: coarse) {
-  .discoveryTools.discoveryTools:has(.zoom) { grid-template-columns: minmax(0, 1fr) auto auto minmax(0, 1fr); gap: 0 12px; }
-  .discoveryTools:has(.zoom) > .destinationToggle { grid-column: 3; }
-  .discoveryTools > .zoom { grid-area: 1 / 4; }
-  .zoom:has(button:first-child:disabled), .zoom button:last-child { display: none; }
-  .zoom button:first-child { width: 44px; background-size: 15px; }
-}
 
 /* Every home says the same in the same lines, so no card stands half empty because another one is longer. The post has the rest. */
 .postcardCard article[data-discovery-card="offer"]:not([data-illustrated-card]) :is([data-card-slot="price"] + p) { display: none; }

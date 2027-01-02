@@ -327,8 +327,7 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
     animateView({
       lat: city ? (view.lat + city.lat) / 2 : view.lat,
       lng: city ? view.lng + (((city.lng - view.lng + 540) % 360) - 180) / 2 : view.lng,
-      // Phones have no step in between: fingers do that.
-      zoom: way < 0 && matchMedia("(pointer: coarse)").matches ? 1 : clamp(zoom * 2 ** way, 1, closest),
+      zoom: clamp(zoom * 2 ** way, 1, closest),
     }, 260);
   }
   const pair = () => {
@@ -1000,26 +999,27 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
         {!artwork && <>
           {live?.restricted && !de && !place && <p className={styles.hint}>Give me a spin and pick a place.</p>}
           {discovery ? <div className={styles.discoveryTools}>
-            <ReviewControl icon={rotationStopped ? "play" : "pause"}
-              label={rotationStopped ? (de ? "Globus weiterdrehen" : "Resume globe") : (de ? "Globus anhalten" : "Pause globe")}
-              disabled={reduced || globeFailed} pressed={paused || destinationPaused}
-              onClick={() => {
-                setDestinationPaused(false);
-                setInBerlin(false);
-                setPaused(!rotationStopped);
-                // Only the whole globe turns by itself.
-                if (closeUp) animateView({ lat: view.lat, lng: view.lng }, 370);
-              }} />
-            {zoomable && globeReady && !globeFailed && <div className={styles.zoom}>
-              <button type="button" aria-label={de ? "Herauszoomen" : "Zoom out"} title={de ? "Herauszoomen" : "Zoom out"} disabled={!closeUp} onClick={() => zoomStep(-1)} />
-              <button type="button" aria-label={de ? "Heranzoomen" : "Zoom in"} title={de ? "Heranzoomen" : "Zoom in"} disabled={zoom > closest - .01} onClick={() => zoomStep(1)} />
-            </div>}
-            <button type="button" ref={directoryButton} className={`v6-link font-retro ${styles.destinationToggle}`} aria-expanded={showDirectory}
-              aria-controls={showDirectory ? "globe-destination" : undefined} onClick={event => {
-                if (showDirectory) { setShowDirectory(false); return; }
-                opener.current = event.currentTarget;
-                openDirectory();
-              }}>{browseLabel}</button>
+            <div className={styles.globeBar}>
+              <ReviewControl icon={rotationStopped ? "play" : "pause"}
+                label={rotationStopped ? (de ? "Globus weiterdrehen" : "Resume globe") : (de ? "Globus anhalten" : "Pause globe")}
+                disabled={reduced || globeFailed} pressed={paused || destinationPaused}
+                onClick={() => {
+                  setDestinationPaused(false);
+                  setInBerlin(false);
+                  setPaused(!rotationStopped);
+                  // Only the whole globe turns by itself.
+                  if (closeUp) animateView({ lat: view.lat, lng: view.lng }, 370);
+                }} />
+              <button type="button" ref={directoryButton} className={styles.destinationToggle} aria-expanded={showDirectory}
+                aria-controls={showDirectory ? "globe-destination" : undefined} onClick={event => {
+                  if (showDirectory) { setShowDirectory(false); return; }
+                  opener.current = event.currentTarget;
+                  openDirectory();
+                }}><ReviewIcon name="search" />{browseLabel}</button>
+              {/* A tap on a shared pin leads closer. This is the way back. */}
+              {zoomable && closeUp && !globeFailed && <ReviewControl icon="minus" label={de ? "Ganzen Globus zeigen" : "Show the whole globe"}
+                onClick={() => { setExpansion(undefined); setMarkerInfo(null); animateView({ lat: view.lat, lng: view.lng }, 370); directoryButton.current?.focus({ preventScroll: true }); }} />}
+            </div>
             {showDirectory && <div className={styles.destinationInput} onKeyDown={event => {
               if (event.key === "Escape" && !(event.target as HTMLElement).getAttribute("aria-expanded")?.includes("true")) {
                 setShowDirectory(false);
@@ -1177,7 +1177,7 @@ function CommunityAccess({ de, activity, onComeAlong }: { de: boolean; activity?
 }
 
 function ReviewControl({ icon, label, onClick, pressed, disabled }: {
-  icon: "play" | "pause"; label: string;
+  icon: "play" | "pause" | "minus"; label: string;
   onClick: () => void; pressed?: boolean; disabled?: boolean;
 }) {
   return <button type="button" className={styles.rotationButton} aria-label={label} title={label}
