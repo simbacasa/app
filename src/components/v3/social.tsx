@@ -180,7 +180,7 @@ export function SocialPhotoStory() {
   );
 }
 
-/** Minimal off-white: one Fraunces statement and the lion. */
+/** Minimal off-white: one Podkova statement and the lion. */
 export function SocialMinimalStatement() {
   return (
     <Frame className="v3-canvas" label="Post · minimal type (4:5)">

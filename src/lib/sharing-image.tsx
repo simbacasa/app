@@ -15,7 +15,7 @@ export const sharingHeaders = {
   "X-Content-Type-Options": "nosniff",
 };
 
-const fonts = (["fraunces", "inter"] as const).map(name => ({
+const fonts = (["podkova", "inter"] as const).map(name => ({
   name,
   load: () => readFile(join(process.cwd(), "src/lib/membership-pdf-assets", `${name}.ttf`)),
 }));
@@ -84,7 +84,7 @@ export async function renderSharingImage({ kind, format, sky, post, source, trea
       .then(artwork => drawSharingScene(sky, post, layout, artwork)),
   ]);
   const wordmark = <img alt="" src={picture(brand)} width={wordmarkWidth} height={Math.round(wordmarkWidth / 3)} />;
-  const sentence = <div style={{ display: "flex", flexDirection: "column", fontFamily: "fraunces", fontSize: wide ? 37 : story ? 60 : 52, lineHeight: 1.12 }}>
+  const sentence = <div style={{ display: "flex", flexDirection: "column", fontFamily: "podkova", fontSize: wide ? 37 : story ? 60 : 52, lineHeight: 1.12 }}>
     <div>{before}</div>
     <div style={{ fontSize: citySize, lineHeight: 1.05, overflowWrap: "break-word" }}>{post.city}</div>
     {after && <div>{after}</div>}

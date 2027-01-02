@@ -573,7 +573,7 @@
     line-height: 0.86;
     font-feature-settings: "ss01", "cv11";
   }
-  /* Fraunces at full weight, upright but soft and wonky: the shouting
+  /* Podkova at full weight, upright but soft and wonky: the shouting
      cousin of .display. */
   .display-black {
     font-family: var(--font-display);
@@ -666,7 +666,7 @@
     color: var(--color-background);
   }
 
-  /* The typeset name beside the lion: Fraunces, upright, semibold.
+  /* The typeset name beside the lion: Podkova, upright, semibold.
      Not a new logo: the mark is untouched, the name is set beside it. */
   .v3-wordmark {
     font-family: var(--font-display);
@@ -677,7 +677,7 @@
     line-height: 1;
   }
 
-  /* The hero headline: Fraunces at campaign weight, tight. */
+  /* The hero headline: Podkova at campaign weight, tight. */
   .v3-hero-title {
     font-family: var(--font-display);
     font-optical-sizing: auto;
@@ -691,7 +691,7 @@
     .v3-hero-title { font-size: clamp(3.875rem, 0.7rem + 5.1vw, 5.85rem); white-space: nowrap; }
   }
   .v3-hero-title .italic { font-variation-settings: "SOFT" 60, "WONK" 1; }
-  /* Section headings on brand pages: one voice, Fraunces bold. */
+  /* Section headings on brand pages: one voice, Podkova bold. */
   .v3-title {
     font-family: var(--font-display);
     font-optical-sizing: auto;
@@ -873,7 +873,7 @@
  * ── V6 · The Neighbourhood Edit (approved Dec 2026) ───────────────────
  * Supersedes V3–V5 styling where they conflict. Off-white dominates, petrol
  * is functional, gold is an occasional accent (ink on gold, never gold text
- * on white). Regular-weight Fraunces for editorial headings, Inter for UI,
+ * on white). Regular-weight Podkova for editorial headings, Inter for UI,
  * VT323 only for deliberate retro moments. Whitespace and hairlines group
  * things; no ornamental shadows, pills or heavy headings.
  */
@@ -3328,7 +3328,7 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
   [data-postcard-copy] .public-card-title { -webkit-line-clamp: 3; }
 }
 
-/* Fraunces already draws lining figures in its default glyphs. */
+/* Podkova already draws lining figures in its default glyphs. */
 .monetary-amount { font-variant-numeric: lining-nums; }
 .monetary-amount.tabular-nums { font-variant-numeric: lining-nums tabular-nums; }
 

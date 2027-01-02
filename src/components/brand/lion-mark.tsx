@@ -51,7 +51,7 @@ export function LionMark({
 }
 
 /**
- * Mark + name, set in Fraunces. A typographic lock-up, not a new logo: the
+ * Mark + name, set in Podkova. A typographic lock-up, not a new logo: the
  * mark is untouched, the name is simply typeset beside it.
  */
 export function Lockup({

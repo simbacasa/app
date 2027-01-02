@@ -55,7 +55,7 @@ export function renderEmailTemplate(design: EmailDesign, assetOrigin = emailArtw
   const artwork = emailPicture(design);
   const mailWidth = 560;
   const picture = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:0 0 12px"><img class="email-artwork" src="${escape(artworkSrc ?? emailArtworkUrl(assetOrigin, artwork.path))}" width="${artwork.width}" alt="" style="display:block;width:${artwork.width}px;max-width:100%;height:auto;border:0;margin:0 auto;image-rendering:pixelated"></td></tr></table>`;
-  const heading = `<h1 class="heading" style="font:normal 32px/1.15 Fraunces,Georgia,Times New Roman,serif;color:#014E4C;margin:0 0 12px">${escape(copy.heading)}</h1>`;
+  const heading = `<h1 class="heading" style="font:normal 32px/1.15 Podkova,Georgia,Times New Roman,serif;color:#014E4C;margin:0 0 12px">${escape(copy.heading)}</h1>`;
   const actionKind = scenario === "reactivated-combined-offer" ? "offer"
     : scenario === "reactivated-combined-search" ? "search" : undefined;
   const actionBackground = actionKind ? postCategoryColour[actionKind] : "#A9C9BF";

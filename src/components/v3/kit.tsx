@@ -143,7 +143,7 @@ export function GoldSeal({ size = 150, className = "", tilt = -8, lines = ["Simb
   );
 }
 
-/** A torn paper note with a short word in Fraunces italic. */
+/** A torn paper note with a short word in slanted Podkova. */
 export function PaperNote({ children, className = "", tilt = -6 }: { children: React.ReactNode; className?: string; tilt?: number }) {
   return (
     <span className={`v3-paper display inline-block px-5 py-4 text-center text-[clamp(1.25rem,2vw,1.75rem)] italic leading-tight text-ink ${className}`}

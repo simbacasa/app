@@ -12,7 +12,7 @@ Implement the approved Warm Web art direction in the existing separate design br
 
 ## Non-negotiables
 - Exact original lion geometry. Use existing original SVG if available; otherwise supplied raster, not an AI redraw. Any extracted/vector version requires visual comparison and approval. Preserve existing wordmark if one exists.
-- Fixed palette and Fraunces / Inter / VT323. No new fonts or colours without approval. Use gold sparingly, never gold text on white.
+- Fixed palette and Podkova / Inter / VT323. No new fonts or colours without approval. Use gold sparingly, never gold text on white.
 - Reference photos are generated concept imagery, not actual members or listings. Source licensed sample photos locally for development, clearly label them; obtain consent for real community photography. Do not crop photos out of the mockups for production or add fake verification claims.
 - No fake live listings, membership counts, verification results or founding-host numbers. Do not expose private searches or contact details. If searches are not visible to hosts, show an explicitly labelled demo in Brand Lab only and use truthful live homepage copy.
 - Preserve authentication, admin approval, ID checks, privacy, database, payments and business rules. Do not implement new eligibility, payment or reward logic without explicit approval.

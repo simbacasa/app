@@ -6,8 +6,7 @@ export const documentPetrol = "#005253";
 export const documentMint = "#a8cdc0";
 
 export function registerMembershipPdfFonts(doc: PDFKit.PDFDocument) {
-  doc.registerFont("display", join(assets, "fraunces.ttf"));
-  doc.registerFont("italic", join(assets, "fraunces-italic.ttf"));
+  doc.registerFont("display", join(assets, "podkova.ttf"));
   doc.registerFont("body", join(assets, "inter.ttf"));
   doc.registerFont("pixel", join(assets, "vt323.ttf"));
 }

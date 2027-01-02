@@ -132,7 +132,7 @@ export function renderMembershipInvoice(invoice: Stripe.Invoice, lines: Stripe.I
     font("body", 8).text("Mariannenplatz 21c, 10997 Berlin, Germany", x, footer + 36, { lineBreak: false });
     font("body", 8).text("Amtsgericht Charlottenburg · HRB 293058 B", x, footer + 49, { lineBreak: false });
     font("body", 8).text(`hello@simbacasa.com · ${SERVICE_PHONE}`, x, footer + 62, { lineBreak: false });
-    font("italic", 9).text("Born in Berlin. At home in the world.", x + 270, footer + 22, { lineBreak: false });
+    font("display", 9).text("Born in Berlin. At home in the world.", x + 270, footer + 22, { lineBreak: false });
     font("pixel", 11).text(`Page ${page + 1} of ${count}`, x + width - 64, footer + 8, { lineBreak: false });
   }
   doc.end();

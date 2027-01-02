@@ -101,7 +101,7 @@ export function RegNo({ children, className = "" }: { children: React.ReactNode;
 }
 
 /**
- * A printed annotation: a short note in Fraunces italic with a drawn arrow.
+ * A printed annotation: a short note in slanted Podkova with a drawn arrow.
  * For brand surfaces only, never to explain the product (use real copy).
  */
 export function Annotation({ children, arrow = "down-left", className = "" }: {

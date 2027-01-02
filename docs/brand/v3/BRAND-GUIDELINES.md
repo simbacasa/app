@@ -13,6 +13,8 @@ Voice: warm, direct, inclusive, grounded, quietly witty. Avoid implying guarante
 Petrol #014E4C (primary, navigation, trust); gold #FDA52F (appreciation, accents, about 10% of a typical screen); off-white #FAF6EF (canvas); ink #102624 (text); muted #5B6B69 (secondary); petrol tint #E6EFEE; gold tint #FFF1DC; line #DED8CC. White may be used for functional cards. Gold never as text on white/off-white. Check contrast in actual implementation.
 
 ## Typography and logo
+The headline font is now Podkova, see [the current rules](../v6/BRAND-AND-UI.md#typography). The paragraph below is kept as history.
+
 Fraunces: expressive headlines, heavier weights for campaigns, quieter weights for storytelling. Inter: body, interface, bold campaign statements. VT323: small dates, serials and occasional retro accents only. Use existing licensed font setup. Avoid repetitive regular/italic headline formulas. The supplied original-lion.webp is the authoritative raster mark; the generated mockups approximate the mark and typography. Do not trace from mockups. Preserve proportions, clear space and legibility. No mascot, rotation or distortion. A vector master remains outstanding.
 
 ## Visual grammar

@@ -4,7 +4,7 @@ import type { MembershipLocale } from "./membership-contract";
 
 type Confirmation = { text: string; design?: { locale?: MembershipLocale } };
 type TextOptions = PDFKit.Mixins.TextOptions;
-type Font = "display" | "italic" | "body" | "pixel";
+type Font = "display" | "body" | "pixel";
 
 const copy = {
   en: {
@@ -224,7 +224,7 @@ function renderMembershipDocument(snapshot: ReturnType<typeof readSnapshot>, sit
     doc.text(footerLabel, margin, footer + 8, { lineBreak: false });
     const pageNumber = `${index + 1} / ${count}`;
     doc.text(pageNumber, right - doc.widthOfString(pageNumber), footer + 8, { lineBreak: false });
-    font("italic", 8.5, muted);
+    font("display", 8.5, muted);
     doc.text(language.tagline, margin, footer + 23, { lineBreak: false });
   }
   doc.end();

@@ -54,7 +54,7 @@ function guidePage(language: GuideLanguage, site: string, { title, heading, intr
     const url = new URL(homeSharingGuidePath, site);
     line(footer);
     font("pixel", 11, petrol).text(`SIMBACASA · ${homeSharingGuideName[language].toUpperCase()}`, margin, footer + 8, { lineBreak: false });
-    font("italic", 8.5, muted).text(tagline[language], margin, footer + 23, { lineBreak: false });
+    font("display", 8.5, muted).text(tagline[language], margin, footer + 23, { lineBreak: false });
     const address = `${url.host}${url.pathname}`;
     font("body", 8.5, petrol);
     doc.text(address, right - doc.widthOfString(address), footer + 9, { link: url.href, underline: true, lineBreak: false });

@@ -79,7 +79,7 @@ The listing editor requests instant matching after a saved edit advances the exi
 
 ## Final V1.0 typography
 
-The approved shared hierarchy uses Fraunces for editorial headings, VT323 for retro window titles and controls and Inter for reading and form text. The shared roles and exceptions for artwork and editorial compositions are recorded in [BRAND-AND-UI.md](brand/v6/BRAND-AND-UI.md#typography).
+The approved shared hierarchy uses Podkova for editorial headings, VT323 for retro window titles and controls and Inter for reading and form text. The shared roles and exceptions for artwork and editorial compositions are recorded in [BRAND-AND-UI.md](brand/v6/BRAND-AND-UI.md#typography).
 
 - Type checking and all 790 regression tests across 117 files passed on a clean copy of the approved typography changes.
 - A verified synthetic member loaded the mobile homepage and Explore at 320 and 390 px. The homepage artwork rendered, two bundled listing photographs decoded in Explore and neither page had horizontal overflow. Existing artwork assets and responsive layout structure were retained.
