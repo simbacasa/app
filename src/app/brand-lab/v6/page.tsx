@@ -44,7 +44,7 @@ export default function BrandLabV6() {
           <List title="Do" items={[
             "Start at 390px. Support 320 to 480px and safe areas; adapt desktop, don't stretch the phone.",
             "Group with whitespace and hairlines. One clear primary action per screen.",
-            "Regular-weight Fraunces for editorial headings; Inter for everything you read to get something done.",
+            "Regular-weight Podkova for editorial headings; Inter for everything you read to get something done.",
             "Real, candid photographs. Label every sample.",
             "Say what we checked, never more. Verification is not a safety promise.",
           ]} />
@@ -82,9 +82,9 @@ export default function BrandLabV6() {
 
       <Section id="type" n="03" title="Type">
         <div className="divide-y divide-[#E8E1D6] border-y border-[#E8E1D6]">
-          <Spec label="Editorial · Fraunces 400 · 34 to 60px"><p className="v6-display text-petrol">Find your people.</p></Spec>
-          <Spec label="Page heading · Fraunces 400 · 30 to 40px"><p className="v6-h1">Tell us about your home.</p></Spec>
-          <Spec label="Section · Fraunces 400 · 24 to 28px"><p className="v6-h2">In the host&apos;s words.</p></Spec>
+          <Spec label="Editorial · Podkova 400 · 34 to 60px"><p className="v6-display text-petrol">Find your people.</p></Spec>
+          <Spec label="Page heading · Podkova 400 · 30 to 40px"><p className="v6-h1">Tell us about your home.</p></Spec>
+          <Spec label="Section · Podkova 400 · 24 to 28px"><p className="v6-h2">In the host&apos;s words.</p></Spec>
           <Spec label="Body · Inter 400 · 15 to 16px"><p className="max-w-prose">Rooms, flatshares and sublets. From one person to another.</p></Spec>
           <Spec label="Label · Inter 500 · 13px"><p className="label !mb-0">Move in</p></Spec>
           <Spec label="Edition line · Inter 500 caps · 12px"><p className="v6-edition">The noticeboard · Berlin</p></Spec>
