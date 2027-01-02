@@ -33,6 +33,15 @@ Keep window titles in the title bar and use the heading hierarchy inside the win
 
 Preserve lettering in approved artwork, profile stickers, editorial listing spreads, monetary display and guide illustrations. Treat their typography as part of the composition. Use the same shared roles for translated text and allow wrapping where the copy is longer.
 
+### Line breaks in headlines
+
+Headlines and subheadlines break where you would pause when reading aloud: "Share a home / with care.", never "Share a home with / care." Body text wraps normally.
+
+- The shared heading styles already balance their lines (`text-wrap: balance`).
+- Never end a line on a small word such as "a", "the", "of", "with" or "no". Tie it to the next word with `&nbsp;`. For titles members write, use `keepTogether()` from `src/lib/keep-together.ts`.
+- Don't use a fixed `<br>` for this. It breaks in the wrong place on other screen sizes.
+- Check new headlines at 320, 360, 390 and 430 px.
+
 ### Post category accents
 
 **Teal means action. Blue and apricot identify categories. Cream means neutral or unselected.**

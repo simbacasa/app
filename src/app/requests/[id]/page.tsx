@@ -51,6 +51,7 @@ import { FitMeter, FitReasons } from "@/components/listing-card";
 import { bestPersonFit, type DetailFit } from "@/lib/detail-fit";
 import { criteriaForListing } from "@/lib/people-search";
 import { getListingsByHost } from "@/lib/listings";
+import { keepTogether } from "@/lib/keep-together";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Home search · SimbaCasa" };
@@ -180,7 +181,7 @@ export default async function RequestPage({ params, searchParams }: {
       <div className={styles.layout} data-has-person={Boolean((seeker && profileHref) || (!isOwner && status === "open"))}>
         <header className={`${styles.heading} flex min-w-0 items-start justify-between gap-3`}>
           <BesideTitle className={`${styles.headline} min-w-0`} data-long-title={headline.length > 105 ? "extra" : headline.length > 70 ? "long" : undefined} button={save}>
-            <h1>{headline}</h1>
+            <h1>{keepTogether(headline)}</h1>
           </BesideTitle>
           <div className="flex shrink-0 flex-col items-end">
             {isOwner && <RequestStatusBadge status={status} de={de} />}

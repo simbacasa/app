@@ -120,7 +120,7 @@ export function AIPublishingInput<Draft extends { description: string; reviewExc
   if (!review) return null;
   return (
     <section className="space-y-2 pb-2">
-      <h3 className="v6-h2 text-petrol">Your post is taking shape.</h3>
+      <h3 className="v6-h2 text-petrol">Your post is&nbsp;taking shape.</h3>
       <p className="text-sm text-ink-muted">We’ve filled in what we could. Review your details and complete the highlighted fields.</p>
       <div className="flex flex-wrap items-start gap-x-4 text-sm">
         {missing.length ? <details>

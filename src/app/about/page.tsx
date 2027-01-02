@@ -63,7 +63,7 @@ export default async function AboutPage() {
         <section aria-labelledby="about-story" className="grid items-center gap-6 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-16">
           <div>
             <p className="font-retro text-xl text-petrol">Born in Berlin.</p>
-            <h1 id="about-story" className="v6-display mt-2 text-balance text-petrol !text-[clamp(2rem,1.35rem+3vw,3.25rem)]">A shared idea of home.</h1>
+            <h1 id="about-story" className="v6-display mt-2 text-balance text-petrol !text-[clamp(2rem,1.35rem+3vw,3.25rem)]">A&nbsp;shared&nbsp;idea of&nbsp;home.</h1>
             <div className={`mt-6 max-w-[55ch] space-y-3 ${editorialBody}`}>
               <p>SimbaCasa began with a simple idea: what if finding a home could happen through a community rather than an anonymous marketplace?</p>
               <p>What started as a small chat group in Berlin has grown to over 17,000 members, sharing their homes and helping each other find one.</p>
@@ -133,7 +133,7 @@ export default async function AboutPage() {
           <Image src="/about/moving-in.webp" width={750} height={759}
             sizes="(max-width: 767px) 210px, 250px" alt=""
             className="mx-auto mb-5 h-auto w-[210px] md:w-[250px]" />
-          <h2 id="about-giving" className="v6-h1 text-balance text-petrol">More people deserve a place to call home.</h2>
+          <h2 id="about-giving" className="v6-h1 text-balance text-petrol">More people deserve a&nbsp;place to&nbsp;call home.</h2>
           <p className={`mx-auto mt-6 max-w-[43rem] lg:max-w-[39rem] ${editorialBody}`}>
             In every year we make a profit, SimbaCasa gives 10% of it to initiatives that help people find a home, keep it or feel at home. We're starting in Berlin, with a focus on homelessness. We'll share which ones we support and how much we gave.
           </p>

@@ -258,6 +258,9 @@
     -webkit-font-smoothing: antialiased;
   }
 
+  /* Headlines break into even lines, so no word is left alone on the last one. */
+  h1, h2, h3, h4, legend, .display, .public-card-title, .v6-display, .v6-h1, .v6-h2, .v6-h3 { text-wrap: balance; }
+
   ::selection { background: var(--color-gold); color: var(--color-ink); }
 
   /* Visible focus everywhere, for keyboard users. */

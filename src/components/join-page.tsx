@@ -191,7 +191,7 @@ export async function JoinPage({ viewer, code, inviter, next, step, failed, foll
       ) : (
         <>
           <LionSeal size={56} className="mb-5" />
-          <h1 className="v6-h1">Welcome to SimbaCasa.</h1>
+          <h1 className="v6-h1">Welcome to&nbsp;SimbaCasa.</h1>
           <OnboardingAction step="complete" next={returnTo} />
         </>
       )}

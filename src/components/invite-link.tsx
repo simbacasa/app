@@ -88,7 +88,7 @@ export function InvitePanel({ standalone = false }: { standalone?: boolean }) {
       <PixelScene draw={drawInviteScene} until={shared ? INVITE_SCENE_SHARED : INVITE_SCENE_WAITING}
         height={INVITE_SCENE_HEIGHT} minWidth={INVITE_SCENE_MIN_WIDTH}
         className="-mt-1 [@media(max-height:600px)]:hidden" />
-      <Heading className="v6-h1 text-balance text-petrol">Good things are worth sharing.</Heading>
+      <Heading className="v6-h1 text-balance text-petrol">Good things are&nbsp;worth sharing.</Heading>
       <p className="text-sm leading-relaxed text-ink-muted">Know someone who would feel at home here? Invite them to become part of SimbaCasa.</p>
       <p className="text-sm leading-relaxed text-ink-muted">Your personal invitation link can be shared with as many friends as you like.</p>
       {url && (

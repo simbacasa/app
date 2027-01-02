@@ -218,7 +218,7 @@ export function ExperienceWindow({ id, viewerId, profileHref, name, image, profi
         </div>
       </div>
       {question && <form className="space-y-2 border-t border-line pt-4" onSubmit={event => { event.preventDefault(); void tellSide(); }}>
-        <h2 className="v6-h3 text-petrol">Our team has a question about your review</h2>
+        <h2 className="v6-h3 text-petrol">Our team has a&nbsp;question about your&nbsp;review</h2>
         <p className="whitespace-pre-wrap text-sm">{question.question}</p>
         <label className="block">
           <span className="label">Your side</span>
@@ -249,7 +249,7 @@ export function ExperienceWindow({ id, viewerId, profileHref, name, image, profi
           <button type="button" className="v6-link min-h-11" onClick={() => setAskingWrong(false)}>Keep the stay</button>
         </div>
       </section> : reviewOpen && stayHappened === null && <section className="space-y-2" aria-labelledby="stay-happened">
-        <h2 id="stay-happened" className="v6-h2">Did this stay happen?</h2>
+        <h2 id="stay-happened" className="v6-h2">Did this&nbsp;stay happen?</h2>
         <p className="text-sm text-ink-muted">You can write a review if the stay took place.</p>
         <div className="flex flex-wrap gap-2">
           <button type="button" className="btn btn-primary" onClick={() => confirmStay(true)}>Yes, it took place</button>
@@ -267,7 +267,7 @@ export function ExperienceWindow({ id, viewerId, profileHref, name, image, profi
       {showReview && <h2 className="v6-h2 border-t border-line pt-4">{asHost ? "How was sharing your home?" : "How was your stay?"}</h2>}
       {showReview && <form id="experience-review" className="space-y-3" onSubmit={event => { event.preventDefault(); submitReview(); }}>
         <section className="space-y-3" aria-labelledby="member-review-answers">
-          <h2 id="member-review-answers" className="v6-h3 text-petrol">Shared with approved members</h2>
+          <h2 id="member-review-answers" className="v6-h3 text-petrol">Shared with&nbsp;approved members</h2>
           <p className="text-sm text-ink-muted">Your recommendation and reflection appear with your first name and picture once both of you submit. If only you submit, they appear on {reviewDeadline}.</p>
           <p className="text-sm text-ink-muted">Submit before {reviewDeadline} (Berlin time).</p>
           <fieldset>

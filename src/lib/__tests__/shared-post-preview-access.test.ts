@@ -75,7 +75,7 @@ it.each(["offer", "search"])("withholds the shared %s page, metadata and branded
   readPost.mockResolvedValue(null);
   const params = Promise.resolve({ kind, id: "12", format: "landscape" });
   expect((await generateMetadata({ params, searchParams })).openGraph?.title).toBe("This post is no longer available");
-  expect(renderToStaticMarkup(await SharedPostPage({ params, searchParams }))).toContain("This post is no longer available.");
+  expect(renderToStaticMarkup(await SharedPostPage({ params, searchParams }))).toContain("This post is no\u00a0longer available.");
   expect((await image(new Request("http://localhost/"), { params })).status).toBe(404);
 });
 

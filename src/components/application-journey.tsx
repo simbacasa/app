@@ -142,7 +142,7 @@ export function ApplicationJourney({ viewerId, code, continueHref, profile, emai
     <form onSubmit={submit} className="mx-auto mt-1 space-y-4">
       <div tabIndex={-1} ref={heading} className="text-center outline-none">
         {step === 0 && <>
-          <h1 className="v6-h1 text-balance">We’d love to get to know you.</h1>
+          <h1 className="v6-h1 text-balance">We’d love to&nbsp;get to&nbsp;know you.</h1>
           <p className="mt-2 font-sans font-normal">Behind every home is a person.</p>
           <p className="mt-1 font-sans font-normal">Tell us a bit about yourself.</p>
           <p className="mx-auto mt-4 max-w-sm text-balance font-sans text-sm font-normal text-ink-muted">At the end there’s a quick ID check, so keep your passport or ID card nearby.</p>

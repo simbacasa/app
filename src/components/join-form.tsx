@@ -161,7 +161,7 @@ export function JoinForm({ viewerId, code, continueHref, de = false, referred = 
       </div>
       </section>
       <fieldset className="min-w-0 space-y-3 border-t border-line pt-4" aria-describedby="application-question-hint">
-        <legend className="v6-h2 text-petrol">Getting to know you</legend>
+        <legend className="v6-h2 text-petrol">Getting to&nbsp;know you</legend>
         <p id="application-question-hint">Choose one question and tell us a little about yourself.</p>
         {legacyAnswer && !question && <div className="text-sm text-ink-muted">
           <p>What brings you to SimbaCasa?</p>

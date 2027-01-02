@@ -325,7 +325,7 @@ function ShareOnInstagram({ url, picture, artworkChoice, skyChoice, onBack }: {
   return <div className="space-y-3">
     <div className="flex items-center gap-3">
       <button type="button" aria-label="Back" className="btn btn-secondary size-[44px] shrink-0 !p-0" onClick={onBack}><BackChevron /></button>
-      <h2 className="v6-h2">Share it in your story.</h2>
+      <h2 className="v6-h2">Share it in&nbsp;your story.</h2>
     </div>
     <div className="mx-auto grid max-w-md items-start grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] gap-3">
       <PicturePreview picture={picture} format="story" />

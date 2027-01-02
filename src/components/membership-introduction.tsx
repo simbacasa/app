@@ -96,7 +96,7 @@ export function MembershipIntroduction({ signedIn, needsInvitation, action, free
       </ol>
     </section>
 
-    <Offer id="membership-joining" title="Join the community." className={seafoam}
+    <Offer id="membership-joining" title="Join the&nbsp;community." className={seafoam}
       amount={joining.amount} suffix={joining.suffix} detail={joining.detail} note={joining.note}
       benefitsTitle="As a member you can" benefits={["explore homes and home searches", "get in touch with other members", "invite your friends"]}>
       {action ? <>

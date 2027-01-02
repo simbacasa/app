@@ -6,7 +6,7 @@ export function doorWords({ invited, inviter, twoWays, needsInvitation, message 
 }) {
   if (invited) return { title: "Come on in.", lead: `${inviter ? `${inviter}’s` : "Your"} invitation got you here. Connect through Telegram and apply to join SimbaCasa.` };
   if (twoWays) return { title: "There are two ways in." };
-  if (needsInvitation) return { title: "Know someone in the community?", lead: "Ask them to invite you." };
+  if (needsInvitation) return { title: "Know someone in the\u00a0community?", lead: "Ask them to invite you." };
   return { title: "You’re nearly home.", lead: message };
 }
 

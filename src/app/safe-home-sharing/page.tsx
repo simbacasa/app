@@ -10,6 +10,7 @@ import { Checklist, GuideDeepLinks, HandoverRecord } from "./guide-actions";
 import { GuideTextBody, Points, type GuideText } from "./guide-text";
 import content from "./content.json";
 import styles from "./guide.module.css";
+import { keepTogether } from "@/lib/keep-together";
 
 const trustIcons = ["community-approval", "identity-verification", "privacy-protection"] as const;
 
@@ -76,7 +77,7 @@ export default function SafeHomeSharingPage() {
         <AccordionSummary>{guide.steps}</AccordionSummary>
         <ol className={styles.procedure}>
           {(guide.procedure as GuideText[]).map(step => <li key={step.title}>
-            <h3 id={step.id}>{step.title}</h3>
+            <h3 id={step.id}>{keepTogether(step.title)}</h3>
             <GuideTextBody {...step} />
             {step.groups?.map(group => <div key={group.title} className={styles.group}>
               <h4>{group.title}</h4>
@@ -95,7 +96,7 @@ export default function SafeHomeSharingPage() {
         <AccordionSummary>{guide.deposit}</AccordionSummary>
         <div className={styles.content}>
           {(guide.deposits as GuideText[]).map(item => <section key={item.title} className={styles.info}>
-            <h3>{item.title}</h3>
+            <h3>{keepTogether(item.title)}</h3>
             <GuideTextBody {...item} />
           </section>)}
         </div>
@@ -106,7 +107,7 @@ export default function SafeHomeSharingPage() {
         <div className={styles.content}>
           <p>{guide.insuranceIntro}</p>
           {(guide.insuranceDetails as GuideText[]).map(item => <section key={item.title} className={styles.info}>
-            <h3>{item.title}</h3>
+            <h3>{keepTogether(item.title)}</h3>
             <GuideTextBody {...item} />
           </section>)}
           <p className="mt-3">{guide.insuranceOutro}</p>
