@@ -7,11 +7,11 @@ import { lionAvatarId, lionAvatarUrl, type ProfilePortraitChange } from "@/lib/l
 import { stickerColours, stickerFramePalette, stickerPreferences, type StickerPreferences } from "@/lib/profile-sticker";
 import { DISPLAY_NAME_MAX, displayNameError, displayNameLength } from "@/lib/display-name";
 import { PROFILE_ANSWER_LIMIT_MESSAGE, PROFILE_ANSWER_MAX, PROFILE_BIO_LIMIT_MESSAGE, PROFILE_BIO_MAX, profileTextLength } from "@/lib/profile-text";
-import { ApplicationJourneyArt } from "./application-journey-art";
 import { ProfileSticker } from "./profile-sticker";
 import { ProfilePromptIcon } from "./profile-prompt-icon";
 import { AvatarPicker } from "./avatar-picker";
 import { UnsavedChanges } from "./unsaved-changes";
+import { SelfPortraitScene } from "./self-portrait-scene";
 import { RetroDialog } from "./v6/retro-dialog";
 import { RetroError } from "./v6/retro-error";
 import styles from "./profile-form.module.css";
@@ -206,7 +206,7 @@ export function ProfileForm({ profile, onClose, de = false, initialTab = 0 }: { 
         </div>
         <div role="tabpanel" id={`${id}-panel-1`} aria-labelledby={`${id}-tab-1`} hidden={tab !== 1}>
           <div className="space-y-4">
-            {tab === 1 && <div className="mx-auto max-w-[14rem]"><ApplicationJourneyArt scene="aboutYou" /></div>}
+            {tab === 1 && <SelfPortraitScene />}
             <label className="block"><span className="label">{de ? "Ein bisschen über dich." : "A little about you."}</span>
               <textarea id={`${id}-bio`} className="field min-h-24" value={bio} onChange={e => setBio(e.target.value)}
                 placeholder={de ? "Erzähl der Community etwas über dich..." : "Tell the community something about yourself..."}
