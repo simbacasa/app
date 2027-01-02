@@ -7,7 +7,7 @@ const d = toDayNumber;
 const request = (over: Partial<HousingRequest> = {}): HousingRequest => ({
   allowPublicSharing: false,
   shareOnTelegram: false,
-  id: 1, seekerId: "u", city: "Berlin", country: "DE", currency: "EUR", note: null, cityLat: 52.52, cityLng: 13.405, areas: [],
+  id: 1, seekerId: "u", city: "Berlin", country: "DE", currency: "EUR", title: null, note: null, cityLat: 52.52, cityLng: 13.405, areas: [],
   checkIn: d("2026-03-01"), checkOut: d("2026-03-15"), openEndedMinimumNights: null, requestedPeriods: null, coveredPeriods: null, flexibleDuration: null, datesFlexible: false,
   roomType: "either", guests: 2, withChildren: false, withPets: false,
   preferredAmenities: [], maxBudgetCents: null, budgetPeriod: null, budgetStartDay: null, budgetEndDay: null, matchNotificationMode: "off", matchNotificationTransport: null, matchNotificationSince: null, needsAnmeldung: false, flintaOnly: false,

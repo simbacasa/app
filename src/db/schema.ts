@@ -519,6 +519,8 @@ export const housingRequests = pgTable("housing_requests", {
   currency: text("currency").notNull().default("EUR"),
   cityLat: real("city_lat").notNull().default(52.52),
   cityLng: real("city_lng").notNull().default(13.405),
+  /** Optional, in the seeker's own words. Null == the automatic one (searchCardTitle). */
+  title: text("title"),
   /** Optional: why they're coming, what they'll be doing. Null == none. */
   note: text("note"),
   /** Preferred neighbourhoods. Empty == anywhere in the city. */
@@ -557,7 +559,7 @@ export const housingRequests = pgTable("housing_requests", {
   status: text("status", { enum: ["open", "paused", "found", "closed", "expired", "hidden"] }).notNull().default("open"),
   launchEntitled: boolean("launch_entitled").notNull().default(false),
   availabilityConfirmedAt: timestamp("availability_confirmed_at", { withTimezone: true }),
-  correctionBaseline: jsonb("correction_baseline").$type<{ note: string | null }>(),
+  correctionBaseline: jsonb("correction_baseline").$type<{ note: string | null; title?: string | null }>(),
   /** Set while status is "paused": availability not confirmed in time. */
   pausedReason: text("paused_reason", { enum: ["confirmation", "membership_expiry"] }),
   hiddenByMemberSuspension: boolean("hidden_by_member_suspension").notNull().default(false),

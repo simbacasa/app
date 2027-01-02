@@ -14,7 +14,7 @@ import { dueEmailRetries, emailWaiting, sendAccountEmail } from "./billing-email
 import { sendMemberNews, sendNewsEmail } from "./member-news";
 import { eligibleForActivation } from "./community-activation-policy";
 import { approvedAwaitingEmail, onboardingReady } from "./onboarding-progress";
-import { homeTypeCopy, publishedSearchHomeTypes } from "@/lib/home-type-copy";
+import { homeTypeCopy, publishedSearchHomeTypes, searchCardTitle } from "@/lib/home-type-copy";
 import { telegramMandatoryCosts } from "./utilities";
 import { liveOfferFilter } from "./post-discovery";
 /**
@@ -483,8 +483,8 @@ export async function syncSearchPost(id: number) {
       const swap = search.swapListingId !== null
         && await isOwnPublishedListing(search.swapListingId, search.seekerId, tx);
       return [
-        `🔎 <b>Looking for a home in ${escapeHtml(search.city)}</b>`,
-        `${publishedSearchHomeTypes.en[search.roomType]} · ${people}`,
+        `🔎 <b>${escapeHtml(search.title ?? `Looking for a home in ${search.city}`)}</b>`,
+        `${search.title ? escapeHtml(searchCardTitle(search.roomType, search.city, "en")) : publishedSearchHomeTypes.en[search.roomType]} · ${people}`,
         `${formatRequestedPeriods(search)}${search.datesFlexible ? " · flexible dates" : ""}`,
         ...(budgetNeedsReview ? ["Total budget to be confirmed for these dates"] : budget ? [`Budget: up to ${escapeHtml(budget)}`] : []),
         ...(swap ? ["Swap possible"] : []),

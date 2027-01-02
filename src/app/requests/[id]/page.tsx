@@ -131,7 +131,7 @@ export default async function RequestPage({ params, searchParams }: {
     && await isOwnPublishedListing(request.swapListingId, request.seekerId);
 
   const copy = listingDetailCopy[locale];
-  const headline = title ?? copy.lookingIn(request.city);
+  const headline = (showMemberDetails && request.title) || title || copy.lookingIn(request.city);
   const [budgetAmount, budgetUnit] = request.maxBudgetCents !== null && request.budgetPeriod !== null
     ? listingDetailRate(request.maxBudgetCents, request.budgetPeriod, request.currency, locale).split(/ \/ | (?=total$|insgesamt$)/) : [];
   const budget = budgetAmount ? { amount: budgetAmount, unit: request.budgetPeriod === "total" ? budgetUnit : `${de ? "pro" : "per"} ${budgetUnit}` } : null;

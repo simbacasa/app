@@ -201,6 +201,7 @@ function requestValues(input: RequestInput) {
     cityLng: input.cityLng,
     currency: input.currency ?? currencyFor(input.country),
     areas: input.areas,
+    title: input.title,
     note: input.note,
     // Keep an actual interval in the legacy fields. Its end also drives expiry.
     checkIn: last?.startDay ?? toDayNumber(input.checkIn),

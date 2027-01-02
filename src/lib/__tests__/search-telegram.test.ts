@@ -62,6 +62,9 @@ describe("Telegram home searches", () => {
     expect(text).not.toContain(request.note);
     expect(isOwnPublishedListing).toHaveBeenCalledWith(7, "test-seeker", tx);
 
+    vi.mocked(getActiveMemberSearch).mockResolvedValue({ ...request, title: "Quiet <nest>" } as unknown as HousingRequest);
+    expect(await content(tx)).toContain("🔎 <b>Quiet &lt;nest&gt;</b>\nRoom or home in Berlin &amp; surroundings · 1 person");
+
     vi.mocked(getActiveMemberSearch).mockResolvedValue(null);
     await expect(content(tx)).resolves.toBeNull();
   });

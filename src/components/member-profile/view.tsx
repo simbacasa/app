@@ -235,10 +235,11 @@ export async function MemberProfile({ id, lang, owner, next, editProfile }: {
           <h2 className="v6-h2">{headings.searches}</h2>
           <ProfilePostList items={searches.map(({ request, isPublic }) => (
               <MemberListingRow key={request.id} href={`/requests/${request.id}${localeQuery}`}
-                title={searchTitles[request.roomType]}
+                title={request.title ?? searchTitles[request.roomType]}
                 location={[...request.areas.filter((area) => area !== request.city), request.city].join(", ")}
                 periods={requestPeriods(request).filter(period => period.endDay > today).map(period => ({ ...period, startDay: request.flexibleDuration ? period.startDay : Math.max(period.startDay, today) }))}
                 preferences={[
+                  request.title && searchTitles[request.roomType],
                   `${request.guests} ${request.guests === 1 ? (de ? "Person" : "person") : (de ? "Personen" : "people")}`,
                   request.checkOut === null ? formatOpenEnded(request.checkIn, request.openEndedMinimumNights, locale) : request.flexibleDuration
                     ? `${de ? "Gewünschter Aufenthalt" : "Desired stay"}: ${formatFlexibleDuration(request.flexibleDuration, locale)}`

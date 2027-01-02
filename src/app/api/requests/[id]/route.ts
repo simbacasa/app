@@ -150,7 +150,10 @@ export async function PUT(
       async (tx, freeCorrection) => {
         const current = await getRequest(id, tx);
         if (!current || current.seekerId !== user.id) return false;
-        const baseline = freeCorrection ? { note: comparableCopy((current.correctionBaseline ?? current).note, addresses) } : null;
+        const baseline = freeCorrection ? {
+          note: comparableCopy((current.correctionBaseline ?? current).note, addresses),
+          title: comparableCopy(current.correctionBaseline?.title === undefined ? current.title : current.correctionBaseline.title, addresses),
+        } : null;
         await tx.update(housingRequests).set({ correctionBaseline: baseline }).where(eq(housingRequests.id, id));
         return updateRequest(id, data, user.id, tx);
       });

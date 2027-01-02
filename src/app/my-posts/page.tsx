@@ -225,7 +225,7 @@ export default async function MyPostsPage({ searchParams }: { searchParams: Prom
                     : ({ paused: "Paused by you", expired: "Expired", found: "Found", closed: "Closed", hidden: language === "de" ? "Beitrag ausgeblendet" : "Your post is currently hidden." })[status];
                   const budget = r.maxBudgetCents !== null && r.budgetPeriod
                     ? formatRate(r.maxBudgetCents, r.budgetPeriod, r.currency, language) : null;
-                  return <ManagedPost key={r.id} kind="search" title={`Looking for a home in ${r.city}`}
+                  return <ManagedPost key={r.id} kind="search" title={r.title ?? `Looking for a home in ${r.city}`}
                     href={withMyPostsOrigin(`/requests/${r.id}`, from)} status={grace ?? label}
                     portrait={<ProfileSticker name={user.name?.trim() || "Your profile"} image={user.image} preferences={user.profileSticker} />}
                     attention={Boolean(grace || status === "paused")} price={budget} dates={formatRequestedPeriods(r, language)}
@@ -264,7 +264,7 @@ function Drafts({ kind, drafts, below }: { below: boolean; kind: "offer" | "sear
       const snapshot = draft.snapshot ?? {};
       const location = name(snapshot.addressCity) || name(snapshot.place) ||
         (typeof snapshot.cityHint === "string" ? snapshot.cityHint : typeof snapshot.suggestedCity === "string" ? snapshot.suggestedCity : "");
-      const title = kind === "offer" && typeof snapshot.title === "string" && snapshot.title.trim()
+      const title = typeof snapshot.title === "string" && snapshot.title.trim()
         ? snapshot.title : kind === "search" && location ? `Looking for a home in ${location}` :
           kind === "offer" ? "Untitled home offer" : "Unfinished home search";
       const photo = Array.isArray(snapshot.photoKeys) && typeof snapshot.photoKeys[0] === "string" ? snapshot.photoKeys[0] : null;

@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { hasTestDatabase, testSql, createUser, cleanup } from "@/test/db-fixtures";
 import { getDb } from "@/db";
 import { fromDayNumber, todayInBerlin } from "../dates";
-import { changeSearchPeriod, getRequest, saveRequest } from "../requests";
+import { changeSearchPeriod, getRequest, saveRequest, updateRequest } from "../requests";
 import { requestPeriods } from "../request-periods";
 import { withPostOwnerLock } from "../post-limits";
 
@@ -62,4 +62,19 @@ it.skipIf(!hasTestDatabase)("keeps a total budget attached to its original dates
   expect(partial.coveredPeriods).toEqual([covered]);
   await withPostOwnerLock(owner, tx => changeSearchPeriod(id, owner, "restore", covered, tx));
   expect(requestPeriods((await getRequest(id))!)).toEqual(requestPeriods(first));
+});
+
+it.skipIf(!hasTestDatabase)("saves a search's own title, keeps it when an edit leaves it out and removes it when emptied", async () => {
+  const input = {
+    checkIn: fromDayNumber(todayInBerlin() + 60), checkOut: fromDayNumber(todayInBerlin() + 90),
+    city: "Berlin", country: "DE", cityLat: 52.52, cityLng: 13.405,
+    datesFlexible: false, guests: 1, areas: [], roomType: "either" as const, note: null,
+    withPets: false, withChildren: false, maxBudgetCents: null, budgetPeriod: "month" as const,
+    needsAnmeldung: false, flintaOnly: false, swapListingId: null,
+  };
+  const id = await saveRequest({ ...input, title: "Quiet summer nest" }, owner, getDb());
+  await updateRequest(id, input, owner, getDb());
+  expect((await getRequest(id))?.title).toBe("Quiet summer nest");
+  await updateRequest(id, { ...input, title: null }, owner, getDb());
+  expect((await getRequest(id))?.title).toBeNull();
 });

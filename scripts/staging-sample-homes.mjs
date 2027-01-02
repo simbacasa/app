@@ -134,6 +134,22 @@ const OLD_NOTES = {
   demo_staging_berlin_sam: "I'm finishing a book and looking for a quiet room or flat in Berlin with a desk. I drink a lot of tea and make very little noise.",
 };
 
+/** Titles in the seekers' own words, short and long. Everyone else shows the automatic one, such as "Room or home in Hamburg". */
+export const SEARCH_TITLES = {
+  demo_seeker_emre: "Happy to fix what squeaks",
+  demo_seeker_yuki: "Photographer looking for good light",
+  demo_seeker_amara: "Nurse looking for kind flatmates",
+  demo_seeker_rafael: "Un lugar tranquilo con plantas",
+  demo_seeker_zoe: "Two friends and one quiet guitar",
+  demo_seeker_kwame: "A table to draw at and trees nearby",
+  demo_seeker_priya: "Desk, kettle, subway",
+  demo_seeker_tomas: "Football coach who does the washing up",
+  demo_seeker_mei: "Tiny flat near a good stationery shop",
+  demo_staging_berlin_noor: "Room near my friends in Wedding",
+  demo_staging_berlin_lea: "Kleine Wohnung für ein Theaterprojekt",
+  demo_staging_berlin_sam: "Finishing my book with a desk and lots of tea",
+};
+
 /** Test accounts that have no Telegram username on purpose. */
 const NO_USERNAME = ["u_hana", "u_ivo", "u_juno"];
 
@@ -281,6 +297,9 @@ export async function addStagingSampleHomes(sql) {
 
     // Boris: testers should see, quietly, which people are invented. Sentences only use the first word of a name.
     result.marked = (await tx`update users set name = trim(name) || ' (demo)' where id ~ '^(u|demo)_[a-z_]+$' and trim(name) <> '' and name not like '% (demo)' returning id`).length;
+    for (const [seeker, title] of Object.entries(SEARCH_TITLES)) {
+      await tx`update housing_requests set title = ${title} where seeker_id = ${seeker} and title is null`;
+    }
     for (const [seeker, note] of Object.entries(OLD_NOTES)) {
       await tx`update housing_requests set note = ${note} where seeker_id = ${seeker} and (note like 'Fictional staging demo%' or note like 'Fiktives Staging%')`;
     }

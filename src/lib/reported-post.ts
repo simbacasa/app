@@ -19,7 +19,7 @@ async function postCopy(tx: Tx, kind: PostKind, id: number) {
       formatRate(post.pricePerNightCents, "night", post.currency), shorten(post.description)];
   }
   const post = await getRequest(id, tx);
-  return post && [`Home search in ${post.city}, ${post.country}`,
+  return post && [...(post.title ? [post.title] : []), `Home search in ${post.city}, ${post.country}`,
     post.checkOut === null ? formatOpenEnded(post.checkIn) : formatRange(post.checkIn, post.checkOut), shorten(post.note)];
 }
 

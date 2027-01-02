@@ -3,6 +3,7 @@ import { DISPLAY_NAME_LIMIT_MESSAGE, DISPLAY_NAME_MAX, displayNameLength, isRese
 import { validFlexibleDuration } from "./flexible-search";
 import { supportedCurrencies } from "./currency";
 import { OFFER_TITLE_TOO_LONG, offerTitleExceedsLimit } from "./offer-title";
+import { SEARCH_TITLE_TOO_LONG, searchTitleExceedsLimit } from "./search-title";
 import { stickerColours } from "./profile-sticker";
 import { reportCategoriesByKind } from "./report-categories";
 import { CONTACT_DETAILS_IN_POST, mentionsContactDetails } from "./contact-details";
@@ -235,6 +236,9 @@ export const requestSchema = z
     cityLat: z.number().min(-90).max(90),
     cityLng: z.number().min(-180).max(180),
     areas: z.array(z.string().max(60)).max(30),
+    // Left out by a tab opened before titles existed: an edit then keeps the saved one.
+    title: z.string().trim().refine(title => !searchTitleExceedsLimit(title), SEARCH_TITLE_TOO_LONG)
+      .nullable().transform(title => title ? redactAddressLabelsAndCoordinates(title) : null).optional(),
     note: z.string().trim().max(REQUEST_NOTE_MAX).nullable().transform((n) => n ? redactAddressLabelsAndCoordinates(n) : null),
     roomType: z.enum(["whole_flat", "shared", "either"]),
     guests: z.number().int().min(1, "At least one").max(20),
@@ -252,6 +256,7 @@ export const requestSchema = z
     // LOCAL DRAFT: one of their own published places, offered as a swap.
     swapListingId: z.number().int().positive().nullable().default(null),
   })
+  .refine((r) => !mentionsContactDetails(r.title), { message: CONTACT_DETAILS_IN_POST, path: ["title"] })
   .refine((r) => !mentionsContactDetails(r.note), { message: CONTACT_DETAILS_IN_POST, path: ["note"] })
   .refine((r) => r.checkOut === null ? !r.requestedPeriods && !r.flexibleDuration && (r.maxBudgetCents === null || r.budgetPeriod !== "total") : r.checkOut > r.checkIn && r.openEndedMinimumNights == null, {
     message: "The move-out date must be after the move-in date",

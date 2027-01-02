@@ -76,6 +76,7 @@ export function searchCorrection(before: HousingRequest, after: RequestInput, ad
     && before.needsAnmeldung === after.needsAnmeldung && before.flintaOnly === after.flintaOnly
     && before.swapListingId === after.swapListingId && (before.budgetPeriod ?? "month") === after.budgetPeriod
     && priceIsUnchangedOrLower(before.maxBudgetCents, after.maxBudgetCents)
+    && (after.title === undefined || limitedTextCorrection(comparableCopy(before.correctionBaseline?.title ?? before.title, addresses), after.title))
     && limitedTextCorrection(comparableCopy((before.correctionBaseline ?? before).note, addresses), after.note);
 }
 

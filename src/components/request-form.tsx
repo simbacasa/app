@@ -41,6 +41,8 @@ import { toDayNumber, fromDayNumber } from "@/lib/dates";
 import { boxAround } from "@/lib/geo";
 import type { HousingRequest } from "@/lib/requests";
 import { REQUEST_NOTE_MAX } from "@/lib/request-rules";
+import { offerTitleLength } from "@/lib/offer-title";
+import { SEARCH_TITLE_LIMIT, SEARCH_TITLE_TOO_LONG, searchTitleExceedsLimit } from "@/lib/search-title";
 import { areasFor, normaliseNeighbourhoods } from "@/lib/areas";
 import { budgetCurrencies, currencyFor, currencyOptions, namesOtherCurrency, supportedCurrencies } from "@/lib/currency";
 import type { PlaceSuggestion } from "@/lib/geo";
@@ -57,7 +59,7 @@ import { ChoiceButtons } from "./choice-buttons";
 import { SwapQuestion } from "./swap-question";
 import { PublishingSection as Section } from "./publishing-section";
 import { formatRate } from "@/lib/pricing";
-import { publishedSearchHomeTypes } from "@/lib/home-type-copy";
+import { publishedSearchHomeTypes, searchCardTitle } from "@/lib/home-type-copy";
 import { ListingInfoIcon } from "@/components/listing-info-icon";
 import { PostLimitHelp } from "./post-limit-notice";
 import { PublicSharingOption } from "./public-sharing-option";
@@ -126,6 +128,8 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
     bbox: boxAround(p.near.lat, p.near.lng),
   } : null);
   const [areas, setAreas] = useState<string[]>(e?.areas ?? p?.searchAreas ?? []);
+  const [title, setTitle] = useState(e?.title ?? "");
+  const titleTooLong = searchTitleExceedsLimit(title);
   const [note, setNote] = useState(e?.note ?? "");
   const [roomType, setRoomType] = useState<RoomType>(e?.roomType ?? p?.roomType ?? "either");
   const [guests, setGuests] = useState(String(e?.guests ?? p?.guests ?? 1));
@@ -278,6 +282,7 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
     if ("datesFlexible" in values) setDatesFlexible(values.datesFlexible as typeof datesFlexible);
     if ("place" in values) setPlace(values.place as typeof place);
     if ("areas" in values) setAreas(values.areas as typeof areas);
+    if (typeof values.title === "string") setTitle(values.title);
     if ("note" in values) setNote(values.note as typeof note);
     if ("roomType" in values) setRoomType(values.roomType as typeof roomType);
     if ("guests" in values) setGuests(values.guests as typeof guests);
@@ -293,7 +298,7 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
     if ("swapListingId" in values) setSwapListingId(values.swapListingId as typeof swapListingId);
   }, []);
 
-  function draftValues() { return { allowPublicSharing, alert, sourceText, unselectedCity, suggestedCity, suggestedAreas, entryVisible: wizard?.entryVisible, reviewExtraction, checkIn, checkOut, extraPeriods, datesFlexible, flexibleMode, duration, openEnded, openMinimum, datesToConfirm, place, areas, note, roomType, guests, withChildren, withPets, budget, budgetPeriod, currency, preferredAmenities, needsAnmeldung, flintaOnly, offerSwap, swapListingId }; }
+  function draftValues() { return { allowPublicSharing, alert, sourceText, unselectedCity, suggestedCity, suggestedAreas, entryVisible: wizard?.entryVisible, reviewExtraction, checkIn, checkOut, extraPeriods, datesFlexible, flexibleMode, duration, openEnded, openMinimum, datesToConfirm, place, areas, title, note, roomType, guests, withChildren, withPets, budget, budgetPeriod, currency, preferredAmenities, needsAnmeldung, flintaOnly, offerSwap, swapListingId }; }
 
   const serializedDraft = wizard?.onSnapshot && draftRestored ? JSON.stringify(draftValues()) : undefined;
   const onSnapshot = wizard?.onSnapshot;
@@ -350,6 +355,8 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
       return;
     }
 
+    if (titleTooLong) { issue("search-title", SEARCH_TITLE_TOO_LONG); return; }
+
     if (flow && !preview) { if (wizard) onAdvance?.(); else showStep(true); return; }
 
     setSaving(true);
@@ -368,7 +375,7 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
         checkIn, checkOut: openEnded ? null : checkOut,
         openEndedMinimumNights: openEnded && openMinimum ? Number(openMinimum) : null,
         requestedPeriods: flexibleMode || openEnded ? undefined : [{ start: checkIn, end: checkOut }, ...extraPeriods],
-        flexibleDuration: flexibleMode ? duration : null, datesFlexible: flexibleMode || datesFlexible, areas, note: note.trim() || null, roomType,
+        flexibleDuration: flexibleMode ? duration : null, datesFlexible: flexibleMode || datesFlexible, areas, title: title.trim() || null, note: note.trim() || null, roomType,
         guests: Number(guests), withChildren, withPets,
         maxBudgetCents: budget ? Math.round(Number(budget) * 100) : null,
         budgetPeriod: openEnded && budgetPeriod === "total" ? "month" : budgetPeriod, currency, preferredAmenities, needsAnmeldung: needsAnmeldung && place.country === "DE", flintaOnly,
@@ -425,12 +432,12 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
   const overLimit = error === TOO_MANY_SEARCHES && wizard;
   const publicSharingOption = <PublicSharingOption checked={allowPublicSharing} onChange={setAllowPublicSharing} />;
   return (
-    <form data-publishing-editor aria-busy={saving} data-edit-state={e ? JSON.stringify([allowPublicSharing, currency, place, areas, note, checkIn, checkOut, extraPeriods, datesFlexible, flexibleMode, duration, openEnded, openMinimum, roomType, guests, withChildren, withPets, budget, budgetPeriod, currency, preferredAmenities, needsAnmeldung, flintaOnly, offerSwap, swapListingId, alert]) : undefined} id={formId} noValidate={Boolean(wizard)} onSubmit={submit} suppressHydrationWarning>
+    <form data-publishing-editor aria-busy={saving} data-edit-state={e ? JSON.stringify([allowPublicSharing, currency, place, areas, title, note, checkIn, checkOut, extraPeriods, datesFlexible, flexibleMode, duration, openEnded, openMinimum, roomType, guests, withChildren, withPets, budget, budgetPeriod, currency, preferredAmenities, needsAnmeldung, flintaOnly, offerSwap, swapListingId, alert]) : undefined} id={formId} noValidate={Boolean(wizard)} onSubmit={submit} suppressHydrationWarning>
       {flow && (preview ? (
         <>
           {!wizard && <StepBar step={3} back={() => showStep(false)} />}
           <PublishingReview
-            title={reviewMember?.name?.trim()
+            title={title.trim() ? title.trim() : reviewMember?.name?.trim()
               ? `${reviewMember.name.trim().split(/\s+/)[0]} is looking for a home in ${place?.name ?? "your chosen city"}.`
               : `Looking for a home in ${place?.name ?? "your chosen city"}.`}
             media={reviewMember && <ReviewSticker member={reviewMember} />}
@@ -644,10 +651,22 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
       </details>
 
       <Section title="About your stay"
-               hint="Optional. Tell members what brings you here or what would make a home work for you. Your profile already introduces you.">
+               hint="Optional. Give your search a title and tell members what brings you here or what would make a home work for you. Your profile already introduces you.">
+        <div data-validation-anchor>
+          <label className="label" htmlFor="search-title">Title</label>
+          <input suppressHydrationWarning id="search-title" className="field" value={title} onChange={(e) => setTitle(e.target.value)}
+                 aria-invalid={titleTooLong} aria-describedby={titleTooLong ? "search-title-hint search-title-error" : "search-title-hint"}
+                 placeholder="Illustrator looking for a quiet summer nest" />
+          <p className="mt-1.5 flex justify-between gap-3 text-xs text-ink-muted">
+            <span id="search-title-hint">If you leave it empty, we’ll write “{searchCardTitle(roomType, place?.name ?? "your city", "en")}”.</span>
+            <span className="shrink-0 tabular-nums">{offerTitleLength(title)} / {SEARCH_TITLE_LIMIT}</span>
+          </p>
+          {titleTooLong && <p id="search-title-error" className="mt-1 text-sm text-petrol">{SEARCH_TITLE_TOO_LONG}</p>}
+        </div>
         <div>
+          <label className="label" htmlFor="note">In your own words</label>
           <textarea suppressHydrationWarning id="note" className="field min-h-28" value={note} maxLength={REQUEST_NOTE_MAX}
-                    aria-label="About your stay" onChange={(e) => setNote(e.target.value)}
+                    onChange={(e) => setNote(e.target.value)}
                     placeholder="Coming for a three-month job at a studio in Kreuzberg, quiet, out most days…" />
           <p className="mt-1.5 text-xs text-ink-faint text-right tabular-nums">{note.length}/{REQUEST_NOTE_MAX}</p>
         </div>

@@ -32,6 +32,7 @@ const migrations = [
   "0096_guests_record_stays.sql",
   "0097_ask_with_telegram.sql",
   "0098_saved_posts.sql",
+  "0101_search_titles.sql",
 ];
 const env = process.env;
 

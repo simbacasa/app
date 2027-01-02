@@ -56,10 +56,10 @@ export async function removeAddressesFromListing(listing: ListingInput): Promise
   };
 }
 
-/** A search with exact addresses removed from its note, and the addresses removed. */
+/** A search with exact addresses removed from its title and note, and the addresses removed. */
 export async function removeAddressesFromSearch(search: RequestInput): Promise<{ search: RequestInput; addresses: string[] }> {
-  const { texts, addresses } = await removeAddresses({ note: search.note });
-  return { search: { ...search, note: texts.note }, addresses };
+  const { texts, addresses } = await removeAddresses({ title: search.title, note: search.note });
+  return { search: { ...search, title: texts.title, note: texts.note }, addresses };
 }
 
 /**
