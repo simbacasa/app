@@ -1039,7 +1039,6 @@ button.globeMarker:is(:hover, :active, :focus) {
 .barField input { display: block; min-width: 0; height: 40px; border: 0; outline: 0; background: none; font: 1rem/1 var(--font-sans); }
 /* City names to pick from look like the names on the globe. What people type stays in the reading font. */
 .barField [data-place-menu] { position: absolute; z-index: 5; top: 100%; inset-inline: -1px; width: auto; margin: 0; }
-.barField:focus-within { box-shadow: inset 0 -2px var(--color-petrol); }
 .barField [role="listbox"] { font: 1.375rem/1.1 var(--font-retro); }
 .barField [role="option"] { min-height: 44px; padding-inline: 36px 12px; }
 
