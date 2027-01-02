@@ -168,12 +168,12 @@ export function ProfileForm({ profile, onClose, de = false, initialTab = 0 }: { 
               </figure>
             </div>
             <div className="space-y-4">
-              <label className="block"><span className="label">Display name</span>
+              <label className="block">
                 <input ref={nameInput} className="field" value={name}
-                  aria-describedby={`${id}-name-hint ${id}-name-count${invalidName ? ` ${id}-name-error` : ""}`}
+                  aria-describedby={`${id}-name-count${invalidName ? ` ${id}-name-error` : ""}`}
                   aria-invalid={Boolean(invalidName)} onChange={e => setName(e.target.value)} />
                 <span className="mt-1 flex justify-between gap-2 text-xs text-ink-muted">
-                  <span id={`${id}-name-hint`}>First name or nickname.</span>
+                  <span>Display name</span>
                   <span id={`${id}-name-count`}>{displayNameLength(name)}/{DISPLAY_NAME_MAX}</span>
                 </span>
                 {invalidName && <span id={`${id}-name-error`} className="mt-1 block text-sm text-petrol">{invalidName}</span>}
@@ -217,7 +217,7 @@ export function ProfileForm({ profile, onClose, de = false, initialTab = 0 }: { 
               <span id={`${id}-bio-count`} className="block text-right text-xs text-ink-muted">{profileTextLength(bio)}/{PROFILE_BIO_MAX}</span>
               {invalidBio && <span id={`${id}-bio-error`} className="block text-sm text-petrol">{PROFILE_BIO_LIMIT_MESSAGE}</span>}
             </label>
-            <label className="block"><span className="label">{de ? "Social-Media-Profil oder Website" : "Social profile or website"}</span>
+            <label className="block"><span className="label">{de ? "Instagram oder Website" : "Instagram or website"}</span>
               <input className="field" value={socialUrl} maxLength={200} inputMode="url" autoCapitalize="none" spellCheck={false}
                 onChange={e => setSocialUrl(e.target.value)} aria-describedby={`${id}-social-hint`}
                 placeholder={de ? "Link zu deinem Profil oder deiner Website" : "Link to your profile or website"} />

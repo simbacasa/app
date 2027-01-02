@@ -191,7 +191,7 @@ export function ApplicationJourney({ viewerId, code, continueHref, profile, emai
         </label>
         <p id="journey-email-help" className={fieldHelp}>To confirm your account and keep you posted. Other members can’t see it.</p></div>
         <div><label className="block">
-          <span className="label">Social profile or website</span>
+          <span className="label">Instagram or website</span>
           <input className="field" inputMode="url" autoCapitalize="none" spellCheck={false} placeholder="Link to your profile or website"
             value={socialUrl} maxLength={APPLICATION_SOCIAL_LINK_MAX} aria-describedby="journey-social-help"
             onChange={event => edit({ socialUrl: event.target.value })} />
