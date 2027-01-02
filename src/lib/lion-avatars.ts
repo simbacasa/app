@@ -1,4 +1,4 @@
-export const lionAvatarIds = ["classic", "relaxed", "sunglasses", "headphones", "bucket-hat", "scarf", "round-glasses"] as const;
+export const lionAvatarIds = ["classic", "relaxed", "sunglasses", "headphones", "bucket-hat", "scarf", "round-glasses", "flower"] as const;
 export type LionAvatarId = (typeof lionAvatarIds)[number];
 
 export const lionAvatarLabels: Record<LionAvatarId, string> = {
@@ -9,6 +9,7 @@ export const lionAvatarLabels: Record<LionAvatarId, string> = {
   "bucket-hat": "Lion with a bucket hat",
   scarf: "Lion with a scarf",
   "round-glasses": "Lion with round glasses",
+  flower: "Lion with a flower",
 };
 
 // Local design review until the collection is approved.
