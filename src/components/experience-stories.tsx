@@ -35,9 +35,9 @@ export function ExperienceStory({ review, name, atThisHome = false, ownProfile =
   const profile = review.author_id && `/members/${encodeURIComponent(review.author_id)}`;
   const sticker = <ProfileSticker name={author} image={review.author_image} preferences={review.author_sticker} showName={false} />;
   return <article data-listing-group className="grid min-w-0 max-w-2xl grid-cols-[clamp(3.75rem,21vw,6.5rem)_minmax(0,1fr)] items-start gap-2.5 px-2 py-2 sm:gap-3">
-    {profile ? <Link href={profile} tabIndex={-1} aria-hidden="true" data-listing-trigger data-listing-artwork data-sticker-artwork className="block w-[68%] min-w-0">
+    {profile ? <Link href={profile} tabIndex={-1} aria-hidden="true" data-listing-trigger data-listing-artwork data-sticker-artwork className="block min-w-0">
       {sticker}
-    </Link> : <div aria-hidden="true" className="w-[68%] min-w-0">{sticker}</div>}
+    </Link> : <div aria-hidden="true" className="min-w-0">{sticker}</div>}
     <div className="min-w-0 [overflow-wrap:anywhere]">
       <h3>{profile ? <Link href={profile} aria-label={`View ${author}’s profile`} data-listing-trigger data-listing-label
         className="display inline-flex min-h-7 items-center gap-1.5 text-base leading-tight text-petrol">
