@@ -13,7 +13,7 @@ import { normaliseTelegramUsername } from "@/lib/telegram-username";
 import { loadSharedPost, memberPostPath, parseSharedPostKind, sharedPostPath } from "@/lib/shared-posts";
 
 export const dynamic = "force-dynamic";
-const brand = "/brand/simbacasa-social-v2.png";
+const brand = "/brand/simbacasa-social-v3.png";
 type Props = { params: Promise<{ kind: string; id: string }>; searchParams: Promise<{ sky?: string | string[]; ask?: string | string[] }> };
 
 async function readParams(params: Props["params"]) {
