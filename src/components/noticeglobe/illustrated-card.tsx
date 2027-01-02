@@ -58,7 +58,7 @@ export function IllustratedCard({ place, category, de, example }: { place: Place
   const home = category === "home";
   const alt = de ? "Gezeichneter Innenraum einer erfundenen Wohnung" : "Line drawing of an imagined home";
   return <article data-discovery-card={home ? "offer" : "search"} data-illustrated-card
-    className={`${home ? polaroidGridCard : profileStickerFrame} ${example && !home ? "pinned-listing" : ""} relative !pb-2 sm:!pb-2 ${styles.illustratedCard}`}>
+    className={`${home ? polaroidGridCard : profileStickerFrame} relative !pb-2 sm:!pb-2 ${styles.illustratedCard}`}>
     {example && <p data-example-kind data-post-accent={home ? "offer" : "search"} className="font-retro">{example.kind}</p>}
     {home ? <div data-postcard-media className="w-full p-[5px] sm:p-2">
       <div className={`relative overflow-hidden ${cardPhotoAspect}`}>
@@ -126,8 +126,8 @@ export function ExploreDaydreamCard({ place, category, de }: { place: Place; cat
         preferences={characterSticker(String(art))} className="mx-auto max-w-40" />
     </div>
     <div className="min-w-0" data-seeker-copy>
-      <h4 data-seeker-heading className="public-card-title flex min-w-0 items-start gap-1 text-petrol-deep">
-        <ListingInfoIcon name="location" /><span className="min-w-0">{de ? `Aus ${from}` : `From ${from}`}</span>
+      <h4 data-seeker-heading className="public-card-title min-w-0 text-petrol-deep">
+        {de ? `Aus ${from}` : `From ${from}`}
       </h4>
       <div className="mt-1 flex flex-col gap-y-1">
         <DaydreamLine icon="preferences">{caption}</DaydreamLine>

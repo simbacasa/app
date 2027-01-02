@@ -23,3 +23,9 @@ export const publishedSearchHomeTypes = {
   en: { ...homeTypeCopy.en.options, either: "Room or entire home" },
   de: { ...homeTypeCopy.de.options, either: "Zimmer oder ganzes Zuhause" },
 } as const;
+
+/** What someone looks for and where, as the title of their card: "Entire home in Berlin". */
+export function searchCardTitle(type: keyof typeof homeTypeCopy.en.options, city: string, locale: "en" | "de") {
+  const what = type === "shared" ? (locale === "de" ? "Zimmer" : "Room") : publishedSearchHomeTypes[locale][type];
+  return `${what} in ${city}`;
+}

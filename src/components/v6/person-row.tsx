@@ -6,7 +6,7 @@ import { CardDates } from "./card-dates";
 import { listingDetailCopy } from "@/lib/listing-detail-copy";
 import { formatOpenEnded } from "@/lib/open-ended-availability";
 import { HomeSwapIndicator } from "@/components/home-swap-indicator";
-import { publishedSearchHomeTypes } from "@/lib/home-type-copy";
+import { searchCardTitle } from "@/lib/home-type-copy";
 import Link from "next/link";
 import { PageLink } from "./page-navigation-loading";
 import type { User } from "@/db/schema";
@@ -39,7 +39,8 @@ export function PersonRow({ request, member, viewer, href, locale = "en", match,
   const de = locale === "de";
   const identity = canSeeNames(viewer) ? member : null;
   const name = identity?.name?.trim() || (de ? "Ein Mitglied" : "A member");
-  const where = [...request.areas, request.city].filter(Boolean).join(", ");
+  // The title names the city, so the line below only says where in it.
+  const where = request.areas.join(", ") || (de ? "Gegend egal" : "Open to any area");
   const periods = requestPeriods(request);
   const unit = { night: "Nacht", week: "Woche", month: "Monat", total: "gesamt" };
   const budget = request.maxBudgetCents !== null && request.budgetPeriod
@@ -68,37 +69,32 @@ export function PersonRow({ request, member, viewer, href, locale = "en", match,
   const swap = identity && request.swapListingId != null ? <HomeSwapIndicator locale={locale} /> : null;
   const portrait = <ProfileSticker size={discovery ? "medium" : "full"} name={name} image={identity?.image} preferences={identity?.profileSticker}
     className={discovery ? undefined : "mx-auto max-w-40"} />;
-  const headingClass = "public-card-title flex min-w-0 items-start gap-1 text-petrol-deep no-underline underline-offset-2";
-  const description = publishedSearchHomeTypes[locale][request.roomType];
+  const headingClass = "public-card-title block min-w-0 text-petrol-deep no-underline underline-offset-2";
+  const title = searchCardTitle(request.roomType, request.city, locale);
   return (
     <article data-discovery-card="search" data-listing-group={!previewOnly || undefined} className={`${profileStickerFrame} relative !pb-2 sm:!pb-2`}>
       {previewOnly ? <div data-postcard-sticker={discovery || undefined} className={discovery ? undefined : "px-2 pt-2"}>{portrait}</div>
         : <PageLink href={destination} prefetch={false} tabIndex={-1} data-listing-trigger data-listing-artwork data-sticker-artwork
-          data-postcard-sticker={discovery || undefined} aria-label={`${description} · ${where}`}
+          data-postcard-sticker={discovery || undefined} aria-label={title}
           className={`block ${discovery ? "" : "px-2 pt-2"}`}>{portrait}</PageLink>}
       <div className="min-w-0" data-postcard-copy={discovery || undefined} data-seeker-copy>
-        {previewOnly ? <p data-seeker-heading={!homepage || undefined} className={headingClass}><ListingInfoIcon name="home-type" /><span className="min-w-0">{description}</span></p> : (
+        {previewOnly ? <p data-seeker-heading={!homepage || undefined} className={headingClass}>{title}</p> : (
           <PageLink prefetch={false} href={destination} data-listing-trigger data-listing-label
             data-seeker-heading={!homepage || undefined} className={headingClass}>
-            <ListingInfoIcon name="home-type" /><span className="min-w-0">{description}</span>
-            {homepage && where && <span className="sr-only"> · {where}</span>}
+            {title}
           </PageLink>
         )}
-        {where && <p className="mt-1 flex min-w-0 items-center gap-1 text-sm text-ink-muted" data-place={request.areas.length ? "areas" : "city"} title={where}>
-          <ListingInfoIcon name="location" /><span className="truncate">{request.areas.join(", ")}<span data-city>{request.areas.length > 0 && ", "}{request.city}</span></span>
-        </p>}
-        {homepage ? <>
+        <p className="mt-1 flex min-w-0 items-center gap-1 text-sm text-ink-muted" data-place={request.areas.length ? "areas" : "city"} title={where}>
+          <ListingInfoIcon name="location" /><span className="truncate">{where}</span>
+        </p>
+        {homepage && !discovery ? <>
           {request.checkOut === null && <p className="mt-1 flex items-start gap-1 text-sm text-petrol" data-card-slot="dates">
             <ListingInfoIcon name="dates" />
             <span>{formatOpenEnded(request.checkIn, request.openEndedMinimumNights, locale, shortDay)}</span>
           </p>}
           {periods.length > 0 && <p className="mt-1 flex items-start gap-1 text-sm text-petrol" data-card-slot="dates">
             <ListingInfoIcon name="dates" />
-            <span><ShortPeriods periods={periods} locale={locale} />
-              {secondaryDates && <span className={discovery ? "block text-xs text-ink-muted" : undefined}>
-                {discovery ? "" : " · "}{secondaryDates}
-              </span>}
-            </span>
+            <span><ShortPeriods periods={periods} locale={locale} />{secondaryDates && <span> · {secondaryDates}</span>}</span>
           </p>}
         </> : <>
           {request.checkOut === null && <CardDates notes={[request.openEndedMinimumNights ? listingDetailCopy[locale].nightsOrMore(request.openEndedMinimumNights) : null]}>

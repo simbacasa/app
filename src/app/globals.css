@@ -3324,8 +3324,6 @@ details[open] > .retro-accordion-summary .retro-accordion-chevron { transform: r
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
-/* The seeker heading starts with an icon, on the same line as its text. */
-.explore-paper [data-discovery-card="search"] [data-seeker-heading] { display: flex; }
 
 @media (max-width: 699px) {
   [data-postcard-copy] .public-card-title { -webkit-line-clamp: 3; }

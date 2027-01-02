@@ -870,9 +870,6 @@ button.globeMarker:is(:hover, :active, :focus) {
   align-items: center;
 }
 
-/* The icon stands beside the text, as with the place and the dates below it. */
-.postcardCard article[data-discovery-card="search"]:not([data-illustrated-card]) :global(.public-card-title) { display: flex; align-items: center; }
-
 /* The person is the picture here, so the sticker fills its half of the card. */
 @media (min-width: 320px) and (max-width: 979px) {
   .postcardCard article[data-discovery-card="search"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -903,7 +900,7 @@ button.globeMarker:is(:hover, :active, :focus) {
   width: 4.625rem;
 }
 
-/* A home: photo and details, then below a line the person with "Say hello". */
+/* A home: photo and details, then the person with "Say hello". */
 .postcardCard article[data-discovery-card="offer"]:not([data-illustrated-card]) {
   grid-template-areas: "photo copy copy" "photo host tools";
   grid-template-columns: minmax(0, 9fr) auto minmax(0, 7fr);
@@ -912,10 +909,6 @@ button.globeMarker:is(:hover, :active, :focus) {
 .postcardCard article[data-discovery-card="offer"]:not([data-illustrated-card]) [data-postcard-property] { display: contents; }
 .postcardCard article[data-discovery-card="offer"] [data-postcard-photo] { grid-area: photo; }
 .postcardCard article[data-discovery-card="offer"]:not([data-illustrated-card]) [data-postcard-copy] { grid-area: copy; }
-.postcardCard article:has([data-postcard-host]) [data-postcard-copy] {
-  padding-bottom: 12px;
-  border-bottom: 1px dashed #cdbfa6;
-}
 .postcardCard [data-postcard-host] { grid-area: host; margin-top: 0; }
 .postcardCard [data-postcard-tools] { grid-area: tools; }
 .postcardCard article[data-discovery-card="offer"] [data-postcard-tools] { align-self: start; display: grid; min-height: 74px; align-items: center; }
@@ -1627,7 +1620,7 @@ button.globeMarker:is(:hover, :active, :focus) {
   display: grid;
 }
 
-/* A person needs less room than a home, so each list gets its own height. */
+/* On phones a person needs less room than a home, so each list gets its own height. */
 .postcardSlide[data-inactive-category] { display: none; }
 
 /* Invisible slides keep the shared row sized to its longest loaded card. */
@@ -1656,8 +1649,8 @@ button.globeMarker:is(:hover, :active, :focus) {
 @media (max-width: 979px) {
   :global(dialog.member-window):has(.cityWindow) { max-height: none; }
   :global(.member-window-interior):has(.cityWindow) { max-height: calc(var(--dialog-viewport-height, 100dvh) - 1.5rem); }
-  .cityWindow { --rest: 443px; }
-  .cityWindow:has(.destinationFilter) { --rest: 494px; }
+  .cityWindow { --rest: 455px; }
+  .cityWindow:has(.destinationFilter) { --rest: 506px; }
   .cityWindow .destinationFilter { margin-block: -6px -2px; }
   .cityWindow article[data-discovery-card="offer"] [data-postcard-media] {
     justify-self: center;
@@ -1672,7 +1665,7 @@ button.globeMarker:is(:hover, :active, :focus) {
   .cityWindow article[data-illustrated-card][data-discovery-card="offer"] [data-postcard-copy] { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; align-items: center; }
   .cityWindow article[data-illustrated-card][data-discovery-card="offer"] [data-postcard-copy] > div:first-child { display: contents; }
   .cityWindow article[data-illustrated-card][data-discovery-card="offer"] :is(h4, h4 + p) { grid-column: 1 / -1; }
-  .cityWindow article[data-illustrated-card][data-discovery-card="offer"] h4 + p { margin-bottom: 8px; padding-bottom: 12px; border-bottom: 1px dashed #cdbfa6; }
+  .cityWindow article[data-illustrated-card][data-discovery-card="offer"] h4 + p { margin-bottom: 8px; }
   .cityWindow article[data-illustrated-card][data-discovery-card="offer"] h4 + p + p { grid-area: 3 / 2; margin: 0; }
   .cityWindow article[data-illustrated-card][data-discovery-card="offer"] [data-postcard-meta] { grid-area: 3 / 1; width: 3.75rem; margin: 0; }
 
@@ -1711,13 +1704,24 @@ button.globeMarker:is(:hover, :active, :focus) {
 
 /* Every home says the same in the same lines, so no card stands half empty because another one is longer. The post has the rest. */
 .postcardCard article[data-discovery-card="offer"]:not([data-illustrated-card]) :is([data-card-slot="price"] + p) { display: none; }
-.postcardCard [data-offer-details] > div:has(> [data-place]) { flex-wrap: nowrap; }
+/* The place and the kind of home each get a line, as on Explore, so neither is cut short. */
+.postcardCard [data-offer-details] > div:has(> [data-place]) { flex-flow: column; align-items: flex-start; }
 .postcardCard [data-offer-details] [data-card-slot="type"] { flex: none; }
 .postcardCard [data-offer-details] [data-place] :global(.truncate) { overflow: hidden; white-space: nowrap; }
 .postcardCard [data-card-dates] { container: dates-line / inline-size; max-height: 1lh; }
 @media (max-width: 979px) { .postcardCard [data-offer-details] :global(.public-card-title) { -webkit-line-clamp: 1; } }
-@media (min-width: 980px) { .postcardCard article[data-discovery-card="offer"]:not([data-illustrated-card]) { grid-template-rows: auto auto; align-content: center; } }
-@media (min-width: 1200px) { .postcardCard article[data-discovery-card="offer"]:not([data-illustrated-card]) { grid-template-columns: minmax(0, 10fr) auto minmax(0, 7fr); } }
+
+/* Beside the globe homes and home seekers share one layout: the picture on the left is equally wide,
+   the lines start at the same spot and the window keeps its height when you switch between them. */
+@media (min-width: 980px) {
+  .postcardSlide[data-inactive-category] { display: grid; }
+  .postcardCard article[data-discovery-card="offer"]:not([data-illustrated-card]) { grid-template-columns: 44% auto minmax(0, 1fr); grid-template-rows: auto auto; align-content: center; }
+  .postcardCard article[data-discovery-card="search"] { grid-template-columns: 44% minmax(0, 1fr); }
+  .postcardCard [data-postcard-sticker] { max-width: 12.5rem; }
+  .postcardCard [data-postcard-sticker] [data-sticker-size="medium"] { width: 100%; }
+  .postcardCard article[data-discovery-card="search"]:has([data-postcard-tools]) [data-postcard-copy] { align-self: end; }
+  .postcardCard article[data-discovery-card="search"] [data-postcard-tools] { align-self: start; }
+}
 
 /* Several photos turn with a swipe, as on the map's cards on Explore: small arrows on the photo, squares in the white frame below it. */
 .postcardCard [data-photo-gallery] { --below: 15px; position: relative; display: grid; grid-template-rows: 1fr; }
