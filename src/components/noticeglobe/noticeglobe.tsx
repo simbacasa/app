@@ -996,10 +996,6 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
               opener.current = expansion.trigger;
               revealDestination(expansion.destinations[index], expansion.trigger, true);
             }} />}
-          {zoomable && globeReady && !globeFailed && <div className={styles.zoom}>
-            <button type="button" aria-label={de ? "Heranzoomen" : "Zoom in"} title={de ? "Heranzoomen" : "Zoom in"} disabled={zoom > closest - .01} onClick={() => zoomStep(1)} />
-            <button type="button" aria-label={de ? "Herauszoomen" : "Zoom out"} title={de ? "Herauszoomen" : "Zoom out"} disabled={!closeUp} onClick={() => zoomStep(-1)} />
-          </div>}
         </div>
         {!artwork && <>
           {live?.restricted && !de && !place && <p className={styles.hint}>Give me a spin and pick a place.</p>}
@@ -1014,6 +1010,10 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
                 // Only the whole globe turns by itself.
                 if (closeUp) animateView({ lat: view.lat, lng: view.lng }, 370);
               }} />
+            {zoomable && globeReady && !globeFailed && <div className={styles.zoom}>
+              <button type="button" aria-label={de ? "Herauszoomen" : "Zoom out"} title={de ? "Herauszoomen" : "Zoom out"} disabled={!closeUp} onClick={() => zoomStep(-1)} />
+              <button type="button" aria-label={de ? "Heranzoomen" : "Zoom in"} title={de ? "Heranzoomen" : "Zoom in"} disabled={zoom > closest - .01} onClick={() => zoomStep(1)} />
+            </div>}
             <button type="button" ref={directoryButton} className={`v6-link font-retro ${styles.destinationToggle}`} aria-expanded={showDirectory}
               aria-controls={showDirectory ? "globe-destination" : undefined} onClick={event => {
                 if (showDirectory) { setShowDirectory(false); return; }
