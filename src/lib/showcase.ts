@@ -115,6 +115,23 @@ export async function recentHomes(limit = 6, ids?: number[], includeGallery = fa
   }
 }
 
+/** The photo of the newest home in every city, the one its card shows first. */
+export async function newestCovers() {
+  const rows = await getDb()
+    .selectDistinctOn([sql`lower(${listings.city})`, listings.country], {
+      city: listings.city, country: listings.country, createdAt: listings.createdAt, id: listings.id,
+      photo: sql<string | null>`(select ${listingPhotos.r2Key} from ${listingPhotos} where ${listingPhotos.listingId} = ${listings.id}
+        order by ${listingPhotos.sortOrder}, ${listingPhotos.id} limit 1)`,
+    })
+    .from(listings).innerJoin(users, eq(listings.hostId, users.id))
+    .where(liveOfferFilter())
+    .orderBy(sql`lower(${listings.city})`, listings.country, desc(listings.createdAt), desc(listings.id));
+  rows.sort((a, b) => Number(b.createdAt) - Number(a.createdAt) || b.id - a.id);
+  return ({ country, locations }: { country: string; locations: readonly { names: readonly string[] }[] }) => {
+    const names = new Set(locations.flatMap(place => place.names.map(name => name.toLowerCase())));
+    return rows.find(row => row.country === country && names.has(row.city.toLowerCase()))?.photo ?? undefined;
+  };
+}
 
 function noticeboardSelection(
   value: string | undefined,

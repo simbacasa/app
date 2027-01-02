@@ -25,6 +25,7 @@ import { IllustratedCard } from "./illustrated-card";
 import { ShootingStar, StarWish, type StarHandle } from "./shooting-star";
 import { nightLights, subsolarPoint, type GlobeAtmosphere, type GlobeNight } from "./atmosphere";
 import { ClusterMenu } from "./cluster-menu";
+import { PhotoTurns } from "@/components/listing-photograph";
 import { PinLabel } from "./pin-label";
 import { animatePostcard, postcardEase, postcardFrame, postcardTiming, type ScreenPoint } from "./postcard-transition";
 import { fitDesktopGlobePreview, scrollToGlobePreview } from "./preview-scroll";
@@ -53,10 +54,22 @@ function distanceKm(a: Pick<PlaceSuggestion, "lat" | "lng">, b: Pick<PlaceSugges
   return 12742 * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
+const covers = new Set<string>();
+/** Starts on the first home's photo before its card is there. The card then finds it in the browser. */
+function expectCover(url: string | undefined) {
+  if (!url || covers.has(url)) return;
+  covers.add(url);
+  const photo = new Image();
+  photo.fetchPriority = "high";
+  photo.onerror = () => covers.delete(url);
+  photo.src = url;
+}
+
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
 type Filter = GlobeFilter;
 type Review = { cards: Record<string, ReactNode>; selected: number; markerSize: 24 | 28 | 32; previousMarkers?: boolean; automatic?: boolean; inHomepage?: boolean; state?: string; palette?: GlobePalette; atmosphere?: GlobeAtmosphere; utc?: number; view?: View; night?: GlobeNight; still?: boolean };
-type LiveCity = Omit<GlobeCity, "homes" | "searches" | "latestHomeAt" | "latestSearchAt"> & { homes: boolean; searches: boolean; featured?: boolean; kind?: "city" | "region"; locations?: DestinationLocation[] };
+/** `cover`: the photo on the first home's card. */
+type LiveCity = { cover?: string } & Omit<GlobeCity, "homes" | "searches" | "latestHomeAt" | "latestSearchAt"> & { homes: boolean; searches: boolean; featured?: boolean; kind?: "city" | "region"; locations?: DestinationLocation[] };
 type CityActivity = {
   submittedAt?: number;
   application: (NoticeGlobeApplicationAction & { heading?: string }) | null;
@@ -218,12 +231,11 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
   const recent = activity.filter(item => city === null || item.city === city);
   const shown = cluster ? filtered.filter(item => cluster.includes(item.city)) : [];
 
-  function updateListings(destination: PlaceSuggestion | null, area?: string) {
-    if (!live || live.reviewOnly) return;
+  function listingsHref(destination: PlaceSuggestion | null, area?: string) {
     const params = new URLSearchParams();
     if (de) params.set("lang", "de");
-    if (live.mobileVerticalOffers) params.set("offerLayout", "vertical");
-    if (live.inviteCode) { params.set("invite", live.inviteCode); params.set("browse", "1"); }
+    if (live?.mobileVerticalOffers) params.set("offerLayout", "vertical");
+    if (live?.inviteCode) { params.set("invite", live.inviteCode); params.set("browse", "1"); }
     if (destination) {
       params.set("globeCity", destination.name);
       params.set("globeCountry", destination.country);
@@ -231,7 +243,16 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
       params.set("globeLng", destination.lng.toFixed(5));
       if (area) params.set("globeArea", area);
     }
-    router.replace(params.size ? `/?${params}` : "/", { scroll: false });
+    return params.size ? `/?${params}` : "/";
+  }
+  function updateListings(destination: PlaceSuggestion | null, area?: string) {
+    if (live && !live.reviewOnly) router.replace(listingsHref(destination, area), { scroll: false });
+  }
+  /** A city's homes and their first photo can load while the pointer is on its pin, or a finger still on it. */
+  function expect(index: number) {
+    if (!live || live.reviewOnly || live.restricted || index === city) return;
+    expectCover(live.cities[index]?.cover);
+    router.prefetch(listingsHref(cities[index]), { kind: "full" });
   }
   function chooseCity(index: number | null) {
     travelTo(index === null ? null : cities[index] ?? null);
@@ -239,6 +260,7 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
 
   function travelTo(destination: PlaceSuggestion | null, preserveView = false, area?: string) {
     setExpansion(undefined);
+    expectCover(live?.cities.find(city => sameCity(city, destination))?.cover);
     if (!initialPreview || destination !== null) updateListings(destination, area);
     setTab(null);
     setSlide(0);
@@ -313,6 +335,10 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
       document.removeEventListener("visibilitychange", sync);
     };
   }, [inView, globeFailed, atmosphere, review?.utc]);
+
+  // Most people pick Berlin. Its photo also wakes up the server for the others.
+  const berlinCover = live?.cities.find(city => city.country === "DE" && city.name === "Berlin")?.cover;
+  useEffect(() => { if (inView && globeReady) expectCover(berlinCover); }, [inView, globeReady, berlinCover]);
 
   function move(dx: number, dy: number) {
     const near = view.zoom ?? 1;
@@ -850,7 +876,7 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
             const visible = activeCategory && index === visibleSlide;
             return <div key={`${kind}-${index}`} className={styles.postcardSlide}
               data-inactive-category={!activeCategory || undefined} inert={!visible} aria-hidden={!visible || undefined}>
-              {card}
+              <PhotoTurns value={visible ? "now" : index === (activeCategory ? visibleSlide + 1 : 0) || (activeCategory && index === visibleSlide - 1) ? "next" : "wait"}>{card}</PhotoTurns>
             </div>;
           }))}
         </div>
@@ -977,6 +1003,7 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
               aria-pressed={clustered ? undefined : selected}
               aria-expanded={clustered && discovery && !nearer ? expansion?.key === markerKey : undefined}
               aria-haspopup={clustered && discovery && !nearer ? "listbox" : undefined}
+              onPointerEnter={() => { if (!clustered) expect(group.indices[0]); }}
               onMouseEnter={() => setMarkerInfo(markerKey)} onMouseLeave={event => { if (!event.currentTarget.matches(":focus-visible")) setMarkerInfo(null); }}
               onFocus={() => setMarkerInfo(markerKey)} onBlur={() => setMarkerInfo(null)}
               onClick={event => {

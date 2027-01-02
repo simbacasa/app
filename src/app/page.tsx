@@ -18,7 +18,8 @@ import { WindowTitleBar } from "@/components/v6/window-title-bar";
 import { PageLink as Link } from "@/components/v6/page-navigation-loading";
 import { redirect } from "next/navigation";
 import Image from "next/image";
-import { recentHomes } from "@/lib/showcase";
+import { newestCovers, recentHomes } from "@/lib/showcase";
+import { photoUrl } from "@/lib/photos";
 import { canSeeNames } from "@/lib/access";
 import { currentUser } from "@/lib/session";
 import { findInviter } from "@/lib/invites";
@@ -221,9 +222,10 @@ async function MemberNoticeGlobe({ viewer, invitation, inviteCode, locale, city,
 }) {
   const restricted = !viewer || !onboardingReady(viewer);
   const de = locale === "de";
-  const [activeDestinations, list] = await Promise.all([
+  const [activeDestinations, list, coverOf] = await Promise.all([
     restricted ? [] : noticeGlobeDestinations().catch(() => null),
     restricted ? null : savedKeys(viewer.id).catch(() => null),
+    restricted ? null : newestCovers().catch(() => null),
   ]);
   const cities = featuredGlobeDestinations(activeDestinations ?? [], restricted);
   const latitude = lat ? Number(lat) : NaN;
@@ -287,8 +289,10 @@ async function MemberNoticeGlobe({ viewer, invitation, inviteCode, locale, city,
   } : undefined;
   return <section className="landing-noticeboard">
     <SavedPosts saved={list?.saved} own={list?.own}><NoticeGlobe de={locale === "de"} live={{
-      cities: cities.map(({ latestHomeAt: _homeAt, latestSearchAt: _searchAt, homes, searches, canonicalCentre: _centre, ...place }) =>
-        ({ ...place, homes: homes > 0, searches: searches > 0 })),
+      cities: cities.map(({ latestHomeAt: _homeAt, latestSearchAt: _searchAt, homes, searches, canonicalCentre: _centre, ...place }) => {
+        const cover = homes > 0 ? coverOf?.(place) : undefined;
+        return { ...place, homes: homes > 0, searches: searches > 0, cover: cover && photoUrl(cover, 800) };
+      }),
       selected: selected < 0 ? null : selected,
       loaded: destination ?? null, destination, cards, activity, restricted, inviteCode, artworkUrl, panoramaPlace, postcardLighting, quietArtwork, mobileVerticalOffers,
       area: selectedScope, unavailable: activeDestinations === null,

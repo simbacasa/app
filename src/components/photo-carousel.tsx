@@ -165,7 +165,7 @@ export function PhotoCarousel({
             const slide = `block w-full shrink-0 snap-center ${expanded ? "h-full" : ratio}`;
             const label = copy.photo(i + 1, count);
             const photo = (
-              <ListingPhotograph src={url} position={!expanded && i === 0 ? coverPosition : undefined} alt={label} locale={locale} loading={!compact && (i === 0 || i === startIndex) ? "eager" : "lazy"}
+              <ListingPhotograph src={url} later={i > 0} position={!expanded && i === 0 ? coverPosition : undefined} alt={label} locale={locale} loading={!compact && (i === 0 || i === startIndex) ? "eager" : "lazy"}
                 className={expanded ? "block h-[calc(100dvh-7rem)] w-full object-contain" : "block size-full object-cover"} />
             );
 

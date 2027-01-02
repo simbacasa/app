@@ -1,6 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { createContext, useContext, useState } from "react";
+
+/**
+ * Where cards lie on top of each other, the one on show loads its photo first and the "next" ones after it.
+ * A photo further back has to "wait", so it doesn't take up the connection.
+ */
+export type PhotoTurn = "now" | "next" | "wait";
+export const PhotoTurns = createContext<PhotoTurn | undefined>(undefined);
 
 export function MissingListingPhotograph({ locale = "en", className = "" }: { locale?: "en" | "de"; className?: string }) {
   return <span className={`relative block bg-paper text-center text-xs text-ink-muted ${className}`}>
@@ -13,20 +20,25 @@ export function MissingListingPhotograph({ locale = "en", className = "" }: { lo
   </span>;
 }
 
-export function ListingPhotograph({ src, alt = "", className, loading = "lazy", locale = "en", position }: {
+export function ListingPhotograph({ src, alt = "", className, loading = "lazy", locale = "en", position, later = false }: {
+  /** Not the first photo of its gallery. */
+  later?: boolean;
   position?: string;
   src: string; alt?: string; className: string; loading?: "eager" | "lazy"; locale?: "en" | "de";
 }) {
+  const turn = useContext(PhotoTurns);
   const [loadedSource, setLoadedSource] = useState<string>();
   const [failedSource, setFailedSource] = useState<string>();
   if (failedSource === src) return <MissingListingPhotograph locale={locale} className={className} />;
 
+  const waits = turn === "wait" && loadedSource !== src;
+
   return (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={src} alt={alt} loading={loading} draggable={false} style={position ? { objectPosition: position } : undefined}
+    <img fetchPriority={turn && (turn === "now" && !later ? "high" : "low")} src={waits ? undefined : src} alt={alt} loading={loading} draggable={false} style={position ? { objectPosition: position } : undefined}
          className={`${className} ${loadedSource === src ? "" : "opacity-0"}`}
          ref={(image) => {
-           if (!image?.complete) return;
+           if (waits || !image?.complete) return;
            if (image.naturalWidth) setLoadedSource(src);
            else setFailedSource(src);
          }}

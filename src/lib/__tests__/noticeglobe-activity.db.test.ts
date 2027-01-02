@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { noticeGlobeCities, noticeGlobeCityActivity } from "@/lib/noticeglobe";
-import { recentHomes } from "@/lib/showcase";
+import { newestCovers, recentHomes } from "@/lib/showcase";
 import { exploreHomes } from "@/lib/explore";
 import { loadSharedPost } from "@/lib/shared-posts";
 import { cleanup, createListing, createRequest, createUser, hasTestDatabase, testSql } from "@/test/db-fixtures";
@@ -44,6 +44,18 @@ describe.skipIf(!hasTestDatabase)("NoticeGlobe city activity", () => {
   });
   it("includes short, medium and long stays in both city totals", async () => {
     expect(await noticeGlobeCityActivity({ ...city, name: "Duration Test City" })).toEqual({ homes: 3, searches: 3 });
+  });
+
+  it("names the photo on the first home's card, also for a place made of several towns", async () => {
+    const place = (...names: string[]) => ({ country: "DE", locations: names.map(name => ({ names: [name] })) });
+    const [newest, older] = await recentHomes(5, undefined, true, { name: "Duration Test City", country: "DE" });
+    await db`insert into listing_photos (listing_id, r2_key, sort_order, created_at) values (${older.id}, 'older.jpg', 0, 1)`;
+    expect((await newestCovers())(place("Duration Test City"))).toBeUndefined();
+    await db`insert into listing_photos (listing_id, r2_key, sort_order, created_at) values (${newest.id}, 'second.jpg', 1, 1), (${newest.id}, 'first.jpg', 0, 1)`;
+    const coverOf = await newestCovers();
+    expect(coverOf(place("Duration Test City"))).toBe("first.jpg");
+    expect(coverOf(place(city.name, "duration test city"))).toBe((await recentHomes(1, undefined, true, { ...city, names: [city.name, "Duration Test City"] }))[0].coverPhotoKey ?? undefined);
+    expect(coverOf({ ...place("Duration Test City"), country: "FR" })).toBeUndefined();
   });
 
   it("counts eligible activity without fetching photographs, including one-category and empty cities", async () => {
