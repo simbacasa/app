@@ -26,7 +26,8 @@ export function lionAvatarId(image: string | null | undefined) {
 }
 
 export function lionPortraitSource(image: string) {
-  return lionAvatarId(image) ? `${image}?art=version-c` : image;
+  // Same picture as the PNG, about a tenth of the size. The PNG stays for share pictures and saved profiles.
+  return lionAvatarId(image) ? image.replace(/\.png$/, ".webp") : image;
 }
 
 export type ProfilePortraitChange = { avatarKey?: string | null; avatarId?: LionAvatarId };

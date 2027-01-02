@@ -21,7 +21,7 @@ export function MissingListingPhotograph({ locale = "en", className = "" }: { lo
 }
 
 export function ListingPhotograph({ src, alt = "", className, loading = "lazy", locale = "en", position, later = false }: {
-  /** Not the first photo of its gallery. */
+  /** Not the photo its gallery opens with. */
   later?: boolean;
   position?: string;
   src: string; alt?: string; className: string; loading?: "eager" | "lazy"; locale?: "en" | "de";
@@ -35,7 +35,7 @@ export function ListingPhotograph({ src, alt = "", className, loading = "lazy", 
 
   return (
     // eslint-disable-next-line @next/next/no-img-element
-    <img fetchPriority={turn && (turn === "now" && !later ? "high" : "low")} src={waits ? undefined : src} alt={alt} loading={loading} draggable={false} style={position ? { objectPosition: position } : undefined}
+    <img fetchPriority={turn ? turn === "now" && !later ? "high" : "low" : later ? "low" : undefined} src={waits ? undefined : src} alt={alt} loading={loading} draggable={false} style={position ? { objectPosition: position } : undefined}
          className={`${className} ${loadedSource === src ? "" : "opacity-0"}`}
          ref={(image) => {
            if (waits || !image?.complete) return;

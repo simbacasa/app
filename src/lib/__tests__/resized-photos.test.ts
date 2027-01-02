@@ -8,6 +8,7 @@ vi.mock("@/db", () => ({ getDb: () => ({ select: () => ({ from: () => ({ innerJo
 
 import { GET } from "@/app/api/photos/listing/[...key]/route";
 import { deletePhoto } from "../photos";
+import { prepareSmallerPhotos } from "../smaller-photos";
 
 const key = "uploads/u_anna/12345678-1234-4234-8234-123456789abc.jpg";
 const copy = `resized/800/${key}`;
@@ -87,5 +88,21 @@ it("leaves no copy behind when the photo is deleted while one is being made", as
   await view();
   await deletePhoto(key);
   await finish();
+  expect(files.size).toBe(0);
+});
+
+it("has the smaller copies of new photos ready before anyone opens them", async () => {
+  const older = key.replace("789abc", "789abd");
+  files.set(older, files.get(key)!);
+  await prepareSmallerPhotos([older, key], [older]);
+  expect([...files.keys()].filter(name => name.startsWith("resized/")).sort()).toEqual([`resized/400/${key}`, copy]);
+  calls.length = 0;
+  expect((await sharp(new Uint8Array(await (await view()).arrayBuffer())).metadata()).width).toBe(800);
+  expect(calls).toEqual([`GET ${copy}`]);
+});
+
+it("doesn't mind a photo that is gone while preparing copies", async () => {
+  files.delete(key);
+  await prepareSmallerPhotos([key]);
   expect(files.size).toBe(0);
 });

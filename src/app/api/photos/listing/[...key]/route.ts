@@ -1,10 +1,10 @@
 import { after } from "next/server";
-import sharp from "sharp";
 import { and, eq, ne } from "drizzle-orm";
 import { getDb } from "@/db";
 import { listingPhotos, listings } from "@/db/schema";
 import { onboardingReady } from "@/lib/onboarding-progress";
 import { isListingPhotoKey, LISTING_PHOTO_WIDTHS, MAX_PHOTO_BYTES, readListingPhoto, readResizedPhoto, storeResizedPhoto } from "@/lib/photos";
+import { resizePhoto } from "@/lib/smaller-photos";
 import { authErrorResponse, requireUser } from "@/lib/session";
 
 const privateHeaders = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" };
@@ -38,8 +38,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ key:
     if (width && length > 0 && length <= MAX_PHOTO_BYTES) {
       const source = await photo.arrayBuffer();
       try {
-        const resized = new Uint8Array(await sharp(source, { limitInputPixels: 24_000_000 }).autoOrient()
-          .resize({ width, height: width, fit: "inside", withoutEnlargement: true }).webp({ quality: 84 }).toBuffer());
+        const resized = await resizePhoto(source, width);
         after(() => storeResizedPhoto(key, width, resized).catch(() => console.warn("Could not store a smaller photo.")));
         return new Response(resized, { headers: { ...photoHeaders, "Content-Type": "image/webp" } });
       } catch {

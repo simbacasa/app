@@ -5,6 +5,7 @@ import { listings } from "@/db/schema";
 import { syncListingPost } from "@/lib/bot";
 import { getListing, replaceListingPhotos } from "@/lib/listings";
 import { checkNewListingPhotos } from "@/lib/photo-validation";
+import { prepareSmallerPhotos } from "@/lib/smaller-photos";
 import { listingGraceExists, paidListingVisibility } from "@/lib/listing-visibility-policy";
 import { withPostOwnerLock } from "@/lib/post-limits";
 import { publicationEntitlement } from "@/lib/publication-entitlement";
@@ -76,6 +77,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     if (saved === "photo-required") return Response.json({ error: OFFER_PHOTO_REQUIRED }, { status: 400 });
     if (!saved) return Response.json({ error: "These photos have changed. Reopen the editor before saving." }, { status: 409 });
 
+    after(() => prepareSmallerPhotos(next.keys, listing.photoKeys));
     after(() => syncListingPost(id));
     return Response.json({ id });
   } catch (error) {

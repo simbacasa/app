@@ -26,6 +26,8 @@ const galleryCopy = {
 type GalleryProps = {
   urls: string[];
   fullUrls?: string[];
+  /** Smaller copies the page already shows. They stand in until the big photo is there. */
+  previews?: string[];
   variant?: "detail" | "card" | "fullscreen";
   aspectClass?: string;
   coverPosition?: string;
@@ -41,12 +43,14 @@ type GalleryProps = {
 };
 
 export function PhotoCarousel({
-  urls, fullUrls, variant = "detail", aspectClass, coverPosition, className = "", href, listingTitle,
+  urls, fullUrls, previews, variant = "detail", aspectClass, coverPosition, className = "", href, listingTitle,
   locale = "en", sharedAt, polaroid = false, editorial = false, startIndex = 0, onPhotoChange,
 }: GalleryProps) {
   const count = urls.length;
   const [index, setIndex] = useState(startIndex);
   const [fullscreen, setFullscreen] = useState(false);
+  /** Someone is at this gallery, so the photos beside the one on show load too. iPhones would wait for the swipe. */
+  const [near, setNear] = useState(variant !== "card");
   const fullscreenIndex = useRef(startIndex);
   const track = useRef<HTMLDivElement>(null);
   const strip = useRef<HTMLDivElement>(null);
@@ -113,7 +117,7 @@ export function PhotoCarousel({
 
   if (!count) return null;
   return (
-    <section data-listing-artwork={compact && href ? true : undefined} data-photo-gallery={count > 1 ? "" : undefined} aria-label={copy.title} className={`min-w-0 ${compact ? `${cardPhotoFrame} ${count > 1 ? "!pb-0" : "!pb-2"}` : ""} ${className}`} onKeyDown={handleKeys}>
+    <section data-listing-artwork={compact && href ? true : undefined} data-photo-gallery={count > 1 ? "" : undefined} aria-label={copy.title} onPointerEnter={() => setNear(true)} className={`min-w-0 ${compact ? `${cardPhotoFrame} ${count > 1 ? "!pb-0" : "!pb-2"}` : ""} ${className}`} onKeyDown={handleKeys}>
       {!compact && !expanded && !editorial && (
         <WindowTitleBar
           label={<span className="text-lg">{copy.title}</span>}
@@ -165,7 +169,7 @@ export function PhotoCarousel({
             const slide = `block w-full shrink-0 snap-center ${expanded ? "h-full" : ratio}`;
             const label = copy.photo(i + 1, count);
             const photo = (
-              <ListingPhotograph src={url} later={i > 0} position={!expanded && i === 0 ? coverPosition : undefined} alt={label} locale={locale} loading={!compact && (i === 0 || i === startIndex) ? "eager" : "lazy"}
+              <ListingPhotograph src={url} later={i !== startIndex} position={!expanded && i === 0 ? coverPosition : undefined} alt={label} locale={locale} loading={(near && Math.abs(i - index) < 2) || (!compact && i === 0) ? "eager" : "lazy"}
                 className={expanded ? "block h-[calc(100dvh-7rem)] w-full object-contain" : "block size-full object-cover"} />
             );
 
@@ -178,7 +182,7 @@ export function PhotoCarousel({
                 aria-label={`${copy.fullscreen} · ${label}`}
                 onClick={() => { fullscreenIndex.current = i; setFullscreen(true); }}>{photo}</button>;
             }
-            return <div key={`${i}-${url}`} className={slide}>{photo}</div>;
+            return <div key={`${i}-${url}`} className={slide} style={previews?.[i] ? { background: `url("${previews[i]}") center / contain no-repeat` } : undefined}>{photo}</div>;
           })}
         </div>
         {editorial && <span aria-hidden="true" className="pointer-events-none absolute right-2 bottom-2 grid size-8 place-items-center border border-petrol bg-paper text-petrol">
@@ -225,7 +229,7 @@ export function PhotoCarousel({
       {fullscreen && (
         <RetroDialog title={copy.title} closeLabel={copy.close} fullscreen lockScroll bodyClassName="p-0"
           onClose={() => { show(fullscreenIndex.current, false); setFullscreen(false); }}>
-          <PhotoCarousel urls={fullUrls ?? urls} variant="fullscreen" locale={locale}
+          <PhotoCarousel urls={fullUrls ?? urls} previews={fullUrls && urls} variant="fullscreen" locale={locale}
             startIndex={fullscreenIndex.current} onPhotoChange={(next) => { fullscreenIndex.current = next; }} />
         </RetroDialog>
       )}

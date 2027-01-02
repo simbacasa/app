@@ -4,6 +4,7 @@ import { consumePublicationDraft, draftConflictResponse } from "@/lib/account-dr
 import { syncListingPost } from "@/lib/bot";
 import { notifyListingMatches } from "@/lib/match-notifications";
 import { checkNewListingPhotos } from "@/lib/photo-validation";
+import { prepareSmallerPhotos } from "@/lib/smaller-photos";
 import { enqueueArtworkForPost } from "@/lib/city-artwork-jobs";
 import { notifyNewPublication } from "@/lib/telegram-membership";
 import { getDb } from "@/db";
@@ -97,6 +98,7 @@ export async function POST(request: Request) {
         await consumePublicationDraft(tx, user.id, "offer", attempt, body);
         return saveListing({ ...data, flexibleDays: [] }, geo.result, user.id, undefined, tx);
       });
+    if (created) after(() => prepareSmallerPhotos(parsed.data.photoKeys));
     if (created) after(() => enqueueArtworkForPost("offer", id));
     if (created) after(async () => { await syncListingPost(id); await catchUp(); });
     if (created) after(async () => { await notifyListingMatches(id); });

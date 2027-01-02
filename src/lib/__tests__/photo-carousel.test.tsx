@@ -24,3 +24,10 @@ it("loads the card on show first and nothing yet for a card further back", () =>
   expect(card("next")).toContain('src="/cover.jpg"');
   expect(card("wait")).not.toContain("src=");
 });
+
+it("loads the next photo of an open gallery before the swipe, and a card's only once someone is there", () => {
+  const urls = ["/1.jpg", "/2.jpg", "/3.jpg"];
+  const loading = (html: string) => [...html.matchAll(/loading="(\w+)"/g)].map(([, value]) => value);
+  expect(loading(renderToStaticMarkup(<PhotoCarousel editorial urls={urls} />))).toEqual(["eager", "eager", "lazy"]);
+  expect(loading(renderToStaticMarkup(<PhotoCarousel variant="card" urls={urls} />))).toEqual(["lazy", "lazy", "lazy"]);
+});

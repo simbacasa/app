@@ -1,6 +1,7 @@
 import { offerHasAvailability } from "@/lib/post-discovery";
 import { publishingTelegramErrorResponse, requirePublishingTelegram } from "@/lib/telegram-username";
 import { checkNewListingPhotos } from "@/lib/photo-validation";
+import { prepareSmallerPhotos } from "@/lib/smaller-photos";
 import { removeAddressesFromListing } from "@/lib/address-check";
 import { bookOpenNights, coveredNights, holdOfferNights } from "@/lib/stay-dates";
 import { randomUUID } from "node:crypto";
@@ -134,6 +135,7 @@ export async function PUT(
     if (saved === false) {
       return Response.json({ error: "The post changed. Reload the page before saving." }, { status: 409 });
     }
+    after(() => prepareSmallerPhotos(parsed.data.photoKeys, existing.photoKeys));
     after(() => syncListingPost(id));
     if (saved.matchChanged) after(async () => { await notifyListingMatches(id, true); });
     return Response.json({ id });
