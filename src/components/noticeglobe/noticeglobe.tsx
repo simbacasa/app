@@ -318,8 +318,9 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
   }, []);
   useEffect(() => {
     if (!inView || inBerlin || closeUp || globeFailed || artwork || reduced || paused || destinationPaused || expansion || dragging || detail || markerInfo !== null || stageFocused) return;
+    // Like the real earth with north on top: the land moves from left to right.
     const interval = setInterval(() => {
-      if (!document.hidden && !turn.current) setView(v => ({...v, lng: (v.lng + .17) % 360}));
+      if (!document.hidden && !turn.current) setView(v => ({...v, lng: (v.lng - .17) % 360}));
     }, 55);
     return () => clearInterval(interval);
   }, [inView, inBerlin, closeUp, globeFailed, artwork, reduced, paused, destinationPaused, expansion, dragging, detail, markerInfo, stageFocused]);
