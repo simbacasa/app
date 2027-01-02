@@ -177,7 +177,7 @@ export function ExploreDateFilter({ tab, start, end, length, openStart, locale }
           <DateRangeCalendar key={picking} inline locale={locale} lastDay={toDayNumber("9999-12-31")}
             firstDay={picking === "first" ? toDayNumber(today) : earliestEnd}
             startDay={dayOrNull(first)} endDay={untilDay} openAt={dayOrNull(picking === "first" ? first : last)} onSelect={() => {}} onDay={pick} />
-          {picking === "last" && last && <button type="button" className="v6-link mt-2 min-h-11 text-sm" onClick={() => { setLast(""); setPicking(null); untilField.current?.focus({ preventScroll: true }); }}>
+          {picking === "last" && last && <button type="button" className="v6-link action-text mt-2 min-h-11 text-sm" onClick={() => { setLast(""); setPicking(null); untilField.current?.focus({ preventScroll: true }); }}>
             {de ? "Ohne Enddatum" : "No end date"}
           </button>}
         </div>}

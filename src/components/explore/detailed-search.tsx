@@ -22,7 +22,7 @@ export function DetailedSearch({ tab, label = "Detailed search", quiet = false, 
     : (tab === "homes" ? "Search homes" : "Find home seekers");
   const defaultTriggerClass = homepage
     ? "btn btn-primary btn-everyday min-h-11 shrink-0 gap-2 whitespace-nowrap px-2.5 text-center text-sm sm:px-3"
-    : quiet ? "action-text v6-link inline-flex min-h-11 items-center text-sm"
+    : quiet ? "action-text v6-link action-text inline-flex min-h-11 items-center text-sm"
       : "v3-retro-btn btn-everyday inline-flex min-h-11 shrink-0 items-center gap-1.5 px-3 text-sm font-medium text-petrol max-md:shadow-none md:px-4";
   return (
     <>

@@ -45,7 +45,7 @@ export function EditProfileTrigger({ profile, next, editProfile, photograph = fa
   }
   return <>
     <button ref={trigger} type="button" aria-haspopup="dialog" aria-label={photograph ? (de ? "Profilfoto hinzufügen" : "Add a profile photo") : undefined}
-      className={photograph ? "block w-full cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2" : introduction ? "v6-link inline-flex min-h-11 items-center text-sm" : "btn btn-primary"}
+      className={photograph ? "block w-full cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2" : introduction ? "v6-link action-text inline-flex min-h-11 items-center text-sm" : "btn btn-primary"}
       onClick={() => setOpen(true)}>
       {photograph ? <ProfileSticker name={profile.name ?? "Your name"} preferences={profile.profileSticker} /> : introduction ? (de ? "Vorstellung hinzufügen" : "Add an introduction") : (de ? "Profil bearbeiten" : "Edit profile")}
     </button>
@@ -238,7 +238,7 @@ export function ProfileAccountActions({ telegramHandle, telegramLinked, isBanned
           <SettingsRow icon="/landing/trust-identity-card.png" title={de ? "Identitätsprüfung" : "Identity verification"}
             status={verificationLabel} done={verificationStatus === "verified"}
             action={(verificationStatus === "none" || verificationStatus === "rejected") && (
-              <Link href={de ? "/verify?lang=de" : "/verify"} className="v6-link inline-flex min-h-11 items-center text-sm">
+              <Link href={de ? "/verify?lang=de" : "/verify"} className="v6-link action-text inline-flex min-h-11 items-center text-sm">
                 {de ? "Identität bestätigen" : "Verify your identity"}
               </Link>
             )} />
@@ -254,7 +254,7 @@ export function ProfileAccountActions({ telegramHandle, telegramLinked, isBanned
           {invitationHidden !== undefined && <div className={`${settingsIndentClass} pb-3 text-sm ${connectionVisibility === undefined ? "pt-3" : "-mt-2"}`}>
             {invitationHidden ? <p className="text-ink-muted">{de ? "Dein Beitritt ist im Einladungsverlauf und in Benachrichtigungen ausgeblendet." : "Your join is hidden from invitation history and join notifications."}</p> : (
               <details>
-                <summary className="flex min-h-11 w-fit cursor-pointer list-none items-center text-ink-muted underline underline-offset-4 hover:text-ink [&::-webkit-details-marker]:hidden">{de ? "Meinen Beitritt ausblenden" : "Hide my join"}</summary>
+                <summary className="action-text flex min-h-11 w-fit cursor-pointer list-none items-center text-ink-muted underline underline-offset-4 hover:text-ink [&::-webkit-details-marker]:hidden">{de ? "Meinen Beitritt ausblenden" : "Hide my join"}</summary>
                 <form action={objectToInvitationVisibility} className="pb-2">
                   <p className="text-ink-muted">{de ? "Du kannst der Mitteilung deines Beitritts an die Person widersprechen, die dich eingeladen hat. Dein Beitritt wird dann im Einladungsverlauf und in Benachrichtigungen ausgeblendet." : "You can object to sharing your join with the member who invited you. This hides it from their invitation history and join notifications."}</p>
                   <button className="btn btn-secondary mt-3">{de ? "Meinen Beitritt ausblenden" : "Hide my join"}</button>
@@ -268,7 +268,7 @@ export function ProfileAccountActions({ telegramHandle, telegramLinked, isBanned
             <SettingsIcon src="/icons/navigation/sign-out.png" />
             <span className="v6-h3">{de ? "Abmelden" : "Sign Out"}</span>
           </button>
-          {!isBanned && <button type="button" ref={deleteTrigger} className="min-h-11 shrink-0 cursor-pointer px-4 text-sm text-ink-muted underline underline-offset-4 hover:text-ink sm:px-5" disabled={busy}
+          {!isBanned && <button type="button" ref={deleteTrigger} className="action-text min-h-11 shrink-0 cursor-pointer px-4 text-sm text-ink-muted underline underline-offset-4 hover:text-ink sm:px-5" disabled={busy}
             onClick={() => { setError(""); setConfirming(true); }}>{de ? "Konto löschen" : "Delete account"}</button>}
         </div>
       </div>}

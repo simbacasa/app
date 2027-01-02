@@ -70,7 +70,7 @@ export function MarketplaceVerificationDialog({ step }: { step: VerificationStep
           <a className="btn btn-primary" href={destination ? marketplaceOnboardingHref(destination, de) : undefined}>
             {primary[step][de ? 1 : 0]}
           </a>
-          <button type="button" className="v6-link min-h-11" onClick={dismiss}>{de ? "Vielleicht später" : "Maybe later"}</button>
+          <button type="button" className="v6-link action-text min-h-11" onClick={dismiss}>{de ? "Vielleicht später" : "Maybe later"}</button>
         </div>
       </div>
     </dialog>

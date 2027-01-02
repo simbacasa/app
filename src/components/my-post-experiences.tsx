@@ -84,7 +84,7 @@ export function FinishedStays({ stays, today }: { stays: MemberArrangement[]; to
     <p className="mb-2 text-sm text-ink-muted">Only you can see this list.</p>
     {kept.length > 0 && rows(kept)}
     {rest.length > 0 && <details>
-      <summary className="v6-link w-fit cursor-pointer py-3 text-sm">{kept.length ? "More stays" : "Cancelled stays"} ({rest.length})</summary>
+      <summary className="v6-link action-text w-fit cursor-pointer py-3 text-sm">{kept.length ? "More stays" : "Cancelled stays"} ({rest.length})</summary>
       {rows(rest)}
     </details>}
   </section>;

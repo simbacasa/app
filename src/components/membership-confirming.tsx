@@ -40,7 +40,7 @@ export function MembershipConfirming({ locale, email, startLate = false }: {
     {late && <div className="mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-1">
       <Link href={de ? "/explore?lang=de" : "/explore"} className="btn btn-primary">{de ? "SimbaCasa entdecken" : "Explore SimbaCasa"}</Link>
       <ContactUs topic="account" context="membership" email={email} label={de ? "Kontakt aufnehmen" : "Contact us"}
-        className="v6-link inline-flex min-h-11 items-center text-sm" />
+        className="v6-link action-text inline-flex min-h-11 items-center text-sm" />
     </div>}
   </section>;
 }

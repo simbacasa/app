@@ -31,7 +31,7 @@ export function ListingContactSection({ member, locale, experienceCount = 0, con
                 <span data-interaction-label className="font-retro text-lg">{profileLabel}</span>
               </Link>
               {experienceCount > 0 && (
-                <div><Link href={`${href}#home-sharing-experiences`} className="v6-link inline-flex min-h-7 items-center py-1 text-sm">
+                <div><Link href={`${href}#home-sharing-experiences`} className="v6-link action-text inline-flex min-h-7 items-center py-1 text-sm">
                   {locale === "de" ? `${experienceCount} Wohnerfahrungen` : `${experienceCount} shared ${experienceCount === 1 ? "stay" : "stays"}`}
                 </Link></div>
               )}

@@ -179,7 +179,7 @@ export function ExperienceWindow({ id, viewerId, profileHref, name, image, profi
         {photo && (home.href ? <Link href={home.href} tabIndex={-1} aria-hidden="true" className="block">{photo}</Link> : photo)}
         <p className="v6-h3 text-petrol">{home.title}</p>
         <p className="flex flex-wrap items-center gap-x-4 text-sm text-ink-muted">
-          {home.city}{home.href && <Link href={home.href} className="v6-link inline-flex min-h-11 items-center">{asHost ? "See your home" : "See the home"}</Link>}
+          {home.city}{home.href && <Link href={home.href} className="v6-link action-text inline-flex min-h-11 items-center">{asHost ? "See your home" : "See the home"}</Link>}
         </p>
       </div>
       <div className="flex items-start gap-4">
@@ -194,7 +194,7 @@ export function ExperienceWindow({ id, viewerId, profileHref, name, image, profi
               <span className="block">{available ? `We’ll let ${name} know.` : "The dates will be free again."}</span>
               <button type="button" className="btn btn-secondary mt-1" disabled={busy}
                 onClick={() => save({ action: "cancel", period: date.id }, () => setCancel(null))}>Confirm cancellation</button>
-              <button type="button" className="v6-link ml-2 min-h-11" onClick={() => setCancel(null)}>Keep dates</button>
+              <button type="button" className="v6-link action-text ml-2 min-h-11" onClick={() => setCancel(null)}>Keep dates</button>
             </span> : change?.id === date.id && date.change ? <form className="mt-1 space-y-2" onSubmit={event => {
               event.preventDefault();
               void save({ action: "dates", period: date.id, startsOn: change.startsOn, endsOn: change.endsOn }, () => setChange(null));
@@ -207,12 +207,12 @@ export function ExperienceWindow({ id, viewerId, profileHref, name, image, profi
               </div>
               <p>{date.change.endsOn && "You can make the stay shorter here. "}{available && `We’ll let ${name} know.`}</p>
               <button className="btn btn-secondary" disabled={busy}>Save dates</button>
-              <button type="button" className="v6-link ml-2 min-h-11" onClick={() => setChange(null)}>Keep dates</button>
+              <button type="button" className="v6-link action-text ml-2 min-h-11" onClick={() => setChange(null)}>Keep dates</button>
             </form> : <span className="flex flex-wrap gap-x-4">
-              {date.change && <button type="button" className="v6-link min-h-11"
+              {date.change && <button type="button" className="v6-link action-text min-h-11"
                 onClick={() => { setCancel(null); setChange({ id: date.id, startsOn: date.change!.startsOn, endsOn: date.change!.endsOn }); }}>
                 {date.change.endsOn ? "Change the dates" : "Add the move-out day"}</button>}
-              {date.canCancel && <button type="button" className="v6-link min-h-11" onClick={() => { setChange(null); setCancel(date.id); }}>Cancel these dates</button>}
+              {date.canCancel && <button type="button" className="v6-link action-text min-h-11" onClick={() => { setChange(null); setCancel(date.id); }}>Cancel these dates</button>}
             </span>}
           </li>)}</ul>
         </div>
@@ -231,7 +231,7 @@ export function ExperienceWindow({ id, viewerId, profileHref, name, image, profi
       {putBack ? <div role="status" className="border border-line bg-paper p-3">
         <p>{putBack === "online" ? "Your dates are back online." : putBack === "price"
           ? "Your dates are back in your post. Check the price, then it can go online again." : "Your dates are back in your post."}</p>
-        <Link href="/my-posts" className="v6-link inline-flex min-h-11 items-center">My Posts</Link>
+        <Link href="/my-posts" className="v6-link action-text inline-flex min-h-11 items-center">My Posts</Link>
       </div> : free.length > 0 && <section className="space-y-2 border border-line bg-paper p-3" aria-labelledby="free-dates">
         <h2 id="free-dates" className="v6-h3 text-petrol">These dates are free again</h2>
         <p className="text-sm">{free.join(" · ")}</p>
@@ -246,7 +246,7 @@ export function ExperienceWindow({ id, viewerId, profileHref, name, image, profi
         <p className="text-sm">{available && `We’ll let ${name} know. `}Dates still to come will be cancelled and it won’t count as a stay.</p>
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" className="btn btn-secondary" disabled={busy} onClick={deny}>Yes, this isn’t right</button>
-          <button type="button" className="v6-link min-h-11" onClick={() => setAskingWrong(false)}>Keep the stay</button>
+          <button type="button" className="v6-link action-text min-h-11" onClick={() => setAskingWrong(false)}>Keep the stay</button>
         </div>
       </section> : reviewOpen && stayHappened === null && <section className="space-y-2" aria-labelledby="stay-happened">
         <h2 id="stay-happened" className="v6-h2">Did this&nbsp;stay happen?</h2>
@@ -260,7 +260,7 @@ export function ExperienceWindow({ id, viewerId, profileHref, name, image, profi
         <p role="status">You told us this stay didn’t take place. There’s no review to write and it won’t count as a stay.</p>
         <div className="flex flex-wrap items-center gap-2">
           <Link href={finished ? profileStays : "/my-posts"} className="btn btn-primary">{finished ? "Back to your profile" : "Back to My Posts"}</Link>
-          {canDeny && <button type="button" className="v6-link min-h-11" disabled={busy}
+          {canDeny && <button type="button" className="v6-link action-text min-h-11" disabled={busy}
             onClick={() => save({ action: "undo-deny" }, () => confirmStay(true))}>It did take place</button>}
         </div>
       </div>}
@@ -324,7 +324,7 @@ export function ExperienceWindow({ id, viewerId, profileHref, name, image, profi
         : dates.some(date => date.change) ? "Add the move-out day and you can write a review once the stay ends."
         : "A review is available only after a stay with recorded dates."}</p>}
       {error && <RetroError>{error}</RetroError>}
-      {canDeny && !askingWrong && !denied.mine && !reviewOpen && <button type="button" className="v6-link min-h-11 text-sm"
+      {canDeny && !askingWrong && !denied.mine && !reviewOpen && <button type="button" className="v6-link action-text min-h-11 text-sm"
         onClick={() => setAskingWrong(true)}>{asHost ? "This stay didn’t take place" : "This isn’t right"}</button>}
       {reportHref && <p className="text-sm"><Link href={reportHref} className="v6-link">Something didn&apos;t feel right?</Link>{" "}Only the SimbaCasa team can see confidential feedback.</p>}
     </div>}

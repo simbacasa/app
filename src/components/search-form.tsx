@@ -187,7 +187,7 @@ export function SearchForm({ compact = false, canFilterSwaps = false, onSearch, 
 
   const neighbourhoodPicker = districtOptions.length > 0 && (
             <div className="mt-1">
-              <button type="button" className="v6-link inline-flex min-h-11 items-center gap-1.5 text-sm"
+              <button type="button" className="v6-link action-text inline-flex min-h-11 items-center gap-1.5 text-sm"
                 aria-expanded={showDistricts} aria-controls={`districts-${id}`} onClick={() => setShowDistricts(!showDistricts)}>
                 <span aria-hidden="true">{showDistricts ? "▾" : "▸"}</span>
                 {german ? "Stadtteile" : "Neighbourhoods"}{districts.length > 0 && ` (${districts.length})`}

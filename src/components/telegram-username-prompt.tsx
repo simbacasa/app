@@ -76,6 +76,6 @@ export function TelegramUsernamePrompt({ profile, onVerified, onDraft, initialIs
       </button>
     </div>
     {issue && <div className="mt-1 text-sm">Still stuck? <ContactUs topic="technical" /></div>}
-    {onDraft && <button type="button" className="v6-link mt-1 min-h-11 text-sm" onClick={onDraft}>Continue with a draft</button>}
+    {onDraft && <button type="button" className="v6-link action-text mt-1 min-h-11 text-sm" onClick={onDraft}>Continue with a draft</button>}
   </Notification>;
 }

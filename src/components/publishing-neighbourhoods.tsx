@@ -47,7 +47,7 @@ export function PreferredNeighbourhoods({ options, selected, onChange, de }: {
             {name}
           </label>)}
         </div>
-        {canAdd && <button type="button" className="v6-link min-h-9" disabled={selected.length >= 30}
+        {canAdd && <button type="button" className="v6-link action-text min-h-9" disabled={selected.length >= 30}
           onClick={() => { onChange([...selected, custom]); setQuery(""); }}>
           {de ? `${custom} hinzufügen` : `Add ${custom}`}
         </button>}

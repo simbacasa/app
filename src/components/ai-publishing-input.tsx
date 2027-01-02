@@ -131,7 +131,7 @@ export function AIPublishingInput<Draft extends { description: string; reviewExc
             </li>)}
           </ul>
         </details> : <p className="py-3 text-petrol">All essential details are ready.</p>}
-        <button type="button" className="v6-link min-h-11" onClick={onEditText}>Edit original text</button>
+        <button type="button" className="v6-link action-text min-h-11" onClick={onEditText}>Edit original text</button>
       </div>
       {(review.excerpts.length > 0 || review.overflow) && <details className="text-sm text-ink-muted">
         <AccordionSummary>Review notes from your text</AccordionSummary>

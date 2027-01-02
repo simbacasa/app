@@ -47,7 +47,7 @@ export function ReportButton(props: (
 
   return <>
     <button onClick={() => setOpen(true)} type="button" aria-haspopup="dialog"
-      className="v6-link inline-flex min-h-11 items-center font-sans text-sm text-ink-muted">
+      className="v6-link action-text inline-flex min-h-11 items-center text-sm text-ink-muted">
       {label}
     </button>
     {open && <RetroDialog title={sent || inWords ? label : de ? "Was stimmt hier nicht?" : "What's not right?"}

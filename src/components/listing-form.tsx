@@ -793,7 +793,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
             onUploadFailure={wizard?.setDraftUploadFailure}
             onBusyChange={next => { setPhotosBusy(next); wizard?.setDraftUploadBusy?.(next); }} />
           {!existing && !wizard && <div className="mt-2">
-            <button type="button" className="v6-link min-h-11 text-sm" disabled={saving || photosBusy} onClick={saveDraft}>Save draft</button>
+            <button type="button" className="v6-link action-text min-h-11 text-sm" disabled={saving || photosBusy} onClick={saveDraft}>Save draft</button>
             {draftStatus && <p role="status" className="text-sm text-ink-muted">{draftStatus}</p>}
           </div>}
         </div></Section>
@@ -911,7 +911,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
             {otherRates.map(rate => <RateField key={rate.unit} label={rate.label} symbol={symbol} value={rate.value}
               placeholder="Optional" onChange={value => { setShowOtherRates(true); rate.update(value); }} />)}
           </div>}
-          {!showOtherRates && primaryRate !== "total" && <button type="button" className="v6-link min-h-11"
+          {!showOtherRates && primaryRate !== "total" && <button type="button" className="v6-link action-text min-h-11"
             onClick={() => setShowOtherRates(true)}>+ Add another rate</button>}
         </div>
 
@@ -1051,7 +1051,7 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
                 }} />
               {confirmations.declaration}
             </label>
-            <a className="v6-link ml-7 inline-flex min-h-11 items-center text-sm underline"
+            <a className="v6-link action-text ml-7 inline-flex min-h-11 items-center text-sm underline"
               href={`${homeSharingGuideHref(de ? "de" : "en")}#safe-home-permission`}
               target="_blank" rel="noopener noreferrer">
               {confirmations.guide}
@@ -1062,15 +1062,15 @@ export function ListingForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
       <div ref={errorBox} className="scroll-mb-3">{error && (
         <RetroError className="mt-6" title={overLimit ? "You already have two homes online." : needsPublishingAccess ? "Publishing access needed" : undefined}>
           {overLimit ? <PostLimitHelp kind="offer" onManagePosts={overLimit.onManagePosts} /> : <p>{error}</p>}
-          {error === TOO_MANY_LISTINGS && !overLimit && <MyPostsLink className="v6-link mt-2 inline-flex min-h-11 items-center">Manage my posts</MyPostsLink>}
+          {error === TOO_MANY_LISTINGS && !overLimit && <MyPostsLink className="v6-link action-text mt-2 inline-flex min-h-11 items-center">Manage my posts</MyPostsLink>}
           {needsPublishingAccess && (
             <>
               {wizard ? (
-                <Link href="/membership" className="v6-link mt-2 inline-flex min-h-11 items-center">{de ? "Jahresmitgliedschaft ansehen und zum Entwurf zurückkehren" : "View annual membership and return to your draft"}</Link>
+                <Link href="/membership" className="v6-link action-text mt-2 inline-flex min-h-11 items-center">{de ? "Jahresmitgliedschaft ansehen und zum Entwurf zurückkehren" : "View annual membership and return to your draft"}</Link>
               ) : (
                 <>
                   <p className="mt-2">Keep this form open to keep your entries.</p>
-                  <a href="/membership" target="_blank" rel="noopener" className="v6-link mt-2 inline-flex min-h-11 items-center">
+                  <a href="/membership" target="_blank" rel="noopener" className="v6-link action-text mt-2 inline-flex min-h-11 items-center">
                     {de ? "Jahresmitgliedschaft ansehen (öffnet einen neuen Tab)" : "View annual membership (opens in a new tab)"}
                   </a>
                 </>

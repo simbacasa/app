@@ -82,7 +82,7 @@ export function Checklist({ language }: { language: Language }) {
         </button>)}
       </div>
 
-      <button type="button" className="v6-link mt-2 inline-flex min-h-11 items-center text-sm"
+      <button type="button" className="v6-link action-text mt-2 inline-flex min-h-11 items-center text-sm"
         onClick={() => setInteractive(!interactive)}>
         {interactive ? guide.hideCheckboxes : guide.useChecklist}
       </button>
@@ -121,7 +121,7 @@ export function Checklist({ language }: { language: Language }) {
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <a className="btn btn-primary" download href={`/api/safe-home-sharing/checklist?${downloadQuery}`}>{guide.copy}</a>
           {interactive && <button type="button" onClick={() => updateProgress([])}
-            className="v6-link inline-flex min-h-11 items-center px-2 text-sm">{guide.reset}</button>}
+            className="v6-link action-text inline-flex min-h-11 items-center px-2 text-sm">{guide.reset}</button>}
         </div>
       </div>
     </div>

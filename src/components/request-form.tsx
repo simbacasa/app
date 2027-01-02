@@ -533,7 +533,7 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
             {stayLimitsShown ? <>
               <label className="label min-w-0">Shortest stay (optional)<input type="number" min="1" step="1" className="field min-w-0" value={duration.minimum ?? ""} onChange={event => setDuration({ ...duration, minimum: event.target.value ? Number(event.target.value) : null })} /></label>
               <label className="label min-w-0">Longest stay (optional)<input type="number" min="1" step="1" className="field min-w-0" value={duration.maximum ?? ""} onChange={event => setDuration({ ...duration, maximum: event.target.value ? Number(event.target.value) : null })} /></label>
-            </> : <button type="button" className="v6-link min-h-11 justify-self-start" onClick={() => setShowStayLimits(true)}>+ Shorter or longer is fine too</button>}
+            </> : <button type="button" className="v6-link action-text min-h-11 justify-self-start" onClick={() => setShowStayLimits(true)}>+ Shorter or longer is fine too</button>}
           </div>
           {durationInvalid && duration.desired > 0 && <p className="text-sm text-ink-muted">Check that your desired stay fits between these dates and falls within your minimum and maximum.</p>}
         </> : <>
@@ -549,14 +549,14 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
             <AvailabilityPeriod period={period} de={de} min={e ? undefined : today}
               startId={`publishing-period-${index}-start`} endId={`publishing-period-${index}-end`}
               onChange={value => setExtraPeriods(periods => periods.map((item, i) => i === index ? value : item))} />
-            <button type="button" className="v6-link min-h-11" onClick={() => {
+            <button type="button" className="v6-link action-text min-h-11" onClick={() => {
               setPeriodKeys(extraPeriods.map((_, i) => periodKeys[i] ?? String(i)).filter((_, i) => i !== index));
               setExtraPeriods(periods => periods.filter((_, i) => i !== index));
             }}>{de ? "Zeitraum entfernen" : "Remove period"}</button>
           </fieldset>
         ))}
         <Check checked={datesFlexible} onChange={setDatesFlexible} label={de ? "Flexibler Einzug" : "My move-in date is flexible"} />
-        <button type="button" className="v6-link min-h-11" disabled={!checkIn || !checkOut || invalidDates || extraPeriods.length >= 23}
+        <button type="button" className="v6-link action-text min-h-11" disabled={!checkIn || !checkOut || invalidDates || extraPeriods.length >= 23}
           onClick={() => {
             setPeriodKeys([...extraPeriods.map((_, i) => periodKeys[i] ?? String(i)), crypto.randomUUID()]);
             setExtraPeriods(periods => [...periods, { start: "", end: "" }]);
@@ -666,15 +666,15 @@ export function RequestForm({ existing, fromMyPosts, returnHref, aiEnabled = fal
       <div ref={errorBox} className="scroll-mb-3">{error && (
         <RetroError className="mt-6" title={overLimit ? "You already have two searches online." : needsPublishingAccess ? "Publishing access needed" : undefined}>
           {overLimit ? <PostLimitHelp kind="search" onManagePosts={overLimit.onManagePosts} /> : <p>{error}</p>}
-          {error === TOO_MANY_SEARCHES && !overLimit && <MyPostsLink className="v6-link mt-2 inline-flex min-h-11 items-center">Manage my posts</MyPostsLink>}
+          {error === TOO_MANY_SEARCHES && !overLimit && <MyPostsLink className="v6-link action-text mt-2 inline-flex min-h-11 items-center">Manage my posts</MyPostsLink>}
           {needsPublishingAccess && (
             <>
               {wizard ? (
-                <Link href="/membership" className="v6-link mt-2 inline-flex min-h-11 items-center">{de ? "Jahresmitgliedschaft ansehen und zum Entwurf zurückkehren" : "View annual membership and return to your draft"}</Link>
+                <Link href="/membership" className="v6-link action-text mt-2 inline-flex min-h-11 items-center">{de ? "Jahresmitgliedschaft ansehen und zum Entwurf zurückkehren" : "View annual membership and return to your draft"}</Link>
               ) : (
                 <>
                   <p className="mt-2">Keep this form open to keep your entries.</p>
-                  <a href="/membership" target="_blank" rel="noopener" className="v6-link mt-2 inline-flex min-h-11 items-center">
+                  <a href="/membership" target="_blank" rel="noopener" className="v6-link action-text mt-2 inline-flex min-h-11 items-center">
                     {de ? "Jahresmitgliedschaft ansehen (öffnet einen neuen Tab)" : "View annual membership (opens in a new tab)"}
                   </a>
                 </>

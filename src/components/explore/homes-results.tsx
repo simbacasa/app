@@ -248,7 +248,7 @@ export async function HomesResults({ raw, sortControl, empty, illustratedTail, l
                    ))}
                  </div>
                )}
-               {mine && <Link href={`/requests/${mine.id}`} className="v6-link inline-flex min-h-11 items-center text-sm">View search post</Link>}
+               {mine && <Link href={`/requests/${mine.id}`} className="v6-link action-text inline-flex min-h-11 items-center text-sm">View search post</Link>}
              </div>
            }>
       <div className="min-w-0">

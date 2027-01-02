@@ -193,7 +193,7 @@ export function PublishingWindow({ kind, entry, error, onClose, onNavigate = onC
         </Link>}
       </Notification>}
       {limit && <RetroError title={limit.title}>
-        <p>{limit.message}</p><MyPostsLink className="v6-link mt-2 inline-flex min-h-11 items-center" onNavigate={onNavigate}>Manage my posts</MyPostsLink>
+        <p>{limit.message}</p><MyPostsLink className="v6-link action-text mt-2 inline-flex min-h-11 items-center" onNavigate={onNavigate}>Manage my posts</MyPostsLink>
       </RetroError>}
       {error && <RetroError>{error}</RetroError>}
       {showTuning && <TelevisionLoading caption="Opening editor..." className="grid min-h-full content-center" />}
@@ -223,7 +223,7 @@ export function PublishingWindow({ kind, entry, error, onClose, onNavigate = onC
       </div>}>
       <p>{confirmDiscard ? "This permanently deletes the draft from My Posts." : "You can pick up where you left off in My Posts."}</p>
       {!confirmDiscard && uploadFailed && <p className="mt-2 text-sm">Photos that failed to upload won’t be saved.</p>}
-      {!confirmDiscard && <button type="button" className="v6-link min-h-11" disabled={closingBusy} onClick={() => setConfirmDiscard(true)}>Discard draft</button>}
+      {!confirmDiscard && <button type="button" className="v6-link action-text min-h-11" disabled={closingBusy} onClick={() => setConfirmDiscard(true)}>Discard draft</button>}
       {closingError && <p role="alert" className="mt-2">{closingError}</p>}
     </RetroDialog>}
     </>

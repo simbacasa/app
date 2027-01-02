@@ -64,7 +64,7 @@ export default function SafeHomeSharingPage() {
       <p className={styles.verificationNote}>{safe.limitation}</p>
       <div className="flex flex-wrap gap-x-4">
         <HouseRulesTrigger label={safe.rules} className="text-sm" />
-        <a className="v6-link inline-flex min-h-11 items-center text-sm" href="#report-a-concern">{safe.reportingLink}</a>
+        <a className="v6-link action-text inline-flex min-h-11 items-center text-sm" href="#report-a-concern">{safe.reportingLink}</a>
       </div>
     </section>
 

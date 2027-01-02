@@ -71,7 +71,7 @@ export function OfferPhotoEditor({ id, photoKeys, framing, framings, city, count
   return <>
     <div className={children ? "relative min-w-0" : undefined}>
       {children}
-      <button type="button" className={children ? "v6-link min-h-11 text-left text-sm after:absolute after:inset-0" : "v6-link inline-flex min-h-11 items-center text-sm"}
+      <button type="button" className={children ? "v6-link action-text min-h-11 text-left text-sm after:absolute after:inset-0" : "v6-link action-text inline-flex min-h-11 items-center text-sm"}
         onClick={() => {
           const selection = { keys: photoKeys, framing: framing ?? null, framings: retainedPhotoFramings(photoKeys, framings, framing) };
           setOriginal(selection);

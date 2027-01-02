@@ -100,7 +100,7 @@ export function MembershipDeclarationForm({ locale, withdraw, prefill, onDismiss
                 <p>{prefill.name}</p>
                 {prefill.email && <p className="break-all text-sm text-ink-muted">{prefill.email}</p>}
               </div>
-              <button type="button" className="v6-link min-h-11 text-sm" onClick={() => setEditing(true)}>
+              <button type="button" className="v6-link action-text min-h-11 text-sm" onClick={() => setEditing(true)}>
                 {de ? "Angaben bearbeiten" : "Edit details"}
               </button>
             </div>}
@@ -119,7 +119,7 @@ export function MembershipDeclarationForm({ locale, withdraw, prefill, onDismiss
             </p>}
           </div>
           <div className="flex flex-wrap items-center gap-x-4 pt-1">
-            <button type="button" className="v6-link min-h-11 text-sm" disabled={busy} onClick={() => setOtherContract(!otherContract)}>
+            <button type="button" className="v6-link action-text min-h-11 text-sm" disabled={busy} onClick={() => setOtherContract(!otherContract)}>
               {otherContract ? (de ? "SimbaCasa-Mitgliedschaft verwenden" : "Use SimbaCasa Membership")
                 : (de ? "Anderen Vertrag angeben" : "Use other contract details")}
             </button>
@@ -159,7 +159,7 @@ function CancellationOptions({ de, extraordinary, setExtraordinary, onDateChange
   const [open, setOpen] = useState(false);
   const optionsId = useId();
   return <>
-    <button type="button" className="v6-link min-h-11 text-sm" aria-controls={optionsId} aria-expanded={open}
+    <button type="button" className="v6-link action-text min-h-11 text-sm" aria-controls={optionsId} aria-expanded={open}
       onClick={() => { if (open) { setExtraordinary(false); onDateChange(""); } setOpen(!open); }}>
       {de ? "Weitere Kündigungsoptionen" : "More cancellation options"}
     </button>

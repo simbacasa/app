@@ -26,7 +26,7 @@ export function MatchNotificationPreference({ mode, onChange, connection }: {
     {mode && mode !== "off" && !connection?.connected && (
       <div className="text-sm">
         <p>Notifications will start once the Telegram bot can message you.</p>
-        {connection?.href && <a className="v6-link inline-flex min-h-11 items-center" href={connection.href}
+        {connection?.href && <a className="v6-link action-text inline-flex min-h-11 items-center" href={connection.href}
           target="_blank" rel="noopener noreferrer">{connection.label}</a>}
       </div>
     )}
@@ -61,7 +61,7 @@ export function ManageMatchNotifications({ requestId, initialMode, connection }:
   }
 
   return <details className="border-t border-line pt-2">
-    <summary className="v6-link inline-flex min-h-11 cursor-pointer items-center">Match notifications</summary>
+    <summary className="v6-link action-text inline-flex min-h-11 cursor-pointer items-center">Match notifications</summary>
     <MatchNotificationPreference mode={mode} onChange={setMode} connection={connection} />
     <button className="btn btn-secondary mt-2" type="button" disabled={saving || mode === saved} onClick={save}>
       {saving ? "Saving…" : "Save preference"}

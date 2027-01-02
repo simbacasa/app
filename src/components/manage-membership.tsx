@@ -142,7 +142,7 @@ export function ManageMembership({ interval = "month", locale, cents, paidCents,
 
   const notices = (portalNotice || status || error) && <div className="space-y-2 py-2">
       {portalNotice && (
-        <Notification tone="error" action={hasPaymentHistory && <button type="button" className="v6-link" onClick={() => views?.open("payments")}>{de ? "Zahlungsverlauf ansehen" : "View payment history"}</button>}>
+        <Notification tone="error" action={hasPaymentHistory && <button type="button" className="v6-link action-text" onClick={() => views?.open("payments")}>{de ? "Zahlungsverlauf ansehen" : "View payment history"}</button>}>
           {portalNotice}
         </Notification>
       )}
@@ -198,7 +198,7 @@ export function ManageMembership({ interval = "month", locale, cents, paidCents,
               <div className="mt-3 space-y-1 bg-gold-tint p-3">
                 <p className="font-medium">SimbaCasa {interval === "year" ? "Annual" : "Monthly"} Membership</p>
                 <p>Sample payment · {contribution(paidCents, locale)}</p>
-                <button type="button" className="v6-link inline-flex min-h-11 items-center" onClick={downloadSampleReceipt}>
+                <button type="button" className="v6-link action-text inline-flex min-h-11 items-center" onClick={downloadSampleReceipt}>
                   Download sample receipt
                 </button>
               </div>

@@ -18,7 +18,7 @@ export function InvitationOnlyMessage({ de, showSignIn }: { de: boolean; showSig
       <Link href={de ? "/?lang=de&browse=1#noticeglobe-heading" : "/?browse=1#noticeglobe-heading"} className="btn btn-primary mt-6">
         {de ? "Unsere Welt entdecken" : "Discover our world"}
       </Link>
-      {showSignIn && <Link href={de ? "/sign-in?lang=de" : "/sign-in"} className="v6-link mt-2 inline-flex min-h-11 items-center">
+      {showSignIn && <Link href={de ? "/sign-in?lang=de" : "/sign-in"} className="v6-link action-text mt-2 inline-flex min-h-11 items-center">
         {de ? "Schon ein Konto? Anmelden" : "Already have an account? Sign in"}
       </Link>}
     </section>

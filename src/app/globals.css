@@ -1089,7 +1089,7 @@
 }
 
 /* Action typography follows the control, including links that act as buttons. */
-.btn, .btn-tertiary, .action-text, .retro-tab, .retro-key, .v3-retro-btn, .action-meta {
+.btn, .btn-tertiary, .action-text, .retro-choice, .retro-tab, .retro-key, .v3-retro-btn, .action-meta {
   font-family: var(--font-retro);
   font-size: var(--text-action);
   font-weight: 400;
@@ -1097,7 +1097,7 @@
   letter-spacing: 0;
 }
 
-:is(.btn, .action-text):where(.text-sm, .text-xs), .retro-key, .v3-retro-btn {
+:is(.btn, .action-text):where(.text-sm, .text-xs), .v6-link.action-text, .retro-choice:not(.btn), .retro-key, .v3-retro-btn {
   font-size: var(--text-action-compact);
 }
 
@@ -2153,7 +2153,7 @@ fieldset[data-validation-picker] + span > .field-validation-message {
 }
 
 .retro-accordion-summary {
-  font: 600 var(--type-detail)/1.25 var(--font-sans);
+  font: 400 var(--text-action)/1.2 var(--font-retro);
 }
 
 .retro-window-close:focus-visible {

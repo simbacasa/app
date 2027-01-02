@@ -32,7 +32,7 @@ export function DeleteAccountDraft({ id, version }: DraftRevision) {
   }
 
   return <>
-    <button type="button" className="v6-link min-h-11 text-sm" onClick={() => { setError(""); setConfirm(true); }}>Delete draft</button>
+    <button type="button" className="v6-link action-text min-h-11 text-sm" onClick={() => { setError(""); setConfirm(true); }}>Delete draft</button>
     {confirm && <RetroDialog title="Delete this draft?" compactFooter busy={busy} onClose={() => setConfirm(false)}
       footer={<div className="flex flex-wrap justify-end gap-2">
         <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => setConfirm(false)}>Keep draft</button>

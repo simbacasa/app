@@ -40,7 +40,7 @@ export default async function AccountEmailPage({ searchParams }: { searchParams:
           : "This link has expired or was already used. Sign in to check your email address."}</p>}
       {viewer && !viewer.isBanned ? <>
         <AccountEmailForm address={viewer.accountEmail ?? undefined} pending={pending} initialAddress={suggested} refused={refused} de={de} />
-        <Link href={resume ?? (returnToWelcome ? `/verify${suffix}` : viewer.onboardingCompletedAt ? `/profile${suffix}` : `/join${suffix}`)} className="v6-link inline-flex min-h-11 items-center">{de ? "Weiter zu SimbaCasa" : "Continue to SimbaCasa"}</Link>
+        <Link href={resume ?? (returnToWelcome ? `/verify${suffix}` : viewer.onboardingCompletedAt ? `/profile${suffix}` : `/join${suffix}`)} className="v6-link action-text inline-flex min-h-11 items-center">{de ? "Weiter zu SimbaCasa" : "Continue to SimbaCasa"}</Link>
       </> : <Link className="btn btn-primary" href={`/sign-in${suffix}`}>{de ? "Mit Telegram anmelden" : "Sign in with Telegram"}</Link>}
     </div>
   </section>;

@@ -26,7 +26,7 @@ export default async function InvitationRequestPage({ params }: { params: Promis
             <h1 className="v6-h1 text-balance text-petrol">We can’t find this request here.</h1>
             <p>You’re signed in as <strong>{user.name?.trim() || "a member"}</strong>. If the request was sent to another account of yours, sign in with that one. Requests also disappear after 30 days.</p>
           </>}
-          <Link href="/invite" className="v6-link inline-flex min-h-11 items-center">All your invitations</Link>
+          <Link href="/invite" className="v6-link action-text inline-flex min-h-11 items-center">All your invitations</Link>
         </div>
       </div>
     </section>

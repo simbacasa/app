@@ -222,9 +222,9 @@ export function PhotoUploader({
               </button>
               <div className="flex flex-col items-start px-1 text-xs text-petrol">
                 {i === 0
-                  ? <button type="button" className="min-h-11 underline" disabled={busy} onClick={() => setFramingOpen(true)}>{de ? "Ausschnitt anpassen" : "Adjust framing"}</button>
-                  : <button type="button" className="min-h-11 underline" disabled={busy} onClick={() => updateOrder([key, ...keys.filter(photo => photo !== key)])}>Make cover photo</button>}
-                <label className="inline-flex min-h-11 cursor-pointer items-center underline focus-within:outline-2">
+                  ? <button type="button" className="action-text min-h-11 text-sm underline" disabled={busy} onClick={() => setFramingOpen(true)}>{de ? "Ausschnitt anpassen" : "Adjust framing"}</button>
+                  : <button type="button" className="action-text min-h-11 text-sm underline" disabled={busy} onClick={() => updateOrder([key, ...keys.filter(photo => photo !== key)])}>Make cover photo</button>}
+                <label className="action-text inline-flex min-h-11 cursor-pointer items-center text-sm underline focus-within:outline-2">
                   <input type="file" accept={PHOTO_ACCEPT} className="sr-only" aria-label={`Replace photo ${i + 1}`} disabled={busy}
                     onChange={event => { void addFiles(event.target.files, key); event.target.value = ""; }} />
                   Replace photo
@@ -310,8 +310,8 @@ export function PhotoUploader({
       </div>
       {progress && <Notification icon="post" className="mt-2">{progress}</Notification>}
       {failed && <div className="mt-2 flex gap-3">
-        <button type="button" className="v6-link min-h-11" onClick={() => void addFiles(failed.files, failed.replacing)}>Retry failed uploads</button>
-        <button type="button" className="v6-link min-h-11" onClick={() => { setFailed(null); setError(null); onUploadFailure?.(false); }}>Dismiss</button>
+        <button type="button" className="v6-link action-text min-h-11" onClick={() => void addFiles(failed.files, failed.replacing)}>Retry failed uploads</button>
+        <button type="button" className="v6-link action-text min-h-11" onClick={() => { setFailed(null); setError(null); onUploadFailure?.(false); }}>Dismiss</button>
       </div>}
       <p className="mt-2 text-xs text-ink-faint">
         {de ? `Bis zu ${MAX_PHOTOS_PER_LISTING} Fotos · je 20 MB` : `Up to ${MAX_PHOTOS_PER_LISTING} photos · 20 MB each`}

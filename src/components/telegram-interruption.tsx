@@ -11,7 +11,7 @@ export function TelegramInterruption({ retry, reason, de = false }: {
     <TelevisionInterruption message="SIGNAL INTERRUPTED" headline={de ? "Eine kleine Störung." : "A little hiccup."}
       actions={<>
         <a href={retry} className="btn btn-primary">{de ? "Erneut versuchen" : "Try again"}</a>
-        <Link href={de ? "/?lang=de" : "/"} className="v6-link inline-flex min-h-11 items-center">{de ? "Zur Startseite" : "Take me home"}</Link>
+        <Link href={de ? "/?lang=de" : "/"} className="v6-link action-text inline-flex min-h-11 items-center">{de ? "Zur Startseite" : "Take me home"}</Link>
       </>}>
       <span lang={de ? "de" : "en"}>{membership
         ? de ? "Wir konnten deine Telegram-Mitgliedschaft gerade nicht prüfen. Versuch es gleich noch einmal."

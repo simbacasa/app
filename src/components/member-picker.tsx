@@ -104,7 +104,7 @@ export function MemberPicker({ label = "Find a SimbaCasa member", searchUrl, sug
           <span className={`font-medium text-petrol ${selected?.host ? "line-clamp-2" : "block truncate"}`}>{name}</span>
           {selected?.detail && <span className="block truncate text-sm text-ink-muted">{selected.host && `${hostName(selected.host)} · `}{selected.detail}</span>}
         </span>
-        <button type="button" data-picker-focus className="v6-link min-h-11 shrink-0 px-2 text-sm" onClick={() => choose(null)}>Change</button>
+        <button type="button" data-picker-focus className="v6-link action-text min-h-11 shrink-0 px-2 text-sm" onClick={() => choose(null)}>Change</button>
       </div>
     </div>;
   }
@@ -145,7 +145,7 @@ export function MemberPicker({ label = "Find a SimbaCasa member", searchUrl, sug
                 <span className="line-clamp-2 text-sm font-medium">{home.name}</span>
                 <span className="block truncate text-sm text-ink-muted">{home.detail}</span>
               </span>
-              <span className="v6-link shrink-0 text-sm">Choose</span>
+              <span className="v6-link action-text shrink-0 text-sm">Choose</span>
             </button>)}
           </div>
         </div>)}
@@ -161,8 +161,8 @@ export function MemberPicker({ label = "Find a SimbaCasa member", searchUrl, sug
       </div>}
     </div>}
     <div className="flex flex-wrap justify-between gap-x-4">
-      {outside && <button type="button" data-picker-focus className="v6-link min-h-11 text-sm" onClick={() => choose({ kind: "outside" })}>Someone outside SimbaCasa</button>}
-      {shown.length < list.length && <button type="button" className="v6-link min-h-11 text-sm" onClick={() => setShowAll(true)}>Show all {list.length}</button>}
+      {outside && <button type="button" data-picker-focus className="v6-link action-text min-h-11 text-sm" onClick={() => choose({ kind: "outside" })}>Someone outside SimbaCasa</button>}
+      {shown.length < list.length && <button type="button" className="v6-link action-text min-h-11 text-sm" onClick={() => setShowAll(true)}>Show all {list.length}</button>}
     </div>
   </div>;
 }

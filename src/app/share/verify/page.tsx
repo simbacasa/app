@@ -23,7 +23,7 @@ export default async function VerifyInvitationRequest({ searchParams }: {
           <input type="hidden" name="token" value={token} />
           <button type="submit" className="btn btn-primary">Send my request</button>
         </form> : <p>The link may have expired or the post may no longer be active.</p>}
-      <Link href="/" className="v6-link inline-flex min-h-11 items-center">Explore SimbaCasa</Link>
+      <Link href="/" className="v6-link action-text inline-flex min-h-11 items-center">Explore SimbaCasa</Link>
     </div>
   </section>;
 }

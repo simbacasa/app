@@ -30,14 +30,14 @@ export function AvailabilityEditor({ periods, onChange, existing, de = false }: 
       {current.length > 1 && <legend className="label">{de ? "Zeitraum" : "Period"} {index + 1}</legend>}
       <AvailabilityPeriod period={period} min={existing ? undefined : today} de={de}
         onChange={value => update(index, value)} />
-      {current.length > 1 && <button type="button" className="v6-link min-h-11"
+      {current.length > 1 && <button type="button" className="v6-link action-text min-h-11"
         onClick={() => {
           setKeys(current.map((_, i) => keys[i] ?? String(i)).filter((_, i) => i !== index));
           onChange(current.filter((_, i) => i !== index));
         }}>{de ? "Zeitraum entfernen" : "Remove period"}</button>}
     </fieldset>)}
     {periodsOverlap(periods.filter(complete)) && <RetroError>{de ? "Zeiträume dürfen sich nicht überschneiden." : "Availability periods can’t overlap."}</RetroError>}
-    <button type="button" className="v6-link min-h-11" disabled={!current.every(complete)}
+    <button type="button" className="v6-link action-text min-h-11" disabled={!current.every(complete)}
       onClick={() => {
         setKeys([...current.map((_, i) => keys[i] ?? String(i)), crypto.randomUUID()]);
         onChange([...current, { start: "", end: "" }]);

@@ -3,8 +3,12 @@
   border-radius: 0;
   background: #faf6ef;
   color: #014e4c;
-  font: 400 var(--type-field)/var(--type-field-leading) var(--font-sans);
+  /* Short choices to tap are in the pixel font, like buttons. */
+  font: 400 var(--text-action)/1.2 var(--font-retro);
 }
+
+/* Street addresses are long, so they stay in the reading font. */
+.reading { font: 400 var(--type-field)/var(--type-field-leading) var(--font-sans); }
 
 .trigger {
   display: inline-flex;

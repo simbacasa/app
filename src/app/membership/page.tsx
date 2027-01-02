@@ -99,7 +99,7 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
       <MembershipCelebration onboarding locale={confirmationLocale} periodEnd={paidTerm.endsAt} cents={paidTerm.amountCents}
         renewalAt={!billing?.cancelAt && billing?.renewalAt && billing.renewalAt > now ? billing.renewalAt : null} />
       <div className="px-4 pb-6">
-        {contract && <a className="v6-link inline-flex min-h-11 items-center" href="/api/membership/contract">
+        {contract && <a className="v6-link action-text inline-flex min-h-11 items-center" href="/api/membership/contract">
           {confirmationLocale === "de" ? "Vertragsbestätigung speichern" : "Download contract confirmation"}
         </a>}
         <ReturnToPublishingDraft german={confirmationLocale === "de"} ownerId={viewer.id} paid canResume checkoutReturned />
@@ -135,7 +135,7 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
             <HistoryBack fallback="/profile">{de ? "Zurück" : "Back"}</HistoryBack>
             {endsAt && <Notification>{de ? "Veröffentlichen möglich bis" : "Publishing access until"} {formatDay(todayInBerlin(endsAt))}.</Notification>}
           </>}
-          footerLink={supportPreviewEnabled() && <Link href={`/profile/support?lang=${locale}&from=membership`} className="v6-link inline-flex min-h-11 items-center text-sm">
+          footerLink={supportPreviewEnabled() && <Link href={`/profile/support?lang=${locale}&from=membership`} className="v6-link action-text inline-flex min-h-11 items-center text-sm">
             {de ? "SimbaCasa unterstützen" : "Support SimbaCasa"}
           </Link>} />
       </div>
@@ -254,7 +254,7 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
               : "If you can't afford a Roaring Membership, get in touch with us. We'll see what we can do, together."}
           </p>
           <ContactUs topic="account" context="membership" label={de ? "Kontakt aufnehmen" : "Get in touch"}
-            className="v6-link inline-flex min-h-11 items-center text-sm" />
+            className="v6-link action-text inline-flex min-h-11 items-center text-sm" />
         </section>
 
         <MembershipDetails locale={locale} items={membershipDetails[locale]} />

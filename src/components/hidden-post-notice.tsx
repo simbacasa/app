@@ -7,6 +7,6 @@ export function HiddenPostNotice({ locale }: { locale: "en" | "de" }) {
     <p className="text-sm text-ink-soft">
       {de ? "Das SimbaCasa-Team hat deinen Beitrag ausgeblendet. Wenn du Fragen dazu hast, schreib uns." : "The SimbaCasa team has hidden your post. Contact us if you have questions."}
     </p>
-    <ContactUs label={de ? "SimbaCasa kontaktieren" : "Contact SimbaCasa"} className="v6-link inline-flex min-h-9 items-center" />
+    <ContactUs label={de ? "SimbaCasa kontaktieren" : "Contact SimbaCasa"} className="v6-link action-text inline-flex min-h-9 items-center" />
   </aside>;
 }

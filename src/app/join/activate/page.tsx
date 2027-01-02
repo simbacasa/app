@@ -50,7 +50,7 @@ export default async function ActivateCommunity({ searchParams }: { searchParams
       {query.status === "amount" && <p role="status">{de ? "Wähle 0 € oder einen ganzen Eurobetrag von 1 € bis 1.000 €."
         : "Please choose €0 or a whole-euro amount from €1 to €1,000."}</p>}
       {query.status === "unavailable" && <div className="flex flex-wrap items-center gap-x-6">
-        {joiningCheckoutEnabled() && <Link href={`/join/activate?${resume}`} className="v6-link inline-flex min-h-11 items-center">
+        {joiningCheckoutEnabled() && <Link href={`/join/activate?${resume}`} className="v6-link action-text inline-flex min-h-11 items-center">
           {de ? "Zahlung erneut versuchen" : "Try checkout again"}</Link>}
         <ContactUs topic="account" context="activation" />
       </div>}

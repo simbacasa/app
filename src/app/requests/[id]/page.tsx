@@ -236,7 +236,7 @@ export default async function RequestPage({ params, searchParams }: {
               </p>
               <div className="mt-2"><FitMeter percent={match.fit.percent} unknown={match.fit.unknown} against="home" locale={locale} /></div>
               <FitReasons reasons={match.fit.reasons} plain locale={locale} />
-              {match.fit.homeIncomplete && <p><PostEditLink href={postEditorHref(`/listing/${match.home.id}`, null, "detail", de)} className="v6-link inline-flex min-h-11 items-center text-sm">{de ? "Beitrag bearbeiten" : "Edit your post"}</PostEditLink></p>}
+              {match.fit.homeIncomplete && <p><PostEditLink href={postEditorHref(`/listing/${match.home.id}`, null, "detail", de)} className="v6-link action-text inline-flex min-h-11 items-center text-sm">{de ? "Beitrag bearbeiten" : "Edit your post"}</PostEditLink></p>}
               {request.datesFlexible && match.fit.percent < 100 && <p className="mt-1 text-sm text-ink-muted">{de ? "Der Einzugstermin ist flexibel. Vielleicht findet ihr gemeinsam passende Termine." : "Their move-in date is flexible, so you may find dates that work for you both."}</p>}
             </section>
           )}
@@ -256,7 +256,7 @@ export default async function RequestPage({ params, searchParams }: {
               {biography && <p className="mt-2 whitespace-pre-wrap leading-relaxed text-ink-soft">{biography}</p>}
               <ProfileQuestions answers={answers} locale={locale} />
               {experienceCount > 0 && profileHref && (
-                <Link href={`${profileHref}#home-sharing-experiences`} className="v6-link mt-2 inline-flex min-h-11 items-center text-sm">
+                <Link href={`${profileHref}#home-sharing-experiences`} className="v6-link action-text mt-2 inline-flex min-h-11 items-center text-sm">
                   {de ? `${experienceCount} Wohnerfahrungen` : `${experienceCount} shared ${experienceCount === 1 ? "stay" : "stays"}`}
                 </Link>
               )}

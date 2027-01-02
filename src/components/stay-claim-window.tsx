@@ -83,7 +83,7 @@ export function StayClaimWindow({ id, viewerId, asHost, name, image, title, date
         <p className="display text-lg leading-tight text-petrol">{title}</p>
         <p className="mt-1 text-sm text-ink-soft">{dates}</p>
         {hostCanAnswer && (editing ? <StayPeriodFields className="mt-3" value={periods} onChange={next => { setPeriods(next); setError(""); }} endOptional={openEnded} />
-          : <button type="button" className="v6-link min-h-11 text-sm" onClick={() => setEditing(true)}>Change the dates</button>)}
+          : <button type="button" className="v6-link action-text min-h-11 text-sm" onClick={() => setEditing(true)}>Change the dates</button>)}
       </div>
       <p>{text}</p>
       {canAskTeam && <label className="block"><span className="label">Anything our team should know? (optional)</span>
@@ -91,7 +91,7 @@ export function StayClaimWindow({ id, viewerId, asHost, name, image, title, date
           placeholder="For example when you agreed on the stay" />
       </label>}
       {error && <RetroError>{error}</RetroError>}
-      {!asHost && state !== "closed" && <button type="button" className="v6-link min-h-11 text-sm" disabled={busy}
+      {!asHost && state !== "closed" && <button type="button" className="v6-link action-text min-h-11 text-sm" disabled={busy}
         onClick={() => void answer({ action: "withdraw" })}>It was a different home. Take this back</button>}
     </div>
   </RetroDialog>;

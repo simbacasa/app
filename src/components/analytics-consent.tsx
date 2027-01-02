@@ -17,7 +17,7 @@ function analyticsPreview(path: string | null, reviewPreview: string | null | un
     (path === "/brand-lab/analytics-review" || ((path === "/" || path === "/legal") && reviewPreview === "1"));
 }
 
-export function CookieSettings({ de, className = "v6-link min-h-11 text-sm" }: { de: boolean; className?: string }) {
+export function CookieSettings({ de, className = "v6-link action-text min-h-11 text-sm" }: { de: boolean; className?: string }) {
   const path = usePathname();
   const search = useSearchParams();
   const [configured, setConfigured] = useState(false);

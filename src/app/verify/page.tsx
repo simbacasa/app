@@ -65,7 +65,7 @@ export default async function VerifyPage({ searchParams }: {
   const withdrawal = (
     <form action="/api/id-check/withdraw" method="post" className="mt-3">
       <input type="hidden" name="lang" value={de ? "de" : "en"} />
-      <button type="submit" className="v6-link min-h-11 text-sm">
+      <button type="submit" className="v6-link action-text min-h-11 text-sm">
         {de ? "Identitätsnachweise zurückziehen" : "Withdraw identity evidence"}
       </button>
     </form>

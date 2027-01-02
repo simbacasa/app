@@ -19,7 +19,7 @@ export function SharePost({ path, title, detail }: { path: string; title: string
   const [open, setOpen] = useState(false);
   const kind = path.startsWith("/share/search/") ? "search" : "offer";
   return <>
-    <button type="button" className="v6-link inline-flex min-h-11 items-center gap-2 text-sm" aria-haspopup="dialog"
+    <button type="button" className="v6-link action-text inline-flex min-h-11 items-center gap-2 text-sm" aria-haspopup="dialog"
       onClick={() => setOpen(true)}>
       <ShareIcon />
       Share post
@@ -92,7 +92,7 @@ export function ShareOwnPost({ kind, id, title, detail, isPublic, className = "b
       </div> : <ShareOptions kind={kind} path={everyone ? `/share/${kind}/${id}` : kind === "offer" ? `/listing/${id}` : `/requests/${id}`}
         title={title} detail={detail} membersOnly={!everyone} audience={<p className="flex flex-wrap items-center gap-x-2 text-sm">
           {everyone ? "Anyone with the link can see a short preview." : "Only SimbaCasa members can open this link."}
-          <button type="button" className="v6-link min-h-11" onClick={() => setChoosing(true)}>Change</button>
+          <button type="button" className="v6-link action-text min-h-11" onClick={() => setChoosing(true)}>Change</button>
         </p>} />}
     </RetroDialog>}
   </>;

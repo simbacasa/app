@@ -139,7 +139,7 @@ export function InvitePanel({ standalone = false }: { standalone?: boolean }) {
               <button type="button" className="btn btn-primary" disabled={busy} onClick={regenerate}>Replace link</button>
             </div>
           </div>
-        ) : <button type="button" className="v6-link min-h-11" onClick={() => setConfirming(true)}>Replace link</button>)}
+        ) : <button type="button" className="v6-link action-text min-h-11" onClick={() => setConfirming(true)}>Replace link</button>)}
       </details>
       <button type="button" ref={rulesTrigger} aria-haspopup="dialog" className="v6-link min-h-11 font-retro text-lg text-petrol"
               onClick={() => setRulesOpen(true)}>Our House Rules</button>

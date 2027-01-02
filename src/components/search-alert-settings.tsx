@@ -40,7 +40,7 @@ export function SearchAlertInvitation({ paused = false, onStatus }: {
     <p className="text-sm">{paused
       ? "Your alerts are paused because your membership has ended. They start again when you renew."
       : "Let the homes come to you. With a SimbaCasa membership, you get an email or Telegram message when a new home matches your search."}</p>
-    <a className="v6-link inline-flex min-h-11 items-center" href="/membership" target="_blank" rel="noopener noreferrer" onClick={() => setVisited(true)}>
+    <a className="v6-link action-text inline-flex min-h-11 items-center" href="/membership" target="_blank" rel="noopener noreferrer" onClick={() => setVisited(true)}>
       {paused ? "Renew your membership" : "Get a membership"}
     </a>
   </div>;
@@ -93,7 +93,7 @@ export function SearchAlertFields({ id, options, value, onChange, onStatus, with
           <span>{label}{!options[transport] && (transport === "email" ? " · Verify your account email first" : "")}</span>
         </label>)}
         {!options.telegram && <p className="text-sm text-ink-muted">
-          <a className="v6-link inline-flex min-h-11 items-center" href="/sign-in?next=%2Frequests%2Fnew&reconnect=telegram"
+          <a className="v6-link action-text inline-flex min-h-11 items-center" href="/sign-in?next=%2Frequests%2Fnew&reconnect=telegram"
             target="_blank" rel="noopener noreferrer" onClick={() => setConnectingTelegram(true)}>
             {options.telegramLinked ? "Allow Telegram messages" : "Connect Telegram"}
           </a>

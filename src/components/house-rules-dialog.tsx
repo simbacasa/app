@@ -20,7 +20,7 @@ export function HouseRulesTrigger({ label = "Explore our House Rules", className
   return (
     <>
       <button ref={trigger} type="button" aria-haspopup="dialog" onClick={() => setOpen(true)}
-              className={`v6-link inline-flex min-h-11 cursor-pointer items-center ${className}`}>
+              className={`v6-link action-text inline-flex min-h-11 cursor-pointer items-center ${className}`}>
         {label}
       </button>
       {open && <HouseRulesDialog onClose={() => {

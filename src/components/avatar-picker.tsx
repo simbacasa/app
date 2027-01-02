@@ -75,7 +75,7 @@ export function AvatarPicker({
         }}>{de ? "Ausschnitt anpassen" : "Adjust crop"}</button>}
         {isPhoto && (
           <button type="button" onClick={() => { setPreview(null); onPhoto(null); onChange({ avatarKey: null }); }}
-            className="v6-link min-h-11 px-1 text-sm" disabled={uploading}>{de ? "Foto entfernen" : "Remove photo"}</button>
+            className="v6-link action-text min-h-11 px-1 text-sm" disabled={uploading}>{de ? "Foto entfernen" : "Remove photo"}</button>
         )}
       </div>
       <div className="space-y-2">

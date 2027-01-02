@@ -192,7 +192,7 @@ export function DateRangeCalendar({
 
   return inline ? calendar : (
     <details className="mt-3">
-      <summary className="v6-link cursor-pointer py-2 text-sm">{de ? "Termine im Kalender auswählen" : "Choose dates on the calendar"}</summary>
+      <summary className="v6-link action-text cursor-pointer py-2 text-sm">{de ? "Termine im Kalender auswählen" : "Choose dates on the calendar"}</summary>
       {calendar}
     </details>
   );

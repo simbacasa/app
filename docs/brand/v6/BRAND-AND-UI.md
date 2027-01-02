@@ -18,6 +18,7 @@ SimbaCasa uses the self-hosted Podkova, Inter and VT323 families in both English
 | Compact heading and dialog content heading | Podkova regular | `.v6-h3` scales from 20 to 22 px |
 | Retro window title | VT323 regular | `WindowTitleBar` uses the 20 px window role |
 | Buttons, navigation, tabs and category selectors | VT323 regular | Shared action styles use 20 px, 18 px for compact controls and 16 px for taskbar labels |
+| Short things to tap: dropdown lists, city suggestions, filter choices and links on their own line | VT323 regular | 20 px in lists, 18 px for filter choices and links (`v6-link action-text`). Links inside a sentence, legal links, street addresses, prices, dates, home titles and typed text stay in Inter or Podkova |
 | Form labels and legends | Inter medium | `.label` uses 13 px with 1.4 line height |
 | Fields and dropdown values | Inter regular | `.field` and `RetroDropdown` use 16 px with 1.4 line height |
 | Body, descriptions, validation and contractual copy | Inter regular | Inherit the body role. Shared notices and validation use 14 px with 1.45 line height. Legal and contractual prose stays sans-serif. |

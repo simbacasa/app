@@ -8,7 +8,7 @@ import { botCheckToken } from "@/lib/bot-check-browser";
 import { CONTACT_SCENE_HEIGHT, CONTACT_SCENE_MIN_WIDTH, CONTACT_SCENE_SENT, CONTACT_SCENE_WAITING, drawContactScene } from "@/lib/contact-scene";
 import { supportTopicKeys, supportTopics, type SupportContext, type SupportTopic } from "@/lib/support-topics";
 
-export function ContactUs({ email, topic = "general", context, label = "Contact us", defaultOpen = false, className = "v6-link inline-flex min-h-11 items-center" }: {
+export function ContactUs({ email, topic = "general", context, label = "Contact us", defaultOpen = false, className = "v6-link action-text inline-flex min-h-11 items-center" }: {
   email?: string | null;
   topic?: SupportTopic;
   context?: SupportContext;

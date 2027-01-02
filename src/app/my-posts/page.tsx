@@ -283,7 +283,7 @@ function Drafts({ kind, drafts, below }: { below: boolean; kind: "offer" | "sear
             </time></p>
             <h3 className="v6-h3 text-petrol">{title}</h3>
             <div className="flex flex-wrap items-center gap-x-5">
-              <Link href={draftHref(kind, draft.id)} prefetch={false} className="v6-link inline-flex min-h-11 items-center text-sm">Continue editing</Link>
+              <Link href={draftHref(kind, draft.id)} prefetch={false} className="v6-link action-text inline-flex min-h-11 items-center text-sm">Continue editing</Link>
               <DeleteAccountDraft id={draft.id} version={draft.version} />
             </div>
           </div>

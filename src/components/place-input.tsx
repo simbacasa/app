@@ -251,7 +251,7 @@ export function PlaceInput({
           ))}
         </ul>
         {/* Geoapify's free plan and OpenStreetMap's licence both ask for this. */}
-        {!localPlaces && <p className="border-t border-petrol/20 px-2.5 py-1 text-xs text-ink-muted">
+        {!localPlaces && <p className="border-t border-petrol/20 px-2.5 py-1 font-sans text-xs text-ink-muted">
           <a href="https://www.geoapify.com/" target="_blank" rel="noopener noreferrer" className="underline">Powered by Geoapify</a>
           {" · "}
           <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" className="underline">© OpenStreetMap</a>

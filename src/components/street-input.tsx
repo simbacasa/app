@@ -189,7 +189,7 @@ export function StreetInput({ city, area, onChange, neighbourhood, onNeighbourho
         {text && <button type="button" aria-label="Clear street" onClick={clear}
           className="absolute right-0 top-0 grid min-h-11 w-11 place-items-center text-xl text-petrol hover:bg-petrol-tint">×</button>}
       </div>
-      {open && <div className={`${dropdownStyles.menu} absolute z-40 mt-1 w-full`}>
+      {open && <div className={`${dropdownStyles.menu} ${dropdownStyles.reading} absolute z-40 mt-1 w-full`}>
         <ul id="offer-street-suggestions" role="listbox" className="max-h-56 overflow-auto overscroll-contain">
           {suggestions.map((street, index) => <li key={`${street.name},${street.detail},${index}`} role="presentation">
             <button type="button" id={`offer-street-${index}`} role="option" aria-selected={index === highlighted} tabIndex={-1}
@@ -230,7 +230,7 @@ export function StreetInput({ city, area, onChange, neighbourhood, onNeighbourho
     {publicArea && <div>
       <div className="h-52"><ListingsMap pins={noPins} publicArea={publicArea} className="size-full" /></div>
       <p className="mt-1 text-xs text-ink-muted">This is what others see: roughly where you are, never the exact spot.</p>
-      {saved && <button type="button" className="v6-link min-h-11 text-sm" onClick={() => onChange(null)}>Change or remove the street</button>}
+      {saved && <button type="button" className="v6-link action-text min-h-11 text-sm" onClick={() => onChange(null)}>Change or remove the street</button>}
     </div>}
   </div>;
 }

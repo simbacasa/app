@@ -32,7 +32,7 @@ export function ReviewActions({ reviewId, reply }: { reviewId: number; reply: st
   }
 
   if (text === null) return <div className="flex flex-wrap gap-x-4">
-    <button type="button" className="v6-link min-h-11 text-sm text-ink-muted" onClick={() => setText(reply ?? "")}>{reply ? "Change your reply" : "Reply"}</button>
+    <button type="button" className="v6-link action-text min-h-11 text-sm text-ink-muted" onClick={() => setText(reply ?? "")}>{reply ? "Change your reply" : "Reply"}</button>
     <ReportButton kind="review" reviewId={reviewId} />
   </div>;
   return <form className="mt-2 space-y-2" onSubmit={event => { event.preventDefault(); void save(); }}>
@@ -43,6 +43,6 @@ export function ReviewActions({ reviewId, reply }: { reviewId: number; reply: st
     <p className="text-sm text-ink-muted">All approved members can read it below the review.{reply && " Leave it empty to remove your reply."}</p>
     {error && <RetroError>{error}</RetroError>}
     <button className="btn btn-secondary" disabled={busy || (!reply && !text.trim())}>Save reply</button>
-    <button type="button" className="v6-link ml-2 min-h-11" disabled={busy} onClick={() => setText(null)}>Cancel</button>
+    <button type="button" className="v6-link action-text ml-2 min-h-11" disabled={busy} onClick={() => setText(null)}>Cancel</button>
   </form>;
 }

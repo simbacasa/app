@@ -72,7 +72,7 @@ export function OutcomeWindow({ id, kind, title, city, dates, saidNo, sayNo }: {
       <h1 className="v6-h2 text-petrol">{step === "no" ? "Thanks for telling us." : "Wonderful!"}</h1>
       <p>{step === "no" ? "Better luck next time. You can post new dates whenever you like."
         : note || "One more connection that makes the world feel a little more like home."}</p>
-      {step === "no" && <button type="button" className="v6-link min-h-11 text-sm" onClick={() => setStep("who")}>{kind === "offer" ? "Someone did stay" : "I did find a home"}</button>}
+      {step === "no" && <button type="button" className="v6-link action-text min-h-11 text-sm" onClick={() => setStep("who")}>{kind === "offer" ? "Someone did stay" : "I did find a home"}</button>}
     </div>}
     {error && <RetroError className="mt-3">{error}</RetroError>}
   </RetroDialog>;

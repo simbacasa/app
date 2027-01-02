@@ -76,8 +76,8 @@ export async function PersonalMembership({ user, billing, payments, locale, chec
     ? (de ? `Nächste Zahlung: ${contribution(nextPaymentCents, locale)} am ${billingDate(expectedPaymentAt, locale)}.`
       : `Next payment: ${contribution(nextPaymentCents, locale)} on ${billingDate(expectedPaymentAt, locale)}.`)
     : null;
-  const secondaryLinkClass = "v6-link inline-flex min-h-11 items-center text-sm";
-  const termsLink = <Link href={de ? "/legal?lang=de#terms-membership" : "/legal?lang=en#terms-membership"} className={secondaryLinkClass}>
+  const secondaryLinkClass = "v6-link action-text inline-flex min-h-11 items-center text-sm";
+  const termsLink = <Link href={de ? "/legal?lang=de#terms-membership" : "/legal?lang=en#terms-membership"} className="v6-link inline-flex min-h-11 items-center text-sm">
     {de ? "Bedingungen" : "Terms"}
   </Link>;
   const footer = standalone ? <footer className="flex flex-wrap items-center gap-x-5 gap-y-1">
@@ -141,7 +141,7 @@ export async function PersonalMembership({ user, billing, payments, locale, chec
               : grace ? (de ? `Deine Verlängerungszahlung ist offen. Neue Beiträge brauchen eine bestätigte Zahlung. Für bestehende Beiträge gilt die siebentägige Übergangsfrist.` : `Your renewal payment is outstanding. New posts require a confirmed payment. Existing eligible posts have a seven-day grace period.`)
                 : (de ? "Neue Beiträge sind pausiert. Geschützte Startbeiträge bleiben sichtbar." : "New publishing is paused. Protected launch posts stay visible.")}</Notification>}
             {failed && terminationDue && <p>{de ? "Ohne Zahlung endet die Mitgliedschaft am" : "If unpaid, membership ends on"} {billingDate(terminationDue, locale)}.</p>}
-            {failed && billing.failedInvoiceId && !billingPreview && <a className="v6-link inline-flex min-h-11 items-center" href={`/api/membership/recover?${new URLSearchParams({ invoice: billing.failedInvoiceId, lang: locale })}`}>
+            {failed && billing.failedInvoiceId && !billingPreview && <a className="v6-link action-text inline-flex min-h-11 items-center" href={`/api/membership/recover?${new URLSearchParams({ invoice: billing.failedInvoiceId, lang: locale })}`}>
               {de ? "Offene Rechnung bei Stripe öffnen" : "Open outstanding invoice on Stripe"}
             </a>}
           </>

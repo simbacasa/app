@@ -33,7 +33,7 @@ export function DeleteButton({ endpoint, what, returnHref = "/my-posts", seconda
 
   if (!confirming) {
     return (
-      <button type="button" onClick={() => setConfirming(true)} className={secondary ? "v6-link min-h-11 text-sm" : "btn btn-delete w-full"}>
+      <button type="button" onClick={() => setConfirming(true)} className={secondary ? "v6-link action-text min-h-11 text-sm" : "btn btn-delete w-full"}>
         Delete {what}
       </button>
     );

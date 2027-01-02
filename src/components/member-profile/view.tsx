@@ -199,10 +199,10 @@ export async function MemberProfile({ id, lang, owner, next, editProfile }: {
 
       {application && <section className="special-window mt-4 border border-petrol bg-paper p-4" aria-label={de ? "Deine Bewerbung" : "Your application"}>
         <p className="text-sm">{application.message}</p>
-        <Link href={application.href} className="v6-link inline-flex min-h-11 items-center">{application.label}</Link>
+        <Link href={application.href} className="v6-link action-text inline-flex min-h-11 items-center">{application.label}</Link>
       </section>}
       {owner && !application && !owner.isBanned && owner.memberStatus !== "rejected" && (!onboardingReady(owner) || returnTo) && (
-        <Link href={onboardingReady(owner) && returnTo ? returnTo : "/join"} className="v6-link mt-3 inline-flex min-h-11 items-center">
+        <Link href={onboardingReady(owner) && returnTo ? returnTo : "/join"} className="v6-link action-text mt-3 inline-flex min-h-11 items-center">
           {onboardingReady(owner) ? (de ? "Dort weitermachen, wo du aufgehört hast" : "Pick up where you left off") : (de ? "Stand deiner Bewerbung" : "Application status")}
         </Link>
       )}
@@ -318,7 +318,7 @@ function ProfilePostList({ items, de }: { items: ReactNode[]; de: boolean }) {
   return <>
     <ul className="-mx-2 mt-2 space-y-1">{items.slice(0, 3)}</ul>
     {items.length > 3 && <details className="mt-1">
-      <summary className="v6-link w-fit cursor-pointer py-3 text-sm">{de ? "Alle anzeigen" : "See all posts"}</summary>
+      <summary className="v6-link action-text w-fit cursor-pointer py-3 text-sm">{de ? "Alle anzeigen" : "See all posts"}</summary>
       <ul className="-mx-2 space-y-1">{items.slice(3)}</ul>
     </details>}
   </>;

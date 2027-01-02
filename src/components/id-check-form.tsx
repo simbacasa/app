@@ -256,7 +256,7 @@ export function IdCheckForm({ backHref, next, de = false }: { backHref: string; 
       {busy === "prepare" ? (
         <p className="text-xs text-ink-muted" role="status">{de ? "Dein Foto wird vorbereitet…" : "Preparing your photo…"}</p>
       ) : null}
-      <button type="button" className="v6-link inline-flex min-h-11 items-center text-sm" aria-haspopup="dialog"
+      <button type="button" className="v6-link action-text inline-flex min-h-11 items-center text-sm" aria-haspopup="dialog"
               onClick={() => {
                 if (cameraState !== null) closeCamera();
                 setPrivacyOpen(true);

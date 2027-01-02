@@ -121,7 +121,7 @@ export function MembershipIntroduction({ signedIn, needsInvitation, action, free
     </p>
     <div className="flex flex-wrap gap-x-6">
       <Link className="v6-link inline-flex min-h-11 items-center text-sm" href="/legal?lang=en#terms-membership">Membership and payment terms</Link>
-      {!signedIn && <Link className="v6-link inline-flex min-h-11 items-center text-sm" href={`/sign-in?${new URLSearchParams({ next: "/membership" })}`}>Already a member? Sign in</Link>}
+      {!signedIn && <Link className="v6-link action-text inline-flex min-h-11 items-center text-sm" href={`/sign-in?${new URLSearchParams({ next: "/membership" })}`}>Already a member? Sign in</Link>}
     </div>
 
     <div className="mt-8 space-y-8">
@@ -130,7 +130,7 @@ export function MembershipIntroduction({ signedIn, needsInvitation, action, free
         <p className="mt-2 max-w-prose text-sm leading-relaxed text-ink-soft">
           If you can&apos;t afford a Roaring Membership, get in touch with us. We&apos;ll see what we can do, together.
         </p>
-        <ContactUs topic="account" context="membership" label="Get in touch" className="v6-link inline-flex min-h-11 items-center text-sm" />
+        <ContactUs topic="account" context="membership" label="Get in touch" className="v6-link action-text inline-flex min-h-11 items-center text-sm" />
       </section>
       {details}
     </div>

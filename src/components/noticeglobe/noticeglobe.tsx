@@ -1034,7 +1034,7 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
             </div>
           </section>}
           {!discovery && <button className="v6-link min-h-11 font-retro" aria-expanded={showDirectory} onClick={() => setShowDirectory(!showDirectory)}>{de ? "Orte als Liste anzeigen" : "Browse cities as a list"}</button>}
-          {!discovery && showDirectory && <ul className={styles.directory}>{cities.map((place,index) => <li key={place.label}><button className="v6-link min-h-11" onClick={() => chooseCity(index)}>{place.name}</button></li>)}</ul>}
+          {!discovery && showDirectory && <ul className={styles.directory}>{cities.map((place,index) => <li key={place.label}><button className="v6-link action-text min-h-11" onClick={() => chooseCity(index)}>{place.name}</button></li>)}</ul>}
         </>}
         {discovery && !live?.restricted && <NoticeGlobeMarketplace de={de} />}
       </section>

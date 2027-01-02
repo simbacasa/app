@@ -12,7 +12,7 @@ export function MoreReviews({ count, children }: { count: number; children: Reac
 
   if (open) return <div ref={list} tabIndex={-1} role="group" aria-label="More reviews" className="space-y-2 outline-none">{children}</div>;
   return (
-    <button type="button" className="v6-link mx-2 inline-flex min-h-11 items-center text-left text-sm" onClick={() => setOpen(true)}>
+    <button type="button" className="v6-link action-text mx-2 inline-flex min-h-11 items-center text-left text-sm" onClick={() => setOpen(true)}>
       {count === 1 ? "Show one more review" : `Show ${count} more reviews`}
     </button>
   );

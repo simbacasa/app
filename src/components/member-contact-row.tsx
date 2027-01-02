@@ -66,7 +66,7 @@ export function PreviewContactRow({ kind, listingId, member, viewer, locale = "e
   if (viewer && !onboardingReady(viewer) && canContactOtherMember && member?.contactable) {
     const path = kind === "offer" ? `/listing/${listingId}` : `/requests/${listingId}`;
     return <Link href={locale === "de" ? `${path}?lang=de` : path} prefetch={false}
-      className="relative z-10 inline-flex min-h-11 items-center v6-link">{locale === "de" ? "Kontakt aufnehmen" : "Contact"}</Link>;
+      className="relative z-10 inline-flex min-h-11 items-center v6-link action-text">{locale === "de" ? "Kontakt aufnehmen" : "Contact"}</Link>;
   }
   const eligible = Boolean(viewer && onboardingReady(viewer));
   const showContact = canContactOtherMember && member?.contactable && (!compact || eligible);

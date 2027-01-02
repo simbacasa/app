@@ -201,7 +201,7 @@ export function HostedIdentityWindow({ choices, waitingFor, german, unavailable,
           {showManual && teamCheck}
         </>}
         <div className={styles.footer}>
-          <ContactUs context="identity" topic="technical" className={`v6-link ${styles.help}`}
+          <ContactUs context="identity" topic="technical" className={`v6-link action-text ${styles.help}`}
             label={de ? "Brauchst du Hilfe bei der Verifizierung?" : "Need help with verification?"} />
           <LegalLanguageSelector locale={lang} />
         </div>

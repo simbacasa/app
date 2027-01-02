@@ -89,7 +89,7 @@ export async function TelegramEntryForm({ testAccounts = false, ...props }: Omit
       <p className="mt-4 text-pretty text-sm leading-relaxed text-ink-muted">
         {props.de ? "Mit einer Einladung kannst du dich bei SimbaCasa bewerben." : "New here? You can apply with an invite from a member or if you’re already in our Telegram group."}
       </p>
-      <Link href="/about" className="v6-link mt-3 inline-flex min-h-11 items-center">{props.de ? "SimbaCasa kennenlernen" : "Get to know SimbaCasa"}</Link>
+      <Link href="/about" className="v6-link action-text mt-3 inline-flex min-h-11 items-center">{props.de ? "SimbaCasa kennenlernen" : "Get to know SimbaCasa"}</Link>
       </>}
     </SignInForm>
   );

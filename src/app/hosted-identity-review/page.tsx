@@ -86,7 +86,7 @@ export default async function HostedIdentityReview({ searchParams }: {
     : undefined;
   return <>
     <nav aria-label="Identity verification preview" className="mx-auto flex max-w-[510px] items-center justify-between gap-2 px-4 pt-3">
-      <Link href="?state=all" className="v6-link min-h-11 content-center">All verification screens</Link>
+      <Link href="?state=all" className="v6-link action-text min-h-11 content-center">All verification screens</Link>
       <span className="text-sm text-ink-muted">{fixture.label}</span>
     </nav>
     <HostedIdentityWindow german={lang === "de"} applicationHref={`?${query}`} unavailable={Boolean(fixture.unavailable)} waitingFor={fixture.waitingFor}
