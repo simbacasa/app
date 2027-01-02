@@ -226,9 +226,9 @@ export function startWhosHome({ strip, street, doors, view, inside }: Parts, cha
     if (id === turn) cat.pose = "sit";
   }
 
-  /** How long the lion has been dreaming, or -1. It starts two seconds after the whole street is in view, for six seconds, and comes back. */
+  /** How long the lion has been dreaming, or -1. It starts half a second after the whole street is in view, for six seconds, and comes back after four. */
   function dreamt() {
-    const since = clock - inView - 2, now = since % 12;
+    const since = clock - inView - .5, now = since % 10;
     return art && !awake && inView >= 0 && since >= 0 && now < 6 ? now : -1;
   }
   // Only draws while the street is on the screen.
@@ -236,7 +236,8 @@ export function startWhosHome({ strip, street, doors, view, inside }: Parts, cha
     request = 0;
     if (!seen) return;
     clock += Math.min(.05, (now - last) / 1000); last = now;
-    const words = dreamt() >= (calm.matches ? 0 : .7);
+    // The words come just after the cloud and leave just before it.
+    const dream = dreamt(), words = dream >= (calm.matches ? 0 : .7) && dream < 5.85;
     if (words !== dreaming) { dreaming = words; changes.dream(words); }
     paint();
     request = requestAnimationFrame(frame);

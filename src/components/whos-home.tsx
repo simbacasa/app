@@ -87,7 +87,7 @@ export function WhosHome() {
       <canvas ref={street} width={195} height={STREET_HEIGHT} aria-hidden="true" />
       {/* A tap anywhere on the street wakes the lion. After that the doors can be chosen. */}
       <button type="button" className={styles.lion} hidden={awake} aria-label="Wake the lion" onClick={() => play.current?.wake()} />
-      {dreaming && <span className={`font-retro ${styles.dream}`} aria-hidden="true">Wake me up?</span>}
+      {dreaming && <span className={`font-retro ${styles.dream}`} aria-hidden="true">Wake me up…</span>}
       {doorNames.map((name, i) => <button key={name} ref={button => { doors.current[i] = button; }} type="button" className={styles.door}
         hidden={!awake} tabIndex={room ? -1 : undefined} aria-label={`Knock on the ${name} door`}
         onClick={() => { door.current = i; play.current?.visit(i); }} />)}
