@@ -23,6 +23,9 @@ export function threadPoints(elapsed: number, view: View) {
   });
 }
 
+/** The start of the rest before the star's next journey. */
+export const nextJourney = (elapsed: number) => Math.floor(elapsed / (travelMs + restMs)) * (travelMs + restMs) + travelMs;
+
 export type GlobeNight = "previous" | "baseline" | "refined";
 
 const lightCount = 21;

@@ -22,7 +22,7 @@ import { followLink } from "@/lib/window-history";
 import { cities as fixtureCities, sampleActivity, type Activity } from "./fixtures";
 import { drawGlobe, globeSize, projectVisibleDestination, type View, type GlobePalette } from "./projection";
 import { IllustratedCard } from "./illustrated-card";
-import { ShootingStar } from "./shooting-star";
+import { ShootingStar, StarWish, type StarHandle } from "./shooting-star";
 import { nightLights, subsolarPoint, type GlobeAtmosphere, type GlobeNight } from "./atmosphere";
 import { ClusterMenu } from "./cluster-menu";
 import { PinLabel } from "./pin-label";
@@ -188,6 +188,17 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
   /** The homepage's globe comes as close as it takes to tell the cities apart. */
   const zoomable = Boolean(live) && !artwork;
   const pinched = useRef(false);
+  const star = useRef<StarHandle>(null);
+  /** A press that began on the shooting star. Without moving on it's a catch, otherwise it turns the globe as anywhere else. */
+  const onStar = useRef<{ x: number; y: number; held: boolean }>(undefined);
+  const [wish, setWish] = useState<{ x: number; y: number }>();
+  const wished = useCallback(() => setWish(undefined), []);
+  function starNear(e: PointerEvent<HTMLDivElement>) {
+    const at = wish ? undefined : star.current?.at();
+    if (!at) return false;
+    const box = e.currentTarget.getBoundingClientRect();
+    return Math.hypot(e.clientX - box.left - at.x * box.width, e.clientY - box.top - at.y * box.height) < (e.pointerType === "mouse" ? 20 : 32);
+  }
   const zoom = view.zoom ?? 1;
   const closeUp = zoom > 1;
   const closest = useMemo(() => zoomable ? closestZoom(townsByCity((live?.cities ?? []).map(({ lat, lng, homes, searches }) =>
@@ -357,7 +368,16 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
   }, [zoomable]);
   function movePointer(e: PointerEvent<HTMLDivElement>) {
     const previous = pointers.current.get(e.pointerId);
-    if (!previous) return;
+    if (!previous) {
+      if (e.pointerType === "mouse") e.currentTarget.toggleAttribute("data-star", starNear(e));
+      return;
+    }
+    if (onStar.current?.held && pointers.current.size === 1) {
+      if (Math.hypot(e.clientX - onStar.current.x, e.clientY - onStar.current.y) < 8) return;
+      onStar.current.held = false;
+      e.currentTarget.setPointerCapture(e.pointerId);
+      setDragging(true);
+    }
     const was = pointers.current.size === 2 ? pair() : undefined;
     pointers.current.set(e.pointerId, {...previous, x:e.clientX, y:e.clientY});
     if (was) {
@@ -373,6 +393,11 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
     // A finger that began on a pin goes on for the globe.
     if (e.type === "lostpointercapture" && e.target !== e.currentTarget) return;
     pointers.current.delete(e.pointerId);
+    if (onStar.current?.held) {
+      onStar.current.held = false;
+      const at = e.type === "pointerup" ? star.current?.at() : undefined;
+      if (at) { star.current?.take(); setWish(at); e.currentTarget.removeAttribute("data-star"); }
+    }
     if (!pointers.current.size) setDragging(false);
   }
   const markerGroups: {x:number; y:number; indices:number[]; items:Activity[]; homes:number; searches:number; dot?:boolean}[] = [];
@@ -879,19 +904,23 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
           }}
           onPointerDown={e => {
             // A new first finger. One whose pin went away never says that it left.
-            if (e.isPrimary) { pointers.current.clear(); pinched.current = false; }
+            if (e.isPrimary) { pointers.current.clear(); pinched.current = false; onStar.current = undefined; }
             const button = (e.target as HTMLElement).closest("button");
             const onPin = Boolean(zoomable && e.pointerType === "touch" && button?.dataset.pinCities);
             if (artwork || expansion || (button && !onPin) || (e.target as HTMLElement).closest("#noticeglobe-cluster-destinations") || (e.pointerType === "mouse" && e.button !== 0) || pointers.current.size > 1) return;
             pointers.current.set(e.pointerId,{x:e.clientX,y:e.clientY,onPin});
             // One finger on a pin is a tap. With a second one it's a pinch, wherever they are.
             if (onPin && pointers.current.size === 1) return;
+            if (pointers.current.size === 1 && starNear(e)) { onStar.current = { x: e.clientX, y: e.clientY, held: true }; return; }
+            if (onStar.current) onStar.current.held = false;
             cancelAnimationFrame(turn.current);
             turn.current = 0;
             if (pointers.current.size > 1) pinched.current = true;
             for (const id of pointers.current.keys()) e.currentTarget.setPointerCapture(id);
             setDragging(true);
           }} onPointerMove={movePointer} onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}
+          // Catching the star doesn't select the globe, which would stop it from turning.
+          onMouseDown={e => { if (onStar.current) e.preventDefault(); }}
           onClickCapture={e => {
             if (!pinched.current) return;
             pinched.current = false;
@@ -919,9 +948,10 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
           <GlobeCanvas view={view} palette={review?.palette} sun={sun} night={night} onFailure={handleGlobeFailure} onReady={handleGlobeReady} />
           {globeReady && sun && night !== "previous" && !globeFailed && <NightLights view={view} sun={sun} baseline={night === "baseline"}
             shimmering={!rotationStopped && !artwork && !panelOpen && !showDirectory && !detail} />}
-          {globeReady && atmosphere === "thread" && !closeUp && !globeFailed && <ShootingStar view={view}
+          {globeReady && atmosphere === "thread" && !closeUp && !globeFailed && <ShootingStar ref={star} view={view}
             running={inView && !artwork && !reduced && !paused && !destinationPaused && !dragging
-              && !panelOpen && !detail && !cluster && !expansion && markerInfo === null && !stageFocused && !showDirectory} />}
+              && !panelOpen && !detail && !cluster && !expansion && !showDirectory} />}
+          {wish && <StarWish {...wish} stageWidth={stageWidth} onDone={wished} />}
           {!globeReady && !globeFailed && <p role="status" className={styles.globeUnavailable}>{de ? "Globus wird geladen …" : "Loading the globe…"}</p>}
           {globeFailed && <p role="status" className={styles.globeUnavailable}>{de ? "Der Globus ist gerade nicht verfügbar." : "The globe is temporarily unavailable."}</p>}
           {!artwork && globeReady && !globeFailed && markerGroups.map((group, at) => {

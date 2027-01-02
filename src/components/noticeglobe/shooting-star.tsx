@@ -1,25 +1,9 @@
-import { useEffect, useRef } from "react";
-import { threadPoints } from "./atmosphere";
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
+import { nextJourney, threadPoints } from "./atmosphere";
 import type { View } from "./projection";
+import { starPixels } from "./star-sprite";
+import { bubble, drawWish, wishBubble, wishPixel, wishTime } from "./star-wish";
 import styles from "./noticeglobe.module.css";
-
-const sprite = [
-  ".....p.....",
-  "....pyp....",
-  "....pip....",
-  "ppppiyppppp",
-  ".pyiiiyyyyp",
-  "..pyiyyyyp.",
-  "...pyyyyp..",
-  "..pyyoyyyp.",
-  "..pypppyyp.",
-  "..pp...pp..",
-  "..p.....p..",
-];
-
-const palette: Record<string, string> = { p: "#175756", y: "#ecc466", i: "#fff0be", o: "#ce9e51" };
-const starPixels = sprite.flatMap((row, y) => Array.from(row).flatMap((key, x) =>
-  palette[key] ? [{ x, y, colour: palette[key] }] : []));
 
 export function ShootingStarSprite({ size }: { size: number }) {
   return <svg width={size} height={size} viewBox="0 0 11 11" shapeRendering="crispEdges" aria-hidden="true">
@@ -27,11 +11,21 @@ export function ShootingStarSprite({ size }: { size: number }) {
   </svg>;
 }
 
-export function ShootingStar({ view, running }: { view: View; running: boolean }) {
+/** Where the star is, as a share of the globe's width. `take` lifts it off the globe, and the next one comes after the usual rest. */
+export type StarHandle = { at: () => { x: number; y: number } | undefined; take: () => void };
+
+export function ShootingStar({ view, running, ref }: { view: View; running: boolean; ref?: Ref<StarHandle> }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const elapsed = useRef(0);
   const camera = useRef(view);
   useEffect(() => { camera.current = view; }, [view]);
+  useImperativeHandle(ref, () => ({
+    at: () => {
+      const head = running ? threadPoints(elapsed.current, camera.current).at(-1) : undefined;
+      return head && head.z > .05 && head.alpha > .3 ? { x: head.x, y: head.y } : undefined;
+    },
+    take: () => { elapsed.current = nextJourney(elapsed.current); },
+  }), [running]);
   useEffect(() => {
     const element = canvas.current;
     const context = element?.getContext("2d");
@@ -116,4 +110,42 @@ export function ShootingStar({ view, running }: { view: View; running: boolean }
   }, [running]);
 
   return <canvas aria-hidden="true" ref={canvas} className={styles.thread} width={1} height={1} />;
+}
+
+/** The caught star: our lion rides in on a bigger one, picks it up with its wand and is off with the wish. `x` and `y` are shares of the globe's width. */
+export function StarWish({ x, y, stageWidth, onDone }: { x: number; y: number; stageWidth: number; onDone: () => void }) {
+  const frame = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const began = useRef<number>(undefined);
+  const [words, setWords] = useState(false);
+  const size = Math.ceil(stageWidth / wishPixel);
+  useEffect(() => {
+    const element = canvas.current, context = element?.getContext("2d");
+    if (!element || !context || !frame.current) return;
+    // The lion comes from beyond the globe, as far as the screen goes without making the page wider.
+    const box = frame.current.getBoundingClientRect();
+    const pad = Math.max(0, Math.floor(Math.min(100, box.left, document.documentElement.clientWidth - box.right) / wishPixel));
+    element.width = size + pad * 2;
+    element.height = size;
+    element.style.width = `${element.width * wishPixel}px`;
+    element.style.marginLeft = `${-pad * wishPixel}px`;
+    let lion: HTMLImageElement | undefined;
+    const image = new Image();
+    image.onload = () => { lion = image; };
+    image.src = "/brand/publishing/lion-sprites.png";
+    let request = requestAnimationFrame(function draw(now) {
+      began.current ??= now;
+      const time = (now - began.current) / 1000;
+      if (time >= wishTime.end) { onDone(); return; }
+      drawWish(context, { x: x * size, y: y * size }, size, pad, time, lion);
+      setWords(time > wishTime.words && time < wishTime.leaves);
+      request = requestAnimationFrame(draw);
+    });
+    return () => { cancelAnimationFrame(request); image.onload = null; };
+  }, [x, y, size, onDone]);
+  const at = wishBubble({ x: x * size, y: y * size }, size);
+  return <div ref={frame} className={styles.wish} aria-hidden="true">
+    <canvas ref={canvas} />
+    {words && <span style={{ left: at.x * wishPixel, top: at.y * wishPixel, width: bubble.width * wishPixel, height: bubble.height * wishPixel }}>Make a wish…</span>}
+  </div>;
 }

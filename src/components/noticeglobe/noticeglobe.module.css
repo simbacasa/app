@@ -1106,6 +1106,12 @@ button.globeMarker:is(:hover, :active, :focus) {
   height: 100%;
 }
 
+/* The caught star, the lion and its words, above the pins and never in their way. */
+.stage[data-star]:not([data-dragging="true"]) { cursor: pointer; }
+.wish { position: absolute; z-index: 2; inset: 0; pointer-events: none; }
+.wish canvas { display: block; max-width: none; image-rendering: pixelated; }
+.wish span { position: absolute; display: grid; place-items: center; color: var(--color-petrol); font: 1.125rem/1 var(--font-retro); white-space: nowrap; }
+
 .nightLights {
   position: absolute;
   inset: 0;
