@@ -55,7 +55,8 @@ export function PlaceInput({
   useEffect(() => {
     if (query.length < 2) return;
     if (localPlaces) {
-      const matches = localPlaces.filter(candidate => candidate.label.toLowerCase().includes(query.toLowerCase()));
+      const typed = query.toLowerCase(), starts = ({ label }: PlaceSuggestion) => Number(label.toLowerCase().startsWith(typed));
+      const matches = localPlaces.filter(candidate => candidate.label.toLowerCase().includes(typed)).sort((a, b) => starts(b) - starts(a));
       setSuggestions(matches);
       setOpen(matches.length > 0);
       return;

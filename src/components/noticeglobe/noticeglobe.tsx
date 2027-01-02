@@ -1010,26 +1010,27 @@ export function NoticeGlobe({ de, initialSide = false, initialBerlin = false, ar
                   // Only the whole globe turns by itself.
                   if (closeUp) animateView({ lat: view.lat, lng: view.lng }, 370);
                 }} />
-              <button type="button" ref={directoryButton} className={styles.destinationToggle} aria-expanded={showDirectory}
-                aria-controls={showDirectory ? "globe-destination" : undefined} onClick={event => {
-                  if (showDirectory) { setShowDirectory(false); return; }
-                  opener.current = event.currentTarget;
-                  openDirectory();
-                }}><ReviewIcon name="search" />{browseLabel}</button>
+              {showDirectory ? <div className={styles.barField} onKeyDown={event => {
+                if (event.key === "Escape" && !(event.target as HTMLElement).getAttribute("aria-expanded")?.includes("true")) {
+                  flushSync(() => setShowDirectory(false));
+                  directoryButton.current?.focus({ preventScroll: true });
+                }
+              }} onBlur={event => {
+                // Left empty, it turns back into the button.
+                if (event.target instanceof HTMLInputElement && !event.target.value) setShowDirectory(false);
+              }}>
+                <ReviewIcon name="search" />
+                <label className="sr-only" htmlFor="globe-destination">{browseLabel}</label>
+                <PlaceInput id="globe-destination" place={null} inlineSuggestions localPlaces={cities} inputClassName=""
+                  placeholder={de ? "Stadt eingeben" : "Type a city"} onChange={destination => { if (destination) revealDestination(destination, undefined, true); }} />
+              </div> : <button type="button" ref={directoryButton} className={styles.destinationToggle} onClick={event => {
+                opener.current = event.currentTarget;
+                openDirectory();
+              }}><ReviewIcon name="search" />{browseLabel}</button>}
               {/* A tap on a shared pin leads closer. This is the way back. */}
               {zoomable && closeUp && !globeFailed && <ReviewControl icon="minus" label={de ? "Ganzen Globus zeigen" : "Show the whole globe"}
                 onClick={() => { setExpansion(undefined); setMarkerInfo(null); animateView({ lat: view.lat, lng: view.lng }, 370); directoryButton.current?.focus({ preventScroll: true }); }} />}
             </div>
-            {showDirectory && <div className={styles.destinationInput} onKeyDown={event => {
-              if (event.key === "Escape" && !(event.target as HTMLElement).getAttribute("aria-expanded")?.includes("true")) {
-                setShowDirectory(false);
-                directoryButton.current?.focus({ preventScroll: true });
-              }
-            }}>
-              <label className="sr-only" htmlFor="globe-destination">{browseLabel}</label>
-              <PlaceInput id="globe-destination" place={null} inlineSuggestions localPlaces={cities}
-                placeholder={de ? "Ort eingeben..." : "Enter a destination..."} onChange={destination => { if (destination) revealDestination(destination, undefined, true); }} />
-            </div>}
           </div> : <div className={styles.under}>
             <div className={styles.legend}><span><i className={styles.homePin} />{labels.home}</span><span><i className={styles.searchPin} />{labels.search}</span></div>
             <div className={styles.mapButtons}>

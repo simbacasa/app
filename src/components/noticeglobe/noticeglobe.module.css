@@ -1022,29 +1022,26 @@ button.globeMarker:is(:hover, :active, :focus) {
 }
 .globeBar > * { position: relative; display: flex; align-items: center; justify-content: center; min-height: 40px; cursor: pointer; }
 .globeBar > * + * { border-left: 1px solid var(--color-petrol); }
-.globeBar > ::after { content: ""; position: absolute; inset: -3px 0; }
-.globeBar > :hover:not(:disabled), .globeBar > [aria-expanded="true"] { background: var(--color-petrol-tint); }
-.globeBar > :focus-visible { outline: 2px solid var(--color-petrol); outline-offset: 2px; z-index: 1; }
+.globeBar > button::after { content: ""; position: absolute; inset: -3px 0; }
+.globeBar > button:hover:not(:disabled) { background: var(--color-petrol-tint); }
+.globeBar > button:focus-visible { outline: 2px solid var(--color-petrol); outline-offset: 2px; z-index: 1; }
 .globeBar svg { width: 12px; height: 12px; }
 .rotationButton { width: 44px; }
 .rotationButton:disabled { cursor: default; }
 .rotationButton:disabled svg { opacity: .4; }
 .destinationToggle { gap: 8px; padding-inline: 16px; font: 1.25rem/1 var(--font-retro); }
 
-.destinationInput {
-  width: min(100%, 340px);
-  max-width: 340px;
-  min-width: 0;
-  margin: 12px auto 8px;
-}
-
-.destinationInput input {
-  min-width: 0;
-}
-
+/* "Where to?" turns into the field itself. Its cities open over what is below, so nothing moves. */
+.globeBar > .barField { flex: 0 1 220px; min-width: 0; cursor: auto; }
+.barField > svg { position: absolute; left: 16px; pointer-events: none; }
+.barField > [data-validation-picker] { position: static; width: 100%; }
+.barField > [data-validation-picker] > :not(input, [data-place-menu]) { display: none; }
+.barField input { display: block; min-width: 0; height: 40px; border: 0; outline: 0; background: none; font: 1rem/1 var(--font-sans); }
 /* City names to pick from look like the names on the globe. What people type stays in the reading font. */
-.destinationInput [role="listbox"] { font: 1.375rem/1.1 var(--font-retro); }
-.destinationInput [role="option"] { min-height: 44px; }
+.barField [data-place-menu] { position: absolute; z-index: 5; top: 100%; inset-inline: -1px; width: auto; margin: 0; }
+.barField:focus-within { box-shadow: inset 0 -2px var(--color-petrol); }
+.barField [role="listbox"] { font: 1.375rem/1.1 var(--font-retro); }
+.barField [role="option"] { min-height: 44px; padding-inline: 36px 12px; }
 
 .emptyPostcard {
   display: grid;
