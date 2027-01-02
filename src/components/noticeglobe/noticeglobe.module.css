@@ -1705,3 +1705,20 @@ button.globeMarker:is(:hover, :active, :focus) {
 .zoom button:not(:disabled):hover { background-color: var(--color-petrol-tint); }
 .zoom button:focus-visible { outline: 2px solid var(--color-petrol); outline-offset: 2px; }
 @media (pointer: coarse) { .zoom { display: none; } }
+
+/* Several photos turn with a swipe, as on the map's cards on Explore: small arrows on the photo, squares in the white frame below it. */
+.postcardCard [data-photo-gallery] { --below: 15px; position: relative; display: grid; grid-template-rows: 1fr; }
+.postcardCard [data-photo-gallery]::after { content: ""; height: var(--below); }
+.postcardCard [data-photo-gallery] > :first-child { display: grid; }
+.postcardCard [data-photo-gallery] [data-photo-rail] { position: relative; z-index: 0; overscroll-behavior-x: contain; }
+/* On iPhones a swipeable photo hides what lies on it, unless that has a layer of its own. */
+.postcardCard [data-photo-gallery] > :last-child { position: absolute; z-index: 2; inset: 6px 6px var(--below); transform: translateZ(0); pointer-events: none; }
+.postcardCard [data-photo-gallery] > :last-child > button { display: grid; place-items: center; width: 44px; height: 64px; padding: 0; background: none; }
+.postcardCard [data-photo-gallery] > :last-child > button:disabled { visibility: hidden; }
+.postcardCard [data-photo-gallery] > :last-child > button > span { display: grid; place-items: center; width: 26px; height: 26px; padding-bottom: 3px; border: 1px solid var(--color-petrol); background: #fffdf8e6; }
+.postcardCard [data-photo-squares] { position: absolute; inset: auto 0 calc(-1 * var(--below)); height: 34px; margin-inline: auto; }
+.postcardCard [data-photo-squares] button { place-items: end center; padding-bottom: calc((var(--below) - 9px) / 2); }
+@media (max-width: 979px) {
+  .cityWindow [data-photo-rail] > a > :is(img, span) { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .cityWindow article[data-discovery-card="offer"] [data-photo-gallery] :global(.aspect-\[4\/3\]) { min-height: calc(var(--photo) - 5px); }
+}

@@ -63,9 +63,10 @@ export function HomeRow({ home, locale = "en", footer, href, match, homepageHost
   const shortNotes = [tentative ? (de ? "teils nach Absprache" : "some on request") : null];
   const flatmates = home.roomType === "shared" ? home.flatmateCount : null;
 
-  const media = photos.length > 0 && !homepage && !previewOnly ? (
-    <PhotoCarousel variant="card" coverPosition={coverPosition(home.coverFraming)} urls={photos.map(key => photoUrl(key, 800))}
-      href={destination} listingTitle={home.title} locale={locale} aspectClass={cardPhotoAspect} />
+  const gallery = <PhotoCarousel variant="card" coverPosition={coverPosition(home.coverFraming)} urls={photos.map(key => photoUrl(key, 800))}
+    href={destination} listingTitle={home.title} locale={locale} aspectClass={cardPhotoAspect} />;
+  const media = photos.length > 0 && !homepage && !previewOnly ? gallery : photos.length > 1 && discovery && !previewOnly ? (
+    <div data-postcard-photo data-postcard-media>{gallery}</div>
   ) : (
     <div className={cardPhotoFrame} data-listing-artwork={!previewOnly || undefined}
       data-postcard-photo={discovery || undefined} data-postcard-media={discovery || undefined}>
